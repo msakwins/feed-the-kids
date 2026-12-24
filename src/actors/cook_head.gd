@@ -9,6 +9,7 @@ const WitchHat = preload("res://src/art/witch_hat.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
 const CookFace = preload("res://src/actors/cook_face.gd")
 const CookHats = preload("res://src/actors/cook_hats.gd")
+const PeakedCap = preload("res://src/actors/peaked_cap.gd")
 
 const CLOTH := Palette.COTTON
 const SMILE := Color(0.55, 0.2, 0.22)
@@ -57,7 +58,7 @@ static func build(skull: Node3D, look: Dictionary) -> Node3D:
 		"scarf":
 			_scarf(worn, color, style)
 		"visor":
-			_visor(worn, color)
+			PeakedCap.build(worn, color)
 		"witch":
 			WitchHat.build(worn)
 		"holly":
@@ -99,16 +100,6 @@ static func _scarf(hat: Node3D, color: Color, hair: String) -> void:
 		var end := Shapes.sphere(knot, 0.5, 1.0, Vector3(x * 0.07, 0.03, -0.42 - out), color, "fabric")
 		end.scale = Vector3(0.095, 0.21, 0.035)
 		end.rotation = Vector3(0.15 + out * 4.0, 0, x * 0.5)
-
-
-## A cap with a peak.
-static func _visor(hat: Node3D, color: Color) -> void:
-	_folded(hat, [Vector3(0, 0.43, 0), Vector3(0.1, 0.424, 0.5), Vector3(0.21, 0.395, 1), Vector3(0.3, 0.33, 1), Vector3(0.352, 0.24, 1), Vector3(0.376, 0.13, 0.6),
-		Vector3(0.366, 0.104, 0), Vector3(0.34, 0.102, 0), Vector3(0.3, 0.102, 0)], 6, 0.022, color)
-	Shapes.sphere(hat, 0.03, 0.035, Vector3(0, 0.43, 0), color.darkened(0.15))
-	var peak := Shapes.sphere(hat, 0.5, 1.0, Vector3(0, 0.135, 0.37), color.darkened(0.14), "fabric")
-	peak.scale = Vector3(0.5, 0.045, 0.36)
-	peak.rotation.x = 0.28
 
 
 static func _round(parent: Node3D, line: Array, color: Color) -> void:
