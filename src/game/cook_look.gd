@@ -14,6 +14,9 @@ const COLORS := [Color(0.95, 0.5, 0.48), Color(0.47, 0.67, 0.93), Color(0.5, 0.7
 ## What can be chosen -> how many there are.
 const CHOICES := {"hat": 13, "hair": 5, "face": 6, "outfit": 11, "apron": 2, "color": 6, "hair_color": 5, "skin": 5}
 
+## Only there with the Christmas decor.
+const CHRISTMAS := {"hat": [9, 10, 11, 12], "outfit": [7, 8, 9, 10]}
+
 const NAMES := {
 	"hat": ["Toque", "Calot", "Bandana", "Casquette", "Aucun", "Béret", "Canotier", "Chapeau de paille", "Bonnet", "Père Noël", "Lutin", "Renne", "Toque de Noël"],
 	"hair": ["Court", "Carré", "Chignon", "Couettes", "Bouclé"],

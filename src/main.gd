@@ -33,6 +33,8 @@ const LevelScreen = preload("res://src/ui/level_screen.gd")
 const Robots = preload("res://src/game/robots.gd")
 const DayIntro = preload("res://src/ui/day_intro.gd")
 const UnlockScreen = preload("res://src/ui/unlock_screen.gd")
+const HallChoice = preload("res://src/ui/hall_choice.gd")
+const GiftScreen = preload("res://src/ui/gift_screen.gd")
 const ShopScreen = preload("res://src/ui/shop_screen.gd")
 const LoadingScreen = preload("res://src/ui/loading_screen.gd")
 const WarmUp = preload("res://src/game/warm_up.gd")
@@ -73,6 +75,8 @@ var main_menu: CanvasLayer
 var saves_screen: CanvasLayer
 var level_screen: CanvasLayer
 var unlock_screen: CanvasLayer
+var gift_screen: CanvasLayer
+var hall_choice: CanvasLayer
 var day_intro: CanvasLayer
 var shop_screen: CanvasLayer
 var pause_menu: CanvasLayer
@@ -89,6 +93,8 @@ var _refresh_in := 0.0
 
 func _ready() -> void:
 	Settings.read()
+	for slot: int in Progress.SLOTS:
+		Settings.remember(Progress.new(slot))
 	if loading == null:
 		loading = LoadingScreen.new()
 		add_child(loading)
@@ -115,6 +121,8 @@ func _ready() -> void:
 	hud = _part(Hud, "Hud")
 	level_screen = _part(LevelScreen, "LevelScreen")
 	unlock_screen = _part(UnlockScreen, "UnlockScreen")
+	gift_screen = _part(GiftScreen, "GiftScreen")
+	hall_choice = _part(HallChoice, "HallChoice")
 	day_intro = _part(DayIntro, "DayIntro")
 	shop_screen = _part(ShopScreen, "ShopScreen")
 	await get_tree().process_frame
@@ -134,6 +142,9 @@ func _ready() -> void:
 	service.began.connect(_on_service_began)
 	level_screen.chosen.connect(_introduce_day)
 	unlock_screen.closed.connect(level_screen.refresh)
+	gift_screen.closed.connect(func(): unlock_screen.offer(0.0))
+	hall_choice.chosen.connect(func(): _introduce_day(_next_level))
+	hall_choice.back.connect(show_level_screen)
 	everyone.agreed.connect(_go_on)
 	day_intro.back.connect(show_level_screen)
 	level_screen.levels_requested.connect(show_level_screen)
@@ -181,7 +192,7 @@ func _process(delta: float) -> void:
 			station.refresh()
 	if service.over and not level_screen.visible and not day_intro.is_open and not layout.editing and not level_screen.summary_seen:
 		level_screen.show_summary(service, network.is_host())
-		unlock_screen.offer(AFTER_THE_STARS)
+		_offer_what_is_new(AFTER_THE_STARS)
 	hud.update(delta)
 	if on_a_screen() and Controls.has_mouse():
 		Controls.free_mouse()  # whatever took it: nobody can get stuck on these screens
@@ -189,7 +200,7 @@ func _process(delta: float) -> void:
 
 ## Something to click is in front of the kitchen: the mouse stays free.
 func on_a_screen() -> bool:
-	return [main_menu, level_screen, unlock_screen, day_intro, shop_screen, pause_menu, options_screen, friends_screen, cook_screen, order_screen].any(func(screen): return screen.visible)
+	return [main_menu, level_screen, unlock_screen, gift_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, cook_screen, order_screen].any(func(screen): return screen.visible)
 
 
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).
@@ -256,7 +267,9 @@ func _on_service_began() -> void:
 		everyone.ask()
 	order_screen.visible = false
 	level_screen.close()
+	gift_screen.close()
 	unlock_screen.close()
+	hall_choice.close()
 	day_intro.close()
 	shop_screen.close()
 	Controls.capture_mouse()
@@ -266,7 +279,11 @@ func _on_service_began() -> void:
 ## Between the choice of a day and its start: how to make its dishes.
 func _introduce_day(level: int) -> void:
 	level_screen.visible = false
-	day_intro.open(level)
+	_next_level = level
+	if layout.must_choose_tables():
+		hall_choice.open()
+	else:
+		day_intro.open(level)
 
 
 ## Some machines may just have come.
@@ -355,7 +372,15 @@ func show_level_screen() -> void:
 		service.stop()
 	day_intro.close()
 	level_screen.show_levels(progress)
-	unlock_screen.offer(0.0)
+	_offer_what_is_new(0.0)
+
+
+## What the day brought, then a machine if the stars pay for it.
+func _offer_what_is_new(after: float) -> void:
+	if gift_screen.is_waiting():
+		gift_screen.offer(after)
+	else:
+		unlock_screen.offer(after)
 
 
 func _apply_options() -> void:

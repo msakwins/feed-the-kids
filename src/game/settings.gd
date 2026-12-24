@@ -4,6 +4,7 @@ extends RefCounted
 
 const CookLook = preload("res://src/game/cook_look.gd")
 const Controls = preload("res://src/game/controls.gd")
+const Gifts = preload("res://src/game/gifts.gd")
 
 const SAVE := "user://settings.cfg"
 
@@ -15,6 +16,7 @@ static var show_keys := true
 static var christmas := false  # the decor. Until the player chooses, it is there in December
 static var _chose_christmas := false
 static var cook := {}  # how this player's cook looks, see cook_look.gd
+static var wardrobe := []  # what this player won to wear, like ["hat", 5]: see gifts.gd
 
 
 static func read() -> void:
@@ -29,6 +31,10 @@ static func read() -> void:
 	var today := Time.get_date_dict_from_system()
 	christmas = file.get_value("screen", "christmas", today.month == Time.MONTH_DECEMBER or today.month == Time.MONTH_JANUARY and today.day <= 6)
 	cook = CookLook.checked(file.get_value("cook", "look", CookLook.of_number(randi() % 60)))
+	wardrobe = file.get_value("cook", "wardrobe", [])
+	for what: String in Gifts.TO_WEAR:
+		if Gifts.to_wear(what, cook[what]):  # chosen before clothes had to be won
+			_keep([what, cook[what]])
 	Controls.setup(file.get_value("keys", "chosen", {}))
 	if fullscreen and not OS.has_feature("web"):  # a browser only allows it after a click
 		show_fullscreen()
@@ -44,8 +50,30 @@ static func save() -> void:
 	if _chose_christmas:
 		file.set_value("screen", "christmas", christmas)
 	file.set_value("cook", "look", cook)
+	file.set_value("cook", "wardrobe", wardrobe)
 	file.set_value("keys", "chosen", Controls.chosen)
 	file.save(SAVE)
+
+
+static func win(what: String, n: int) -> void:
+	_keep([what, n])
+	save()
+
+
+static func _keep(clothes: Array) -> void:
+	if not clothes in wardrobe:
+		wardrobe.append(clothes)
+
+
+static func can_wear(what: String, n: int) -> bool:
+	return not Gifts.to_wear(what, n) or [what, n] in wardrobe
+
+
+## What the days won in a save brought.
+static func remember(progress: RefCounted) -> void:
+	for gift: Array in Gifts.DAYS:
+		if gift[0] in Gifts.TO_WEAR and Gifts.has(progress, gift):
+			_keep(gift)
 
 
 static func choose_christmas(on: bool) -> void:

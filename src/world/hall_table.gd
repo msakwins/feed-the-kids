@@ -8,6 +8,7 @@ const Tableware = preload("res://src/art/tableware.gd")
 const Config = preload("res://src/game/config.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Woodwork = preload("res://src/art/woodwork.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const STYLES := Woodwork.STYLES
 const Carafe = preload("res://src/world/carafe.gd")
 
@@ -42,3 +43,4 @@ func set_style(style: int) -> void:
 		_wood.free()
 	_wood = Shapes.pivot(self)
 	Woodwork.table(_wood, style, TOP, Config.TABLE_TOP, BENCH_HEIGHT, Config.BENCH_Z)
+	Lighting.belongs_to_hall(_wood)

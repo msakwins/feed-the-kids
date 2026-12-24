@@ -1,6 +1,6 @@
 extends RefCounted
 ## The big cardboard carton a new machine comes in. It stands on the flat trolley; once the tape
-## is off, its flaps open and its sides fall.
+## is off, its flaps go up, the machine comes out, and its sides fold flat inside: cooks stand all around.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Fittings = preload("res://src/art/fittings.gd")
@@ -13,7 +13,8 @@ const TAPE_WIDE := 0.09
 const PICTURE := 0.36
 const PEEL := 0.25  # seconds to take the tape off, then…
 const UNFOLD := 0.35  # …for the flaps…
-const FALL := 0.45  # …and for the sides
+const FALL := 0.4  # …and for the sides…
+const EMPTY := 0.35  # …once what was inside is out
 
 
 ## `pictures`: the icons of what is inside. Returns the carton, on its underside. Its children: four sides
@@ -53,7 +54,9 @@ static func open(box: Node3D) -> void:
 	for i in 4:
 		var side: Node3D = box.get_child(i).get_child(0)
 		var first := PEEL + (0.0 if i % 2 == 1 else 0.12)  # the long flaps are on top
-		tween.tween_property(side.get_child(-1), "rotation:x", -2.3, UNFOLD).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK).set_delay(first)
-		tween.tween_property(side, "rotation:x", -PI / 2.0, FALL).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(PEEL + UNFOLD + 0.05 * i)
+		tween.tween_property(side.get_child(-1), "rotation:x", -PI / 2.0, UNFOLD).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK).set_delay(first)
+		var folds := PEEL + UNFOLD + EMPTY + (0.0 if i % 2 == 1 else 0.3)
+		tween.tween_property(side, "rotation:x", PI / 2.0, FALL).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(folds)
+		tween.tween_property(side.get_child(-1), "rotation:x", -PI, FALL).set_delay(folds)
 	tween.chain().tween_property(box, "scale", Vector3.ONE * 0.01, 0.25).set_ease(Tween.EASE_IN).set_delay(0.5)
 	tween.chain().tween_callback(box.queue_free)

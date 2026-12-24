@@ -38,6 +38,7 @@ const Progress = preload("res://src/game/progress.gd")
 const Hands = preload("res://src/game/hands.gd")
 const Items = preload("res://src/game/items.gd")
 const Seats = preload("res://src/game/seats.gd")
+const Gifts = preload("res://src/game/gifts.gd")
 const Ways = preload("res://src/game/ways.gd")
 const HallTable = preload("res://src/world/hall_table.gd")
 const Materials = preload("res://src/art/materials.gd")
@@ -59,6 +60,7 @@ var school := 0:  # how big, a number in Config.SCHOOLS
 		school = clampi(value, 0, Config.SCHOOLS.size() - 1)
 		if game.canteen.hall != null:
 			game.canteen.hall.grow(hall_right())
+			game.canteen.place_buffet()
 			_refresh_christmas()
 		game.robots.settle_in(school)
 		game.service.make_rules()
@@ -69,6 +71,8 @@ var kitchen := Config.KITCHENS.size() - 1:
 			var from := kitchen_right()
 			kitchen = value
 			_move_wall(from)
+var first_tables := -1  # the style chosen before the first day; -1: never asked
+var _host_locked := []  # for friends
 var _buying := false  # the held table is not paid yet
 var _tried := []  # the last place tried for a hall table, and whether kids can walk around it
 var _held := ""
@@ -123,6 +127,7 @@ func restore() -> void:
 	var file := ConfigFile.new()
 	if file.load(_path()) == OK:
 		tables = clampi(file.get_value("kitchen", "tables", tables), Config.TABLES_OWNED, Config.TABLES.size())
+		first_tables = file.get_value("kitchen", "first_tables", -1)
 		school = maxi(file.get_value("kitchen", "school", 0), Config.SCHOOLS.find_custom(func(size): return size.tables >= tables))
 		game.robots.owned = file.get_value("kitchen", "robots", [])
 		Materials.repaint(file.get_value("kitchen", "colors", 0))
@@ -148,7 +153,7 @@ func _untangle_tables() -> void:
 	if there.any(func(piece): return there.any(func(other): return piece < other and _footprint(piece).grow(-0.02).intersects(_footprint(other)))):
 		for piece: String in there:
 			_place(piece, _pieces[piece].home)
-	game.decor.make_room(there.map(func(piece): return _footprint(piece).grow(-0.02)))
+	game.decor.make_room(there.map(func(piece): return _footprint(piece).grow(-0.02)) + _buffet_floor())
 
 
 func _path() -> String:
@@ -158,6 +163,7 @@ func _path() -> String:
 ## The first kitchen: the small school, nothing bought, nothing moved.
 func _start_over() -> void:
 	tables = Config.TABLES_OWNED
+	first_tables = -1
 	school = 0
 	game.robots.owned = []
 	_equip({}, {} if game.progress.is_empty() else Config.WARES_BEFORE)
@@ -291,7 +297,7 @@ func kitchen_right() -> float:
 
 func _keep_free(in_hall: bool) -> Array:
 	if in_hall:
-		return HALL_FREE
+		return HALL_FREE + [Config.buffet(school).room]
 	var wall := Vector2(kitchen_right(), 0)
 	var free := KEEP_FREE + [Rect2(POWER_DOOR.position + wall, POWER_DOOR.size)]
 	return free if kitchen_right() >= ROOM.end.x else free + [Rect2(PASSAGE.position + wall, PASSAGE.size)]
@@ -436,6 +442,10 @@ func _make(change: Array) -> void:
 				var wall := hall_right()
 				school += 1
 				game.decor.move_wall(wall, hall_right())
+				for i in tables:
+					if _in_the_way("hall_%d" % i):
+						_place("hall_%d" % i, _pieces["hall_%d" % i].home)
+				game.decor.make_room(_buffet_floor())
 		["robot", var kind]:
 			if Config.ROBOTS.has(kind) and not game.robots.has(kind) and game.progress.spend(Config.ROBOTS[kind].price):
 				game.robots.owned = game.robots.owned + [kind]
@@ -505,7 +515,15 @@ func _hall_floor() -> Array:
 	for i in _hall_tables.size():
 		if _hall_tables[i].visible:
 			taken.append(_footprint("hall_%d" % i))
-	return taken + game.decor.floor_taken()
+	return taken + _buffet_floor() + game.decor.floor_taken()
+
+
+## Under the starters and the desserts.
+func _buffet_floor() -> Array:
+	return ["cold_0", "cold_1"].map(func(shelves: String) -> Rect2:
+		var it: Node3D = game.stations[shelves]
+		var wide := Vector2(it.size.x, it.size.z) if absf(it.rotation.y) < 0.1 else Vector2(it.size.z, it.size.x)
+		return Rect2(Vector2(it.position.x, it.position.z) - wide / 2.0, wide))
 
 
 ## Kids must be able to walk to every seat, with what is held where it is. `place` says what and where.
@@ -515,7 +533,7 @@ func kids_can_walk(place: Array) -> bool:
 		ways.furnish(_hall_floor())
 		var seats := Seats.new()
 		seats.furnish(_hall_tables.filter(func(table): return table.visible).map(func(table): return table.global_transform))
-		var stops: Array = seats.all().map(Seats.floor_spot) + [Config.FOUNTAIN, Config.CARAFE_RACK, Config.COLD_STOP]
+		var stops: Array = seats.all().map(Seats.floor_spot) + [Config.FOUNTAIN, Config.CARAFE_RACK] + Config.buffet(school).stops
 		_tried = [place, stops.all(func(stop): return ways.can_reach(Config.ENTRANCE, stop))]
 	return _tried[1]
 
@@ -549,7 +567,7 @@ func _set_solid(piece: String, solid: bool) -> void:
 ## C: the next colour of the piece the crosshair is on, or of the whole kitchen.
 func _next_color(target: Node) -> void:
 	var piece := aimed(target)
-	var number: int = (style_of(piece) + 1) % _styled[piece].STYLES.size() if has_styles(piece) else Themes.chosen + 1 if piece == "" else paint_of(piece) + 1
+	var number: int = _next_style(piece) if has_styles(piece) else Themes.chosen + 1 if piece == "" else paint_of(piece) + 1
 	if not game.network.is_host():
 		_color(piece, number)  # at once, or a second press would ask for the same
 	ask(["colors", piece, number])
@@ -572,13 +590,59 @@ func aimed(target: Node) -> String:
 	return target.kind if piece == "" and target != null and "kind" in target and has_styles(target.kind) else piece
 
 
+## Of those that are there already.
+func _next_style(piece: String) -> int:
+	var there := styles_there(piece)
+	return there[(there.find(style_of(piece)) + 1) % there.size()]
+
+
+func styles_there(piece: String) -> Array:
+	var what := "tables" if _in_hall(piece) else piece
+	return range(_styled[piece].STYLES.size()).filter(func(style): return style == style_of(piece) or not is_locked([what, style]))
+
+
+## Still to be won, see gifts.gd.
+func is_locked(gift: Array) -> bool:
+	return gift in (Gifts.locked(game.progress, first_tables) if game.network.is_host() else _host_locked)
+
+
+## What a day brings here: the tables are those that were not chosen first.
+func gift_of(level: int) -> Array:
+	var gift := Gifts.of_day(level)
+	return ["tables", 1 - (first_tables if first_tables >= 0 else style_of("hall_0"))] if gift[0] == "tables" else gift
+
+
+## Host: new decor waits in the shop, for free.
+func unpack(kinds: Array) -> void:
+	for kind: String in kinds:
+		game.decor.store(kind)
+	if not kinds.is_empty():
+		save()
+
+
+## Before the first day of a new canteen.
+func must_choose_tables() -> bool:
+	return first_tables < 0 and game.network.is_host() and game.progress.is_empty()
+
+
+func try_tables(style: int) -> void:
+	for i in _hall_tables.size():
+		_set_style("hall_%d" % i, style)
+
+
+func choose_tables(style: int) -> void:
+	first_tables = style
+	try_tables(style)
+	save()
+
+
 func has_styles(piece: String) -> bool:
 	return _styled.has(piece)
 
 
-## The two colours that stand for each of its styles.
+## The two colours that stand for each of the styles that are there.
 func dots_of(piece: String) -> Array:
-	return _styled[piece].STYLES.map(func(style): return style.dots if style.has("dots") else [style.color, style.second])
+	return styles_there(piece).map(func(i): return _styled[piece].STYLES[i]).map(func(style): return style.dots if style.has("dots") else [style.color, style.second])
 
 
 func style_of(piece: String) -> int:
@@ -593,7 +657,7 @@ func _set_style(piece: String, style: int) -> void:
 
 func _style_all(styles: Dictionary) -> void:
 	for piece: String in _styled:
-		_set_style(piece, styles.get(piece, 0))
+		_set_style(piece, styles.get(piece, maxi(first_tables, 0) if _in_hall(piece) else 0))
 
 
 ## -1: the same as the kitchen.
@@ -790,6 +854,7 @@ func save() -> void:
 	file.set_value("kitchen", "paints", _paints)
 	file.set_value("kitchen", "tables", tables)
 	file.set_value("kitchen", "styles", _styles)
+	file.set_value("kitchen", "first_tables", first_tables)
 	file.set_value("kitchen", "robots", game.robots.owned)
 	file.set_value("kitchen", "school", school)
 	file.set_value("kitchen", "decor", game.decor.saved())
@@ -809,7 +874,8 @@ func share() -> void:
 func _all() -> Dictionary:
 	return {"places": _places(), "colors": Themes.chosen, "paints": _paints, "tables": tables, "styles": _styles, "robots": game.robots.owned,
 		"school": school, "kitchen": kitchen, "decor": game.decor.saved(), "savings": game.progress.savings,
-		"stars": game.progress.stars(), "upgrades": upgrades, "wares": wares}
+		"stars": game.progress.stars(), "upgrades": upgrades, "wares": wares,
+		"locked": Gifts.locked(game.progress, first_tables)}
 
 
 @rpc("authority", "reliable")
@@ -820,6 +886,7 @@ func _receive(it: Dictionary) -> void:
 	_tried.clear()
 	_host_savings = it.savings
 	_host_stars = it.stars
+	_host_locked = it.locked
 	_equip(it.upgrades, it.wares)
 	tables = it.tables
 	school = it.school

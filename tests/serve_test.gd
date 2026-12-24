@@ -310,7 +310,7 @@ func _trolley(me: int, st: Dictionary) -> void:
 	_check(main.hands.pushes_cart(me), "pushing the trolley")
 	main.hands.request_interact("bin")
 	_check(main.hands.pushes_cart(me), "the trolley doesn't go in the bin")
-	main.hands.request_interact("dessert_fridge")
+	main.hands.request_interact("pantry")
 	_check(st.cart.carried.apples == 16 and main.service.stock.apples == 8, "16 apples on the trolley")
 	main.hands.request_interact("cold_1")
 	_check(st.cold_1.count == 16 and st.cart.carried.apples == 0, "dessert display full")

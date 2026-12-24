@@ -53,6 +53,7 @@ var tray_at := NOWHERE  # where their tray waits while they fetch water
 var has_plaster := false
 var is_king := false  # found the charm in the galette
 var hurts_in := 0.0  # host: seconds of eating left after they cut a finger (0 = they won't)
+var shelf := 0  # host: the starters or the desserts, while choosing
 var extras: Array = []  # the starter and the dessert they took
 var patience := 70.0  # seconds, for the first in line
 var in_line := false  # host: they reached the line, and their wait began

@@ -2,6 +2,7 @@ extends RefCounted
 ## Every food, raw and cooked, and how it changes colour.
 
 const Shapes = preload("res://src/art/shapes.gd")
+const GratinDish = preload("res://src/art/gratin_dish.gd")
 const Steak = preload("res://src/art/steak.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
@@ -60,6 +61,8 @@ const PIZZA_DOUGH := "pizza_dough"
 const PIZZA_CHEESE := "pizza_cheese"
 const GRATIN_TOP := "gratin_top"
 const GRATIN_SPOT := "gratin_spot"
+const GRATIN_MELTED := "gratin_melted"  # only there once the oven did something
+const MELTS := 0.3  # when
 
 static var _sticks := {}
 
@@ -338,27 +341,26 @@ static func mash(parent: Node, pos: Vector3, radius := 0.05) -> Node3D:
 const GRATINS := {"lasagna": [PASTA_DONE, RAGU], "hachis": [STEAK_DONE, MASH], "dauphinois": [POTATO_PEELED, Color(1.0, 0.96, 0.87)]}
 
 
-## A whole gratin in its earthenware dish. `layers`: how much of it is there, 1 to 3,
+## A whole gratin in its dish. `layers`: how much of it is there, 1 to 3,
 ## the last one being the cheese. `baked`: see bake_pizza, which colours it too.
 static func gratin(parent: Node, pos: Vector3, kind: String, size: Vector2, layers := 3, baked := 1.0) -> Node3D:
-	const WALL := 0.018
 	var dish := Shapes.pivot(parent, pos)
-	Shapes.rbox(dish, Vector3(size.x, 0.012, size.y), Vector3(0, 0.006, 0), Palette.BRICK, 0.004)
-	Shapes.frame(dish, size, 0.0, WALL, 0.075, Palette.BRICK)
-	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(dish, Vector3(0.05, 0.016, size.y * 0.42), Vector3(side * (size.x / 2.0 + 0.018), 0.062, 0), Palette.BRICK, 0.007)
-	var room := size - Vector2.ONE * WALL * 2.0
+	GratinDish.build(dish, size)
+	var room := size - Vector2.ONE * GratinDish.INSET * 2.0
 	for i in mini(layers, 2):
-		Shapes.rbox(dish, Vector3(room.x, 0.02, room.y), Vector3(0, 0.022 + i * 0.018, 0), GRATINS[kind][i], 0.006)
+		Shapes.rbox(dish, Vector3(room.x, 0.022, room.y), Vector3(0, 0.026 + i * 0.02, 0), GRATINS[kind][i], 0.008)
 		if i == 0 or kind != "lasagna" or layers > 2:
 			continue
 		for k in 12:  # bits of meat in the sauce
-			Shapes.sphere(dish, 0.014, 0.014, Vector3(room.x * 0.42 * sin(k * 2.4), 0.05, room.y * 0.42 * cos(k * 3.7)), Materials.shaded(RAGU, 0.14 * sin(k * 1.7)))
+			Shapes.sphere(dish, 0.014, 0.014, Vector3(room.x * 0.42 * sin(k * 2.4), 0.056, room.y * 0.42 * cos(k * 3.7)), Materials.shaded(RAGU, 0.14 * sin(k * 1.7)))
 	if layers >= 3:
-		Shapes.rbox(dish, Vector3(room.x, 0.018, room.y), Vector3(0, 0.058, 0), CHEESE_DONE, 0.008).add_to_group(GRATIN_TOP)
-		for k in 40:  # specks that brown first
-			var spot := Shapes.sphere(dish, 0.007 + 0.004 * (k % 3), 0.008, Vector3(room.x * 0.43 * sin(k * 2.4), 0.066, room.y * 0.42 * cos(k * 3.7)), DOUGH)
-			spot.add_to_group(GRATIN_SPOT)
+		var melted := Shapes.rbox(dish, Vector3(room.x, 0.014, room.y), Vector3(0, 0.058, 0), CHEESE_DONE, 0.006)
+		melted.add_to_group(GRATIN_TOP)
+		var crust := Shapes.part(dish, GratinDish.crust(room), Vector3(0, 0.064, 0), DOUGH)
+		crust.add_to_group(GRATIN_SPOT)
+		for piece: Node in [melted, crust]:
+			piece.add_to_group(GRATIN_MELTED)
+		Shapes.part(dish, GratinDish.shreds(room), Vector3(0, 0.06, 0), CHEESE).add_to_group(GRATIN_TOP)
 	bake_pizza(dish, baked)
 	return dish
 
@@ -574,6 +576,8 @@ static func bake_pizza(slice: Node3D, baked: float) -> void:
 	var dough := DOUGH.lerp(CRUST, minf(baked, 1.0)).lerp(BURNT, burnt)
 	var cheese := CHEESE.lerp(CHEESE_DONE, minf(baked, 1.0)).lerp(BURNT, burnt)
 	for piece in slice.get_children():
+		if piece.is_in_group(GRATIN_MELTED):
+			piece.visible = baked > MELTS
 		if piece.is_in_group(PIZZA_DOUGH):
 			piece.material_override = Materials.of(Materials.snapped_color(dough), "bread")
 		elif piece.is_in_group(PIZZA_CHEESE):

@@ -1,6 +1,7 @@
 extends Node3D
 ## Soft warm light: one big lamp in the middle of each room casts the
-## shadows, weaker ones only fill in the corners. All go out in a power cut:
+## shadows, weaker ones only fill in the corners. Each lamp that casts shadows has everything
+## it lights drawn once more, so it does that in its own room only: a twin without shadows lights the other. All go out in a power cut:
 ## then only the blue daylight of the windows is left.
 
 const Shapes = preload("res://src/art/shapes.gd")
@@ -9,13 +10,19 @@ const Materials = preload("res://src/art/materials.gd")
 
 const ROOMS := [1.6, -7.4]  # the middle of the kitchen and of the hall, along z
 const WARM := Color(1.0, 0.94, 0.82)
-const DAY := [Color(1.0, 0.96, 0.9), 0.56]  # what lights everything a little: with power…
+const DAY := [Color(1.0, 0.96, 0.9), 0.66]  # what lights everything a little: with power…
 const DARK := [Color(0.5, 0.6, 0.95), 0.36]  # …and without
+const SUN := [0.4, 0.28]  # the same
+const TWIN := 1.3  # how much stronger: light without shadows is drawn a little weaker
+const KITCHEN := 1  # layers, for the lamps: everything is in the kitchen's…
+const HALL := 2  # …until `belongs_to_hall`
+const HALL_LINE := -2.4  # z: what is beyond is in the hall
 const LAMPS := "lamps"  # groups: what gives light, and what glows
 const GLOWS := "glows"
 
 var game: Node
 var _environment: Environment
+var _sun: DirectionalLight3D
 var _power := 1.0  # 0 = dark
 var _flicker := 0.0  # seconds left
 
@@ -30,6 +37,12 @@ func _ready() -> void:
 		center.shadow_blur = 1.2
 		center.shadow_opacity = 0.6
 		center.light_size = 0.12
+		var own := HALL if z < HALL_LINE else KITCHEN
+		center.light_cull_mask = own
+		var twin := lamp(self, center.position, center.light_energy * TWIN, center.omni_range, WARM)
+		twin.omni_attenuation = center.omni_attenuation
+		twin.light_size = center.light_size
+		twin.light_cull_mask = HALL + KITCHEN - own
 		for x: float in [-4.6, 4.6]:
 			lamp(self, Vector3(x, 2.5, z), 0.2, 6.0, WARM)
 	_add_ceiling_lamps()
@@ -51,6 +64,23 @@ func _process(delta: float) -> void:
 		look.albedo_color = (mesh.get_meta("color") as Color).darkened(0.35 * (1.0 - _power))
 	_environment.ambient_light_color = (DARK[0] as Color).lerp(DAY[0], _power)
 	_environment.ambient_light_energy = lerpf(DARK[1], DAY[1], _power)
+	_sun.light_energy = lerpf(SUN[1], SUN[0], _power)
+
+
+## The hall's lamp casts the shadows there.
+static func belongs_to_hall(node: Node) -> void:
+	if node is VisualInstance3D and not node is Light3D:
+		node.layers = HALL
+	for child in node.get_children():
+		belongs_to_hall(child)
+
+
+## What stands beyond the counter belongs to the hall; the rest is left as it is.
+static func sort_rooms(node: Node) -> void:
+	if node is GeometryInstance3D and (node.global_transform * node.get_aabb()).end.z < HALL_LINE:
+		node.layers = HALL
+	for child in node.get_children():
+		sort_rooms(child)
 
 
 ## A mesh that glows as long as there is power.
@@ -80,7 +110,7 @@ func _add_environment() -> void:
 	e.ambient_light_color = DAY[0]
 	e.ambient_light_energy = DAY[1]
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 0.86
+	e.tonemap_exposure = 0.88
 	e.adjustment_enabled = true
 	e.adjustment_saturation = 1.08
 	e.adjustment_contrast = 1.03
@@ -92,19 +122,14 @@ func _add_environment() -> void:
 	add_child(world)
 
 
-## Faint, from almost straight above: small shadows under everything.
+## Faint, from almost straight above. It casts no shadow: too faint to be worth drawing everything again.
 func _add_sun() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-78, 25, 0)
-	sun.light_energy = 0.1
+	sun.light_energy = SUN[0]
 	sun.light_color = Color(1.0, 0.97, 0.92)
-	sun.shadow_enabled = true
-	sun.shadow_blur = 2.5
-	sun.light_angular_distance = 3.0
-	sun.shadow_opacity = 0.55
-	sun.directional_shadow_max_distance = 25.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL  # drawn once, not four times: indoors that is sharp enough
 	add_child(sun)
+	_sun = sun
 
 
 func _add_ceiling_lamps() -> void:

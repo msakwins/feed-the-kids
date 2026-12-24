@@ -15,13 +15,17 @@ const EYE := Vector3(0.95, 1.2, 4.0)  # from there
 const LOOKS_AT := Vector3(0.95, 0.88, 0)
 const FACING := PI + 0.2
 const NAME_WIDTH := 112.0
-const CHOICE_WIDTH := 300.0
+const CHOICE_WIDTH := 420.0
+const TILE := 43.0  # what is worn is chosen from small pictures
+const CHOSEN := Color(1.0, 0.84, 0.47)
+const TILES := ["hat", "outfit"]
 const PARTS := [["hat", "Chapeau"], ["hair", "Coiffure"], ["face", "Visage"], ["outfit", "Tenue"], ["apron", "Tablier"]]
 const SHADES := [["color", "Couleur", CookLook.COLORS], ["hair_color", "Cheveux", Palette.HAIR], ["skin", "Peau", Palette.SKINS]]
 
 var game: Node
 var _names := {}  # what -> the label with its name
 var _apron: Control  # its line
+var _tiles := {}  # what -> where its pictures are
 var _dots := {}  # what -> its round buttons
 var _cook: CookBody
 var _walk: WalkCycle
@@ -53,6 +57,13 @@ func _ready() -> void:
 	Kit.screen_title(card, "Cuisinier", 34)
 	for part: Array in PARTS:
 		var row := _row(card, part[1])
+		if part[0] in TILES:
+			_tiles[part[0]] = HFlowContainer.new()
+			_tiles[part[0]].custom_minimum_size.x = CHOICE_WIDTH
+			for gap: String in ["h_separation", "v_separation"]:
+				_tiles[part[0]].add_theme_constant_override(gap, 3)
+			row.add_child(_tiles[part[0]])
+			continue
 		_arrow(row, part[0], -1, "left")
 		_names[part[0]] = Kit.title(row, "", 20)
 		_names[part[0]].size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -80,7 +91,7 @@ func _row(card: Node, text: String) -> HBoxContainer:
 
 func _arrow(row: Node, what: String, way: int, icon: String) -> void:
 	var b := Kit.button(row, "", Kit.PLAIN, func(): _choose(what, posmod(Settings.cook[what] + way, CookLook.CHOICES[what])), 52.0, icon)
-	b.custom_minimum_size.y = 46
+	b.custom_minimum_size.y = 40
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -134,6 +145,8 @@ func _choose(what: String, n: int) -> void:
 
 
 func _show_choices() -> void:
+	for what: String in _tiles:
+		_show_tiles(what)
 	for what: String in _names:
 		_names[what].text = CookLook.NAMES[what][Settings.cook[what]]
 	_apron.modulate.a = 1.0 if Settings.cook.outfit == 0 else 0.35  # only with the jacket
@@ -146,6 +159,31 @@ func _show_choices() -> void:
 				look.border_color = Kit.INK
 			for state: String in ["normal", "hover", "pressed", "focus"]:
 				b.add_theme_stylebox_override(state, look)
+
+
+## What the days brought so far, and what everyone starts with.
+func _show_tiles(what: String) -> void:
+	for tile in _tiles[what].get_children():
+		tile.queue_free()
+	for n: int in CookLook.CHOICES[what]:
+		var is_worn: bool = n == Settings.cook[what]
+		if not is_worn and (not Settings.can_wear(what, n) or n in CookLook.CHRISTMAS[what] and not Settings.christmas):
+			continue
+		var tile := Button.new()
+		tile.custom_minimum_size = Vector2.ONE * TILE
+		tile.icon = load("res://assets/pictures/%s_%d.png" % [what, n])
+		tile.expand_icon = true
+		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		tile.tooltip_text = CookLook.NAMES[what][n]
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for state: String in ["normal", "hover", "pressed"]:
+			var look := Kit.flat(CHOSEN if is_worn else Kit.PALE.darkened(0.04 if state == "hover" else 0.0), 11)
+			look.set_content_margin_all(2)
+			tile.add_theme_stylebox_override(state, look)
+		tile.pressed.connect(_choose.bind(what, n))
+		_tiles[what].add_child(tile)
 
 
 func _wear() -> void:

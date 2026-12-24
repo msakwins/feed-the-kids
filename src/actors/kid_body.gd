@@ -16,6 +16,7 @@ const KidHair = preload("res://src/actors/kid_hair.gd")
 const KidClothes = preload("res://src/actors/kid_clothes.gd")
 const KidExtras = preload("res://src/actors/kid_extras.gd")
 const WalkCycle = preload("res://src/actors/walk_cycle.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const Characters = preload("res://src/game/characters.gd")
 const Carafe = preload("res://src/world/carafe.gd")
 
@@ -27,6 +28,8 @@ const TRAY := 0.88  # smaller than in a cook's hands
 const TRAY_IN_HANDS := Vector3(0, 0.69, 0.335)  # against the belly; grows with the kid, like their arms
 const TRAY_ON_RAILS := Vector3(0, 0.815, 0.45)  # slid along the counter, whatever the kid's size
 const COUNTER_LINE := -4.5  # closer to the counter than this, trays rest on the rails
+const SIGN_HAND := Vector3(0.3, 0.78, 0.34)  # in front of the hair, whatever its size
+const OVER_HAIR := 0.07  # from there to the board
 const ARM := 0.268
 const CARAFE_IN_HANDS := Vector3(0, 0.6, 0.29)
 const SEAT := 0.045  # how high the hips are, sitting on the floor
@@ -116,6 +119,7 @@ func build(kid_id: int, start: Vector3, character: String) -> void:
 	_carafe.position = CARAFE_IN_HANDS
 	_carafe.visible = false
 	_upper.add_child(_carafe)
+	Lighting.belongs_to_hall(self)
 
 
 # --- Building ---
@@ -417,7 +421,15 @@ func show_sign(food: String, against: bool) -> void:
 		_sign = null
 	if food != "":
 		_sign = Shapes.pivot(_upper)
-		Picket.build(_sign, "raw_broccoli" if against else Items.icon_of_food(food), against)
+		Picket.build(_sign, "raw_broccoli" if against else Items.icon_of_food(food), against, _top_of_head() + OVER_HAIR - SIGN_HAND.y)
+
+
+## With the hair and the hat, from where the body starts.
+func _top_of_head() -> float:
+	var top := 0.0
+	for piece: MeshInstance3D in _head.find_children("*", "MeshInstance3D", true, false):
+		top = maxf(top, (_upper.global_transform.affine_inverse() * piece.global_transform * piece.get_aabb()).end.y)
+	return top
 
 
 ## `n` = glasses in the carafe they carry, -1 = none.
@@ -488,8 +500,8 @@ func _animate_wild() -> void:
 ## The sign goes up and down, the other fist too.
 func _animate_strike() -> void:
 	var up := absf(sin(_time * 5.0))
-	_sign.position = Vector3(0.27, 0.62 + 0.1 * up, 0.12)
-	_sign.rotation = Vector3(0.06, 0, 0.09 * sin(_time * 5.0) - 0.06)
+	_sign.position = SIGN_HAND + Vector3(0, 0.08 * up, 0)
+	_sign.rotation = Vector3(0.03, 0, 0.05 * sin(_time * 5.0) - 0.05)
 	_reach(1, _sign.position)
 	_arms[0].scale = Vector3.ONE
 	_arms[0].rotation = Vector3(0, 0, -2.3 + 0.5 * up)

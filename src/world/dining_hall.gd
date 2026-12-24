@@ -66,7 +66,7 @@ func grow(right: float) -> void:
 	_side = HallSide.new()
 	add_child(_side)
 	_side.build(right)
-	_windows_on(_side, right - 0.02, [-4.9, -10.4])
+	_windows_on(_side, right - 0.02, [-4.9, -10.4] if right >= HallSide.FIRST else [-10.4])  # in a small one, desserts stand there
 	_drawings_on(_side, right - 0.03, 1.0, [-6.4, -9.15])
 	Settle.still(_side)
 	_hang_garlands()

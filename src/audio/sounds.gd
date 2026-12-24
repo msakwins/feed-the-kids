@@ -19,12 +19,12 @@ const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
 
 ## What is heard when a cook does something at a station.
 const USED := {
-	"dessert_fridge": "fridge", "oven": "oven_door", "bin": "bin",
+	"oven": "oven_door", "bin": "bin",
 	"plates": "plate", "glasses": "glass", "trolley_1": "plates", "trolley_2": "plates", "dishwasher": "plates",
 	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "extinguisher": "lever", "wrench": "lever",
-	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "plate",
+	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "fridge",
 }
-const DOORS := ["dessert_fridge", "oven"]  # those that open when they are used
+const DOORS := ["cold_1", "oven"]  # those that open when they are used
 ## When a batch starts, and while it cooks.
 const STARTS := {"grill": "sizzle_in", "fryer": "sizzle_in", "pot": "splash"}
 const WORKING := {"grill": "sizzle", "fryer": "fry", "pot": "boil", "oven": "oven", "dishwasher": "wash", "peeler": "peel"}

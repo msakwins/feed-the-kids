@@ -49,7 +49,7 @@ const Cutter = preload("res://src/stations/cutter.gd")
 const TRAYS := Vector3(-3.5, 0.843, -3.15)
 const ServingPass = preload("res://src/stations/serving_pass.gd")
 const ServingDish = preload("res://src/stations/serving_dish.gd")
-const ColdShelf = preload("res://src/stations/cold_shelf.gd")
+const StarterShelves = preload("res://src/stations/starter_shelves.gd")
 const TablewareRack = preload("res://src/stations/tableware_rack.gd")
 const Trolley = preload("res://src/stations/trolley.gd")
 const Fountain = preload("res://src/stations/fountain.gd")
@@ -60,7 +60,6 @@ const WitchHats = preload("res://src/stations/witch_hats.gd")
 const Mirror = preload("res://src/stations/mirror.gd")
 
 const DISH_SIZE := Vector3(0.78, 0.1, 0.65)
-const COLD_SIZE := Vector3(0.7, 0.27, 0.5)
 const TROLLEY_SIZE := Vector3(0.8, 1.3, 0.6)
 ## Every station: name, script, size, place, colour, and which way it faces
 ## (nothing = away from the back wall).
@@ -94,11 +93,8 @@ const STATIONS := [
 	["dish_1", ServingDish, DISH_SIZE, Vector3(0.92, 0.88, -3), Color.TRANSPARENT],
 	["dish_2", ServingDish, DISH_SIZE, Vector3(1.79, 0.88, -3), Color.TRANSPARENT],
 	["dish_3", ServingDish, DISH_SIZE, Vector3(2.66, 0.88, -3), Color.TRANSPARENT],
-	["cold_0", ColdShelf, COLD_SIZE, Vector3(3.62, 0.965, -3), Color.TRANSPARENT],
-	["cold_1", ColdShelf, COLD_SIZE, Vector3(3.62, 1.235, -3), Color.TRANSPARENT],
 	# In the stock room.
 	["pantry", Pantry, Vector3(2.2, 1.9, 0.5), Vector3(8.9, 0.95, 2.58), Color.TRANSPARENT],
-	["dessert_fridge", DessertFridge, Vector3(1.5, 2.0, 0.75), Vector3(10.7, 1.0, 0.55), Color.TRANSPARENT, FROM_RIGHT],
 	["cart", Cart, Vector3(0.6, 0.95, 0.85), Vector3(7.85, 0.5, 0.4), Color.TRANSPARENT],
 	# In the delivery bay.
 	["dolly", Dolly, Vector3(Dolly.WIDE, 0.48, Dolly.LONG), Vector3(-9.3, 0.24, 2.65), Color.TRANSPARENT],
@@ -113,7 +109,9 @@ const STATIONS := [
 	["broom", Hook, Vector3(0.4, 1.7, 0.2), Vector3(9.0, 0.87, 5.9), Color.TRANSPARENT],
 	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(8.1, 1.4, 5.88), Color.TRANSPARENT],
 	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(9.55, 1.42, 5.88), Color.TRANSPARENT],
-	# In the dining hall.
+	# In the dining hall. The first two are where Config.BUFFET says.
+	["cold_0", StarterShelves, Vector3(1.0, 1.1, 0.6), Vector3(0, 0.55, 0), Color.TRANSPARENT],
+	["cold_1", DessertFridge, Vector3(1.5, 2.0, 0.75), Vector3(0, 1.0, 0), Color.TRANSPARENT],
 	["trolley_1", Trolley, TROLLEY_SIZE, Config.TROLLEYS[0] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["trolley_2", Trolley, TROLLEY_SIZE, Config.TROLLEYS[1] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.FOUNTAIN + Vector3(-0.6, 0.425, 0), Color.TRANSPARENT, FROM_LEFT],
@@ -130,7 +128,7 @@ const COUNTERS := [
 ## What goes with the right wall of the kitchen, besides the electrical room.
 const ON_THE_SIDE := ["order", "extinguisher", "breaker", "broom", "medikit", "wrench"]
 ## What goes with the stock room.
-const IN_STOCK := ["pantry", "dessert_fridge", "cart"]
+const IN_STOCK := ["pantry", "cart"]
 ## The same on shelves, by the doorway of the stock room: size, place, spots on each level.
 const READY := [Vector3(1.75, 1.7, 0.46), Vector3(5.0, 0.86, -2.6), 3]
 const READY_IN_STOCK := 10.1  # their x while the kitchen is not full, before the stock room moves
@@ -161,9 +159,11 @@ func build(report: Callable) -> void:
 		steps.append(_add_counter.bind(c))
 	for s: Array in STATIONS:
 		steps.append(_add_station.bind(s))
+	steps.append(place_buffet)
 	steps.append(_add_table)
 	steps.append(_add_ready_shelves)
 	steps.append(func(): Settle.still(self, [game.layout]))
+	steps.append(func(): Lighting.sort_rooms(self))
 	var since := Time.get_ticks_msec()
 	for i in steps.size():
 		steps[i].call()
@@ -222,6 +222,15 @@ func resize_kitchen() -> void:
 	_ready_shelves.position.x = READY_IN_STOCK + moved if moved < 0.0 else READY[1].x
 	_recipes.position = Config.KITCHENS[game.layout.kitchen].recipes
 	_kitchen.fit(right)
+
+
+## Starters and desserts, where there is room for them in a school of this size.
+func place_buffet() -> void:
+	var it := Config.buffet(game.layout.school)
+	for i in 2:
+		var shelves: Node3D = game.stations["cold_%d" % i]
+		shelves.position = Vector3(it.at[i].x, shelves.position.y, it.at[i].y)
+		shelves.rotation.y = it.yaw
 
 
 ## The middle table moves with what is on it.

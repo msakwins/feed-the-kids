@@ -15,6 +15,7 @@ const Menu = preload("res://src/game/menu.gd")
 
 const Characters = preload("res://src/game/characters.gd")
 const Tableware = preload("res://src/art/tableware.gd")
+const Lighter = preload("res://tools/lighter.gd")
 const WaitBubble = preload("res://src/actors/wait_bubble.gd")
 
 const KIDS := 120  # everyone who can come
@@ -22,7 +23,7 @@ const OUTFITS := 12
 
 
 func _init() -> void:
-	Settle.baking = true
+	Shapes.baking = true
 	_bake.call_deferred()
 
 
@@ -69,6 +70,8 @@ func _bake() -> void:
 	main.decor.show_all(main.Config.DECOR.keys().map(func(kind): return {"kind": kind, "place": [0.0, 1.0, 0.0, 0]}))
 	for school in 3:
 		main.layout.school = school
+	for it: Array in Settle.baked.values():
+		Lighter.lighten(it)
 	Shapes.keep_meshes(Settle.baked)
 	print("BAKED %d meshes, %d put together" % [Shapes._meshes.size(), Settle.baked.size()])
 	quit()

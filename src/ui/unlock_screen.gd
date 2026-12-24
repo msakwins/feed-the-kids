@@ -69,9 +69,7 @@ func _show(tier: int) -> void:
 	var machine: Dictionary = Config.MACHINES[tier]
 	visible = true
 	Controls.free_mouse()
-	var card := Kit.chunky(Kit.overlay(self), Kit.CREAM.lightened(0.5), 30, Vector2(28, 26))
-	card.custom_minimum_size = CARD
-	var column := Kit.column(card, 22)
+	var column := Kit.pop_up(self, CARD)
 	Kit.title(column, machine.get("title", machine.name), 38 if machine.shown.size() == 1 else 27)
 	_look = ShaderMaterial.new()
 	_look.shader = Shader.new()
@@ -92,11 +90,6 @@ func _show(tier: int) -> void:
 	words.add_child(Icon.new("star", 32))
 	Kit.title(words, str(Config.price_of(tier)), 24, Color.WHITE)
 	_button.grab_focus.call_deferred()
-	await get_tree().process_frame  # once everything has its size
-	if is_instance_valid(card):
-		card.pivot_offset = card.size / 2.0
-		card.scale = Vector2.ONE * 0.8
-		card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _press() -> void:

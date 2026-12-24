@@ -33,7 +33,7 @@ func _process(_delta: float) -> void:
 	if not game.layout.editing:
 		return
 	var piece := _piece()
-	var now := [_sets(), Themes.chosen if piece == "" else game.layout.style_of(piece) if game.layout.has_styles(piece) else game.layout.paint_of(piece)]
+	var now := [_sets(), Themes.chosen if piece == "" else game.layout.styles_there(piece).find(game.layout.style_of(piece)) if game.layout.has_styles(piece) else game.layout.paint_of(piece)]
 	if _shown != now:
 		_shown = now
 		custom_minimum_size = Vector2(STEP * now[0].size(), RADIUS * 3.6)

@@ -9,6 +9,7 @@ const ShadowShader = preload("res://src/art/shadow.gdshader")
 ## A missing one is made on the spot.
 const BAKED := "res://assets/meshes.res"
 
+static var baking := false  # while tools/bake_meshes.gd saves the shapes
 static var _meshes := {}
 static var _merged := {}  # see merge()
 static var _shadows := {}
@@ -16,6 +17,11 @@ static var _soft: ShaderMaterial
 
 
 const TINY := 0.06  # screws, marks: too small for their shadow to be seen
+
+
+## False on a server without a screen: putting pieces together would only take time.
+static func is_drawn() -> bool:
+	return baking or DisplayServer.get_name() != "headless"
 
 
 ## `baked`: what `keep_meshes` saved. `together`: see settle.gd.
@@ -149,8 +155,8 @@ static func wall_shadow(parent: Node, size: Vector2, pos: Vector3, spread := 0.1
 ## much less to draw. Pieces can't move apart any more.
 ## `key`: a name for what is made many times the same way; it is then put together only once.
 static func merge(node: Node3D, key := "") -> void:
-	if DisplayServer.get_name() == "headless":
-		return  # nothing is drawn, and meshes can't be read there
+	if not is_drawn():
+		return
 	if _merged.has(key):
 		_replace(node, _merged[key])
 		return

@@ -289,6 +289,31 @@ static func overlay(parent: Node, color := DIM) -> VBoxContainer:
 	return centered(veil, 20)
 
 
+## A card in the middle of the screen, that pops up; returns the column to fill.
+static func pop_up(parent: Node, size: Vector2) -> VBoxContainer:
+	var it := chunky(overlay(parent), CREAM.lightened(0.5), 30, Vector2(28, 26))
+	it.custom_minimum_size = size
+	it.scale = Vector2.ZERO
+	(func() -> void:  # once everything has its size
+		it.pivot_offset = it.size / 2.0
+		it.scale = Vector2.ONE * 0.8
+		it.create_tween().tween_property(it, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)).call_deferred()
+	return column(it, 22)
+
+
+## One of assets/pictures.
+static func photo(parent: Node, picture: String, size: Vector2) -> TextureRect:
+	var image := TextureRect.new()
+	image.texture = load("res://assets/pictures/%s.png" % picture)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	image.custom_minimum_size = size
+	parent.add_child(image)
+	return image
+
+
 ## A whole screen of its own, in front of the kitchen; returns the column to fill.
 static func screen(parent: Node, gap := 16, with_stickers := true) -> VBoxContainer:
 	var backdrop := preload("res://src/ui/backdrop.gd").new(with_stickers)

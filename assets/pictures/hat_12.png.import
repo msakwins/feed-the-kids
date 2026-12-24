@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c25lpfrp525ml"
-path="res://.godot/imported/cold.png-dbd97884249066e03c55252c19e8d784.ctex"
+uid="uid://di51e37yrudku"
+path="res://.godot/imported/hat_12.png-605f48aecf4cd56e036baf9de352d31f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pictures/cold.png"
-dest_files=["res://.godot/imported/cold.png-dbd97884249066e03c55252c19e8d784.ctex"]
+source_file="res://assets/pictures/hat_12.png"
+dest_files=["res://.godot/imported/hat_12.png-605f48aecf4cd56e036baf9de352d31f.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

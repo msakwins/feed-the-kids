@@ -4,6 +4,7 @@ extends RefCounted
 
 const Config = preload("res://src/game/config.gd")
 const Steps = preload("res://src/game/steps.gd")
+const Gifts = preload("res://src/game/gifts.gd")
 
 const SLOTS := [1, 2, 3]
 const SECTION := "days"
@@ -15,6 +16,7 @@ var savings := 0  # what the days earned, for the shop
 var tier := 0  # the last machine that came, a number in Config.MACHINES
 var unlocked := 0  # the last one paid with stars: `tier`, or the next, which is on its way
 var known := []  # the dishes made so far
+var given := []  # the days whose decor was put in the shop, see gifts.gd
 var stock := {}  # good -> helpings left from the last day
 
 
@@ -25,6 +27,7 @@ func _init(of_slot := 1) -> void:
 		return
 	savings = cfg.get_value("money", "savings", 0)
 	stock = cfg.get_value("kitchen", "stock", {})
+	given = cfg.get_value("kitchen", "given", [])
 	for key in cfg.get_section_keys(SECTION) if cfg.has_section(SECTION) else PackedStringArray():
 		best[int(key)] = cfg.get_value(SECTION, key)
 	# Before machines came one after the other, all of them were there from the first week.
@@ -67,6 +70,15 @@ func _learn(dishes: Array) -> void:
 	for dish: String in dishes:
 		if not dish in known:
 			known.append(dish)
+
+
+## The decor of the days that were won, once.
+func new_decor() -> Array:
+	var days := range(Gifts.DAYS.size()).filter(func(day): return Gifts.DAYS[day][0] == "decor" and best.get(day, 0) > 0 and not day in given)
+	given.append_array(days)
+	if not days.is_empty():
+		_save()
+	return days.map(func(day): return Gifts.DAYS[day][1])
 
 
 ## All those won.
@@ -115,6 +127,7 @@ func _save() -> void:
 	cfg.set_value("kitchen", "unlocked", unlocked)
 	cfg.set_value("kitchen", "known", known)
 	cfg.set_value("kitchen", "stock", stock)
+	cfg.set_value("kitchen", "given", given)
 	cfg.set_value("money", "savings", savings)
 	cfg.save(path("cantine", slot))
 

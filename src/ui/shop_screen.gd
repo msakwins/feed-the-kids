@@ -147,7 +147,7 @@ func _show_page(page: String) -> void:
 			_thing("table", "Table", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table))
 		"plants", "floor", "lamps", "walls":
 			for kind: String in Config.DECOR:
-				if _page_of(kind) == page:
+				if _page_of(kind) == page and not game.layout.is_locked(["decor", kind]):
 					_decor(kind)
 
 
@@ -243,13 +243,7 @@ func _thing(picture: String, title: String, detail: String, state: String, price
 	card.custom_minimum_size = SMALL if is_small else THING
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var column := Kit.column(card, 4 if is_small else 12)
-	var image := TextureRect.new()
-	image.texture = load("res://assets/pictures/%s.png" % picture)
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	image.custom_minimum_size = SMALL_PICTURE if is_small else PICTURE
-	column.add_child(image)
+	Kit.photo(column, picture, SMALL_PICTURE if is_small else PICTURE)
 	Kit.title(column, title, 19 if is_small else 22)
 	if detail != "":
 		Kit.label(column, detail, 18, Kit.SOFT_INK)

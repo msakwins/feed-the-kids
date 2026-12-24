@@ -36,7 +36,7 @@ Everything you see is built by code: there are no 3D model files; only the small
   then add its raw and cooked forms to a machine's `recipes` and to `src/game/items.gd`.
   Say how it is made in `HOW` in `src/game/steps.gd`.
   A dish put together before the oven goes in `RECIPES` in `src/stations/prep_board.gd`.
-  Raw goods are kept where `holds` lists them (fridge, freezer, pantry, dessert fridge), and need an icon of the same name.
+  Raw goods are kept where `holds` lists them (fridge, freezer, pantry), and need an icon of the same name.
 - **Feasts and dishes of the world:** the days with `flags` in `MENUS` (`src/game/config.gd`); the flags are the colours of the garlands.
 - **What goes in the pot together:** `DISHES` in `src/stations/pot.gd`.
 - **A day's starter and dessert:** `starter` and `dessert` in `MENUS` (`src/game/config.gd`); kids take them from
@@ -75,6 +75,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Buttons:** `MAIN` and `PLAIN` in `src/ui/kit.gd`, their shape in `key_style.gd`.
 - **Riding the flat trolley:** `src/stations/dolly.gd` (`ride`, `shove`) and "On the flat trolley" in `src/actors/player.gd`. Both trolleys are built on `wheeled.gd`. Two can ride, each on their `SEATS`, and someone pushes: E takes the handle, F climbs on.
 - **How cooks look:** the choices are in `src/game/cook_look.gd`, the shapes in `src/actors/cook_head.gd` and `cook_body.gd`, the screen in `src/ui/cook_screen.gd`.
+- **What each day brings:** the list is in `src/game/gifts.gd`; each one needs a picture of the same name in `assets/pictures/`.
 - **Wooden furniture:** the styles players choose from are in `src/art/woodwork.gd`; those of the utensils and the shelf above the sink in `src/art/kitchenware.gd`.
 - **Water:** kids take a clean carafe from its rack (`src/stations/carafe_rack.gd`), fill it at the fountain and bring it to their table (`carafes` in `src/game/kids.gd`), `CARAFE` glasses in each. Cooks clear the empty ones, wash them in the sink and put them back; there are `CARAFES`.
 - **The start of the line:** a kid takes a tray, then cutlery, then a glass (`_help_themselves` in `src/game/kids.gd`; the movement is `take` in `src/actors/kid_body.gd`).

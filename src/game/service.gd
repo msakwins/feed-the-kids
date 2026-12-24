@@ -12,6 +12,7 @@ const Config = preload("res://src/game/config.gd")
 const Calendar = preload("res://src/game/calendar.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Steps = preload("res://src/game/steps.gd")
+const Gifts = preload("res://src/game/gifts.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Characters = preload("res://src/game/characters.gd")
 ## What the host sends to friends, besides the stations, the kids and the hands.
@@ -333,7 +334,11 @@ func finish() -> void:
 	over = true
 	stars = rules().stars.filter(func(need): return served >= need).size()
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
+	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
 	game.progress.record(level, stars, earned, tier, Steps.dishes(level, tier), _left())
+	game.layout.unpack(game.progress.new_decor())
+	if is_first and not Gifts.of_day(level).is_empty():
+		game.gift_screen.win(game.layout.gift_of(level))
 
 
 ## What the next day finds: the food put away, and what was still on its way, in crates or raw in the kitchen.

@@ -27,9 +27,8 @@ const TAKEN := [
 	["right", Rect2(1.05, 1.1, 1.5, 1.04)], ["right", Rect2(3.0, 1.1, 0.4, 0.7)], ["right", Rect2(4.6, 2.35, 0.7, 0.5)],
 	["left", Rect2(0.0, 0.0, 1.9, 2.2)], ["front", Rect2(4.05, 0.0, 1.9, 2.0)],
 ]
-## Where the line, the robots and the hall's own plants stand; layout.gd keeps the rest free.
-const FLOOR_TAKEN := [Rect2(5.0, -4.6, 1.75, 0.9), Rect2(3.0, -4.6, 1.2, 1.2), Rect2(-6.8, -11.8, 0.6, 0.6)]
-const ROBOTS_IN_SMALL_HALL := [Rect2(4.0, -6.1, 0.9, 1.8)]
+## Where the hall's own plant stands; layout.gd keeps the rest free.
+const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 
 var game: Node
 var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away}
@@ -170,6 +169,12 @@ func _hangs(kind: String) -> bool:
 
 func how_many(kind: String) -> int:
 	return all.filter(func(piece): return piece.kind == kind).size()
+
+
+## One more, that waits in the shop.
+func store(kind: String) -> void:
+	if saved().size() < Config.DECOR_MAX:
+		_add(kind, [])
 
 
 func _put_away(kind: String) -> int:
@@ -386,7 +391,7 @@ func _fits_floor() -> bool:
 	if not _stands(kind):
 		return true
 	var in_hall := area.get_center().y < HALL_FRONT
-	if (FLOOR_TAKEN + (ROBOTS_IN_SMALL_HALL if game.layout.school == 0 else [])).any(func(taken): return area.intersects(taken)):
+	if area.intersects(PLANT) or area.intersects(Config.buffet(game.layout.school).robots):
 		return false
 	return game.layout.is_free(area, in_hall, Config.DECOR[kind].size.y) and (not in_hall or game.layout.kids_can_walk([_held, all[_held].place.duplicate()]))
 

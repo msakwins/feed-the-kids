@@ -26,6 +26,7 @@ const REACH := 0.75  # from the middle of a trolley to the kid who uses it
 const AWAY := -1  # a kid went to get a carafe
 const NONE := -2  # no carafe
 const FILL_TIME := 1.6
+const CHOOSE_TIME := 0.5  # at the starters, and at the desserts
 ## Where wild kids run: around the hall, and between the tables.
 const LAP := [Vector3(0.3, 0, -8.2), Vector3(4.2, 0, -8.2), Vector3(0.3, 0, -8.2), Vector3(-0.6, 0, -11.2), Vector3(-5.0, 0, -9.4), Vector3(-5.0, 0, -6.4)]
 const FAR := 1.5  # a shorter walk is a step in the line, straight
@@ -399,18 +400,31 @@ func leave_hungry(kid: Node3D) -> void:
 func go_eat(kid: Node3D, happy := true) -> void:
 	queue.erase(kid)
 	kid.mood = Kid.HAPPY if happy else Kid.HUNGRY
-	if not kid.had_seconds and game.stations.cold_0.count + game.stations.cold_1.count > 0:
-		_walk(kid, "choosing", [Config.COLD_STOP + Vector3(randf_range(-0.2, 0.2), 0, 0)], 0.8)
-	else:
+	if kid.had_seconds:
 		_find_seat(kid)
+	else:
+		_go_and_choose(kid, 0)
 	_line_up()
 
 
-func _take_extras(kid: Node3D) -> void:
-	for shelf: String in ["cold_0", "cold_1"]:
-		if game.stations[shelf].take_one():
-			kid.extras = kid.extras + [game.stations[shelf].food()]
-			game.service.extra_taken()
+## To the starters, then to the desserts, when there are any left.
+func _go_and_choose(kid: Node3D, first: int) -> void:
+	var buffet := Config.buffet(game.layout.school)
+	for shelf in range(first, 2):
+		if game.stations["cold_%d" % shelf].count > 0:
+			var aside := randf_range(-0.2, 0.2)
+			kid.shelf = shelf
+			_walk(kid, "choosing", [buffet.stops[shelf] + Vector3(aside * cos(buffet.yaw), 0, aside * sin(buffet.yaw))], CHOOSE_TIME)
+			kid.facing = buffet.yaw
+			return
+	_find_seat(kid)
+
+
+func _take_extra(kid: Node3D) -> void:
+	var shelf: Node3D = game.stations["cold_%d" % kid.shelf]
+	if shelf.take_one():
+		kid.extras = kid.extras + [shelf.food()]
+		game.service.extra_taken()
 
 
 ## The first at a table without a carafe takes one and fills it at the fountain, if there
@@ -491,8 +505,8 @@ func _process(delta: float) -> void:
 func _next_step(kid: Node3D) -> void:
 	match kid.state:
 		"choosing":
-			_take_extras(kid)
-			_find_seat(kid)
+			_take_extra(kid)
+			_go_and_choose(kid, kid.shelf + 1)
 		"to_seat":
 			_sit_down(kid)
 		"fetching":

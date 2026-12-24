@@ -15,7 +15,6 @@ const STRETCHED := 1.3  # a texture on a piece that is scaled more than this wou
 
 ## Putting pieces together takes long: tools/bake_meshes.gd does it once for the canteen, and saves it
 ## with the other shapes. What is missing there is made on the spot.
-static var baking := false
 static var baked := {}  # what the pieces are -> [what is seen, its shadow, where each material comes from]
 static var missed := 0
 static var _made := {}  # key -> [what is seen, its shadow]
@@ -24,7 +23,7 @@ static var _apart := {}  # key -> a node with what could not be put together: he
 
 ## Everything under `root`. `also`: others whose variables hold nodes of it.
 static func still(root: Node3D, also: Array = []) -> void:
-	if not _is_drawn():
+	if not Shapes.is_drawn():
 		return
 	var kept := {}
 	for it: Object in also:
@@ -47,7 +46,7 @@ static func again(node: Node3D, key: String) -> bool:
 ## All that is under `node` in one piece, whatever holds it, with as few materials as possible:
 ## colours are painted on the points. For people and food, which keep their colours.
 static func whole(node: Node3D, key := "") -> void:
-	if not _is_drawn():
+	if not Shapes.is_drawn():
 		return
 	var pieces := []
 	_collect(node, Transform3D.IDENTITY, null, pieces, [])
@@ -60,10 +59,6 @@ static func whole(node: Node3D, key := "") -> void:
 			for piece in node.get_children():
 				_apart[key].add_child(piece.duplicate())
 	_show(node, made)
-
-
-static func _is_drawn() -> bool:
-	return baking or DisplayServer.get_name() != "headless"
 
 
 static func _keep_under(node: Node, kept: Dictionary) -> void:
@@ -148,7 +143,7 @@ static func _join(pieces: Array, painted: bool) -> Array:
 		baked[what] = _build(pieces, painted)
 	var it: Array = baked[what]
 	var seen: ArrayMesh = it[0]
-	if baking:
+	if Shapes.baking:
 		return it
 	var looks: Array = it[2].map(func(from): return _look(pieces, from, painted))
 	if range(looks.size()).all(func(i): return seen.surface_get_material(i) == looks[i]):

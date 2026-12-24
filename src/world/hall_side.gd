@@ -27,7 +27,7 @@ func build(to: float) -> void:
 	Shapes.rbox(self, Vector3(0.03, 0.1, 8.6), Vector3(right - 0.03, 0.05, -7.6), Palette.HALL_BAND.darkened(0.2), 0.01)
 	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(right - 0.05, Blocks.HALL_FLOOR, -7.5), 0.5, 0.3)
 	Shapes.shadow(self, Vector2(0.1, 9.0), Vector3(right - 0.01, 2.98, -7.5), 0.45, 0.22).rotation.z = PI / 2.0
-	for z: float in [CORNER, -3.6] if right >= FIRST else [-3.6]:
+	for z: float in [CORNER, -3.6] if right >= FIRST else []:
 		Props.plant(self, Vector3(right - 0.5, 0, z))
 	if right <= FIRST:
 		return

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-24.14"  # to change with each build given to friends: they must all have the same
+const VERSION := "2026-12-24.15"  # to change with each build given to friends: they must all have the same
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -219,8 +219,8 @@ const DIRT_COST := 2  # …minus this for each thing left to clean
 const TIP := 2  # from a polite kid, or one who got a plaster
 ## Robots, in the order they are sold; `home`: where those on wheels wait.
 const ROBOTS := {
-	"sweeper": {"name": "Robot ménage", "price": 120, "home": Vector3(6.3, 0.004, -4.15), "small": Vector3(4.42, 0.004, -4.75)},
-	"carrier": {"name": "Robot plateaux", "price": 160, "home": Vector3(5.4, 0.004, -4.15), "small": Vector3(4.42, 0.004, -5.65)},
+	"sweeper": {"name": "Robot ménage", "price": 120, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(4.42, 0.004, -6.68)},
+	"carrier": {"name": "Robot plateaux", "price": 160, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(4.42, 0.004, -7.52)},
 	"fry_arm": {"name": "Robot friteuse", "price": 200},
 }
 const ROBOT_REACH := 0.95  # how far a robot can be from what it cleans or takes
@@ -288,7 +288,12 @@ const TAKE_TIME := 0.75  # for a kid to take a tray, cutlery or a glass by the l
 const FOUNTAIN := Vector3(-6.1, 0.0, -6.2)
 const CARAFE_RACK := Vector3(-6.1, 0.0, -6.92)  # where kids stand too
 const PASS_X := -0.9  # where the front kid stands and gets their plate
-const COLD_STOP := Vector3(3.6, 0.0, -4.0)  # in front of the starters and desserts
+## Where the starters and the desserts stand (cold_0 and cold_1), and where kids stop in front of them: along the right
+## wall of the small school, then beside the counter. `yaw`: how both are turned. `robots`: their own places. No furniture in `room`.
+const BUFFET := [
+	{"at": [Vector2(4.54, -4.0), Vector2(4.47, -5.4)], "stops": [Vector3(3.8, 0, -4.05), Vector3(3.65, 0, -5.4)], "yaw": PI / 2.0, "room": Rect2(3.52, -6.2, 1.43, 3.05), "robots": Rect2(3.95, -7.95, 0.95, 1.7)},
+	{"at": [Vector2(4.75, -3.53), Vector2(6.2, -3.6)], "stops": [Vector3(4.75, 0, -4.3), Vector3(6.2, 0, -4.45)], "yaw": 0.0, "room": Rect2(4.0, -4.9, 3.0, 1.75), "robots": Rect2(7.05, -4.35, 1.8, 0.95)},
+]
 const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
 const TROLLEYS := [Vector3(-4.3, 0.0, -10.9), Vector3(-3.1, 0.0, -10.9)]
 const TROLLEY_AREA := Vector2(0.8, 0.6)
@@ -306,6 +311,10 @@ const SCHOOLS := [
 ]
 const BENCH_Z := 0.75  # benches, on both sides of a table
 const TABLE_TOP := 0.75
+
+
+static func buffet(school: int) -> Dictionary:
+	return BUFFET[mini(school, BUFFET.size() - 1)]
 
 
 static func kitchen_at(tier: int) -> int:
