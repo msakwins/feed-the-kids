@@ -1,0 +1,439 @@
+extends Node3D
+## What every cook holds, and the things put down around the kitchen.
+## Cooks ask; the host decides; friends get the result in the snapshots.
+
+const Items = preload("res://src/game/items.gd")
+const Blocks = preload("res://src/world/blocks.gd")
+const Messes = preload("res://src/game/messes.gd")
+const HandView = preload("res://src/actors/hand_view.gd")
+const BurgerTray = preload("res://src/game/burger_tray.gd")
+const FloatCard = preload("res://src/stations/float_card.gd")
+const Puff = preload("res://src/art/puff.gd")
+
+const DROP_FAR := 0.75  # how far in front of a cook who falls
+const DROP_ROOM := 0.3  # between it and a wall or furniture
+const CARD_ABOVE := 0.3  # over a tray of burgers
+const ON_TRAY := 0.4  # how close to it a throw lands
+const CARD_ZOOM := 0.6  # closer than over a machine, so smaller
+const READS := 2.4  # how close a cook reads it
+const REACH := 3.2  # how far from them a cook can lay a tool on the floor
+const BROOM := 1.6  # metres it takes on the floor
+const LEAST := Vector3(0.36, 0.12, 0.3)  # what the crosshair finds of small things
+const ON_FURNITURE := 0.5  # what lies higher than this is on a counter
+const SPOT_REACH := 0.8  # how far from the crosshair a free spot can be
+
+var game: Node
+var held := {}  # peer id -> hand (see items.gd), absent = empty hands
+var spots := {}  # where cooks can put things down -> which way they lie, see work_counter.gd
+var drops := {}  # id -> {"h": hand, "p": Vector3}, and "robot" when the tray robot carries it
+var drop_nodes := {}  # id -> what shows it, in every game
+var _next_drop := 1
+var _card: FloatCard
+
+
+func _ready() -> void:
+	_card = FloatCard.new()
+	_card.zoom = CARD_ZOOM
+	add_child(_card)
+
+
+func of(peer: int):
+	return held.get(peer)
+
+
+func give(peer: int, hand: Dictionary) -> void:
+	held[peer] = hand
+
+
+func empty(peer: int) -> void:
+	held.erase(peer)
+
+
+## Does a cook hold one of these `things`, or does it lie somewhere?
+func is_somewhere(things: Array) -> bool:
+	return held.values().any(func(hand): return hand.t in things) or drops.values().any(func(drop): return drop.h.t in things)
+
+
+## The trolley a cook pushes, or null.
+func pushed_by(peer: int) -> Node3D:
+	var hand = of(peer)
+	return game.stations[hand.t] if hand != null and hand.t in Items.CARTS else null
+
+
+func pushes_cart(peer: int) -> bool:
+	return pushed_by(peer) != null
+
+
+## The free spot closest to `point`, or null when there is none within reach.
+func free_spot(point: Vector3):
+	var best = null
+	for spot: Vector3 in spots:
+		var taken := drops.values().any(func(drop): return drop.p.distance_to(spot) < 0.05)
+		if not taken and spot.distance_to(point) < (SPOT_REACH if best == null else best.distance_to(point)):
+			best = spot
+	return best
+
+
+## What lies there and what is brought, as one tray of burgers, or {} (see burger_tray.gd).
+func joined(id: int, hand) -> Dictionary:
+	return BurgerTray.join(drops[id].h, hand) if drops.has(id) and "burger" in game.service.foods() else {}
+
+
+## Host: a counter went somewhere else, with what lies on it.
+func move_drops(area: Rect2, from: Transform3D, to: Transform3D) -> void:
+	for drop: Dictionary in drops.values():
+		if lies_on(drop.p, area):
+			drop.p = to * (from.affine_inverse() * drop.p)
+
+
+## On a piece of furniture that covers `area`, not on the floor.
+static func lies_on(point: Vector3, area: Rect2) -> bool:
+	return point.y > ON_FURNITURE and area.has_point(Vector2(point.x, point.z))
+
+
+## Leaves something at `point`; returns its id.
+func put_down(hand: Dictionary, point: Vector3) -> int:
+	drops[_next_drop] = {"h": hand, "p": point}
+	_next_drop += 1
+	return _next_drop - 1
+
+
+## Thrown onto burgers that need it.
+func land_on_tray(hand: Dictionary, at: Vector3) -> bool:
+	for id: int in drops:
+		if drops[id].p.distance_to(at) < ON_TRAY and not joined(id, hand).is_empty():
+			drops[id].h = joined(id, hand)
+			return true
+	return false
+
+
+func reset() -> void:
+	held.clear()
+	drops.clear()
+
+
+# --- Requests from this game's cook ---
+
+## `good`: what the crosshair is on, where there are several things to take.
+func request_interact(kind: String, good := "") -> void:
+	_interact.rpc_id(1, kind, good)
+
+
+func request_put(point: Vector3) -> void:
+	_put.rpc_id(1, point)
+
+
+## A tool, on the floor.
+func request_lay(point: Vector3) -> void:
+	_lay.rpc_id(1, point)
+
+
+## The extinguisher, where there is no fire.
+func request_spray(from: Vector3, way: Vector3) -> void:
+	_spray.rpc_id(1, from, way)
+
+
+## They fell: what they hold lies on the floor in front of them, as it was.
+func request_drop() -> void:
+	_drop.rpc_id(1)
+
+
+func request_let_go() -> void:
+	var cart := pushed_by(game.network.my_id())
+	if cart != null:
+		_let_go_of_cart.rpc_id(1, cart.position, cart.rotation.y)
+
+
+func request_ride(on: bool) -> void:
+	_ride.rpc_id(1, on)
+
+
+func request_shove(way: Vector3) -> void:
+	_shove.rpc_id(1, way)
+
+
+func request_heal(kid_id: int) -> void:
+	_heal.rpc_id(1, kid_id)
+
+
+func request_pick(id: int) -> void:
+	_pick.rpc_id(1, id)
+
+
+## With another cook: gives, takes, or swaps when both hold something.
+func request_exchange(other: int) -> void:
+	_exchange.rpc_id(1, other)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _interact(kind: String, good: String) -> void:
+	var peer := _sender()
+	if game.stations.has(kind) and (not pushes_cart(peer) or of(peer).t in game.stations[kind].takes):
+		game.stations[kind].asked = good
+		game.stations[kind].use(peer)
+		game.stations[kind].asked = ""
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _let_go_of_cart(place: Vector3, yaw: float) -> void:
+	var peer := _sender()
+	if pushes_cart(peer):
+		pushed_by(peer).leave_at(place, yaw)
+		empty(peer)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ride(on: bool) -> void:
+	game.stations.dolly.ride(_sender(), on)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _shove(way: Vector3) -> void:
+	var peer := _sender()
+	if pushed_by(peer) == game.stations.dolly:
+		empty(peer)
+		game.stations.dolly.shove(way)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _put(point: Vector3) -> void:
+	var peer := _sender()
+	var spot = free_spot(point)  # asked again here: a friend may just have taken it
+	if held.has(peer) and spot != null and not pushes_cart(peer):
+		put_down(held[peer], spot)
+		empty(peer)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _lay(point: Vector3) -> void:
+	var peer := _sender()
+	if not can_lay(of(peer)) or not point.is_finite() or not game.network.players.has(peer) or point.distance_to(game.network.players[peer].position) > REACH:
+		return
+	_lay_down(peer, Vector3(point.x, _floor_at(point.z), point.z))
+
+
+## Food and dishes go on counters: only tools lie on the floor.
+func can_lay(hand) -> bool:
+	return hand != null and hand.t in Items.TOOLS
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _spray(from: Vector3, way: Vector3) -> void:
+	var peer := _sender()
+	if Items.is_type(of(peer), "extinguisher") and from.is_finite() and way.is_finite() and not way.is_zero_approx():
+		_show_puff.rpc(from, way.normalized())
+
+
+@rpc("authority", "call_local", "unreliable")
+func _show_puff(from: Vector3, way: Vector3) -> void:
+	var puff := Puff.new(way)
+	puff.position = from
+	add_child(puff)
+	game.sounds.play_at(puff, "spray")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _drop() -> void:
+	var peer := _sender()
+	if not held.has(peer) or pushes_cart(peer) or not game.network.players.has(peer):
+		return
+	_lay_down(peer, _floor_ahead(game.network.players[peer]))
+
+
+## A broom is long: across in front of who lays it, or the way they look where there is no room.
+func _lay_down(peer: int, at: Vector3) -> void:
+	var yaw := 0.0
+	if Items.is_type(held[peer], "broom"):
+		var looks: float = game.network.players[peer].rotation.y
+		var free := [looks, looks + PI / 2.0].map(func(turned): return _room_along(at, turned))
+		var best := 0 if minf(free[0].x + free[0].y, BROOM) >= minf(free[1].x + free[1].y, BROOM) else 1
+		yaw = looks + best * PI / 2.0
+		# Away from the closest wall, just enough.
+		at += Basis(Vector3.UP, yaw).x * (maxf(0.0, BROOM / 2.0 - free[best].x) - maxf(0.0, BROOM / 2.0 - free[best].y))
+	var id := put_down(held[peer], at)
+	drops[id].yaw = yaw
+	empty(peer)
+
+
+## How far it is free on both sides of `at`, up to the length of a broom.
+func _room_along(at: Vector3, yaw: float) -> Vector2:
+	var from := at + Vector3(0, 0.12, 0)
+	var way := Basis(Vector3.UP, yaw).x * BROOM
+	var out := Vector2.ONE * BROOM
+	for side in 2:
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * (side * 2 - 1), 1))
+		if not hit.is_empty():
+			out[side] = from.distance_to(hit.position)
+	return out
+
+
+func _floor_ahead(cook: Node3D) -> Vector3:
+	var from := Vector3(cook.global_position.x, 0.3, cook.global_position.z)
+	var way := -cook.global_basis.z
+	var ray := PhysicsRayQueryParameters3D.create(from, from + way * (DROP_FAR + DROP_ROOM), 1)
+	ray.exclude = [cook.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var far := DROP_FAR if hit.is_empty() else maxf(0.0, from.distance_to(hit.position) - DROP_ROOM)
+	var at := from + way * far
+	return Vector3(at.x, _floor_at(at.z), at.z)
+
+
+func _floor_at(z: float) -> float:
+	return Blocks.KITCHEN_FLOOR if z > Messes.KITCHEN else Blocks.HALL_FLOOR
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _pick(id: int) -> void:
+	var peer := _sender()
+	if not drops.has(id):
+		return
+	var hand = of(peer)
+	var tray := joined(id, hand)
+	if not tray.is_empty():
+		drops[id].h = tray
+		empty(peer)
+		return
+	if hand == null and BurgerTray.is_full(drops[id].h):
+		drops[id].h = {"t": "burgers", "n": drops[id].h.n}
+		return
+	if hand == null:
+		give(peer, drops[id].h)
+	elif Items.can_pile(hand, drops[id].h):
+		Items.pile(hand, drops[id].h)
+	else:
+		return
+	drops.erase(id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _exchange(other: int) -> void:
+	var peer := _sender()
+	if peer == other or not game.network.players.has(other) or not can_exchange(peer, other):
+		return
+	var mine = of(peer)
+	var theirs = of(other)
+	if Items.can_pile(theirs, mine if mine != null else {"t": ""}):
+		Items.pile(theirs, mine)
+		empty(peer)
+		return
+	empty(peer)
+	empty(other)
+	if theirs != null:
+		give(peer, theirs)
+	if mine != null:
+		give(other, mine)
+
+
+## Trolleys stay with who pushes them.
+func can_exchange(peer: int, other: int) -> bool:
+	return (held.has(peer) or held.has(other)) and not pushes_cart(peer) and not pushes_cart(other)
+
+
+## A plaster for a hurt kid.
+@rpc("any_peer", "call_local", "reliable")
+func _heal(kid_id: int) -> void:
+	if Items.is_type(of(_sender()), "medikit"):
+		game.kids.heal(kid_id)
+
+
+## Who sent the current request (0 means this very game, solo or host).
+func _sender() -> int:
+	var id := multiplayer.get_remote_sender_id()
+	return id if id != 0 else multiplayer.get_unique_id()
+
+
+# --- When a cook leaves (host) ---
+
+## What they held goes back where it belongs.
+func on_cook_left(peer: int) -> void:
+	var hand = of(peer)
+	if Items.is_type(hand, "plate"):
+		game.stations.plates.put_back(1)
+	elif hand != null and hand.t in Items.TOOLS:
+		game.stations[hand.t].count = 1
+	elif Items.is_type(hand, "dirty"):
+		for i in hand.n:
+			game.stations.trolley_1.add_tray()
+	elif Items.is_type(hand, "clean"):
+		game.stations.plates.put_back(hand.n)
+		game.stations.glasses.put_back(hand.n)
+	elif hand != null and hand.t in Items.CARAFES:
+		game.stations.carafes.put_back(hand.n)
+	elif Items.is_type(hand, "crate"):
+		game.stations.drop_off.leave([hand.good, hand.n])
+	empty(peer)
+	game.stations.dolly.ride(peer, false)
+
+
+# --- Showing it (every game) ---
+
+func show_all() -> void:
+	for peer in game.network.players:
+		game.network.players[peer].hand_view.show_hand(of(peer))
+	for id in drop_nodes.keys():
+		if not drops.has(id):
+			drop_nodes[id].queue_free()
+			drop_nodes.erase(id)
+	for id in drops:
+		if not drop_nodes.has(id):
+			drop_nodes[id] = _new_drop_node(id)
+		drop_nodes[id].position = game.layout.carried(drops[id].p)
+		drop_nodes[id].rotation.y = drops[id].get("yaw", _yaw_at(drops[id].p))
+		if drops[id].has("robot"):
+			drop_nodes[id].global_transform = game.robots.carrier().rack.global_transform
+		if not drop_nodes[id].get_meta("view").shows(drops[id].h):
+			_lay_flat(drop_nodes[id], drops[id].h)
+	_show_needs()
+
+
+## It rests on what is under it, and the crosshair finds all of it.
+func _lay_flat(node: StaticBody3D, hand: Dictionary) -> void:
+	var view: Node3D = node.get_meta("view")
+	view.show_hand(hand)
+	var room: AABB = view.bounds()
+	view.position.y = -room.position.y
+	var shape: CollisionShape3D = node.get_meta("shape")
+	shape.shape.size = room.size.max(LEAST)
+	shape.position = Vector3(room.get_center().x, shape.shape.size.y / 2.0, room.get_center().z)
+
+
+## What the closest tray of burgers still needs.
+func _show_needs() -> void:
+	var cook: Node3D = game.network.local_player
+	var best := 0
+	if cook != null and game.service.started and "burger" in game.service.foods():
+		for id: int in drops:
+			var there := BurgerTray.parts(drops[id].h)
+			if (drops[id].h.t == "burger_tray" or "buns" in there) and there.size() < BurgerTray.all().size() and drops[id].p.distance_to(cook.position) < (READS if best == 0 else drops[best].p.distance_to(cook.position)):
+				best = id
+	if best == 0:
+		_card.visible = false
+		return
+	_card.position = drops[best].p + Vector3(0, CARD_ABOVE, 0)
+	_card.show_needs(BurgerTray.needs(drops[best].h), drops[best].h.n)
+
+
+func _yaw_at(point: Vector3) -> float:
+	for spot: Vector3 in spots:
+		if spot.distance_to(point) < 0.05:
+			return spots[spot]
+	return 0.0  # on a table in the hall
+
+
+## Something put down, with a small body so the crosshair finds it.
+func _new_drop_node(id: int) -> StaticBody3D:
+	var node := StaticBody3D.new()
+	node.collision_layer = 4  # the crosshair sees it, cooks walk through it
+	node.collision_mask = 0
+	node.set_meta("drop_id", id)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	shape.shape = box
+	node.set_meta("shape", shape)
+	node.add_child(shape)
+	var view := HandView.new()
+	view.is_laid = true
+	node.add_child(view)
+	node.set_meta("view", view)
+	add_child(node)
+	return node

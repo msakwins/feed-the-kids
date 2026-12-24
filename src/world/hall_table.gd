@@ -1,0 +1,44 @@
+extends Node3D
+## A wooden table for four with two benches, glasses and a carafe. Cooks buy more
+## of them with their savings and place them (layout.gd).
+
+const Shapes = preload("res://src/art/shapes.gd")
+const Palette = preload("res://src/art/palette.gd")
+const Tableware = preload("res://src/art/tableware.gd")
+const Config = preload("res://src/game/config.gd")
+const Blocks = preload("res://src/world/blocks.gd")
+const Woodwork = preload("res://src/art/woodwork.gd")
+const STYLES := Woodwork.STYLES
+const Carafe = preload("res://src/world/carafe.gd")
+
+const SIZE := Vector3(2.2, 0.75, 1.9)  # with its benches
+const TOP := Vector2(2.2, 1.0)
+const BENCH_HEIGHT := 0.48
+
+var carafe := Carafe.new()
+var _wood: Node3D
+
+
+func build() -> void:
+	var y := Config.TABLE_TOP
+	Shapes.shadow(self, Vector2(2.2, 1.9), Vector3(0, Blocks.HALL_FLOOR + 0.003, 0), 0.35, 0.3)
+	Blocks.barrier(self, Vector3(TOP.x, 0.06, TOP.y), Vector3(0, y - 0.03, 0))
+	for x: float in [-0.93, 0.93]:
+		Blocks.barrier(self, Vector3(0.09, 0.68, TOP.y - 0.2), Vector3(x, 0.34, 0))
+	for z: float in [-Config.BENCH_Z, Config.BENCH_Z]:
+		Blocks.barrier(self, Vector3(2.0, BENCH_HEIGHT, 0.38), Vector3(0, BENCH_HEIGHT / 2.0, z))
+	set_style(0)
+	for i in 4:
+		Tableware.glass(self, Vector3([-0.95, -0.12, 0.12, 0.95][i], y + 0.045, 0.06 if i % 2 == 0 else -0.06))
+	Shapes.shadow(self, Vector2(0.12, 0.12), Vector3(0.3, y + 0.002, 0), 0.04, 0.35, true)
+	Shapes.cylinder(self, 0.06, 0.03, Vector3(0.3, y + 0.015, 0), Palette.CHINA)
+	carafe.position.y = y
+	add_child(carafe)
+
+
+## One of those in woodwork.gd.
+func set_style(style: int) -> void:
+	if _wood != null:
+		_wood.free()
+	_wood = Shapes.pivot(self)
+	Woodwork.table(_wood, style, TOP, Config.TABLE_TOP, BENCH_HEIGHT, Config.BENCH_Z)

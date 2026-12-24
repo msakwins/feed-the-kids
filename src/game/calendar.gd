@@ -1,0 +1,66 @@
+extends RefCounted
+## The school calendar: level 0 is the first Monday, 4 its Friday, 5 the next
+## Monday… Weeks never end; each one brings more kids, faster and less
+## patient, and the menus alternate.
+
+const Config = preload("res://src/game/config.gd")
+const Menu = preload("res://src/game/menu.gd")
+
+
+## The same day once kids are on strike for `food`: it comes on the menu, and vegetables go.
+static func on_strike(day: Dictionary, food: String) -> Dictionary:
+	var out := day.duplicate()
+	var is_side: bool = food == "fries"
+	out.sides = day.sides.filter(func(side): return side != food and not side in Config.VEGETABLES)
+	out.mains = day.mains.filter(func(main): return main != food)
+	if is_side:
+		out.sides.push_front(food)
+	else:
+		out.mains.push_front(food)
+	if day.starter in Config.VEGETABLES:
+		out.starter = ""
+	out.favourite = food
+	if is_side and not "raw_potatoes" in Menu.goods(day):  # frozen ones, it is quicker
+		out.without = day.get("without", []) + ["raw_potatoes"]
+	return out
+
+
+## Everything the menus of a kitchen with these machines are made from, whatever the day.
+static func all_goods(tier: int) -> Array:
+	var out := []
+	for level in Config.MENUS.size() * Config.DAYS.size():
+		for good: String in Menu.goods(day(level, 0, tier)):
+			if not good in out:
+				out.append(good)
+	return out
+
+
+## What kids can go on strike for: they had it before, and it fits on the counter and on the order screen.
+static func strike_options(level: int, tier := Config.ALL_MACHINES) -> Array:
+	var had := []
+	for before in level + 1:
+		had.append_array(Menu.foods(day(before, 0, tier)))
+	return Config.STRIKE_FOR.filter(func(food):
+		var then := on_strike(day(level, 0, tier), food)
+		return food in had and (food != "fries" or then.mains.any(func(main): return not main in Menu.STARCHY)) and Menu.foods(then).size() <= Config.DISHES_MAX and Menu.goods(then).size() <= Config.GOODS_MAX)
+
+
+## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
+## `tier`: which machines there are, a number in Config.MACHINES.
+static func day(level: int, school := 0, tier := Config.ALL_MACHINES) -> Dictionary:
+	var week := int(level / float(Config.DAYS.size()))
+	var out: Dictionary = Config.DAYS[level % Config.DAYS.size()].duplicate()
+	var menus: Array = Config.MENUS[week % Config.MENUS.size()] if tier >= Config.ALL_MACHINES else Config.EARLY_MENUS[tier]
+	out.merge(menus[level % Config.DAYS.size()])
+	if tier < Config.CUTTING:
+		out.without = ["raw_potatoes", "cheese"]
+	out.bread = tier >= Config.CUTTING and level >= Config.FROM_DAY.bread and Menu.foods(out).size() < Config.DISHES_MAX and Menu.goods(out).size() < Config.GOODS_MAX
+	out.week = week + 1
+	var size: Dictionary = Config.SCHOOLS[school]
+	var usual: int = out.kids + week * Config.MORE_KIDS
+	out.kids = mini(usual + size.more_kids, size.max_kids)
+	out.every = maxf(2.5, out.every * pow(0.92, week))
+	out.patience = maxf(45.0, out.patience * pow(0.95, week))
+	out.time = Config.BASE_TIME + out.kids * Config.TIME_PER_KID
+	out.stars = Config.STAR_SHARES.map(func(share): return ceili(out.kids * share))
+	return out

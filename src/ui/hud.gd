@@ -1,0 +1,459 @@
+extends CanvasLayer
+## The in-game display: chunky cream cards with drawn icons.
+## Top left: a tile for each of today's ingredients, with what is left and what is
+## on its way, then the clean plates and glasses.
+## Top middle: time left (dial.gd). How many kids come is a surprise.
+## Top right: money. Bottom: what the cook holds, and messages; the keys in the corner.
+
+const Kit = preload("res://src/ui/kit.gd")
+const Swatches = preload("res://src/ui/swatches.gd")
+const Icon = preload("res://src/ui/icon.gd")
+const RichLine = preload("res://src/ui/rich_line.gd")
+const Dial = preload("res://src/ui/dial.gd")
+const Controls = preload("res://src/game/controls.gd")
+const Settings = preload("res://src/game/settings.gd")
+const HeldCard = preload("res://src/ui/held_card.gd")
+
+const Config = preload("res://src/game/config.gd")
+const Menu = preload("res://src/game/menu.gd")
+
+const HURRY_TIME := 30  # seconds left when the clock turns red
+const FEW := 4  # left when a tile turns orange, or a single bag
+const PROMPT_BELOW := 140  # from the middle of the screen: clear of what the cook looks at
+const TILE := Vector2(54, 72)
+const BLUE_CARD := Color(0.87, 0.93, 0.96)  # what gets washed
+
+var game: Node
+var message: RichLine
+var _message_left := 0.0
+
+var _play: Control  # everything that only makes sense during a service
+var _aim: Control  # the dot in the middle and the action under it
+var _clock: Control  # hidden while time is stopped
+var _time: Label
+var _dial: Dial
+var _missed: Label
+var _money: Label
+var _purse: Control
+var _savings: Label
+var _list: HBoxContainer
+var _stock := {}  # good -> its tile: {"look", "count", "truck", "eta"}
+var _plates: Label  # clean ones
+var _glasses: Label
+var _trays: Label
+var _keys: Control  # the panel in the corner
+var _key_lines: GridContainer
+var _keys_for := ""  # what the keys in the corner are for now: "play", "kitchen" or "choice"
+var _key: Control
+var _key_name: Label
+var _mount: Control
+var _mount_name: Label
+var _prompt: RichLine
+var _held: HeldCard  # what the cook holds
+var _next: Control  # opens the canteen, or ends the day
+var _next_text: Label
+var _center: Label
+var _lobby: Label
+var _swatches: Swatches
+var _colors: Control  # to choose from, while the kitchen is being arranged
+var _cards := {}  # text -> the card that disappears when it is empty
+
+
+func _ready() -> void:
+	layer = 6  # above the level screen, so the host still sees the address for friends
+	_play = Control.new()
+	_play.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_play)
+	_build_stock()
+	_build_clock()
+	_build_money()
+	_build_savings()
+	_build_aim()
+	_build_keys()
+	_build_bottom()
+	_center = _pill(_anchored(self, Control.PRESET_CENTER_TOP, 150), 26)
+	_colors = Kit.chunky(_anchored(self, Control.PRESET_CENTER_TOP, 150), Kit.CREAM, 20, Vector2(12, 0))
+	_swatches = Swatches.new()
+	_swatches.game = game
+	_colors.add_child(_swatches)
+	_lobby = _pill(_anchored(self, Control.PRESET_CENTER_TOP, 16), 18)
+
+
+func say(text: String, seconds := 3.0) -> void:
+	message.text = text
+	_message_left = seconds
+
+
+func update(delta: float) -> void:
+	var service: Node = game.service
+	var menu_open: bool = game.level_screen.visible or game.day_intro.visible
+	_play.visible = service.started and not menu_open
+	_aim.visible = (service.started or game.layout.editing) and not menu_open
+	if _play.visible:
+		_show_service(service)
+	_purse.visible = game.layout.editing and not menu_open
+	_savings.text = str(game.layout.savings())
+	_colors.visible = game.layout.editing and _swatches.has_choice() and not game.decor.is_holding()
+	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "")
+	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else game.arranging_leads_to() if game.layout.editing else ("Ouvrir la cantine" if service.preparing else "Continuer") + game.everyone.words()
+	_next.visible = _next_text.text != ""
+	_message_left -= delta
+	if _message_left <= 0.0:
+		message.text = ""
+	_center.text = "" if menu_open or not game.in_game else _center_text(service)
+	_lobby.text = ""
+	if not menu_open and game.in_game and game.network.online and game.network.is_host() and not service.started and not service.over:
+		_lobby.text = "Cuisiniers · %d" % game.network.players.size()
+	if game.layout.editing and game.everyone.count.y > 1:
+		_lobby.text = "Prêts" + game.everyone.words()
+	var hand = game.hands.of(game.network.my_id())
+	_held.show_hand(null if menu_open else hand)
+	var cook: Node3D = game.network.local_player
+	_show_prompt(cook.prompt() if cook != null else "")
+	_mount.visible = cook != null and cook.can_mount()
+	for line: Control in _cards:
+		_cards[line].visible = line.text != "" or line == _prompt and _mount.visible
+
+
+func _center_text(service: Node) -> String:
+	if service.started:
+		return "Premier enfant · %d s" % ceili(service.first_kid_in) if service.first_kid_in > 0.0 and not service.preparing else ""
+	return "" if game.network.is_host() or game.layout.editing else "En attente de l'hôte"
+
+
+func _show_service(service: Node) -> void:
+	_clock.visible = not service.preparing and not service.closing
+	var left := int(service.time_left())
+	_time.text = "%d:%02d" % [int(left / 60.0), left % 60]
+	_warn(_time, left <= HURRY_TIME)
+	_dial.share = service.time_left() / service.rules().time
+	_dial.hurry = left <= HURRY_TIME
+	_change(_missed, str(service.missed) if service.missed > 0 else "")
+	_change(_money, str(service.money()))
+	for dishes: Array in [[_plates, game.stations.plates.count], [_glasses, game.stations.glasses.count], [_trays, game.kids.trays_left()]]:
+		var n: int = dishes[1]
+		_change(dishes[0], str(n))
+		_warn(dishes[0], n <= Config.TABLEWARE_LOW)
+	_show_ingredients(service)
+
+
+## Numbers hop when they change.
+func _change(label: Label, text: String) -> void:
+	if label.text == text:
+		return
+	label.text = text
+	label.pivot_offset = label.size / 2.0
+	var tween := label.create_tween()
+	tween.tween_property(label, "scale", Vector2.ONE * 1.3, 0.08)
+	tween.tween_property(label, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _warn(label: Label, on: bool) -> void:
+	if label.get_meta("warns", not on) == on:  # setting a colour lays the text out again
+		return
+	label.set_meta("warns", on)
+	label.add_theme_color_override("font_color", Kit.RED if on else Kit.INK)
+
+
+## The key cap shows only when there is something to press.
+func _show_prompt(text: String) -> void:
+	_key.visible = text.begins_with("E : ")
+	var words := text.trim_prefix("E : ")
+	_prompt.text = words.left(1).to_upper() + words.substr(1)
+
+
+## A tile per ingredient: orange when there are few left, red when there are none.
+## A truck over it when more is coming.
+func _show_ingredients(service: Node) -> void:
+	if _stock.keys() != service.goods():
+		_fill_list(service.goods())
+	for good: String in _stock:
+		var tile: Dictionary = _stock[good]
+		var left: int = service.stock[good]
+		var eta: float = service.delivery_eta(good)
+		_change(tile.count, str(Menu.units(good, left)))
+		var color := Kit.RED if left == 0 else Kit.ORANGE if left <= FEW or Menu.GOODS[good].has("per") and Menu.units(good, left) == 1 else Color.WHITE
+		tile.look.bg_color = color.lerp(Color.WHITE, 0.55) if color != Color.WHITE else color
+		tile.look.border_color = color if color != Color.WHITE else Kit.TRACK
+		var boxed: int = service.in_crates(good)
+		tile.truck.visible = eta >= 0.0 or boxed > 0
+		tile.eta.text = "%d s" % ceili(eta) if eta >= 0.0 else "x%d" % Menu.units(good, boxed)
+
+
+func _fill_list(goods: Array) -> void:
+	for tile in _list.get_children():
+		tile.queue_free()
+	_stock.clear()
+	for good: String in goods:
+		var tile := Kit.chunky(_list, Color.WHITE, 14, Vector2(4, 4))
+		tile.custom_minimum_size = TILE
+		var column := Kit.column(tile, -2)
+		var icon := Icon.new(good, 40)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(icon)
+		var count := Kit.title(column, "", 18)
+		# The truck hangs under the tile, with the seconds to wait.
+		var hook := Control.new()
+		hook.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(hook)
+		var truck := Kit.card(hook, Kit.GREEN, 11, Vector2(5, 1))
+		truck.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		truck.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		truck.offset_top = 6
+		truck.z_index = 1
+		var row := Kit.row(truck, 2)
+		row.add_child(Icon.new("truck", 18))
+		var eta := Kit.label(row, "", 14, Color.WHITE)
+		_stock[good] = {"look": tile.get_theme_stylebox("panel"), "count": count, "truck": truck, "eta": eta}
+
+
+# --- Building ---
+
+func _build_stock() -> void:
+	var left := Kit.column(_play, 34)  # room for the trucks
+	left.position = Vector2(18, 16)
+	_list = Kit.row(left, 6)
+	_list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var dishes := Kit.chunky(left, BLUE_CARD, 18, Vector2(14, 5))
+	dishes.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var row := Kit.row(dishes, 8)
+	_plates = _count(row, "plate", 36)
+	_glasses = _count(row, "glass", 34)
+	_trays = _count(row, "tray", 36)
+
+
+## The ring sticks out of its card.
+func _build_clock() -> void:
+	var row := _anchored(_play, Control.PRESET_CENTER_TOP, 12)
+	_clock = row
+	row.add_theme_constant_override("separation", -30)
+	_dial = Dial.new(80)
+	row.add_child(_dial)
+	var card := Kit.chunky(row, Kit.CREAM, 22, Vector2(18, 7))
+	card.get_theme_stylebox("panel").content_margin_left = 42
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_time = Kit.title(card, "", 32)
+	_time.custom_minimum_size.x = 86
+
+
+## Money, and kids who left hungry (only once there is one).
+func _build_money() -> void:
+	var right := _anchored(_play, Control.PRESET_TOP_RIGHT, 18)
+	right.add_theme_constant_override("separation", 14)
+	right.offset_left = -18
+	right.offset_right = -18
+	var hungry := _badge(right, "sad", Color(0.98, 0.85, 0.81))
+	_missed = hungry[1]
+	_missed.add_theme_color_override("font_color", Kit.RED)
+	_cards[_missed] = hungry[0]
+	_money = _badge(right, "coin", Kit.CREAM)[1]
+
+
+## What there is to pay with, while the kitchen is being arranged.
+func _build_savings() -> void:
+	var right := _anchored(self, Control.PRESET_TOP_RIGHT, 18)
+	right.offset_left = -18
+	right.offset_right = -18
+	var badge := _badge(right, "coin", Kit.CREAM)
+	_purse = badge[0]
+	_savings = badge[1]
+
+
+## A big icon sticking out of a card with a number: [both together, the number].
+func _badge(parent: Node, icon: String, color: Color) -> Array:
+	var row := Kit.row(parent, -26)
+	var picture := Icon.new(icon, 60)
+	picture.z_index = 1
+	row.add_child(picture)
+	var card := Kit.chunky(row, color, 20, Vector2(16, 5))
+	card.get_theme_stylebox("panel").content_margin_left = 34
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var number := Kit.title(card, "", 26)
+	number.custom_minimum_size.x = 34
+	return [row, number]
+
+
+## The controls, in a see-through panel in the bottom right corner.
+func _build_keys() -> void:
+	_keys = Kit.card(self, Color(Kit.INK, 0.28), 16, Vector2(14, 10))
+	_keys.get_theme_stylebox("panel").shadow_size = 0
+	_keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_keys.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		_keys.set_offset(side, -18)
+	_key_lines = GridContainer.new()
+	_key_lines.columns = 2
+	_key_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key_lines.add_theme_constant_override("h_separation", 10)
+	_key_lines.add_theme_constant_override("v_separation", 5)
+	_keys.add_child(_key_lines)
+
+
+## Names the keys as they are now: they can be changed in the options.
+func show_keys() -> void:
+	_keys_for = ""
+
+
+func _playing_with() -> String:
+	var cook: Node3D = game.network.local_player
+	if cook != null and game.service.preparing and not cook.rides() and not game.hands.pushes_cart(cook.peer_id):
+		return "before"
+	return "play" if cook == null else "ride" if cook.rides() else _pushing(game.hands.pushed_by(cook.peer_id))
+
+
+func _arranging() -> String:
+	if game.decor.is_holding():
+		return "picture" if game.decor.holds_for_walls() else "decor"
+	return "style" if game.layout.has_styles(game.layout.aimed(game.network.local_player.target())) else "kitchen"
+
+
+func _pushing(cart: Node3D) -> String:
+	if game.hands.of(game.network.my_id()) != null and game.hands.of(game.network.my_id()).t == "extinguisher":
+		return "spray"
+	return "play" if cart == null else "push" if cart != game.stations.dolly else "push_empty" if cart.is_free() else "push_full"
+
+
+## While playing, the options can hide them.
+func _show_keys(what: String) -> void:
+	_keys.visible = what != "" and (Settings.show_keys or not what in ["play", "before", "spray", "push", "push_empty", "push_full", "ride"])
+	if what == "" or what == _keys_for:
+		return
+	_keys_for = what
+	_key_name.text = Controls.name_of("interact")
+	_mount_name.text = Controls.name_of("throw")
+	for old in _key_lines.get_children():
+		_key_lines.remove_child(old)
+		old.queue_free()
+	for key: Array in _keys_to_show():
+		var cap := Kit.card(_key_lines, Color(1, 1, 1, 0.2), 7, Vector2(8, 1))
+		cap.get_theme_stylebox("panel").shadow_size = 0
+		cap.size_flags_horizontal = Control.SIZE_SHRINK_END
+		Kit.label(cap, key[0], 14, Color.WHITE)
+		var what_for := RichLine.new(14, Color.WHITE)
+		what_for.alignment = BoxContainer.ALIGNMENT_BEGIN
+		what_for.text = key[1]
+		_key_lines.add_child(what_for)
+
+
+func _keys_to_show() -> Array:
+	var act := Controls.name_of("interact") + " ou clic"
+	match _keys_for:
+		"decor":
+			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Ranger"], ["Entrée", "Retour"]]
+		"picture":
+			return [[act, "Poser"], [Controls.name_of("colors"), "Ranger"], ["Entrée", "Retour"]]
+		"kitchen", "style":
+			return [[act, "Déplacer"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Style" if _keys_for == "style" else "Couleur"],
+				["Retour arrière", "Tout remettre"], ["Entrée", "Retour"]]
+		"push":
+			return [[act, "Lâcher"]]
+		"push_full":
+			return [[act, "Lâcher"], [Controls.name_of("throw") + " ou clic droit", "Lancer"]]
+		"push_empty":
+			return [[act, "Lâcher"], [Controls.name_of("throw"), "Monter"], ["Clic droit", "Lancer"]]
+		"spray":
+			return [[act, "Agir"], [Controls.name_of("throw") + " ou clic droit", "Pulvériser"], ["Échap", "Pause"]]
+		"ride":
+			return [[Controls.name_of("throw"), "Descendre"]]
+		"before":
+			return [[act, "Agir"], [Controls.name_of("arrange"), "Aménager la cuisine"], [Controls.name_of("shop"), "Boutique"], ["Échap", "Pause"]]
+		"choice":
+			return [["Entrée", "Choisir un jour"], ["Échap", "Pause"]]
+	return [[Controls.walking_keys(), "Bouger"], [Controls.name_of("sprint"), "Courir"], [Controls.name_of("jump"), "Sauter"],
+		[act, "Agir"], [Controls.name_of("throw") + " ou clic droit", "Lancer"], ["Échap", "Pause"]]
+
+
+## The aim dot, and the action under it.
+func _build_aim() -> void:
+	_aim = Control.new()
+	_aim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_aim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_aim)
+	var dot := Panel.new()
+	var style := Kit.flat(Color(1, 1, 1, 0.95), 4)
+	style.shadow_color = Color(0.2, 0.12, 0.12, 0.45)
+	style.shadow_size = 2
+	dot.add_theme_stylebox_override("panel", style)
+	dot.set_anchors_preset(Control.PRESET_CENTER)
+	dot.offset_left = -4
+	dot.offset_top = -4
+	dot.offset_right = 4
+	dot.offset_bottom = 4
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aim.add_child(dot)
+
+	var card := Kit.chunky(_anchored(_aim, Control.PRESET_CENTER, PROMPT_BELOW))
+	var row := Kit.row(card)
+	_key = _cap()
+	row.add_child(_key)
+	_key_name = Kit.title(_key, "", 19, Color.WHITE)
+	_prompt = RichLine.new(19)
+	row.add_child(_prompt)
+	_cards[_prompt] = card
+	_mount = Kit.row(row)  # a second key, for the trolley
+	var second := _cap()
+	_mount.add_child(second)
+	_mount_name = Kit.title(second, "", 19, Color.WHITE)
+	Kit.label(_mount, "Monter", 19)
+
+
+func _cap() -> PanelContainer:
+	var key := PanelContainer.new()
+	var cap := Kit.flat(Kit.ORANGE, 8)
+	cap.border_width_bottom = 4
+	cap.border_color = Kit.ORANGE.darkened(0.25)
+	cap.content_margin_left = 10
+	cap.content_margin_right = 10
+	key.add_theme_stylebox_override("panel", cap)
+	return key
+
+
+## Messages, and under them what the cook holds.
+func _build_bottom() -> void:
+	var bottom := Kit.column(self, 34)  # the picture sticks out of the card below
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom.offset_top = -18
+	bottom.offset_bottom = -18
+	message = RichLine.new(20, Kit.CREAM)
+	var card := Kit.card(bottom, Color(Kit.INK, 0.92), 20, Vector2(20, 8))
+	card.add_child(message)
+	_cards[message] = card
+	_held = HeldCard.new()
+	bottom.add_child(_held)
+	_build_next(bottom)
+
+
+## Enter, for the host: a green button at the very bottom.
+func _build_next(parent: Node) -> void:
+	_next = Kit.chunky(parent, Kit.GREEN, 20, Vector2(20, 8))
+	_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var row := Kit.row(_next, 12)
+	var cap := Kit.card(row, Kit.GREEN.darkened(0.3), 9, Vector2(10, 2))
+	cap.get_theme_stylebox("panel").shadow_size = 0
+	Kit.label(cap, "Entrée", 17, Color.WHITE)
+	_next_text = Kit.title(row, "", 23, Color.WHITE)
+
+
+func _anchored(parent: Node, preset: Control.LayoutPreset, top: float) -> HBoxContainer:
+	var box := Kit.row(parent, 8)
+	box.set_anchors_and_offsets_preset(preset)
+	box.grow_horizontal = Control.GROW_DIRECTION_BEGIN if preset == Control.PRESET_TOP_RIGHT else Control.GROW_DIRECTION_BOTH
+	box.offset_top = top
+	box.offset_bottom = top
+	return box
+
+
+func _count(row: Node, icon: String, px := 38.0) -> Label:
+	row.add_child(Icon.new(icon, px))
+	return Kit.title(row, "", 21)
+
+
+func _pill(parent: Node, px: int) -> Label:
+	var card := Kit.chunky(parent, Kit.CREAM, 20, Vector2(20, 7))
+	var label := Kit.label(card, "", px)
+	_cards[label] = card
+	return label

@@ -1,0 +1,7 @@
+.godot/
+.claude/
+build/
+screenshots/
+drafts/
+# Made by tools/bake_meshes.gd, and too big for GitHub.
+assets/meshes.res

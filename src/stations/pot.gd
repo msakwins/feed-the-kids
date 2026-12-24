@@ -1,0 +1,339 @@
+extends "res://src/stations/cooker.gd"
+## A big enamel pot on a gas ring, for vegetables and pasta. They turn in the
+## boiling water while a wooden spoon stirs. Once cooked, lentils wait for their sausages. Pasta is strained: a cook takes
+## the whole pot to the sink (sink.gd), puts it back, and pours the sauce in it.
+
+const Bits = preload("res://src/stations/bits.gd")
+const Liquid = preload("res://src/art/liquid.gd")
+
+const Dishes = preload("res://src/art/dishes.gd")
+const Stockpot = preload("res://src/art/stockpot.gd")
+const Menu = preload("res://src/game/menu.gd")
+
+const STIR := 0.7  # seconds of cooking won each time a cook stirs…
+const STIR_AGAIN := 1.2  # …which takes this long
+const CARD_ABOVE := 0.34  # over the ring
+const WATER := 0.27  # above the top of the stove
+const DRAINED := 0.2  # where pasta lies once the water is gone
+const STRAINED := "drained_pasta"
+const SAUCES := {"ragu": Food.RAGU, "sauce": Food.TOMATO, "carbo": Food.PASTA_CREAM}  # what pasta lies in
+## What goes in the pot for each dish made of several things: first what boils,
+## then the rest, in any order, once it is cooked.
+const DISHES := {
+	"bolognese": [STRAINED, "ragu"], "napolitana": [STRAINED, "sauce"], "carbonara": [STRAINED, "carbo"],
+	"lentil_dish": ["raw_lentils", "sausages"],
+	"couscous": ["semolina", "merguez"], "chili": ["red_beans", "steaks"],
+	"curry": ["raw_rice", "roast_chicken", "curry_sauce"], "paella": ["raw_rice", "roast_chicken", "prawns"],
+}
+## What to say when it goes in; the others are poured.
+const WORDS := {"sausages": "ajouter les saucisses", "merguez": "ajouter les merguez", "steaks": "émietter les steaks", "roast_chicken": "ajouter le poulet", "prawns": "ajouter les crevettes"}
+## What changes the colour of all that is in the pot.
+const TINTS := {"curry_sauce": Dishes.CURRY, "steaks": Dishes.CHILI, "ragu": Food.PASTA_SAUCED, "sauce": Food.PASTA_TOMATO, "carbo": Food.PASTA_CREAM}
+## what is in -> [colour raw, colour cooked]
+const COLORS := {
+	"raw_beans": [Food.BEANS_RAW, Food.BEANS_DONE], "peeled_carrots": [Food.CARROT_PEELED, Food.CARROT_DONE],
+	"raw_pasta": [Food.PASTA_RAW, Food.PASTA_DONE], STRAINED: [Food.PASTA_DONE, Food.PASTA_DONE], "raw_lentils": [Dishes.LENTILS_RAW, Dishes.LENTILS], "semolina": [Dishes.SEMOLINA_RAW, Dishes.SEMOLINA],
+	"red_beans": [Dishes.KIDNEY_RAW, Dishes.KIDNEY], "raw_rice": [Dishes.RICE_RAW, Dishes.RICE],
+	"peeled": [Food.POTATO_PEELED, Food.MASH], "raw_broccoli": [Food.BROCCOLI_RAW, Food.BROCCOLI_DONE], "raw_peas": [Food.PEAS_RAW, Food.PEAS_DONE],
+}
+
+var _added: Array = []  # what went in after the first thing
+var _additions := {}  # what can be added -> its pieces
+var _card: FloatCard  # what the dish needs
+var _stirred := 0.0  # seconds since a cook did
+var _clock := 0.0
+var _turn := 0.0
+var _pot: Node3D
+var _bed: MeshInstance3D  # under strained pasta: more of it, then its sauce
+var _spoon: Node3D
+var _lid: Node3D
+var _open := 0.0  # 0 = the lid is on, 1 = it stands behind the pot
+var _bubbles: Bits
+var _water: Liquid
+var _flames: Array[Node3D] = []
+
+
+func _init() -> void:
+	recipes = {"raw_beans": "cooked_beans", "peeled_carrots": "cooked_carrots", "peeled": "mash", "raw_broccoli": "cooked_broccoli", "raw_peas": "cooked_peas", "raw_pasta": "boiled_pasta", STRAINED: "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": ""}
+	cook_time = 7.0
+	burn_time = 18.0
+	sign_above = 0.36
+	fire_at = Vector3(0, 0.7, 0)
+	fire_size = 0.55
+	load_text = "mettre dans la marmite"
+	start_text = "faire bouillir"
+
+
+func start_batch(put: String, n: int) -> void:
+	_added = []
+	super(put, n)
+
+
+func load_up(put: String, n: int) -> void:
+	_added = []
+	super(put, n)
+
+
+## What is finished with something else comes from cooks who carry eight helpings.
+func holds(put := what) -> int:
+	return super(put) if recipes.get(put, "") != "" and put != "raw_pasta" else Config.BATCH
+
+
+## Strained pasta only comes back in the pot itself.
+func _accepts(hand) -> bool:
+	return super(hand) and hand.t != STRAINED
+
+
+## In the hands of a cook, or put down somewhere.
+func _is_away() -> bool:
+	return state == "away"
+
+
+## Off the fire, once it was at the sink.
+func can_burn() -> bool:
+	return what != STRAINED and super()
+
+
+func is_on() -> bool:
+	return super() and not _is_away() and what != STRAINED
+
+
+func _is_strainable() -> bool:
+	return state == "ready" and what == "raw_pasta"
+
+
+func reset() -> void:
+	_added = []
+	super()
+
+
+func prompt(hand) -> String:
+	if _is_away():
+		return "E : reposer la marmite" if Items.is_type(hand, STRAINED) else "E : remettre sur le feu" if Items.is_type(hand, "boiled_pasta") else ""
+	if hand == null and _is_strainable():
+		return "E : prendre la marmite"
+	if hand == null and is_running():
+		return "E : remuer"
+	if not _is_unfinished():
+		return super(hand)
+	return "E : " + WORDS.get(hand.t, "verser la sauce") if _goes_in(hand) else ""
+
+
+func _use(peer: int, hand) -> void:
+	if _is_away():
+		if hand != null and hand.t in Items.POTS:
+			what = STRAINED if hand.t == STRAINED else "raw_pasta"
+			count = hand.n
+			state = "ready"
+			timer = 0.0
+			_added = []
+			game.hands.empty(peer)
+		return
+	if hand == null and _is_strainable():
+		game.hands.give(peer, {"t": "boiled_pasta", "n": count})
+		state = "away"
+		count = 0
+		return
+	if hand == null and is_running():
+		if _stirred >= STIR_AGAIN:
+			timer = minf(cook_time, timer + STIR)
+		return
+	if not _is_unfinished():
+		super(peer, hand)
+	elif _goes_in(hand):
+		_added = _added + [hand.t]
+		count = mini(count, hand.n)
+		game.hands.empty(peer)
+		timer = 0.0
+
+
+func _on_used() -> void:
+	if state == "cooking":
+		_stirred = 0.0
+
+
+## Cooked, but something must still be added.
+func _is_unfinished() -> bool:
+	return state == "ready" and recipes[what] == "" and _dish() == ""
+
+
+## [ingredient, is it in?] once something must be added, and only one dish can come out.
+func needs() -> Array:
+	var dishes := _possible() if _is_unfinished() else []
+	return DISHES[dishes[0]].map(func(thing): return [thing, thing == what or thing in _added]) if dishes.size() == 1 else []
+
+
+## Today's dishes that can still come out of what is in the pot.
+func _possible() -> Array:
+	var ready: Array = game.service.foods().map(func(food): return Menu.FOODS[food].ready)
+	return DISHES.keys().filter(func(dish): return dish in ready and DISHES[dish][0] == what and _added.all(func(thing): return thing in DISHES[dish]))
+
+
+func _goes_in(hand) -> bool:
+	return hand != null and not hand.t in _added and _possible().any(func(dish): return hand.t in DISHES[dish].slice(1))
+
+
+## What is made of all that is in ("" = not finished).
+func _dish() -> String:
+	for dish: String in _possible():
+		if _added.size() == DISHES[dish].size() - 1:
+			return dish
+	return ""
+
+
+func _output() -> Dictionary:
+	return {"t": _dish(), "n": count} if recipes[what] == "" else super()
+
+
+func _was_to_be() -> String:
+	return recipes[what] if recipes[what] != "" else DISHES.keys().filter(func(dish): return DISHES[dish][0] == what)[0]
+
+
+func _look() -> Array:
+	return super() + [_added]
+
+
+func snapshot() -> Array:
+	return super() + [_added]
+
+
+func apply_snapshot(data: Array) -> void:
+	super(data)
+	_added = data[6]
+
+
+func _build() -> void:
+	Fittings.worktop(self, Vector2(size.x, size.z), top)
+	Shapes.rbox(self, Vector3(size.x - 0.1, 0.016, size.z - 0.14), Vector3(0, top + 0.034, 0), Palette.DARK, 0.005)
+	for i in 12:  # the gas ring: little flames, only when it is on
+		var a := i * TAU / 12.0
+		var flame := Shapes.sphere(self, 0.02, 0.07, Vector3(cos(a) * 0.2, top + 0.045, sin(a) * 0.2), Color.WHITE)
+		flame.material_override = Materials.glowing(Color(0.4, 0.65, 1.0), Color(0.25, 0.5, 1.0), 1.4)
+		_flames.append(flame)
+	for i in 4:
+		var bar := Shapes.rbox(self, Vector3(0.24, 0.025, 0.028), Vector3(0, top + 0.05, 0), Palette.DARK.lightened(0.1), 0.008)
+		bar.rotation.y = i * PI / 2.0
+		bar.translate_object_local(Vector3(0.22, 0, 0))
+	Shapes.frame(self, Vector2(0.6, 0.6), top + 0.04, 0.022, 0.026, Palette.DARK.lightened(0.1))  # the cast iron grate
+	# A steel upstand at the back.
+	Shapes.rbox(self, Vector3(size.x, 0.13, 0.035), Vector3(0, top + 0.08, -front - 0.018), Palette.STEEL.lightened(0.2), 0.015, "steel")
+	_dress_body(top)
+	_card = FloatCard.new()
+	_card.position = Vector3(0, top + sign_above + RING_ABOVE + CARD_ABOVE, 0)
+	add_child(_card)
+	_build_pot()
+	_control_band([-0.24, 0.24])
+	_door(Vector2(0, -0.14), Vector2(size.x - 0.16, 0.38))
+	_door_handle(Vector2(0, -0.14), Vector2(size.x - 0.16, 0.38), 0.24)
+	_feet()
+	_add_steam(Vector3(0, top + 0.36, 0), Vector2(0.35, 0.35))
+	var beans: Array[Node3D] = []
+	var carrots: Array[Node3D] = []
+	for i in Config.BATCH:
+		beans.append(Food.bean_pile(self, _floating(i), Food.BEANS_RAW, 9, 0.045, i + 1))
+		carrots.append(Food.carrot_pile(self, _floating(i), Food.CARROT_PEELED, 8, 0.05, i + 1))
+	var pasta: Array[Node3D] = []
+	for i in Config.BATCH:
+		pasta.append(Food.pasta_pile(self, _floating(i), Food.PASTA_RAW, 9, 0.05, i + 1))
+	var potatoes: Array[Node3D] = []
+	var broccoli: Array[Node3D] = []
+	var peas: Array[Node3D] = []
+	for i in Config.BATCH:
+		potatoes.append(Food.potato(self, 0.05, _floating(i), Food.POTATO_PEELED))
+		broccoli.append(Food.broccoli_pile(self, _floating(i), Food.BROCCOLI_RAW, 4, 0.05, i + 1))
+		peas.append(Food.pea_pile(self, _floating(i), Food.PEAS_RAW, 16, 0.06, i + 1))
+	var strained: Array[Node3D] = []
+	for i in Config.BATCH:
+		strained.append(Food.pasta_pile(self, _floating(i) - Vector3(0, WATER - DRAINED, 0), Food.PASTA_DONE, 26, 0.085, i + 1))
+	batches = {"raw_beans": beans, "peeled_carrots": carrots, "raw_pasta": pasta, STRAINED: strained, "peeled": potatoes, "raw_broccoli": broccoli, "raw_peas": peas}
+	for grain: String in ["raw_lentils", "semolina", "red_beans", "raw_rice"]:
+		var mounds: Array[Node3D] = []
+		for i in Config.BATCH:
+			mounds.append(Dishes.mound(self, _floating(i) - Vector3(0, 0.02, 0), grain, 0.085))
+		batches[grain] = mounds
+	for thing: String in WORDS:
+		_additions[thing] = Shapes.pivot(self, Vector3(0, top + WATER + 0.018, 0))
+		for i in 6:
+			var a := (i + 0.5 * (WORDS.keys().find(thing) % 2)) * TAU / 6.0  # chicken and prawns take turns
+			Dishes.bit(_additions[thing], Vector3(cos(a), 0, sin(a)) * 0.13, thing).rotation.y = a * 1.7
+
+
+func _build_pot() -> void:
+	_pot = Shapes.pivot(self, Vector3(0, top + 0.06, 0))
+	Stockpot.body(_pot)
+	_bed = Shapes.cylinder(self, 0.268, 0.02, Vector3(0, top + DRAINED - 0.012, 0), Food.PASTA_DONE, "smooth")
+	_water = Liquid.new(Vector2.ONE * 0.53, Color(0.55, 0.76, 0.84), Color(0.9, 0.97, 1.0), true)
+	_water.position.y = top + WATER
+	add_child(_water)
+	_bubbles = Bits.new(Bits.ball(0.015), Color(0.88, 0.96, 1.0), Vector2(0.36, 0.36), 12, 0.9, 0.04)
+	_bubbles.position.y = top + WATER
+	add_child(_bubbles)
+	_spoon = Shapes.pivot(self, Vector3(0, top + WATER, 0))
+	var handle := Shapes.cylinder(_spoon, 0.014, 0.42, Vector3(0.17, 0.12, 0), Palette.WOOD)
+	handle.rotation.z = -0.5
+	Shapes.sphere(_spoon, 0.02, 0.04, Vector3(0.27, 0.304, 0), Palette.WOOD)
+	_build_lid()
+
+
+func _build_lid() -> void:
+	_lid = Shapes.pivot(self)
+	Stockpot.cover(_lid)
+	_move_lid(0.0)
+
+
+## On the pot, or standing behind it while something cooks.
+func _move_lid(delta: float) -> void:
+	_open = move_toward(_open, 0.0 if state == "idle" else 1.0, delta * 2.5)
+	var share := smoothstep(0.0, 1.0, _open)
+	_lid.position = Vector3(0, top + 0.374 + 0.16 * sin(share * PI), 0).lerp(Vector3(0, top + 0.345 + 0.16 * sin(share * PI), -front - 0.06), share)
+	_lid.rotation.x = lerpf(0.0, PI / 2.0 - 0.06, share)
+	_spoon.visible = _open > 0.5 and not _is_away()
+
+
+## Where each helping floats: seven around, one in the middle.
+func _floating(i: int) -> Vector3:
+	var a := i * TAU / 7.0
+	return Vector3(cos(a), 0, sin(a)) * (0.0 if i == 7 else 0.16) + Vector3(0, top + WATER - 0.008, 0)
+
+
+func _update_look() -> void:
+	super()
+	_pot.visible = not _is_away()
+	_lid.visible = not _is_away()
+	_bed.visible = state == "ready" and what == STRAINED
+	_bed.material_override = Materials.of(Food.PASTA_DONE if _added.is_empty() else SAUCES.get(_added[0], Food.PASTA_DONE), "smooth")
+	_water.visible = not _is_away() and (what != STRAINED or state == "idle")
+	if COLORS.has(what):
+		var cooked: Color = COLORS[what][1]
+		for thing: String in _added:
+			cooked = TINTS.get(thing, cooked)
+		for heap in units:
+			Food.paint(heap, Food.cooking_color(COLORS[what][0], cooked, state, progress()))
+	for heap in units:  # the fuller, the bigger
+		heap.scale = Vector3.ONE * (1.0 + 0.4 * maxf(0.0, count - Config.BATCH) / Config.BATCH)
+	for thing: String in _additions:
+		_additions[thing].visible = state != "idle" and thing in _added
+	for flame in _flames:
+		flame.visible = is_on() and works()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_clock += delta
+	_stirred += delta
+	if _is_away() and game.network.is_host() and not game.hands.is_somewhere(Items.POTS):  # its food was thrown away
+		reset()
+		refresh()
+	_move_lid(delta)
+	_card.show_needs(needs() if visible and works() and is_cook_near() else [], count)
+	for i in _flames.size():
+		_flames[i].scale.y = 0.9 + 0.12 * sin(_clock * 8.0 + i * 2.3)
+	_bubbles.emitting = is_running()
+	_water.boiling = is_running()
+	if not is_running():
+		return
+	_turn += delta * (0.45 + 2.6 * maxf(0.0, 1.0 - _stirred / 0.9))
+	_spoon.rotation.y = -_turn * 2.2
+	for i in units.size():
+		units[i].position = _floating(i).rotated(Vector3.UP, _turn) + Vector3(0, sin(_clock * 2.5 + i * 1.9) * 0.005, 0)
+		units[i].rotation = Vector3(0.05 * sin(_clock * 2.0 + i), _turn * 1.5, 0.05 * cos(_clock * 1.7 + i))

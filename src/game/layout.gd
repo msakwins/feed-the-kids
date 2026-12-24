@@ -1,0 +1,835 @@
+extends Node3D
+## Where the machines and the counters stand. Between two services every cook can
+## move them (`begin`): aim, E to pick one up, R to turn it, E to put it down,
+## and C for another colour: of the piece the crosshair is on, or of the whole kitchen.
+## Wooden furniture and utensils get another style instead (woodwork.gd, kitchenware.gd).
+## A table from the shop comes held (`bring_table`): E puts it down and pays, Enter gives up.
+## Decor is moved the same way, but takes no colour: C puts it away (decor.gd).
+## How big the school is also belongs here: the dining hall grows with it.
+## Each game moves pieces by itself, then asks the host (`ask`), who has the kitchen, its money and its save, and shows
+## the result to all. The kitchen is remembered on the host's computer.
+
+const GRID := 0.05
+const REACH := Vector2(1.3, 3.6)  # how close and how far a held piece can be
+const ROOM := Rect2(-7.0, -2.45, 14.0, 8.4)  # x and z, once the kitchen has its full size
+## The same for the tables of the dining hall. There, kids need their line, the fountain, the door and the trolleys.
+const HALL := Rect2(-6.9, -11.75, 13.8, 7.05)  # with its right wall at HALL_RIGHT
+const HALL_RIGHT := 7.0
+const HALL_REACH := 12.0  # tables can be placed from the kitchen
+const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -7.35, 1.5, 1.95), Rect2(-7.0, -12.0, 1.9, 2.3), Rect2(-5.1, -11.6, 2.6, 1.85)]
+const TALL := 1.2  # taller than this, a machine would hide what hangs on the right wall
+## What each piece is called on screen.
+const NAMES := {
+	"fridge": "le réfrigérateur", "grill": "la plaque", "pot": "la marmite", "oven": "le four", "fryer": "la friteuse",
+	"freezer": "le congélateur", "cutter": "la découpeuse", "peeler": "l'éplucheuse",
+	"bin": "la poubelle", "dishwasher": "le lave-vaisselle", "table": "la table",
+	"counter_middle": "le plan de travail", "counter_right": "le plan de travail", "counter_left": "le plan de travail",
+}
+## Places that must stay free, in the full kitchen: the sink, the ways to the hall, the stock room, the electrical room and the delivery bay, the shelves for what is ready.
+const KEEP_FREE := [Rect2(-7.0, 0.23, 0.92, 1.44), Rect2(-7.0, -2.45, 2.4, 0.75), Rect2(6.0, -2.7, 1.0, 1.65), Rect2(4.1, -2.45, 1.9, 0.9), Rect2(-7.0, 1.9, 1.0, 1.5)]
+## The same by the right wall, which moves: x is from the wall.
+const POWER_DOOR := Rect2(-1.14, 4.22, 1.14, 1.73)
+const PASSAGE := Rect2(-1.1, -2.45, 1.1, 1.4)  # in a kitchen that is not full
+const ON_THE_WALL := Rect2(-0.6, 1.05, 0.6, 2.4)  # the order screen and the fire extinguisher
+const FREE := Color(0.4, 0.85, 0.5, 0.45)
+const TAKEN := Color(0.95, 0.35, 0.3, 0.5)
+const Config = preload("res://src/game/config.gd")
+const Progress = preload("res://src/game/progress.gd")
+const Hands = preload("res://src/game/hands.gd")
+const Items = preload("res://src/game/items.gd")
+const Seats = preload("res://src/game/seats.gd")
+const Ways = preload("res://src/game/ways.gd")
+const HallTable = preload("res://src/world/hall_table.gd")
+const Materials = preload("res://src/art/materials.gd")
+const Themes = preload("res://src/art/themes.gd")
+
+var game: Node
+var editing := false
+
+var _pieces := {}  # name -> {"size", "home", "place", "nodes", "at_home"}; a place is [x, z, quarter turns]
+var _paints := {}  # name -> its own colour, a number in themes.gd
+var _styled := {}  # name -> what has `set_style` and STYLES: the hall's tables, the shelves, the utensils
+var _styles := {}  # name -> its style, a number in its STYLES
+var upgrades := {}  # machine -> how many times it was improved, see Config.UPGRADES
+var wares := {}  # what was bought of Config.WARES -> how many times
+var tables := Config.TABLES_OWNED  # how many the hall has
+var _hall_tables: Array[HallTable] = []
+var school := 0:  # how big, a number in Config.SCHOOLS
+	set(value):
+		school = clampi(value, 0, Config.SCHOOLS.size() - 1)
+		if game.canteen.hall != null:
+			game.canteen.hall.grow(hall_right())
+			_refresh_christmas()
+		game.robots.settle_in(school)
+		game.service.make_rules()
+## How big the kitchen is, a number in Config.KITCHENS.
+var kitchen := Config.KITCHENS.size() - 1:
+	set(value):
+		if value != kitchen:
+			var from := kitchen_right()
+			kitchen = value
+			_move_wall(from)
+var _buying := false  # the held table is not paid yet
+var _tried := []  # the last place tried for a hall table, and whether kids can walk around it
+var _held := ""
+var _held_from := []
+var _mark: MeshInstance3D  # the green or red area under a held piece
+var _began := 0
+var _host_savings := 0  # for friends
+var _host_stars := 0
+
+
+func _ready() -> void:
+	_mark = MeshInstance3D.new()
+	_mark.mesh = BoxMesh.new()
+	_mark.visible = false
+	add_child(_mark)
+	multiplayer.peer_connected.connect(func(id: int):
+		if game.network.is_host():
+			_receive.rpc_id(id, _all()))
+
+
+## A piece that can be moved. `nodes` move together; `at_home`: decor that only
+## makes sense at its first place, like its shadow on the wall.
+func add(piece: String, size: Vector3, pos: Vector3, yaw: float, nodes: Array, at_home: Array = []) -> void:
+	var home := [pos.x, pos.z, roundi(yaw / (PI / 2.0))]
+	var from := _transform_at(home).affine_inverse()
+	_pieces[piece] = {"size": size, "first": home, "home": home, "place": home, "at_home": at_home,
+		"nodes": nodes.map(func(node: Node3D): return [node, from * node.global_transform])}
+	nodes[0].visibility_changed.connect(_show_decor.bind(piece))
+
+
+## The tables of the dining hall: "hall_0", "hall_1"… Those not bought yet are hidden.
+func add_hall_tables(all: Array[HallTable]) -> void:
+	_hall_tables = all
+	for i in all.size():
+		all[i].position = Config.TABLES[i]
+		add("hall_%d" % i, HallTable.SIZE, Config.TABLES[i], 0.0, [all[i]])
+		_styled["hall_%d" % i] = all[i]
+
+
+func hall_tables() -> Array[HallTable]:
+	return _hall_tables
+
+
+## What stays where it is, but has styles too.
+func add_styled(piece: String, it: Node3D) -> void:
+	_styled[piece] = it
+
+
+## Puts everything where it was last time.
+func restore() -> void:
+	kitchen = Config.kitchen_at(game.service.tier)
+	var file := ConfigFile.new()
+	if file.load(_path()) == OK:
+		tables = clampi(file.get_value("kitchen", "tables", tables), Config.TABLES_OWNED, Config.TABLES.size())
+		school = maxi(file.get_value("kitchen", "school", 0), Config.SCHOOLS.find_custom(func(size): return size.tables >= tables))
+		game.robots.owned = file.get_value("kitchen", "robots", [])
+		Materials.repaint(file.get_value("kitchen", "colors", 0))
+		_paint_all(file.get_value("kitchen", "paints", {}))
+		_style_all(file.get_value("kitchen", "styles", {}))
+		_equip(file.get_value("kitchen", "upgrades", {}), file.get_value("kitchen", "wares", {} if game.progress.is_empty() else Config.WARES_BEFORE))
+		game.decor.show_all(file.get_value("kitchen", "decor", []))
+		game.decor.fit(kitchen_right(), false)
+		game.decor.fit(hall_right(), true)
+		_apply(file.get_value("kitchen", "places", {}))
+		for piece: String in _pieces:
+			if _in_the_way(piece) or not room(_in_hall(piece)).grow(0.2).encloses(_footprint(piece)):  # saved before this way or this wall existed
+				_place(piece, _pieces[piece].home)
+		_untangle_tables()
+		_arranged()
+	else:
+		_start_over()
+
+
+## The hall was arranged another way when this was saved: tables that ended up in one another all go home, and decor makes room.
+func _untangle_tables() -> void:
+	var there := range(tables).map(func(i): return "hall_%d" % i)
+	if there.any(func(piece): return there.any(func(other): return piece < other and _footprint(piece).grow(-0.02).intersects(_footprint(other)))):
+		for piece: String in there:
+			_place(piece, _pieces[piece].home)
+	game.decor.make_room(there.map(func(piece): return _footprint(piece).grow(-0.02)))
+
+
+func _path() -> String:
+	return Progress.path("kitchen", game.progress.slot)
+
+
+## The first kitchen: the small school, nothing bought, nothing moved.
+func _start_over() -> void:
+	tables = Config.TABLES_OWNED
+	school = 0
+	game.robots.owned = []
+	_equip({}, {} if game.progress.is_empty() else Config.WARES_BEFORE)
+	game.decor.show_all([])
+	Materials.repaint(0)
+	_paint_all({})
+	_style_all({})
+	_apply({})
+	_arranged()
+
+
+# --- Moving things ---
+
+func begin() -> void:
+	editing = true
+	game.decor.refresh()
+	_began = Time.get_ticks_msec()
+	if game.network.is_host() and not game.service.started:
+		game.hands.reset()
+
+
+func end() -> void:
+	_put_back()
+	game.decor.put_back()
+	editing = false
+	game.decor.refresh()
+	_arranged()
+	if game.network.is_host():
+		save()
+
+
+## Is there a piece in the hands of this cook?
+func is_carrying() -> bool:
+	return _held != "" or game.decor.is_holding()
+
+
+## Keys while editing. Returns true when done.
+func keys(target: Node) -> bool:
+	if Time.get_ticks_msec() - _began < 300:  # the Enter that opened this mode
+		return false
+	if game.decor.is_holding():
+		if Input.is_action_just_pressed("restart"):
+			game.decor.turn()
+		elif Input.is_action_just_pressed("colors"):
+			game.decor.put_away()
+	elif Input.is_action_just_pressed("restart") and _held != "":
+		var place: Array = _pieces[_held].place
+		_place(_held, [place[0], place[1], (place[2] + 1) % 4])
+	elif Input.is_action_just_pressed("reset_kitchen") and _held == "":
+		ask(["reset"])
+	elif Input.is_action_just_pressed("colors") and game.decor.at(target) < 0:
+		_next_color(target)
+	return Input.is_action_just_pressed("start")
+
+
+## E: picks up the piece the crosshair is on, or puts down the held one.
+func act(target: Node) -> void:
+	if game.decor.is_holding():
+		game.decor.put_down()
+	elif _held == "" and game.decor.at(target) >= 0:
+		game.decor.pick_up(target)
+	elif _held == "":
+		_held = _piece_of(target)
+		if _held != "":
+			_held_from = _pieces[_held].place
+			_set_solid(_held, false)
+	elif _fits(_held):
+		var change := ["table" if _buying else "piece", _held, _pieces[_held].place]
+		if _buying:  # it is there once the host agrees
+			_put_back()
+		else:
+			var from := _held_from
+			var piece := _held
+			_let_go()
+			if game.network.is_host():  # it leaves from there again, with what lies on it
+				_place(piece, from)
+		ask(change)
+
+
+func prompt(target: Node) -> String:
+	if game.decor.is_holding() or _held == "" and game.decor.at(target) >= 0:
+		return game.decor.prompt(target)
+	if _held == "":
+		var piece := _piece_of(target)
+		return "E : déplacer " + _name(piece) if piece != "" else ""
+	if not _fits(_held):
+		return _name(_held)
+	if _buying:
+		return "E : poser la table · %d %s" % [table_price(), Config.COIN]
+	return "E : poser %s ici" % _name(_held)
+
+
+## Keeps the held piece in front of the cook who looks from `eye`.
+func follow(eye: Transform3D) -> void:
+	if game.decor.is_holding():
+		game.decor.follow(eye)
+	if _held == "":
+		return
+	var spot := floor_spot(eye, HALL_REACH if _in_hall(_held) else REACH.y)
+	var turns: int = _pieces[_held].place[2]
+	var half := _footprint(_held).size / 2.0
+	var inside := room(_in_hall(_held))
+	spot = spot.clamp(inside.position + half, inside.end - half)
+	_place(_held, [spot.x, spot.y, turns])
+	var area := _footprint(_held)
+	(_mark.mesh as BoxMesh).size = Vector3(area.size.x + 0.08, 0.02, area.size.y + 0.08)
+	_mark.position = Vector3(spot.x, 0.035, spot.y)
+	_mark.material_override = mark_look(_fits(_held))
+	_mark.visible = true
+
+
+## The floor a cook looks at, no farther than `reach`.
+func floor_spot(eye: Transform3D, reach: float) -> Vector2:
+	var look := -eye.basis.z
+	var flat := Vector2(look.x, look.z)
+	var far := reach
+	if look.y < -0.01:
+		far = clampf(-eye.origin.y / look.y * flat.length(), REACH.x, reach)
+	return (Vector2(eye.origin.x, eye.origin.z) + flat.normalized() * far).snappedf(GRID)
+
+
+## The floor of the hall or of the kitchen.
+func room(in_hall: bool) -> Rect2:
+	return HALL.grow_side(SIDE_RIGHT, hall_right() - HALL_RIGHT) if in_hall else ROOM.grow_side(SIDE_RIGHT, kitchen_right() - ROOM.end.x)
+
+
+## x of its right wall.
+func kitchen_right() -> float:
+	return Config.KITCHENS[kitchen].right
+
+
+func _keep_free(in_hall: bool) -> Array:
+	if in_hall:
+		return HALL_FREE
+	var wall := Vector2(kitchen_right(), 0)
+	var free := KEEP_FREE + [Rect2(POWER_DOOR.position + wall, POWER_DOOR.size)]
+	return free if kitchen_right() >= ROOM.end.x else free + [Rect2(PASSAGE.position + wall, PASSAGE.size)]
+
+
+func mark_look(is_free_there: bool) -> Material:
+	return Materials.of(FREE if is_free_there else TAKEN)
+
+
+# --- Tables of the dining hall ---
+
+func _in_hall(piece: String) -> bool:
+	return piece.begins_with("hall_")
+
+
+func _name(piece: String) -> String:
+	return "la table" if _in_hall(piece) else NAMES[piece]
+
+
+## x of its right wall.
+func hall_right() -> float:
+	return Config.SCHOOLS[school].right
+
+
+func tables_max() -> int:
+	return Config.SCHOOLS[school].tables
+
+
+## Of the next one; 0 when the school has no room for it.
+func table_price() -> int:
+	return Config.TABLE_PRICES[tables - Config.TABLES_OWNED] if tables < tables_max() else 0
+
+
+func buy_school() -> void:
+	ask(["school"])
+
+
+func buy_robot(kind: String) -> void:
+	ask(["robot", kind])
+
+
+## What the shop can take from: the host's.
+func savings() -> int:
+	return game.progress.savings if game.network.is_host() else _host_savings
+
+
+## What the shop opens with.
+func stars() -> int:
+	return game.progress.stars() if game.network.is_host() else _host_stars
+
+
+func buy_upgrade(kind: String) -> void:
+	ask(["upgrade", kind])
+
+
+func buy_ware(kind: String) -> void:
+	ask(["ware", kind])
+
+
+## The next one that can be bought for a machine, or of the tableware; {} once they all are.
+func next_of(list: Dictionary, bought: Dictionary, kind: String) -> Dictionary:
+	var done: int = bought.get(kind, 0)
+	return list[kind].levels[done] if done < list[kind].levels.size() else {}
+
+
+## How many plates, trays… the canteen owns.
+func how_many(ware: String) -> int:
+	return Config.WARES[ware].count + Config.WARES[ware].more * wares.get(ware, 0)
+
+
+func _equip(with_upgrades: Dictionary, with_wares: Dictionary) -> void:
+	upgrades = with_upgrades.duplicate()
+	wares = with_wares.duplicate()
+	for station in game.stations.values():
+		station.equip()
+
+
+# --- What a cook wants, and the host does ---
+
+func ask(change: Array) -> void:
+	if game.network.is_host():
+		_do(change)
+		save()
+	else:
+		_ask.rpc_id(1, change)
+
+
+@rpc("any_peer", "reliable")
+func _ask(change: Array) -> void:
+	var is_between_days: bool = game.day_intro != null and (game.day_intro.is_open or game.service.preparing)
+	if is_between_days and not change.is_empty():
+		_do(change)
+	save()  # when it could not be done, that game sees it
+
+
+func _do(change: Array) -> void:
+	var before := {}
+	for piece: String in _pieces:
+		before[piece] = _rests_at(piece)
+	_make(change)
+	for piece: String in _pieces:
+		var place := _rests_at(piece)
+		if place != before[piece] and not _in_hall(piece):
+			game.hands.move_drops(_floor_at(piece, before[piece]), _transform_at(before[piece]), _transform_at(place))
+
+
+## Where it stands for everyone: a held piece has not moved yet.
+func _rests_at(piece: String) -> Array:
+	return _held_from if piece == _held else _pieces[piece].place
+
+
+## Where what lies at `point` is seen, while this cook moves what is under it.
+func carried(point: Vector3) -> Vector3:
+	if _held == "" or _in_hall(_held) or not Hands.lies_on(point, _floor_at(_held, _held_from)):
+		return point
+	return _transform_at(_pieces[_held].place) * (_transform_at(_held_from).affine_inverse() * point)
+
+
+func _make(change: Array) -> void:
+	_tried.clear()
+	match change:
+		["piece", var piece, var place]:
+			if _pieces.has(piece) and piece != _held:
+				var before: Array = _pieces[piece].place
+				_place(piece, place)
+				if not _has_place(piece):
+					_place(piece, before)
+		["table", _, var place]:
+			var price := table_price()
+			if price > 0 and savings() >= price:
+				if _buying:  # the host was carrying this one
+					_put_back()
+				var piece := "hall_%d" % tables
+				_set_style(piece, style_of("hall_0"))
+				_place(piece, place)
+				if _has_place(piece) and game.progress.spend(price):
+					tables += 1
+				else:
+					_place(piece, _pieces[piece].home)
+		["school"]:
+			if school + 1 < Config.SCHOOLS.size() and game.progress.spend(Config.SCHOOLS[school + 1].price):
+				var wall := hall_right()
+				school += 1
+				game.decor.move_wall(wall, hall_right())
+		["robot", var kind]:
+			if Config.ROBOTS.has(kind) and not game.robots.has(kind) and game.progress.spend(Config.ROBOTS[kind].price):
+				game.robots.owned = game.robots.owned + [kind]
+		["upgrade", var kind]:
+			var next := next_of(Config.UPGRADES, upgrades, kind) if Config.UPGRADES.has(kind) else {}
+			if not next.is_empty() and game.progress.spend(next.price):
+				_equip(upgrades.merged({kind: upgrades.get(kind, 0) + 1}, true), wares)
+		["ware", var kind]:
+			var next := next_of(Config.WARES, wares, kind) if Config.WARES.has(kind) else {}
+			if not next.is_empty() and stars() >= next.stars and game.progress.spend(next.price):
+				_equip(upgrades, wares.merged({kind: wares.get(kind, 0) + 1}, true))
+		["new_decor", var kind, var place]:
+			game.decor.buy(kind, place)
+		["decor", var i, var kind, var place]:
+			game.decor.move(i, kind, place)
+		["colors", var piece, var number]:
+			_color(piece, number)
+		["reset"]:
+			_paint_all({})
+			_style_all({})
+			_apply({})
+			game.decor.make_room(_furniture_floor())
+
+
+## Nothing was put there meanwhile. Cooks are not looked at: they step out by themselves.
+func _has_place(piece: String) -> bool:
+	return not _in_the_way(piece) and has_room(_footprint(piece).grow(-0.02), piece) and not game.decor.floor_taken().any(func(taken): return _footprint(piece).grow(-0.02).intersects(taken))
+
+
+## No furniture there, besides `piece` and what this cook holds.
+func has_room(area: Rect2, piece := "") -> bool:
+	return not _pieces.keys().any(func(other): return other != piece and other != _held and _pieces[other].nodes[0][0].visible and area.intersects(_footprint(other)))
+
+
+## A new table, in the hands of this cook.
+func bring_table() -> void:
+	if table_price() > 0 and savings() >= table_price():
+		_buying = true
+		_held = "hall_%d" % tables
+		_held_from = _pieces[_held].home
+		_hall_tables[tables].visible = true
+		_set_style(_held, style_of("hall_0"))
+		_set_solid(_held, false)
+
+
+## What is held goes back where it was, or to the shop.
+func _put_back() -> void:
+	if _held == "":
+		return
+	_place(_held, _held_from)
+	_let_go()
+	_buying = false
+	_show_tables()
+
+
+func _show_tables() -> void:
+	for i in _hall_tables.size():
+		if _held != "hall_%d" % i:
+			_hall_tables[i].visible = i < tables
+			_set_solid("hall_%d" % i, i < tables)
+
+
+## The floor under the tables, a held one too, the trolleys, the decor, and what is behind the right wall.
+func _hall_floor() -> Array:
+	var taken := Config.TROLLEYS.map(func(at): return Rect2(Vector2(at.x, at.z) - Config.TROLLEY_AREA / 2.0, Config.TROLLEY_AREA))
+	taken.append(Rect2(hall_right(), HALL.position.y - 1.0, 12.0, 12.0))
+	for i in _hall_tables.size():
+		if _hall_tables[i].visible:
+			taken.append(_footprint("hall_%d" % i))
+	return taken + game.decor.floor_taken()
+
+
+## Kids must be able to walk to every seat, with what is held where it is. `place` says what and where.
+func kids_can_walk(place: Array) -> bool:
+	if _tried.is_empty() or _tried[0] != place:
+		var ways := Ways.new()
+		ways.furnish(_hall_floor())
+		var seats := Seats.new()
+		seats.furnish(_hall_tables.filter(func(table): return table.visible).map(func(table): return table.global_transform))
+		var stops: Array = seats.all().map(Seats.floor_spot) + [Config.FOUNTAIN, Config.CARAFE_RACK, Config.COLD_STOP]
+		_tried = [place, stops.all(func(stop): return ways.can_reach(Config.ENTRANCE, stop))]
+	return _tried[1]
+
+
+func _let_go() -> void:
+	_set_solid(_held, true)
+	_held = ""
+	_tried.clear()
+	_mark.visible = false
+
+
+func _piece_of(target: Node) -> String:
+	while target != null:
+		for piece: String in _pieces:
+			for part: Array in _pieces[piece].nodes:
+				if part[0] == target:
+					return piece
+		target = target.get_parent()
+	return ""
+
+
+## While held, a piece doesn't push the cook nor stop the crosshair.
+func _set_solid(piece: String, solid: bool) -> void:
+	for part: Array in _pieces[piece].nodes:
+		for shape in part[0].find_children("*", "CollisionShape3D", true, false):
+			shape.disabled = not solid
+
+
+# --- Colours ---
+
+## C: the next colour of the piece the crosshair is on, or of the whole kitchen.
+func _next_color(target: Node) -> void:
+	var piece := aimed(target)
+	var number: int = (style_of(piece) + 1) % _styled[piece].STYLES.size() if has_styles(piece) else Themes.chosen + 1 if piece == "" else paint_of(piece) + 1
+	if not game.network.is_host():
+		_color(piece, number)  # at once, or a second press would ask for the same
+	ask(["colors", piece, number])
+
+
+func _color(piece: String, number: int) -> void:
+	if has_styles(piece):
+		_set_style(piece, number)
+	elif piece == "":
+		Materials.repaint(number)
+	elif _pieces.has(piece):
+		_paint(piece, number)
+
+
+## What the choice of colours is about: a piece, or "" for the whole kitchen.
+func aimed(target: Node) -> String:
+	if _held != "":
+		return _held
+	var piece := _piece_of(target)
+	return target.kind if piece == "" and target != null and "kind" in target and has_styles(target.kind) else piece
+
+
+func has_styles(piece: String) -> bool:
+	return _styled.has(piece)
+
+
+## The two colours that stand for each of its styles.
+func dots_of(piece: String) -> Array:
+	return _styled[piece].STYLES.map(func(style): return style.dots if style.has("dots") else [style.color, style.second])
+
+
+func style_of(piece: String) -> int:
+	return _styles.get(piece, 0)
+
+
+func _set_style(piece: String, style: int) -> void:
+	if style != style_of(piece):
+		_styles[piece] = clampi(style, 0, _styled[piece].STYLES.size() - 1)
+		_styled[piece].set_style(_styles[piece])
+
+
+func _style_all(styles: Dictionary) -> void:
+	for piece: String in _styled:
+		_set_style(piece, styles.get(piece, 0))
+
+
+## -1: the same as the kitchen.
+func paint_of(piece: String) -> int:
+	return _paints.get(piece, -1)
+
+
+func _paint(piece: String, paint: int) -> void:
+	if paint < 0 or paint >= Themes.PAINTS.size():
+		_paints.erase(piece)
+	else:
+		_paints[piece] = paint
+	for part: Array in _pieces[piece].nodes:
+		Materials.paint(part[0], Themes.PAINTS[_paints[piece]] if _paints.has(piece) else null)
+
+
+func _paint_all(paints: Dictionary) -> void:
+	for piece: String in _pieces:
+		if paint_of(piece) != paints.get(piece, -1):
+			_paint(piece, paints.get(piece, -1))
+
+
+# --- When the kitchen changes ---
+
+## The right wall went from `from` to where it is now. What was never moved follows; the rest stays.
+func _move_wall(from: float) -> void:
+	game.canteen.resize_kitchen()
+	game.decor.move_wall(from, kitchen_right(), false)
+	var homes: Dictionary = Config.KITCHENS[kitchen].homes
+	var went_home := {}  # what follows the wall -> where it was
+	for piece: String in _pieces:
+		if _in_hall(piece):
+			continue
+		var it: Dictionary = _pieces[piece]
+		var first: Array = it.first
+		var home := [first[0] + kitchen_right() - ROOM.end.x if piece == "counter_right" else homes.get(piece, first[0]), first[1], first[2]]
+		if home == it.home:
+			continue
+		var before: Array = it.place
+		var was_home: bool = before == it.home
+		for decor: Node3D in it.at_home:
+			decor.position.x += home[0] - it.home[0]
+		it.home = home
+		if was_home:
+			_place(piece, home)
+			went_home[piece] = before
+	for piece: String in went_home:  # once all have moved
+		if not _has_place(piece) and room(false).encloses(_floor_at(piece, went_home[piece])):
+			_place(piece, went_home[piece])
+	_refresh_christmas()
+	_arranged()
+
+
+func _refresh_christmas() -> void:
+	if game.christmas != null:  # not while loading
+		game.christmas.refresh()
+
+
+## New machines: something may already stand where they go. Then they take the first
+## free place along the back, or their own, and what stood there goes back to its first one.
+func welcome(kinds: Array) -> void:
+	for piece: String in kinds:
+		if not _pieces.has(piece):
+			continue
+		game.stations[piece].refresh()
+		var home: Array = _pieces[piece].place
+		var x := room(false).position.x
+		while not _has_place(piece) and x < kitchen_right():
+			x += GRID * 2.0
+			_place(piece, [snappedf(x, GRID), home[1], home[2]])
+			if not room(false).encloses(_footprint(piece)):
+				_place(piece, home)
+				if x > 0.0:
+					break
+		if not _has_place(piece):
+			_place(piece, home)
+			for other: String in _pieces:
+				if other != piece and _pieces[other].nodes[0][0].visible and _footprint(piece).grow(-0.02).intersects(_footprint(other)):
+					_place(other, _pieces[other].home)
+	if not kinds.is_empty() and game.network.is_host():
+		save()  # what made room for them stays there
+	elif not kinds.is_empty():
+		_arranged()
+
+
+# --- Places ---
+
+func _transform_at(place: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, place[2] * PI / 2.0), Vector3(place[0], 0, place[1]))
+
+
+func _place(piece: String, place: Array) -> void:
+	var it: Dictionary = _pieces[piece]
+	it.place = place
+	for part: Array in it.nodes:
+		part[0].global_transform = _transform_at(place) * part[1]
+	_show_decor(piece)
+
+
+func _show_decor(piece: String) -> void:
+	var it: Dictionary = _pieces[piece]
+	for decor: Node3D in it.at_home:
+		decor.visible = it.place == it.home and it.nodes[0][0].visible
+
+
+## The floor a piece covers.
+func _footprint(piece: String) -> Rect2:
+	return _floor_at(piece, _pieces[piece].place)
+
+
+func _floor_at(piece: String, place: Array) -> Rect2:
+	var size := Vector2(_pieces[piece].size.x, _pieces[piece].size.z)
+	if posmod(place[2], 2) == 1:
+		size = Vector2(size.y, size.x)
+	return Rect2(Vector2(place[0], place[1]) - size / 2.0, size)
+
+
+func _fits(piece: String) -> bool:
+	if _in_the_way(piece):
+		return false
+	var area := _footprint(piece).grow(-0.02)
+	if not _is_clear(area, _pieces[piece].size.y, piece) or game.decor.floor_taken().any(func(taken): return area.intersects(taken)):
+		return false
+	return not _in_hall(piece) or kids_can_walk([piece, _pieces[piece].place])
+
+
+## For decor of this height.
+func is_free(area: Rect2, in_hall: bool, height: float) -> bool:
+	return not _keep_free(in_hall).any(func(free): return area.intersects(free)) and _is_clear(area, height)
+
+
+## No furniture there, besides `piece`, and no cook.
+func _is_clear(area: Rect2, height: float, piece := "") -> bool:
+	if height > TALL and area.intersects(Rect2(ON_THE_WALL.position + Vector2(kitchen_right(), 0), ON_THE_WALL.size)):
+		return false
+	if not has_room(area, piece):
+		return false
+	if game.service.started and _things_on_floor().any(area.grow(0.25).has_point):
+		return false
+	for cook in game.network.players.values():
+		if area.grow(0.36).has_point(Vector2(cook.position.x, cook.position.z)):
+			return false
+	return true
+
+
+## Trolleys, and what was laid down.
+func _things_on_floor() -> Array:
+	var carts := Items.CARTS.map(func(kind): return game.stations[kind].position)
+	var laid: Array = game.hands.drops.values().map(func(drop): return drop.p).filter(func(at): return at.y < Hands.ON_FURNITURE)
+	return (carts + laid).map(func(at): return Vector2(at.x, at.z))
+
+
+func _in_the_way(piece: String) -> bool:
+	return _keep_free(_in_hall(piece)).any(func(free): return _footprint(piece).grow(-0.02).intersects(free))
+
+
+func _furniture_floor() -> Array:
+	return _pieces.keys().filter(func(piece): return _pieces[piece].nodes[0][0].visible).map(_footprint)
+
+
+## Everything moved from its first place. A held piece is still where it was.
+func _places() -> Dictionary:
+	var moved := {}
+	for piece: String in _pieces:
+		var place: Array = _held_from if piece == _held else _pieces[piece].place
+		if place != _pieces[piece].home:
+			moved[piece] = place
+	return moved
+
+
+func _apply(places: Dictionary) -> void:
+	for piece: String in _pieces:
+		var place: Array = places.get(piece, _pieces[piece].home)
+		if piece == _held:
+			_held_from = place
+		else:
+			_place(piece, place)
+	_arranged()
+
+
+## Tells the others where things now stand.
+func _arranged() -> void:
+	_show_tables()
+	game.canteen.list_spots()
+	game.kids.furnish(_hall_tables.slice(0, tables), _hall_floor())
+
+
+## Host: remembers the kitchen, and shows it to friends.
+func save() -> void:
+	_arranged()
+	var file := ConfigFile.new()
+	file.set_value("kitchen", "places", _places())
+	file.set_value("kitchen", "colors", Themes.chosen)
+	file.set_value("kitchen", "paints", _paints)
+	file.set_value("kitchen", "tables", tables)
+	file.set_value("kitchen", "styles", _styles)
+	file.set_value("kitchen", "robots", game.robots.owned)
+	file.set_value("kitchen", "school", school)
+	file.set_value("kitchen", "decor", game.decor.saved())
+	file.set_value("kitchen", "upgrades", upgrades)
+	file.set_value("kitchen", "wares", wares)
+	file.save(_path())
+	share()
+	if game.shop_screen != null:
+		game.shop_screen.refresh()
+
+
+func share() -> void:
+	if game.network.online:
+		_receive.rpc(_all())
+
+
+func _all() -> Dictionary:
+	return {"places": _places(), "colors": Themes.chosen, "paints": _paints, "tables": tables, "styles": _styles, "robots": game.robots.owned,
+		"school": school, "kitchen": kitchen, "decor": game.decor.saved(), "savings": game.progress.savings,
+		"stars": game.progress.stars(), "upgrades": upgrades, "wares": wares}
+
+
+@rpc("authority", "reliable")
+func _receive(it: Dictionary) -> void:
+	var was_buying := _buying
+	if was_buying:  # a friend may have bought that very table
+		_put_back()
+	_tried.clear()
+	_host_savings = it.savings
+	_host_stars = it.stars
+	_equip(it.upgrades, it.wares)
+	tables = it.tables
+	school = it.school
+	kitchen = it.kitchen
+	game.robots.owned = it.robots
+	Materials.repaint(it.colors)
+	_paint_all(it.paints)
+	_style_all(it.styles)
+	game.decor.show_all(it.decor)
+	_apply(it.places)
+	if was_buying:
+		bring_table()
+	game.shop_screen.refresh()

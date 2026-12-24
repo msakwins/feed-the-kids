@@ -1,0 +1,358 @@
+extends Node3D
+## A small round cook facing -z: white double-breasted jacket, coloured apron and
+## scarf, and a big head (cook_head.gd). Seen on friends' screens and on the cook screen.
+
+const Shapes = preload("res://src/art/shapes.gd")
+const Palette = preload("res://src/art/palette.gd")
+const Settle = preload("res://src/art/settle.gd")
+const Materials = preload("res://src/art/materials.gd")
+const CookArm = preload("res://src/actors/cook_arm.gd")
+const CookHead = preload("res://src/actors/cook_head.gd")
+const CookLook = preload("res://src/game/cook_look.gd")
+const CookClothes = preload("res://src/actors/cook_clothes.gd")
+const WalkCycle = preload("res://src/actors/walk_cycle.gd")
+
+## Drawn taller, then made small and round; the head is not squeezed.
+const BUILD := Vector3(1.04, 0.84, 1.04)
+const HEAD_SIZE := 1.034
+const NECK := 1.42
+const JACKET := Palette.COTTON
+const TROUSERS := Color(0.4, 0.43, 0.52)
+const CLOGS := Color(0.42, 0.31, 0.33)
+## The jacket from the bottom up: how wide, at what height. FLAT: thinner front to back.
+const FIGURE := [Vector2(0.262, 0.41), Vector2(0.279, 0.5), Vector2(0.283, 0.6), Vector2(0.27, 0.7), Vector2(0.246, 0.8), Vector2(0.216, 0.9),
+	Vector2(0.174, 0.985), Vector2(0.128, 1.045), Vector2(0.08, 1.075)]
+const FLAT := 0.86
+const SHOULDER := Vector2(0.196, 0.91)
+const SERVES := [Vector3(0.24, 0.96, -0.25), Vector3(0.1, 0.86, -0.36)]  # the right hand with a tool, over the plate, then down
+const SPLAY := 0.27  # arms go around the belly
+const SITTING := 0.13  # height of the hips
+const FAST_RIDE := 1.8  # m/s: then who sits throws their arms up
+const HIP := 0.46  # heights at rest
+const REACH := 0.19  # how far a foot lands in front of the hips
+const TRAVEL := REACH * 2.0 * BUILD.z
+const ANKLE := 0.09
+const THIGH := 0.2
+const SHIN := HIP - THIGH - ANKLE
+
+var _skin: Color
+var _apron: Color
+var _has_bib := false
+var _outfit := ""  # one of CookClothes.KINDS, or "" = the jacket and its apron
+var _trousers := TROUSERS
+var _trousers_cloth := "gingham"
+var _upper: Node3D
+var _head: Node3D
+var _shadow: Node3D
+var _hips: Node3D
+var _hat: Node3D
+var _legs: Array[Node3D] = []
+var _knees: Array[Node3D] = []
+var _feet: Array[Node3D] = []
+var _arms: Array[Node3D] = []
+var _elbows: Array[Node3D] = []
+var _way := Vector2(0, 1)  # where the cook goes, seen from the cook: to the right, forward
+var _time := 0.0
+var _holding := 0.0
+var _grips := []  # where their hands are on what they carry, in the world…
+var _held := [null, null]  # …and where they were last
+var _air := 0.0  # 0 on the ground, 1 in the air
+var _gripping := 0.0  # 0 to 1: hands on the trolley's bar
+var _bar: Array = []  # where they hold it, in the world
+var _seat := -1  # on the flat trolley: 0 sitting in front, 1 standing behind them, -1 not on it
+var _riding := 0.0
+var _cheer := 0.0  # arms up
+var _landing := 0.0  # 1 when the feet touch the ground again, then back to 0
+
+
+func build(look: Dictionary) -> void:
+	scale = BUILD
+	_apron = CookLook.color(look)
+	_skin = CookLook.skin(look)
+	_has_bib = CookLook.APRONS[look.apron] == "bib"
+	_outfit = CookLook.outfit(look)
+	var wears := CookClothes.of(look)
+	if not wears.is_empty():
+		_trousers = wears.legs
+		_trousers_cloth = wears.cloth
+	_shadow = Shapes.shadow(self, Vector2(0.6, 0.45), Vector3(0, 0.03, 0), 0.2, 0.5, true)
+	_hips = Shapes.pivot(self, Vector3(0, HIP, 0))
+	Shapes.sphere(_hips, 0.5, 1.0, Vector3(0, 0.02, 0), _trousers, _trousers_cloth).scale = Vector3(0.44, 0.22, 0.36)
+	for x: float in [-0.112, 0.112]:
+		_build_leg(x)
+	_upper = Shapes.pivot(self)
+	if wears.is_empty():
+		_build_jacket()
+		_build_apron()
+		_build_scarf()
+	else:
+		CookClothes.wrap(_upper, _outfit, _girth, FLAT)
+		CookClothes.finish(self, _upper, _outfit)
+		if wears.has("scarf"):
+			_build_scarf()
+	for side: float in [-1.0, 1.0]:
+		var shoulder := Shapes.pivot(_upper, Vector3(side * SHOULDER.x, SHOULDER.y, 0))
+		CookArm.upper(shoulder, wears.get("sleeve", JACKET), wears)
+		var elbow := Shapes.pivot(shoulder, Vector3(0, -CookArm.UPPER, 0))
+		CookArm.lower(elbow, side, wears.get("sleeve", JACKET), wears.get("cuff", _apron), _skin, wears)
+		_arms.append(shoulder)
+		_elbows.append(elbow)
+	_head = Shapes.pivot(_upper, Vector3(0, NECK, 0))
+	_head.scale = Vector3.ONE * HEAD_SIZE / BUILD
+	var skull := Shapes.pivot(_head)
+	skull.rotation.y = PI
+	_hat = CookHead.build(skull, look)
+	Materials.add_rim(self)
+	Settle.still(self)
+
+
+## Soft trousers that fall on a kitchen clog.
+func _build_leg(x: float) -> void:
+	var hip := Shapes.pivot(_hips, Vector3(x, 0, 0))
+	Shapes.part(hip, Shapes.lathe(PackedVector2Array([Vector2(0, 0.07), Vector2(0.06, 0.06), Vector2(0.095, 0.02), Vector2(0.098, -0.04), Vector2(0.09, -0.12),
+		Vector2(0.084, -THIGH), Vector2(0.062, -THIGH - 0.055), Vector2(0, -THIGH - 0.076)]), 32), Vector3.ZERO, _trousers, _trousers_cloth)
+	var knee := Shapes.pivot(hip, Vector3(0, -THIGH, 0))
+	Shapes.part(knee, Shapes.lathe(PackedVector2Array([Vector2(0, 0.076), Vector2(0.058, 0.056), Vector2(0.083, 0.012), Vector2(0.082, -0.05), Vector2(0.081, -0.11),
+		Vector2(0.088, -0.135), Vector2(0.087, -0.15), Vector2(0.07, -0.153), Vector2(0, -0.14)]), 32), Vector3.ZERO, _trousers, _trousers_cloth)
+	var foot := Shapes.pivot(knee, Vector3(0, -SHIN, 0))
+	Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.026, -0.045), CLOGS).scale = Vector3(0.168, 0.118, 0.262)
+	Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.018, 0.02), CLOGS).scale = Vector3(0.15, 0.115, 0.15)
+	var sole := Shapes.lathe(PackedVector2Array([Vector2(0, 0.5), Vector2(0.46, 0.5), Vector2(0.5, 0.1), Vector2(0.49, -0.4), Vector2(0.45, -0.5), Vector2(0, -0.5)]), 32)
+	Shapes.part(foot, sole, Vector3(0, -0.07, -0.04), CLOGS.lightened(0.45)).scale = Vector3(0.16, 0.036, 0.262)
+	_legs.append(hip)
+	_knees.append(knee)
+	_feet.append(foot)
+
+
+## How wide the jacket is at a height: round at the belly, narrow at the shoulders.
+static func _girth(y: float) -> float:
+	for i in FIGURE.size() - 1:
+		if y <= FIGURE[i + 1].y:
+			var t := clampf(inverse_lerp(FIGURE[i].y, FIGURE[i + 1].y, y), 0.0, 1.0)
+			return cubic_interpolate(FIGURE[i].x, FIGURE[i + 1].x, FIGURE[maxi(i - 1, 0)].x, FIGURE[mini(i + 2, FIGURE.size() - 1)].x, t)
+	return FIGURE[-1].x
+
+
+## A point on the jacket. `turn`: 0 in front, to the cook's right when positive.
+static func _on_jacket(turn: float, y: float, out := 0.0) -> Vector3:
+	var r := _girth(y) + out
+	return Vector3(sin(turn) * r, y, -cos(turn) * r * FLAT)
+
+
+## A band of cloth all around, close to the jacket.
+func _band(low: float, high: float, out: float, color: Color) -> void:
+	var middle := (low + high) / 2.0
+	var ring := PackedVector2Array([Vector2(_girth(high) - 0.01, high), Vector2(_girth(high) + out * 0.7, high), Vector2(_girth(middle) + out, middle),
+		Vector2(_girth(low) + out * 0.7, low), Vector2(_girth(low) - 0.01, low)])
+	Shapes.part(_upper, Shapes.lathe(ring, 48), Vector3.ZERO, color, "fabric").scale.z = FLAT
+
+
+## A piece of cloth laid on the front, between two heights. `half`: how far it
+## goes around at the top. Its lower corners are round.
+func _patch(low: float, high: float, half: float, out: float, color: Color) -> void:
+	const ROWS := 12
+	const COLUMNS := 20
+	var at := func(row: int, column: int) -> Vector3:
+		var up := row / float(ROWS)
+		var corner := sqrt(1.0 - pow(1.0 - minf(1.0, up / 0.3), 2.0))
+		var edge := absf(column / float(COLUMNS) * 2.0 - 1.0)
+		return _on_jacket((column / float(COLUMNS) * 2.0 - 1.0) * half * lerpf(0.72, 1.0, corner), lerpf(low, high, up), out * (1.0 - pow(edge, 8.0) * 0.8))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for row in ROWS:
+		for column in COLUMNS:
+			for corner: Array in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]:
+				st.add_vertex(at.call(row + corner[0], column + corner[1]))
+	st.generate_normals()
+	Shapes.part(_upper, st.commit(), Vector3.ZERO, color, "fabric")
+
+
+## A double-breasted jacket: a pear shape, two rows of buttons.
+func _build_jacket() -> void:
+	var outline := PackedVector2Array([Vector2(0, 1.085)])
+	for i in 25:
+		var y := lerpf(FIGURE[-1].y, FIGURE[0].y, i / 24.0)
+		outline.append(Vector2(_girth(y), y))
+	outline.append_array([Vector2(_girth(FIGURE[0].y) - 0.02, FIGURE[0].y - 0.014), Vector2(0, FIGURE[0].y + 0.01)])
+	Shapes.part(_upper, Shapes.lathe(outline, 48), Vector3.ZERO, JACKET, "fabric").scale.z = FLAT
+	for turn: float in ([] if _has_bib else [-0.34, 0.34]):
+		for y: float in [0.8, 0.875, 0.95]:
+			Shapes.sphere(_upper, 0.0165, 0.02, _on_jacket(turn, y, 0.001), _apron.darkened(0.12))
+	for i in 7:  # the edge of the flap
+		Shapes.sphere(_upper, 0.006, 0.026, _on_jacket(0.56, 0.785 + i * 0.03, -0.001), JACKET.darkened(0.1))
+
+
+## Around the neck, in the cook's colour.
+func _build_scarf() -> void:
+	Shapes.part(_upper, Shapes.lathe(PackedVector2Array([Vector2(0.09, 1.09), Vector2(0.125, 1.088), Vector2(0.158, 1.07), Vector2(0.166, 1.045),
+		Vector2(0.155, 1.022), Vector2(0.12, 1.012), Vector2(0.09, 1.02)]), 40), Vector3.ZERO, _apron, "fabric").scale.z = 0.92
+	var knot := Shapes.pivot(_upper, Vector3(0, 1.038, -0.152))
+	Shapes.sphere(knot, 0.5, 1.0, Vector3.ZERO, _apron.darkened(0.08), "fabric").scale = Vector3(0.062, 0.056, 0.046)
+	for side: float in [-1.0, 1.0]:  # the two ends of the scarf
+		var end := Shapes.sphere(knot, 0.5, 1.0, Vector3(side * 0.03, -0.046, -0.004), _apron, "fabric")
+		end.scale = Vector3(0.05, 0.096, 0.024)
+		end.rotation = Vector3(0.12, 0, side * 0.42)
+
+
+## Tied at the waist: wrapped around the belly, a pocket in front, a bow behind.
+func _build_apron() -> void:
+	_patch(0.4, 0.745, 1.22, 0.014, _apron)
+	if _has_bib:
+		_patch(0.74, 0.985, 0.6, 0.02, _apron)
+	_patch(0.5, 0.625, 0.4, 0.021, _apron.lightened(0.14))
+	_band(0.722, 0.762, 0.021, _apron.darkened(0.1))
+	var bow := Shapes.pivot(_upper, _on_jacket(PI, 0.742, 0.024))
+	for side: float in [-1.0, 1.0]:
+		var loop := Shapes.sphere(bow, 0.5, 1.0, Vector3(side * 0.052, 0.006, 0.004), _apron, "fabric")
+		loop.scale = Vector3(0.1, 0.066, 0.034)
+		loop.rotation.z = side * 0.3
+		var end := Shapes.sphere(bow, 0.5, 1.0, Vector3(side * 0.03, -0.072, 0.012), _apron, "fabric")
+		end.scale = Vector3(0.034, 0.13, 0.018)
+		end.rotation = Vector3(-0.1, 0, side * 0.22)
+	Shapes.sphere(bow, 0.5, 1.0, Vector3(0, 0, 0.012), _apron.darkened(0.1), "fabric").scale = Vector3(0.044, 0.048, 0.036)
+
+
+## `reach` (0 to 1) stretches the arms toward what the cook takes or serves.
+## `height`: how far the feet are from the ground, in a jump.
+func animate(delta: float, walk: WalkCycle, reach: float, height: float, is_serving := false) -> void:
+	_time += delta
+	_holding = move_toward(_holding, 0.0 if _grips.is_empty() else 1.0, delta * 6.0)
+	_landing = move_toward(_landing, 0.0, delta * 4.5)
+	var was_up := _air > 0.5
+	_air = move_toward(_air, 1.0 if height > 0.06 else 0.0, delta * 14.0)
+	if was_up and _air <= 0.5:
+		_landing = 1.0
+	var on := smoothstep(0.0, 1.0, walk.amount)
+	var turned := walk.heading - global_rotation.y
+	_way = _way.lerp(Vector2(sin(turned), -cos(turned)), minf(1.0, 12.0 * delta))  # x = to the right, y = forward
+
+	# Hips: low when the weight is on a leg, high between two steps, when both feet are up.
+	var beat := walk.phase()
+	var down := walk.ground
+	var rise := 0.5 - 0.5 * cos(2.0 * (beat - PI * down))
+	var crouch := 0.09 * sin(_landing * PI)
+	_hips.position = Vector3(-0.022 * sin(beat) * on, HIP + lerpf(0.0, lerpf(-0.05, -0.07, walk.run) + rise * lerpf(0.085, 0.15, walk.run), on) - crouch, 0)
+	_hips.rotation.y = -0.22 * cos(beat) * on * _way.y
+	for i in 2:
+		_step(i, walk, on, down)
+
+	# The chest turns against the hips, leans where the cook goes, and rocks over each foot.
+	var lean := lerpf(0.09, 0.24, walk.run) * on
+	_upper.rotation = Vector3(-0.12 * reach - lean * _way.y, 0.2 * cos(beat) * on * _way.y * (1.0 - 0.7 * _holding),
+		0.055 * sin(beat) * on * (1.0 - 0.5 * _holding) - lean * 0.7 * _way.x)
+	_upper.position = _hips.position - Basis.from_euler(_upper.rotation) * Vector3(0, HIP, 0)  # it bends at the hips
+	var squash := 0.05 * (rise - 0.5) * on - 0.06 * sin(_landing * PI) + 0.045 * _air + 0.008 * sin(_time * 2.2) * (1.0 - on)
+	_upper.scale = Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5)
+	# The head stays level and looks ahead; the hat follows a little late.
+	_head.rotation = Vector3(-_upper.rotation.x * 0.8 - 0.2 * reach, -_upper.rotation.y, -_upper.rotation.z * 0.7)
+	_hat.rotation = Vector3(-0.03 * sin(2.0 * beat - 1.0) * on, 0, 0.03 * sin(beat - 0.8) * on)
+
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var swing := side * cos(beat - 0.3) * on * _way.y  # against the leg of the same side
+		var free := lerpf(swing * lerpf(0.7, 1.05, walk.run) + 0.12 * on * walk.run, 0.35, _air)
+		_arms[i].rotation.x = free
+		_arms[i].rotation.z = side * lerpf(SPLAY, 0.85, _air)
+		var bend := lerpf(0.12, lerpf(0.75, 1.4, walk.run) + 0.3 * maxf(0.0, swing), on)
+		_elbows[i].rotation.x = lerpf(bend, 0.55, _air)
+		if _holding > 0.0:
+			if _held[i] != null and not (is_serving and i == 1):
+				_reach_for(i, _upper.to_local(_held[i]), _holding)
+		if _gripping > 0.0:
+			_reach_for(i, _upper.to_local(_bar[i]), _gripping)
+		if is_serving and i == 1:
+			_reach_for(i, SERVES[0].lerp(SERVES[1], reach), minf(1.0, reach * 2.0))
+		elif _grips.is_empty():
+			_arms[i].rotation.x += reach * 0.5
+	if _riding > 0.0:
+		_ride_along(walk)
+	_shadow.position.y = 0.03 - height / BUILD.y
+
+
+## On the flat trolley, in one of its two places, or off it. `speed`: how fast it rolls.
+func ride(delta: float, seat: int, speed: float) -> void:
+	_riding = move_toward(_riding, 1.0 if seat >= 0 else 0.0, delta * 5.0)
+	_cheer = move_toward(_cheer, 1.0 if speed > FAST_RIDE else 0.0, delta * 3.5)
+	if seat >= 0:
+		_seat = seat
+
+
+## In front they sit, legs ahead, and throw their arms up when it goes fast; behind, they stand on
+## bent knees, one foot ahead, arms out.
+func _ride_along(_walk: WalkCycle) -> void:
+	var share := smoothstep(0.0, 1.0, _riding)
+	var sits := _seat == 0
+	var rock := sin(_time * (9.0 if _cheer > 0.5 else 2.6))
+	var high := SITTING if sits else HIP - 0.05 + 0.012 * rock * _cheer
+	_hips.position.y = lerpf(_hips.position.y, high, share)
+	_upper.rotation = _upper.rotation.lerp(Vector3(0.12 * _cheer if sits else -0.2, 0, 0.03 * rock), share)
+	_upper.position = _hips.position - Basis.from_euler(_upper.rotation) * Vector3(0, HIP, 0)
+	_head.rotation.x = lerpf(_head.rotation.x, -_upper.rotation.x * 0.8, share)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var ahead := 1.38 + 0.06 * sin(_time * 5.0 + i * PI) if sits else (0.75 if i == 0 else 0.05)
+		var knee := -0.12 if sits else (-0.62 if i == 0 else -0.72)
+		_legs[i].rotation = _legs[i].rotation.lerp(Vector3(ahead, 0, side * (0.12 if sits else 0.1)), share)
+		_knees[i].rotation.x = lerpf(_knees[i].rotation.x, knee, share)
+		_feet[i].rotation.x = lerpf(_feet[i].rotation.x, 0.1 if sits else -ahead - knee, share)
+		var rest := Vector3(0.75, 0, side * 0.12) if sits else Vector3(0.25, 0, side * (0.75 + 0.1 * side * rock))
+		var up := Vector3(0.35 + 0.12 * rock, 0, side * (2.45 + 0.12 * rock)) if sits else Vector3(0.1, 0, side * (1.3 + 0.16 * side * rock))
+		_arms[i].rotation = _arms[i].rotation.lerp(rest.lerp(up, _cheer), share)
+		_elbows[i].rotation.x = lerpf(_elbows[i].rotation.x, lerpf(0.45, 0.15, _cheer), share)
+
+
+## The palm of a hand, in the world.
+func hand_at(i: int) -> Vector3:
+	return _elbows[i].to_global(Vector3(0, -CookArm.LOWER, -0.02))
+
+
+## Hands on what they carry: left, then right, `null` for one that is free; none = nothing.
+func hold(grips: Array) -> void:
+	_grips = grips
+	if not grips.is_empty():
+		_held = grips
+
+
+## Both hands on the trolley's push bar, or letting go of it.
+func hold_bar(delta: float, pushing: bool, bar: Array) -> void:
+	_gripping = move_toward(_gripping, 1.0 if pushing else 0.0, delta * 5.0)
+	if pushing:
+		_bar = bar
+
+
+## Bends an arm so that its hand is at `point`, seen from the chest. `share`: how far it has got.
+func _reach_for(i: int, point: Vector3, share: float) -> void:
+	share = smoothstep(0.0, 1.0, share)
+	var way := point - _arms[i].position
+	var far := clampf(way.length(), 0.1, CookArm.UPPER + CookArm.LOWER - 0.001)
+	var at_shoulder := acos(clampf((CookArm.UPPER * CookArm.UPPER + far * far - CookArm.LOWER * CookArm.LOWER) / (2.0 * CookArm.UPPER * far), -1.0, 1.0))
+	var at_elbow := PI - acos(clampf((CookArm.UPPER * CookArm.UPPER + CookArm.LOWER * CookArm.LOWER - far * far) / (2.0 * CookArm.UPPER * CookArm.LOWER), -1.0, 1.0))
+	_arms[i].rotation.x = lerpf(_arms[i].rotation.x, atan2(-way.z, -way.y) - at_shoulder, share)
+	_arms[i].rotation.z = lerpf(_arms[i].rotation.z, atan2(way.x, Vector2(way.y, way.z).length()), share)
+	_elbows[i].rotation.x = lerpf(_elbows[i].rotation.x, at_elbow, share)
+
+
+## How far the chest is above its place at rest: what is held moves with it.
+func lift() -> float:
+	return _upper.position.y * BUILD.y
+
+
+## Bends a leg so that its foot follows its path, whichever way the cook goes.
+func _step(i: int, walk: WalkCycle, on: float, down_share: float) -> void:
+	var path := walk.foot(-1.0 if i == 0 else 1.0, down_share)
+	var forward := path.x * REACH * _way.y * on
+	var across := path.x * 0.1 * _way.x * on
+	var lifted := path.y * lerpf(0.12, 0.2, walk.run) * on
+	var toes := path.z * on * _way.y
+	# In the air: both knees a little bent, one foot ahead, toes down.
+	forward = lerpf(forward, 0.07 if i == 0 else -0.07, _air)
+	lifted = lerpf(lifted, 0.1 if i == 0 else 0.05, _air)
+	toes = lerpf(toes, -0.3, _air)
+	var down := maxf(0.1, _hips.position.y - ANKLE - lifted)
+	var far := clampf(Vector2(forward, down).length(), 0.12, THIGH + SHIN - 0.0005)
+	var at_hip := acos(clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2.0 * THIGH * far), -1.0, 1.0))
+	var at_knee := PI - acos(clampf((THIGH * THIGH + SHIN * SHIN - far * far) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	_legs[i].rotation = Vector3(atan2(forward, down) + at_hip, 0, atan2(across, down))
+	_knees[i].rotation.x = -at_knee
+	_feet[i].rotation.x = at_knee - _legs[i].rotation.x + toes

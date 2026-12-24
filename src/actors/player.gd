@@ -1,0 +1,717 @@
+extends CharacterBody3D
+## A cook. The local one is played in first person; friends' cooks are
+## bodies that follow the positions their games send.
+
+const Controls = preload("res://src/game/controls.gd")
+const Config = preload("res://src/game/config.gd")
+const Settings = preload("res://src/game/settings.gd")
+const Items = preload("res://src/game/items.gd")
+const BurgerTray = preload("res://src/game/burger_tray.gd")
+const CookBody = preload("res://src/actors/cook_body.gd")
+const HandView = preload("res://src/actors/hand_view.gd")
+const GlassView = preload("res://src/actors/glass_view.gd")
+const OwnHands = preload("res://src/actors/own_hands.gd")
+const WorkCounter = preload("res://src/world/work_counter.gd")
+const Dolly = preload("res://src/stations/dolly.gd")
+const WalkCycle = preload("res://src/actors/walk_cycle.gd")
+const Throws = preload("res://src/game/throws.gd")
+
+const SPEED := 5.6
+const SPRINT := 8.4
+const JUMP := 6.4  # a little over a metre: enough for tables and countertops, not for a fridge
+const LOW := 0.3  # lower than this, they are on the floor
+const FIRM := 0.15  # seconds on their feet before a place counts as safe
+const FREE := 0.2  # the room above them that this takes
+const WEDGED := 0.5  # seconds neither standing nor falling before they are put back there
+const SPRINT_WIDER := 7.0  # degrees added to the view in a run
+const ACCELERATION := 30.0  # they get going in a step…
+const STOPPING := 40.0  # …and stop a little quicker
+const FLOOR_BELOW := 0.1  # what is hit lower than this, and flat, is the floor
+const SPRAY_AGAIN := 0.3  # seconds between two clouds of the extinguisher
+const NOZZLE := Vector3(0.14, -0.22, -0.5)  # from the eyes
+const ON_SPILL := 7.0  # the same on food or water on the floor: hard to turn, hard to stop
+const IN_SPILL := 0.55  # and slower, in what was spilled in the kitchen
+const BIG_FALL := 2.0  # in a big one, even a walk faster than this ends on the floor
+const DOWN_TIME := 1.3  # seconds on the floor after slipping in a run
+const STEADY_TIME := 1.6  # then no slipping again for a moment
+const LYING := 0.42  # height of the eyes on the floor
+const GRAVITY := 19.0  # stronger than real: a short, lively jump
+const FALLING := 1.35  # …that comes down quicker than it goes up
+const JUMP_EARLY := 0.12  # seconds: a jump asked just before landing still counts
+const SEND_EVERY := 0.05
+const GUESS := 0.12  # seconds a friend is thought to go on the same way, until there is news of them
+const FOLLOW := 15.0  # how quickly they get where they are thought to be
+const TURN := 24.0
+const LEAP := 0.8  # farther than this in one tick, they were put there: nothing to smooth
+# On the flat trolley.
+const HOP_OFF := 3.6
+const HOP_UP := 2.9
+# Straining pasta.
+const TO_SINK := 3.2  # how fast they step in front of it
+const LOOKS_IN := -0.6  # and look down
+const STRAINS_AT := Vector3(0, 0.98, -0.52)  # friends' cooks, who are small
+const SITS_LOWER := 0.42  # the eyes of who sits in front
+const HOP_OFF_TIME := 0.28
+const CLEAR_OF_CART := 0.95
+const CLEAR_OF_WALL := 0.52
+const COOK := 16  # collision layer of the other cooks, for the crosshair only
+const EYES := 1.48
+const HELD_AT := Vector3(0, 0.6, -0.43)  # by friends' cooks, who are small, at the belly
+const TOOL_UP := 0.18  # what is held in one hand, higher
+# How quick the steps are: calm seen from inside, little and lively on short legs.
+const VIEW_STRIDE := 1.9
+const BODY_STRIDE := 2.9
+## What a step does to the view, walking and running, in metres: down when a foot lands, then from side to side.
+const STEP_DOWN := Vector2(0.036, 0.058)
+const STEP_ASIDE := Vector2(0.018, 0.024)
+const STEP_ROLL := 0.0045
+# With a trolley.
+const STEP_BACK := 2.4  # how fast they make room for it, when they turn toward a wall
+const SEES := 2.2  # how far they reach…
+const SEES_KID := 3.4  # …to the first kid in line
+const NEAR_KID := 0.4  # from the middle of them, a cook aims at them
+const SEES_OVER := 2.9  # …and over a trolley
+const HANDS_IN_VIEW := Vector3(0.26, -0.36, -0.75)  # with one hand…
+const BOTH_IN_VIEW := Vector3(0, -0.4, -0.72)  # …and with both
+
+var peer_id := 1
+var is_local := false
+var clothes := {}  # see cook_look.gd
+var game: Node
+var hand_view: Node3D
+var glass_view: Node3D  # only for the local cook
+var net_pos := Vector3.ZERO
+var net_yaw := 0.0
+var net_speed := Vector3.ZERO
+var _heard := 0.0  # how old the last news is
+var _net_turn := 0.0
+var _turning_to := 0.0
+var _was := Vector3.ZERO  # where they were one tick earlier
+var _safe := Vector3.ZERO  # the last place where they stood well
+var _firm := 0.0  # seconds they have stood
+var _wedged := 0.0  # seconds they have hung in a gap
+var is_down := false  # slipped, and not up again yet
+
+var _camera: Camera3D
+var _ray: RayCast3D
+var _body: Node3D
+var _walk: WalkCycle
+var _cart_hands: OwnHands  # only for the local cook, like…
+var _own_hands: OwnHands  # …those on what they carry
+var _sprayed := 0.0  # when the extinguisher was last used
+var _jump_asked := 0.0  # seconds left to obey a press on the jump key
+var _mount_asked := false  # the key to get on the trolley, or off it
+var _room := 0.0  # what the pushed trolley has in front of them
+var _on_cart := 0.0  # 0 on the floor, 1 on the trolley
+var _sitting := 0.0
+var _cart_yaw := 0.0  # which way the trolley under them was going
+var _ride_left := 0.0  # seconds before the trolley answers another hop
+var _hop_left := 0.0  # seconds a hop off still carries them
+var _through := []  # the trolleys they push, ride or still walk out of
+var _send_in := 0.0
+var _fall := 0.0  # speed of the current fall
+var _down_left := 0.0
+var _steady_left := 0.0
+var _lying := 0.0  # 0 standing, 1 on the floor
+var _dip := 0.0  # the view dips a little on landing
+
+
+func _ready() -> void:
+	net_pos = position
+	_was = position
+	process_priority = 1  # after the trolleys: hands hold the bar where it is now
+	_walk = WalkCycle.new(position, VIEW_STRIDE if is_local else BODY_STRIDE)
+	if not is_local:
+		_walk.travel = CookBody.TRAVEL
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.35
+	capsule.height = 1.7
+	shape.shape = capsule
+	shape.position.y = 0.85
+	add_child(shape)
+	if is_local:
+		_add_camera()
+	else:  # friends' cooks only follow network positions: they don't push anyone
+		collision_layer = 0
+		collision_mask = 0
+		set_meta("cook", self)
+	wear(clothes)
+
+
+func _add_camera() -> void:
+	_camera = Camera3D.new()
+	_camera.position.y = EYES
+	_camera.fov = Settings.field_of_view()
+	add_child(_camera)
+	_camera.make_current()
+	_ray = RayCast3D.new()
+	_ray.target_position = Vector3(0, 0, -SEES)
+	_ray.add_exception(self)
+	_ray.collision_mask = 1 | 4 | 8 | COOK  # world, things put down, kids, other cooks
+	_camera.add_child(_ray)
+	glass_view = GlassView.new()
+	_camera.add_child(glass_view)
+
+
+## Dressed like this from now on.
+func wear(new_look: Dictionary) -> void:
+	clothes = new_look
+	for old: Node3D in [hand_view, _cart_hands, _own_hands, _body]:
+		if old != null:
+			old.queue_free()
+	hand_view = HandView.new()
+	hand_view.animated = true
+	hand_view.look = clothes
+	hand_view.with_arms = is_local
+	if is_local:
+		hand_view.position = HANDS_IN_VIEW
+		hand_view.scale = Vector3.ONE * 0.75
+		_camera.add_child(hand_view)
+		_own_hands = OwnHands.new()
+		_own_hands.look = clothes
+		_own_hands.from_eyes = true
+		_camera.add_child(_own_hands)
+		_cart_hands = OwnHands.new()
+		_cart_hands.look = clothes
+		add_child(_cart_hands)
+	else:
+		_body = CookBody.new()
+		_body.build(clothes)
+		add_child(_body)
+		hand_view.position = HELD_AT
+		add_child(hand_view)
+
+
+# --- Moving ---
+
+func _physics_process(delta: float) -> void:
+	if not is_local:
+		# The crosshair goes through a friend who has nothing to give or take.
+		collision_layer = COOK if game.hands.can_exchange(multiplayer.get_unique_id(), peer_id) else 0
+		return
+	_was = position
+	var pushed: Node3D = game.hands.pushed_by(peer_id)
+	var pushing := pushed != null
+	var riding := rides()
+	_ride_left -= delta
+	_hop_left -= delta
+	if game.is_loaded:
+		_meet_carts(pushed, riding)
+	_jump_asked = JUMP_EARLY if Input.is_action_just_pressed("jump") else _jump_asked - delta
+	if (_jump_asked > 0.0 or _mount_asked) and _ride_left <= 0.0 and not is_down and _can_play() and (riding or _can_hop_on(pushed)):
+		_jump_asked = 0.0
+		_mount_asked = false
+		_ride_left = 0.4
+		if riding:
+			_hop_off(_way_off())
+		else:
+			game.hands.request_ride(true)
+		riding = rides()
+	_mount_asked = false
+	if riding:
+		_ride(delta)
+		_send(delta)
+		return
+	if hand_view.strains():
+		_step_to_sink(delta)
+		_send(delta)
+		return
+	if not is_on_floor():
+		velocity.y -= GRAVITY * (FALLING if velocity.y < 0.0 else 1.0) * delta
+		_fall = -velocity.y
+	else:
+		if _fall > 1.5:
+			_dip = 1.0
+		_fall = 0.0
+		if game.in_game and not pushing and Controls.has_mouse() and _jump_asked > 0.0 and not is_down:
+			_jump_asked = 0.0
+			velocity.y = JUMP
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if game.in_game and not game.order_screen.visible and not game.shop_screen.visible and not game.day_intro.visible else Vector2.ZERO
+	if is_down:
+		input = Vector2.ZERO
+	var wet: int = game.messes.spill_at(position) if game.is_loaded and _is_down_there() else 0
+	var spill := _is_down_there() and _on_spill() or wet > 0
+	_watch_step(spill, wet, delta)
+	var goal := transform.basis * Vector3(input.x, 0, input.y).normalized() * (SPRINT if Input.is_action_pressed("sprint") else SPEED) * (IN_SPILL if wet > 0 else 1.0)
+	var grip := ON_SPILL if spill or is_down else ACCELERATION if goal != Vector3.ZERO else STOPPING
+	if _hop_left <= 0.0:
+		velocity.x = move_toward(velocity.x, goal.x, grip * delta)
+		velocity.z = move_toward(velocity.z, goal.z, grip * delta)
+	if pushing and _room < pushed.close:
+		var back := minf(STEP_BACK, (pushed.close - _room) * 14.0)
+		velocity += basis.z * maxf(0.0, back - velocity.dot(basis.z))
+	var before := position
+	move_and_slide()
+	_get_unstuck(before, delta)
+	_send(delta)
+
+
+## In front of the sink, looking in it, until the pasta is strained.
+func _step_to_sink(delta: float) -> void:
+	var sink: Node3D = game.stations.sink
+	var way: Vector3 = sink.stand() - position
+	velocity = (Vector3(way.x, 0, way.z) / maxf(delta, 0.001)).limit_length(TO_SINK) + Vector3(0, -2.0, 0)
+	move_and_slide()
+	rotation.y = lerp_angle(rotation.y, sink.global_rotation.y + PI, minf(1.0, 9.0 * delta))
+	_camera.rotation.x = lerpf(_camera.rotation.x, LOOKS_IN, minf(1.0, 9.0 * delta))
+
+
+## Over the sink, level whatever the view does.
+func _hold_over_sink() -> void:
+	var share: float = hand_view.over_sink()
+	var size := hand_view.scale
+	hand_view.pours_to = game.stations.sink.global_position.y - 0.19
+	hand_view.global_position = hand_view.global_position.lerp(game.stations.sink.over(), share)
+	hand_view.global_basis = Basis(hand_view.global_basis.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, global_rotation.y), share)).scaled(size)
+
+
+## Fallen in a gap too narrow for them, beside a table: back up to where they jumped from.
+func _get_unstuck(before: Vector3, delta: float) -> void:
+	var stands := is_on_floor() and not test_move(global_transform, Vector3.UP * FREE)  # squeezed, they can't even jump
+	_firm = _firm + delta if stands else 0.0
+	if _firm > FIRM:
+		_safe = position
+	_wedged = _wedged + delta if not stands and position.distance_to(before) < 0.01 else maxf(0.0, _wedged - delta)
+	if _wedged > WEDGED and _safe != Vector3.ZERO:
+		_wedged = 0.0
+		position = _safe
+		velocity = Vector3.ZERO
+
+
+func _send(delta: float) -> void:
+	_send_in -= delta
+	if game.network.online and _send_in <= 0.0:
+		_send_in = SEND_EVERY
+		game.network.sync_player.rpc(position, rotation.y, is_down, get_real_velocity() if not rides() else Vector3.ZERO)
+
+
+## News of a friend.
+func hear(at: Vector3, yaw: float, down: bool, speed: Vector3) -> void:
+	net_pos = at
+	_net_turn = clampf(angle_difference(net_yaw, yaw) / maxf(_heard, SEND_EVERY), -4.0, 4.0)
+	net_yaw = yaw
+	is_down = down
+	net_speed = Vector3(speed.x, 0, speed.z)
+	_heard = 0.0
+
+
+## Where they are seen. They move 60 times a second, and many screens show more pictures than that:
+## in between, the view and what they push are between two places.
+func seen() -> Vector3:
+	return _was.lerp(position, Engine.get_physics_interpolation_fraction()) if is_local and _was.distance_to(position) < LEAP else position
+
+
+# --- On the flat trolley ---
+
+func rides() -> bool:
+	return game.is_loaded and peer_id in game.stations.dolly.riders
+
+
+func _can_play() -> bool:
+	return game.in_game and Controls.has_mouse() and not game.order_screen.visible and not game.layout.editing
+
+
+func _can_hop_on(pushed: Node3D) -> bool:
+	var cart: Node3D = game.stations.dolly
+	var away := cart.position - position
+	away.y = 0.0
+	return cart.is_free() and (pushed == cart or game.hands.of(peer_id) == null and away.length() < Dolly.HOP_REACH)
+
+
+## Holding the empty trolley, or in front of it: the throw key gets on it.
+func can_mount() -> bool:
+	if not game.is_loaded or is_down or not game.service.started or game.layout.editing or rides():
+		return false
+	var pushed: Node3D = game.hands.pushed_by(peer_id)
+	var away: Vector3 = game.stations.dolly.position - position
+	return _can_hop_on(pushed) and (pushed != null or -basis.z.dot(Vector3(away.x, 0, away.z).normalized()) > 0.6)
+
+
+## A trolley never pushes back the cook who holds it, rides it, or just left it.
+func _meet_carts(pushed: Node3D, riding: bool) -> void:
+	_room = pushed.room_ahead(self) if pushed != null else 0.0
+	_ray.target_position.z = -SEES_OVER if pushed != null else -SEES
+	_meet_secret_way(pushed != null or riding)
+	for cart: Node3D in Items.CARTS.map(func(kind): return game.stations[kind]):
+		var away := cart.position - position
+		away.y = 0.0
+		if cart == pushed or riding and cart == game.stations.dolly:
+			if not cart in _through:
+				_through.append(cart)
+				add_collision_exception_with(cart)
+		elif cart in _through and away.length() > CLEAR_OF_CART:
+			_through.erase(cart)
+			remove_collision_exception_with(cart)
+
+
+## The wall behind the painting lets trolleys through, and whoever is behind it come out.
+func _meet_secret_way(with_cart: bool) -> void:
+	var gate: StaticBody3D = get_tree().get_first_node_in_group("secret_way")
+	var open := with_cart or position.x < gate.global_position.x + CLEAR_OF_WALL and position.z < 0.0 and gate in _through
+	if open and not gate in _through:
+		_through.append(gate)
+		add_collision_exception_with(gate)
+	elif not open and gate in _through:
+		_through.erase(gate)
+		remove_collision_exception_with(gate)
+
+
+## Carried along; it turns them with it.
+func _ride(delta: float) -> void:
+	velocity.y = 0.0
+	var cart: Node3D = game.stations.dolly
+	var seat: Vector3 = cart.seat_of(peer_id)
+	velocity = ((seat - position) / maxf(delta, 0.001)).limit_length(SPEED)
+	velocity.y = 0.0
+
+
+## With each picture, just after the trolley itself: its bumps would show otherwise.
+func _ride_along() -> void:
+	var cart: Node3D = game.stations.dolly
+	var seat: Vector3 = cart.seat_of(peer_id)
+	position = Vector3(seat.x, position.y, seat.z)
+	_was = position
+	if _on_cart > 0.0:
+		rotate_y(angle_difference(_cart_yaw, cart.rotation.y))
+	_cart_yaw = cart.rotation.y
+
+
+## They land in front of the trolley, or where they walk.
+func _way_off() -> Vector3:
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	return basis * Vector3(input.x, 0, input.y) if input != Vector2.ZERO else -basis.z
+
+
+func _hop_off(way: Vector3) -> void:
+	game.hands.request_ride(false)
+	velocity = way.normalized() * HOP_OFF + Vector3(0, HOP_UP, 0)
+	_hop_left = HOP_OFF_TIME
+
+
+## On the floor itself, not on a table.
+func _is_down_there() -> bool:
+	return is_on_floor() and position.y < LOW
+
+
+func _on_spill() -> bool:
+	return game.in_game and game.is_loaded and (game.messes.is_near(position) or game.stations.fountain.is_wet(position))
+
+
+## Running through a spill ends on the floor, and so does what was held.
+func _watch_step(spill: bool, wet: int, delta: float) -> void:
+	_down_left -= delta
+	_steady_left -= delta
+	if is_down and _down_left <= 0.0:
+		is_down = false
+		_steady_left = STEADY_TIME
+	elif spill and not is_down and _steady_left <= 0.0 and Vector2(velocity.x, velocity.z).length() > (BIG_FALL if wet >= Config.SPILL_BIG else SPEED + 0.8) and not game.hands.pushes_cart(peer_id):
+		is_down = true
+		_down_left = DOWN_TIME
+		game.hands.request_drop()
+
+
+## `way`: 1 long = as hard as a cook can.
+func _throw(way: Vector3) -> void:
+	if Throws.can_throw(game.hands.of(peer_id)):
+		game.throws.request(_camera.global_position + way * 0.3, way)
+
+
+func _process(delta: float) -> void:
+	if is_local:
+		if rides():
+			_ride_along()
+		# Seen from inside: the view and the hands move a little with each step.
+		var behind := basis.inverse() * (seen() - position)
+		_climb(delta)
+		_walk.update(seen(), delta)
+		_dip = move_toward(_dip, 0.0, delta * 4.5)
+		# Down at each landing, and from one foot to the other: a flat figure of eight.
+		var beat := _walk.phase()
+		var on := smoothstep(0.0, 1.0, _walk.amount)
+		var side := sin(beat) * on
+		var drop := pow(0.5 + 0.5 * cos(2.0 * beat), 1.6) * on  # quick when the foot lands, then slowly up again
+		_camera.position = Vector3(-lerpf(STEP_ASIDE.x, STEP_ASIDE.y, _walk.run) * side, EYES - drop * lerpf(STEP_DOWN.x, STEP_DOWN.y, _walk.run) - 0.07 * sin(_dip * PI), 0)
+		_camera.position.y += _on_cart * Dolly.RIDE_HEIGHT - SITS_LOWER * smoothstep(0.0, 1.0, _sitting)
+		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (5.0 if is_down else 2.4))
+		var fallen := smoothstep(0.0, 1.0, _lying)
+		_camera.position.y = lerpf(_camera.position.y, LYING, fallen)
+		_camera.position += behind
+		_cart_hands.position = behind
+		_camera.rotation.z = STEP_ROLL * side + 0.32 * fallen
+		_camera.fov = lerpf(_camera.fov, Settings.field_of_view() + SPRINT_WIDER * _walk.run, minf(1.0, 8.0 * delta))
+		if game.layout.editing:
+			game.layout.follow(_camera.global_transform)
+		# The hands swing a little wider, and a little later.
+		var late := sin(beat - 0.5) * on
+		hand_view.position = (BOTH_IN_VIEW if hand_view.with_both() else HANDS_IN_VIEW) + Vector3(-0.024 * late, -0.024 * (0.5 + 0.5 * cos(2.0 * beat - 0.9)) * on - 0.02 * _walk.run, 0.02 * _walk.run)
+		hand_view.rotation = Vector3(0.02 * drop, 0, 0.03 * late)
+		if hand_view.strains():
+			_hold_over_sink()
+		var pushed: Node3D = game.hands.pushed_by(peer_id)
+		_cart_hands.follow(delta, pushed.grips() if pushed != null else [])
+		_own_hands.follow(delta, hand_view.grips())
+	else:
+		_heard += delta
+		position = position.lerp(net_pos + net_speed * minf(_heard, GUESS), 1.0 - exp(-FOLLOW * delta))
+		_turning_to = lerp_angle(_turning_to, net_yaw + _net_turn * minf(_heard, GUESS), 1.0 - exp(-TURN * delta))  # twice, or it would show when each piece of news comes
+		rotation.y = lerp_angle(rotation.y, _turning_to, 1.0 - exp(-TURN * delta))
+		var rolls := (position - _was).length() / maxf(delta, 0.001)
+		_was = position
+		if rides():
+			var seat: Vector3 = game.stations.dolly.seat_of(peer_id)
+			position = Vector3(seat.x, position.y, seat.z)
+		_body.rotation.y = lerp_angle(_body.rotation.y, game.stations.dolly.rotation.y - rotation.y if rides() else 0.0, minf(1.0, 12.0 * delta))  # they look around, their body stays
+		_body.ride(delta, game.stations.dolly.seats.find(peer_id) if rides() else -1, rolls)
+		_climb(delta)
+		_walk.update(position, delta)
+		var pushed: Node3D = game.hands.pushed_by(peer_id)
+		var pushing := pushed != null
+		_body.hold_bar(delta, pushing, pushed.grips() if pushing else [])
+		_body.hold(hand_view.grips())
+		_body.animate(delta, _walk, hand_view.reach, height(), hand_view.is_serving)
+		hand_view.hold_tool_at(_body.hand_at(1))
+		var high := _on_cart * Dolly.RIDE_HEIGHT
+		hand_view.position = HELD_AT + Vector3(0.0 if hand_view.with_both() else 0.2, _body.lift() + high + (0.0 if hand_view.with_both() else TOOL_UP), 0)
+		if hand_view.strains():
+			hand_view.pours_to = game.stations.sink.global_position.y - 0.19
+			hand_view.position = hand_view.position.lerp(STRAINS_AT, hand_view.over_sink())
+		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (5.0 if is_down else 2.4))
+		_body.rotation.x = 1.45 * smoothstep(0.0, 1.0, _lying)  # flat on their back
+		_body.position.y = 0.2 * _lying + high
+
+
+## Up on the trolley or down again; feet don't walk up there.
+func _climb(delta: float) -> void:
+	var riding := rides()
+	_on_cart = move_toward(_on_cart, 1.0 if riding else 0.0, 5.0 * delta)
+	_sitting = move_toward(_sitting, 1.0 if riding and game.stations.dolly.seats[0] == peer_id else 0.0, 5.0 * delta)
+	if riding:
+		_walk.stand(seen())
+
+
+## A click acts like E, a right click throws. Taken here, before the cards on screen can catch it.
+func _input(event: InputEvent) -> void:
+	if is_local and game.in_game and Controls.has_mouse() and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		get_viewport().set_input_as_handled()
+		if hand_view.strains():
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_act()
+		else:
+			_throw_ahead()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_local or not game.in_game or hand_view.strains():
+		return
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if event is InputEventMouseMotion and captured:
+		# Ignore the jump some systems send when the mouse gets captured.
+		if event.relative.length() < 300.0:
+			var turn: Vector2 = event.relative * Settings.look_factor()
+			rotate_y(-turn.x)
+			_camera.rotation.x = clampf(_camera.rotation.x - turn.y, -1.3, 1.3)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not captured and not game.on_a_screen():
+		Controls.capture_mouse()
+	elif event.is_action_pressed("interact"):
+		_act()
+	elif event.is_action_pressed("throw"):
+		if rides() or can_mount():
+			_mount_asked = true
+		else:
+			_throw_ahead()
+
+
+## Machines may appear where the cook stands: back to a free place then.
+func step_out() -> void:
+	for station in game.stations.values():
+		var at: Vector3 = station.to_local(global_position)
+		if station.visible and absf(at.x) < station.size.x / 2.0 + 0.3 and absf(at.z) < station.size.z / 2.0 + 0.3:
+			position = Vector3(-1.5, 0.1, 1.0)
+			return
+
+
+# --- For the sounds ---
+
+func steps() -> int:
+	return int(_walk.phase() / PI)
+
+
+## 0 walking, 1 running.
+func running() -> float:
+	return _walk.run
+
+
+## Above what is under their feet: the floor, a table…
+func height() -> float:
+	var least := 2.0
+	for foot: Vector3 in [Vector3.ZERO, Vector3(0.25, 0, 0), Vector3(-0.25, 0, 0), Vector3(0, 0, 0.25), Vector3(0, 0, -0.25)]:
+		var from := global_position + foot + Vector3(0, 0.3, 0)
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 2.3, 0), 1, [get_rid()]))
+		if hit:
+			least = minf(least, maxf(0.0, global_position.y - hit.position.y))
+	return least if least < 2.0 else 0.0
+
+
+# --- Acting on what the crosshair is on ---
+
+## What the crosshair is on.
+func target() -> Node:
+	return _ray.get_collider() if _ray.is_colliding() else null
+
+
+## {"station", "good": what is aimed at in a fridge}, {"drop": id}, {"mess": id}, {"kid"}, {"cook"}, {"counter": point}, {"floor": point} or {}.
+func look() -> Dictionary:
+	var hit = target()
+	if _aims_at_front_kid(hit):
+		return {"station": game.stations.pass, "good": ""}
+	if hit == null:
+		return {}
+	if hit.has_method("use"):
+		return {"station": hit, "good": hit.look_in(_camera.global_position, -_camera.global_basis.z, game.hands.of(peer_id)) if hit.has_method("look_in") else ""}
+	if hit.has_meta("puddle_of"):
+		var fountain: Node = hit.get_meta("puddle_of")
+		return {"station": fountain, "good": fountain.look_at_puddle()}
+	if hit.has_meta("drop_id"):
+		return {"drop": hit.get_meta("drop_id")}
+	if hit.has_meta("mess_id"):
+		return {"mess": hit.get_meta("mess_id")}
+	if hit.has_meta("kid"):
+		return {"kid": hit.get_meta("kid")}
+	if hit.has_meta("cook"):
+		return {"cook": hit}
+	if hit is WorkCounter:
+		return {"counter": _ray.get_collision_point()}
+	if _ray.get_collision_point().y < FLOOR_BELOW and _ray.get_collision_normal().y > 0.9:
+		return {"floor": _ray.get_collision_point()}
+	return {}
+
+
+## The first kid in line, a little farther than arms reach, is as good as the counter in front of them.
+func _aims_at_front_kid(hit: Node) -> bool:
+	if hit != null and (hit.has_method("use") or hit.has_meta("drop_id") or hit.has_meta("cook")) or not game.stations.pass.concerns(game.hands.of(peer_id)):
+		return false
+	var kid: Node3D = game.kids.front()
+	var eye := _camera.global_position
+	var way := -_camera.global_basis.z
+	for height: float in [0.75, 1.15]:  # the tray, the face
+		var to := kid.global_position + Vector3(0, height, 0) - eye
+		if to.length() < SEES_KID and to.dot(way) > 0.0 and to.cross(way).length() < NEAR_KID:
+			return true
+	return false
+
+
+func _throw_ahead() -> void:
+	if not is_down and not game.layout.editing and game.hands.pushed_by(peer_id) == game.stations.dolly:
+		game.hands.request_shove(-basis.z)
+		return
+	if not is_down and _sprays():
+		_spray()
+	elif not is_down and not game.layout.editing:
+		_throw(-_camera.global_basis.z)
+
+
+func _act() -> void:
+	if is_down:
+		return
+	if game.layout.editing:
+		game.layout.act(target())
+		return
+	var l := look()
+	if _sprays() and not prompt().begins_with("E : "):
+		_spray()
+	elif game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):
+		game.hands.request_let_go()
+	elif l.has("station") and l.station.has_method("open_screen"):
+		l.station.open_screen()
+	elif l.has("station"):
+		game.hands.request_interact(l.station.kind, l.good)
+	elif l.has("drop"):
+		game.hands.request_pick(l.drop)
+	elif l.has("mess"):
+		game.messes.request_sweep(l.mess)
+	elif l.has("kid") and _can_heal(l.kid):
+		game.hands.request_heal(l.kid.kid_id)
+	elif l.has("kid") and l.kid.state in ["wild", "fight"]:
+		game.kids.request_calm(l.kid.kid_id)
+	elif l.has("kid"):
+		read_glass(l.kid)
+	elif l.has("cook"):
+		game.hands.request_exchange(l.cook.peer_id)
+	elif l.has("counter") and game.hands.of(peer_id) != null:
+		game.hands.request_put(l.counter)
+	elif l.has("floor") and game.hands.can_lay(game.hands.of(peer_id)):
+		game.hands.request_lay(l.floor)
+
+
+func _sprays() -> bool:
+	return not game.layout.editing and Items.is_type(game.hands.of(peer_id), "extinguisher")
+
+
+func _spray() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _sprayed >= SPRAY_AGAIN:
+		_sprayed = now
+		game.hands.request_spray(_camera.global_transform * NOZZLE, -_camera.global_basis.z)
+
+
+func _cart_goes_to(l: Dictionary) -> bool:
+	var hand = game.hands.of(peer_id)
+	return l.has("station") and hand.t in l.station.takes and l.station.prompt(hand) != ""
+
+
+## The text under the crosshair.
+func prompt() -> String:
+	if game.layout.editing:
+		return game.layout.prompt(target())
+	var hand = game.hands.of(peer_id)
+	var l := look()
+	if game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):
+		return "E : lâcher le chariot"
+	if l.has("station"):
+		return l.station.prompt(hand)
+	if l.has("drop") and game.hands.drops.has(l.drop):
+		var thing: Dictionary = game.hands.drops[l.drop].h
+		if not game.hands.joined(l.drop, hand).is_empty():
+			return BurgerTray.words(hand, thing)
+		if hand == null and BurgerTray.is_full(thing):
+			return "E : fermer les burgers"
+		if Items.is_type(hand, "cheese") and Items.is_type(thing, "burger_tray") and not "grated_cheese" in thing.in:
+			return "Fromage à couper"
+		return "E : prendre " + Items.describe(thing) if hand == null or Items.can_pile(hand, thing) else ""
+	if l.has("mess"):
+		return game.messes.prompt(hand, l.mess)
+	if l.has("kid") and _can_heal(l.kid):
+		return "E : mettre un pansement"
+	if l.has("kid") and l.kid.state == "wild":
+		return "E : ramener dans la file"
+	if l.has("kid") and l.kid.state == "fight":
+		return "E : séparer"
+	if l.has("kid"):
+		return "E : regarder sous son verre" if can_read_glass(l.kid) else ""
+	if l.has("cook"):
+		var theirs = game.hands.of(l.cook.peer_id)
+		if hand == null:
+			return "E : prendre " + Items.describe(theirs) if theirs != null else ""
+		return "E : donner" if theirs == null or Items.can_pile(theirs, hand) else "E : échanger"
+	if l.has("counter") and hand != null:
+		return "E : poser ici" if game.hands.free_spot(l.counter) != null else ""
+	if l.has("floor") and game.hands.can_lay(hand):
+		return "E : poser " + Items.describe(hand)
+	return ""
+
+
+func _can_heal(kid: Node3D) -> bool:
+	return kid.state == "hurt" and Items.is_type(game.hands.of(peer_id), "medikit")
+
+
+## Every glass has a number moulded underneath. Kids say it's their age.
+## It can be read while they sit at their table.
+func can_read_glass(kid: Node3D) -> bool:
+	return kid.glass_no > 0 and kid.state == "eating"
+
+
+func read_glass(kid: Node3D) -> void:
+	if can_read_glass(kid):
+		glass_view.show_number(kid.glass_no)

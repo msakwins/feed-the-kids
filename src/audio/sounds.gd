@@ -1,0 +1,334 @@
+extends Node
+## Everything that is heard. It watches the game and plays what goes with it, so
+## the kitchen doesn't know about sounds, and friends hear the same as the host.
+## The files are made by tools/make_sounds.mjs.
+
+const Items = preload("res://src/game/items.gd")
+
+const FOLDER := "res://assets/sounds/%s.wav"
+const SAVE := "user://sound.cfg"
+const ALL := "Général"
+const MUSIC := "Musique"
+const EFFECTS := "Sons"
+const START_VOLUMES := {ALL: 1.0, MUSIC: 0.5, EFFECTS: 0.8}
+const STEPS := 8  # different footsteps…
+const SQUISHES := 3  # …and in what was spilled
+const ROLLS_AT := 5.6  # m/s: a trolley is as loud as it gets
+const LOOPING := ["music", "fire", "roll", "sizzle", "fry", "boil", "wash", "oven", "peel"]
+const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
+
+## What is heard when a cook does something at a station.
+const USED := {
+	"dessert_fridge": "fridge", "oven": "oven_door", "bin": "bin",
+	"plates": "plate", "glasses": "glass", "trolley_1": "plates", "trolley_2": "plates", "dishwasher": "plates",
+	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "extinguisher": "lever", "wrench": "lever",
+	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "plate",
+}
+const DOORS := ["dessert_fridge", "oven"]  # those that open when they are used
+## When a batch starts, and while it cooks.
+const STARTS := {"grill": "sizzle_in", "fryer": "sizzle_in", "pot": "splash"}
+const WORKING := {"grill": "sizzle", "fryer": "fry", "pot": "boil", "oven": "oven", "dishwasher": "wash", "peeler": "peel"}
+
+var game: Node
+var volumes := START_VOLUMES.duplicate()
+
+var _music: AudioStreamPlayer
+var _streams := {}
+var _loops := {}  # station -> the player of the sound it makes at work
+var _fires := {}  # station -> the player of its flames
+var _states := {}  # station -> its state last time
+var _broken := {}  # station -> the turns of the wrench it needed last time
+var _carts := {}  # trolley -> [the player of its wheels, where it was]
+var _puddles := 0
+var _held := {}  # cook -> what they held last time
+var _steps := {}  # cook -> how many steps they had made
+var _last_step := 0
+var _down := {}  # cook -> true once they slipped
+var _in_air := {}  # cook -> true while jumping
+var _score := {}  # what the service counts, last time
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS  # the menus make sounds during a pause
+	for bus: String in [MUSIC, EFFECTS]:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	var file := ConfigFile.new()
+	file.load(SAVE)
+	for bus: String in volumes:
+		_apply(bus, file.get_value("volumes", bus, volumes[bus]))
+	get_tree().node_added.connect(_on_node_added)
+	_music = AudioStreamPlayer.new()
+	_music.stream = _stream("music")
+	_music.bus = MUSIC
+	add_child(_music)
+	_music.play()
+	for each in ResourceLoader.list_directory(FOLDER.get_base_dir()):  # or the first of each would come late
+		_stream(each.get_basename())
+	game.loaded.connect(_listen)
+
+
+func _exit_tree() -> void:
+	_music.stop()
+	_music.stream = null
+	_streams.clear()
+
+
+## `volume`: 0 to 1.
+func set_volume(bus: String, volume: float) -> void:
+	_apply(bus, volume)
+	var file := ConfigFile.new()
+	for each: String in volumes:
+		file.set_value("volumes", each, volumes[each])
+	file.save(SAVE)
+
+
+func _apply(bus: String, volume: float) -> void:
+	volumes[bus] = volume
+	var index := 0 if bus == ALL else AudioServer.get_bus_index(bus)  # 0: what all others go through
+	AudioServer.set_bus_volume_linear(index, volume * volume)  # feels even along the slider
+	AudioServer.set_bus_mute(index, volume <= 0.0)
+
+
+# --- Playing ---
+
+## Heard the same everywhere.
+func play(sound: String, loudness := 1.0) -> void:
+	var player := AudioStreamPlayer.new()
+	player.volume_linear = loudness
+	_start(player, self, sound)
+
+
+## Heard from where it happens. Never twice quite the same.
+func play_at(where: Node3D, sound: String, loudness := 1.0) -> void:
+	var player := _player_3d(loudness)
+	player.pitch_scale = randf_range(0.94, 1.06)
+	_start(player, where, sound)
+
+
+func _start(player: Node, parent: Node, sound: String) -> void:
+	player.stream = _stream(sound)
+	player.bus = EFFECTS
+	player.finished.connect(player.queue_free)
+	parent.add_child(player)
+	player.play()
+
+
+func _player_3d(loudness: float) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.unit_size = 5.0
+	player.max_distance = 30.0
+	player.volume_linear = loudness
+	player.bus = EFFECTS
+	return player
+
+
+func _stream(sound: String) -> AudioStreamWAV:
+	if not _streams.has(sound):
+		var stream: AudioStreamWAV = load(FOLDER % sound)
+		if sound in LOOPING:
+			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			stream.loop_end = roundi(stream.get_length() * stream.mix_rate)
+		_streams[sound] = stream
+	return _streams[sound]
+
+
+# --- Watching the game ---
+
+func _on_node_added(node: Node) -> void:
+	if node is BaseButton:
+		node.pressed.connect(play.bind("click"))
+
+
+func _listen() -> void:
+	for kind: String in game.stations:
+		var station: Node3D = game.stations[kind]
+		station.used.connect(_on_used.bind(station))
+		if station.has_signal("door_moved"):
+			station.door_moved.connect(func(open: bool): play_at(station, kind if open else "close", 0.8))
+		_states[kind] = station.state
+		if WORKING.has(kind):
+			var player := _player_3d(0.0)
+			player.stream = _stream(WORKING[kind])
+			player.process_mode = PROCESS_MODE_PAUSABLE
+			station.add_child(player)
+			_loops[kind] = player
+	for kind: String in Items.CARTS:
+		var wheels := _player_3d(0.0)
+		wheels.stream = _stream("roll")
+		wheels.process_mode = PROCESS_MODE_PAUSABLE
+		game.stations[kind].add_child(wheels)
+		_carts[kind] = [wheels, game.stations[kind].position]
+	game.service.opened.connect(play.bind("school_bell", 0.7))
+	game.service.power_changed.connect(_on_power_changed)
+	game.service.strike_changed.connect(func():
+		if game.service.striking or game.service.started and not game.service.closing and game.service.strike != "":
+			play("strike" if game.service.striking else "cheer", 0.8))
+	game.messes.dropped.connect(func(at: Vector3): play_at(_spot(at), "drop"))
+	game.messes.spilled.connect(func(at: Vector3): play_at(_spot(at), "splash", 0.5))
+	game.messes.swept.connect(func(at: Vector3): play_at(_spot(at), "sweep"))
+	game.kids.changed.connect(_on_kid_changed)
+	_score = _count()
+
+
+func _process(delta: float) -> void:
+	if not game.is_loaded:
+		return
+	for kind: String in _states:
+		_watch_station(game.stations[kind], delta)
+	for kind: String in _carts:
+		_watch_wheels(kind, delta)
+	for peer: int in game.network.players:
+		_watch_cook(game.network.players[peer])
+	_watch_service()
+
+
+## The radio in the kitchen goes quiet too.
+func _on_power_changed(on: bool) -> void:
+	if game.service.started or not on:
+		play("power_on" if on else "power_off")
+	create_tween().tween_property(_music, "volume_linear", 1.0 if on else 0.0, 0.8 if on else 0.25)
+
+
+func _on_kid_changed(kid: Node3D, what: String) -> void:
+	play_at(kid, {"hurt": "ouch", "healed": "plaster", "undecided": "take", "wild": "giggle", "fight": "ouch", "fall": "ouch"}[what])
+
+
+## A place in the room, for a sound that nothing there can carry.
+func _spot(at: Vector3) -> Node3D:
+	var spot := Node3D.new()
+	spot.position = at
+	add_child(spot)
+	get_tree().create_timer(2.0).timeout.connect(spot.queue_free)
+	return spot
+
+
+func _on_used(station: Node3D) -> void:
+	if station.kind == "fountain":
+		play_at(station, "mop" if station.puddles < _puddles else "water")
+	elif _fires.has(station.kind):
+		play_at(station, "spray")
+	elif _broken.get(station.kind, 0) > station.broken_turns():
+		play_at(station, "wrench")
+	elif USED.has(station.kind):
+		play_at(station, USED[station.kind])
+	if station.kind in DOORS:
+		await get_tree().create_timer(DOOR_CLOSES, false).timeout
+		play_at(station, "close", 0.8)
+
+
+func _watch_station(station: Node3D, delta: float) -> void:
+	var kind: String = station.kind
+	if kind == "fountain":
+		_puddles = station.puddles
+	if _states[kind] != station.state:
+		_states[kind] = station.state
+		match station.state:
+			"cooking":
+				if STARTS.has(kind):
+					play_at(station, STARTS[kind])
+			"ready", "sliced":
+				play_at(station, "ding")
+			"burnt":
+				play_at(station, "burnt")
+			"fire":
+				play_at(station, "catch_fire")
+				_fires[kind] = _player_3d(0.9)
+				_fires[kind].process_mode = PROCESS_MODE_PAUSABLE
+				_start(_fires[kind], station, "fire")
+		if station.state != "fire" and _fires.has(kind):
+			_fires[kind].queue_free()
+			_fires.erase(kind)
+	if station.broken_turns() != _broken.get(kind, 0):
+		if _broken.get(kind, 0) == 0:
+			play_at(station, "break")
+		elif station.broken_turns() == 0:
+			play_at(station, "ding")
+		_broken[kind] = station.broken_turns()
+	if kind == "cutter" and station.state == "cooking":
+		_watch_blade(station)
+	if _loops.has(kind):
+		var player: AudioStreamPlayer3D = _loops[kind]
+		var goal := 0.7 if station.is_running() else 0.0
+		player.volume_linear = move_toward(player.volume_linear, goal, delta * 2.0)
+		if player.playing != (player.volume_linear > 0.0):
+			player.playing = not player.playing
+
+
+## The faster it rolls, the louder and higher.
+func _watch_wheels(kind: String, delta: float) -> void:
+	var wheels: AudioStreamPlayer3D = _carts[kind][0]
+	var at: Vector3 = game.stations[kind].position
+	var speed: float = at.distance_to(_carts[kind][1]) / maxf(delta, 0.001)
+	_carts[kind][1] = at
+	var share := minf(1.0, speed / ROLLS_AT)
+	wheels.volume_linear = move_toward(wheels.volume_linear, 0.5 * share, delta * 3.0)
+	wheels.pitch_scale = lerpf(wheels.pitch_scale, lerpf(0.8, 1.1, share), minf(1.0, 6.0 * delta))
+	if wheels.playing != (wheels.volume_linear > 0.0):
+		wheels.playing = not wheels.playing
+
+
+## One knock each time the blade comes down.
+func _watch_blade(cutter: Node3D) -> void:
+	var stroke: int = cutter.strokes_done()
+	if stroke > _steps.get(cutter, 0):
+		play_at(cutter, "chop")
+	_steps[cutter] = stroke
+
+
+func _watch_cook(cook: Node3D) -> void:
+	if cook.is_down != _down.get(cook, false):
+		_down[cook] = cook.is_down
+		if cook.is_down:
+			play_at(cook, "slip")
+	var up: bool = cook.height() > 0.08
+	if up != _in_air.get(cook, false):
+		_in_air[cook] = up
+		play_at(cook, "jump" if up else "land", 0.7)
+	var steps: int = cook.steps()
+	if steps != _steps.get(cook, steps) and not up:
+		_last_step = (_last_step + randi_range(1, STEPS - 1)) % STEPS  # never the same twice in a row
+		var in_it: bool = game.messes.spill_at(cook.position) > 0
+		var loud := (0.24 if cook.is_local else 0.4) * randf_range(0.8, 1.0) * lerpf(1.0, 1.5, cook.running())
+		play_at(cook, "squish_%d" % randi_range(1, SQUISHES) if in_it else "step_%d" % (_last_step + 1), loud)
+	_steps[cook] = steps
+	var hand = game.hands.of(cook.peer_id)
+	var kind: String = "" if hand == null else hand.t
+	var before: String = _held.get(cook, "")
+	if kind != before:
+		_held[cook] = kind
+		if kind in ["plate", "dirty", "clean"] or before in ["plate", "dirty", "clean"]:
+			play_at(cook, "tray", 0.8)
+		elif kind in Items.CARAFES or before in Items.CARAFES:
+			play_at(cook, "tray", 0.5)
+		elif not kind in Items.CARTS and not before in Items.CARTS:
+			play_at(cook, "put" if kind == "" else "take", 0.6)
+
+
+func _count() -> Dictionary:
+	var service: Node = game.service
+	return {"served": service.served, "extras": service.extras, "missed": service.missed + service.mistakes, "vans": service.deliveries.size(), "over": service.over or service.closing}
+
+
+func _watch_service() -> void:
+	var now := _count()
+	if now == _score:
+		return
+	var before := _score
+	_score = now
+	if now.over:
+		if not before.over:
+			play("end")
+		return
+	if not game.service.started or before.over:
+		return
+	if now.served > before.served:
+		play("coin")
+	if now.extras > before.extras:
+		play("small_coin")
+	if now.missed > before.missed:
+		play("sad")
+	if now.vans > before.vans:
+		play("order")
+	elif now.vans < before.vans and game.service.started and before.vans > 0:  # not when a new day clears them
+		play("truck")

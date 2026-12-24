@@ -1,0 +1,508 @@
+extends Node3D
+## The decor bought with the savings, wherever the cooks put it: on the floor or on the walls of the
+## kitchen and of the dining hall. It is moved in the same mode as the furniture (layout.gd), which also
+## saves it and sends it to friends. Put away, a piece waits in the shop.
+
+const Config = preload("res://src/game/config.gd")
+const Look = preload("res://src/art/decor.gd")
+const Shapes = preload("res://src/art/shapes.gd")
+const Blocks = preload("res://src/world/blocks.gd")
+
+const HALL_FRONT := -3.0  # z between the dining hall and the kitchen
+const FAR := 14.0  # how far a wall can be from the cook
+const IN_FRONT := 1.8  # where a piece waits, while the cook looks at no wall
+const HEIGHTS := Vector2(0.15, 2.92)  # between the floor and the ceiling
+const FEEL := 0.25  # how far in front of a wall something is in the way
+const TOUCH := 0.06  # a wall and what is flat on it
+const BANDS := {"hall_far": 1.0, "hall_side": 1.0, "back": 1.8}  # how high the painted band or the tiles go…
+const BAND_THICK := 0.045  # …and how far they stick out
+const CEILING := 2.99
+const REFUSED := 0.14  # a piece is held this far from the wall where it can't be, or what hangs there would hide it
+const OLD_DRAWING := Vector2(0.36, 0.46)  # those of dining_hall.gd, hidden behind what is hung there
+## What hangs on the walls already: which one, then from where to where along it, and in height.
+const TAKEN := [
+	["hall_far", Rect2(-1.7, 1.2, 3.4, 1.4)], ["hall_far", Rect2(-3.25, 2.15, 0.5, 0.5)], ["hall_far", Rect2(1.8, 1.15, 1.3, 0.9)], ["hall_far", Rect2(-6.85, 0.0, 1.7, 2.4)],
+	["hall_side", Rect2(-5.72, 1.28, 1.64, 1.14)], ["hall_side_right", Rect2(-11.22, 1.28, 1.64, 1.14)], ["hall_side_left", Rect2(-9.95, 0.0, 1.6, 2.4)],
+	["back", Rect2(-3.97, 2.0, 5.84, 1.0)], ["back", Rect2(2.45, 2.15, 0.5, 0.5)], ["back", Rect2(-4.0, 1.3, 3.1, 0.7)],
+	["right", Rect2(1.05, 1.1, 1.5, 1.04)], ["right", Rect2(3.0, 1.1, 0.4, 0.7)], ["right", Rect2(4.6, 2.35, 0.7, 0.5)],
+	["left", Rect2(0.0, 0.0, 1.9, 2.2)], ["front", Rect2(4.05, 0.0, 1.9, 2.0)],
+]
+## Where the line, the robots and the hall's own plants stand; layout.gd keeps the rest free.
+const FLOOR_TAKEN := [Rect2(5.0, -4.6, 1.75, 0.9), Rect2(3.0, -4.6, 1.2, 1.2), Rect2(-6.8, -11.8, 0.6, 0.6)]
+const ROBOTS_IN_SMALL_HALL := [Rect2(4.0, -6.1, 0.9, 1.8)]
+
+var game: Node
+var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away}
+var _nodes: Array = []  # the same, as shown
+var _held := -1
+var _from := []  # its place before
+var _is_paid := true
+var _wall := ""  # the one the held piece is on
+var _mark: MeshInstance3D  # green or red, behind or under it
+
+
+func _ready() -> void:
+	_mark = MeshInstance3D.new()
+	_mark.mesh = BoxMesh.new()
+	_mark.visible = false
+	add_child(_mark)
+
+
+## Shows these pieces instead of those there were. The held one stays in the hands, unless a friend took it.
+func show_all(pieces: Array) -> void:
+	pieces = pieces.filter(func(piece): return Config.DECOR.has(piece.kind))
+	var new_one: String = all[_held].kind if is_holding() and not _is_paid else ""
+	if new_one != "":
+		put_back()
+	for i in pieces.size():
+		if i < all.size() and all[i].kind != pieces[i].kind:
+			_cut(i)
+		if i == all.size():
+			_add(pieces[i].kind, pieces[i].place)
+		elif i == _held:
+			if _from.is_empty() and not pieces[i].place.is_empty():
+				new_one = pieces[i].kind
+				_let_go()
+				_put(i, pieces[i].place)
+			_from = pieces[i].place.duplicate()
+		elif all[i].place != pieces[i].place:
+			_put(i, pieces[i].place.duplicate())
+	_cut(pieces.size())
+	if new_one != "":
+		take(new_one)
+
+
+## No more pieces than that.
+func _cut(n: int) -> void:
+	if _held >= n:
+		_let_go()
+	while all.size() > n:
+		all.pop_back()
+		_nodes.pop_back().queue_free()
+	_hide_old_drawings()
+
+
+## What is saved and sent: a held piece is still where it was, and one that is not paid is not there.
+func saved() -> Array:
+	var pieces := []
+	for i in all.size():
+		if i != _held:
+			pieces.append(all[i])
+		elif _is_paid:
+			pieces.append({"kind": all[i].kind, "place": _from})
+	return pieces
+
+
+## One that is not paid stays the last.
+func _add(kind: String, place: Array) -> void:
+	var i := all.size()
+	if is_holding() and not _is_paid:
+		i = _held
+		_held += 1
+	var body := StaticBody3D.new()
+	Blocks.shape(body, Config.DECOR[kind].size)
+	(body.get_child(0) as Node3D).position = _middle(kind)
+	var look := Shapes.pivot(body)
+	Look.build(kind, look)
+	Shapes.merge(look)
+	if _hangs(kind):  # so close to the ceiling lights, its shadow would cover the walls
+		for piece: GeometryInstance3D in look.find_children("*", "GeometryInstance3D", true, false):
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Look.add_life(kind, look)
+	add_child(body)
+	all.insert(i, {"kind": kind, "place": []})
+	_nodes.insert(i, body)
+	_put(i, place)
+
+
+## The middle of its body: what stands on the floor starts there, the rest is centered on the wall.
+func _middle(kind: String) -> Vector3:
+	var size: Vector3 = Config.DECOR[kind].size
+	return Vector3(0, 0, size.z / 2.0) if is_for_walls(kind) else Vector3(0, -size.y / 2.0, 0) if _hangs(kind) else Vector3(0, size.y / 2.0, 0)
+
+
+func _put(i: int, place: Array) -> void:
+	all[i].place = place
+	_nodes[i].visible = not place.is_empty()
+	if not place.is_empty():
+		_nodes[i].transform = _where(place)
+	_make_solid(i)
+	_hide_old_drawings()
+
+
+func _where(place: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, place[3] * PI / 2.0), Vector3(place[0], place[1], place[2]))
+
+
+func _hide_old_drawings() -> void:
+	for drawing: Node3D in get_tree().get_nodes_in_group("old_drawings"):
+		var it := drawing.global_position
+		var area := Rect2(Vector2(it.z, it.y) - OLD_DRAWING / 2.0, OLD_DRAWING)
+		drawing.visible = not range(all.size()).any(func(i): return not all[i].place.is_empty() and is_for_walls(all[i].kind) and int(all[i].place[3]) % 2 == 1 and absf(all[i].place[0] - it.x) < 0.1 and area.intersects(_wall_area(i)))
+
+
+## Cooks walk on rugs and by pictures: those only have a body for the crosshair, while the kitchen is being arranged.
+func _make_solid(i: int) -> void:
+	var is_there: bool = i != _held and not all[i].place.is_empty()
+	_nodes[i].collision_layer = 1 if is_there and (_stands(all[i].kind) or game.layout.editing) else 0
+
+
+func refresh() -> void:
+	for i in all.size():
+		_make_solid(i)
+
+
+func is_for_walls(kind: String) -> bool:
+	return Config.DECOR[kind].has("wall")
+
+
+## On the floor, and not flat like a rug.
+func _stands(kind: String) -> bool:
+	return not is_for_walls(kind) and not _hangs(kind) and Config.DECOR[kind].size.y > 0.1
+
+
+## From the ceiling: over everything else.
+func _hangs(kind: String) -> bool:
+	return Config.DECOR[kind].has("ceiling")
+
+
+# --- The shop ---
+
+func how_many(kind: String) -> int:
+	return all.filter(func(piece): return piece.kind == kind).size()
+
+
+func _put_away(kind: String) -> int:
+	return all.find_custom(func(piece): return piece.kind == kind and piece.place.is_empty())
+
+
+## 0 for one that waits in the shop, -1 when there is no room for more.
+func price(kind: String) -> int:
+	return 0 if _put_away(kind) >= 0 else Config.DECOR[kind].price if all.size() < Config.DECOR_MAX else -1
+
+
+## A piece from the shop, in the hands of this cook. It is paid once it has a place.
+func take(kind: String) -> void:
+	if is_holding() or price(kind) < 0 or game.layout.savings() < price(kind):
+		return
+	_is_paid = price(kind) == 0
+	if not _is_paid:
+		_add(kind, [])
+	_hold(_put_away(kind))
+
+
+# --- Moving a piece ---
+
+func is_holding() -> bool:
+	return _held >= 0
+
+
+func holds_for_walls() -> bool:
+	return is_holding() and is_for_walls(all[_held].kind)
+
+
+## The piece the crosshair is on; -1: none.
+func at(target: Node) -> int:
+	return _nodes.find(target) if target != null else -1
+
+
+func pick_up(target: Node) -> void:
+	_hold(at(target))
+
+
+func _hold(i: int) -> void:
+	_held = i
+	_from = all[i].place.duplicate()
+	_make_solid(i)
+
+
+func turn() -> void:
+	if not holds_for_walls() and not all[_held].place.is_empty():
+		all[_held].place[3] = (all[_held].place[3] + 1) % 4
+
+
+## Back to the shop. One that is not paid yet stays there.
+func put_away() -> void:
+	var i := _held if _is_paid else -1
+	_from = []
+	put_back()
+	if i >= 0:
+		game.layout.ask(["decor", i, all[i].kind, []])
+
+
+## What is held goes back where it was.
+func put_back() -> void:
+	if not is_holding():
+		return
+	if _is_paid:
+		_put(_held, _from)
+	else:
+		_nodes.pop_at(_held).queue_free()
+		all.remove_at(_held)
+		_hide_old_drawings()
+	_let_go()
+
+
+func put_down() -> void:
+	if not fits():
+		return
+	var it: Dictionary = all[_held].duplicate()
+	var change := ["decor", _held, it.kind, it.place]
+	if not _is_paid:  # it is there once the host agrees
+		change = ["new_decor", it.kind, it.place]
+		put_back()
+	else:
+		_let_go()
+	game.layout.ask(change)
+
+
+## Host: a cook puts a piece there, or away. False when it can't be.
+func move(i: int, kind: String, place: Array) -> bool:
+	if i < 0 or i >= all.size() or i == _held or all[i].kind != kind:
+		return false
+	var before: Array = all[i].place
+	_put(i, place)
+	if place.is_empty() or _has_room(i):
+		return true
+	_put(i, before)
+	return false
+
+
+## Host: the same with one that is bought.
+func buy(kind: String, place: Array) -> bool:
+	if not Config.DECOR.has(kind) or saved().size() >= Config.DECOR_MAX or game.progress.savings < Config.DECOR[kind].price:
+		return false
+	_add(kind, place)
+	var i := _held - 1 if is_holding() and not _is_paid else all.size() - 1
+	if _has_room(i):
+		return game.progress.spend(Config.DECOR[kind].price)
+	all.remove_at(i)
+	_nodes.pop_at(i).queue_free()
+	if _held > i:
+		_held -= 1
+	return false
+
+
+## Nothing else was put there meanwhile.
+func _has_room(i: int) -> bool:
+	return not _meets_another(i) and (not _stands(all[i].kind) or game.layout.has_room(_area(i)))
+
+
+func _meets_another(i: int) -> bool:
+	for k in all.size():
+		if k == i or k == _held or all[k].place.is_empty() or is_for_walls(all[k].kind) != is_for_walls(all[i].kind):
+			continue
+		if is_for_walls(all[i].kind):
+			if all[k].place[3] == all[i].place[3] and absf(_depth(k) - _depth(i)) < TOUCH and _wall_area(i).intersects(_wall_area(k)):
+				return true
+		elif _stands(all[k].kind) == _stands(all[i].kind) and _hangs(all[k].kind) == _hangs(all[i].kind) and _area(i).intersects(_area(k)):  # a rug goes under everything but another rug
+			return true
+	return false
+
+
+func _let_go() -> void:
+	_held = -1
+	_is_paid = true
+	_mark.visible = false
+	refresh()
+
+
+func prompt(target: Node) -> String:
+	if not is_holding():
+		return "E : déplacer " + Config.DECOR[all[at(target)].kind].the
+	var it: Dictionary = Config.DECOR[all[_held].kind]
+	if not fits():
+		return it.the
+	return "E : poser %s" % it.the + ("" if _is_paid else " · %d %s" % [it.price, Config.COIN])
+
+
+## Keeps the held piece where the cook looks from `eye`.
+func follow(eye: Transform3D) -> void:
+	if holds_for_walls():
+		_follow_wall(eye)
+	else:
+		_follow_floor(eye)
+	var is_free := fits()
+	if holds_for_walls() and not is_free:
+		_nodes[_held].position += _nodes[_held].basis.z * REFUSED
+		_mark.position = _nodes[_held].position
+	_mark.material_override = game.layout.mark_look(is_free)
+	_mark.visible = true
+
+
+func _follow_floor(eye: Transform3D) -> void:
+	var turns: int = 0 if all[_held].place.is_empty() else all[_held].place[3]
+	var spot: Vector2 = _ceiling_spot(eye) if _hangs(all[_held].kind) else game.layout.floor_spot(eye, game.layout.HALL_REACH)
+	var half := _area_at(all[_held].kind, Vector2.ZERO, turns).size / 2.0
+	var room: Rect2 = game.layout.room(spot.y < HALL_FRONT)
+	spot = spot.clamp(room.position + half, room.end - half)
+	_put(_held, [spot.x, CEILING if _hangs(all[_held].kind) else Blocks.HALL_FLOOR if spot.y < HALL_FRONT else Blocks.KITCHEN_FLOOR, spot.y, turns])
+	(_mark.mesh as BoxMesh).size = Vector3(half.x * 2.0 + 0.08, 0.02, half.y * 2.0 + 0.08)
+	_mark.position = Vector3(spot.x, 0.035, spot.y)
+	_mark.rotation.y = 0.0
+
+
+## A lamp hangs where the cook looks: up at it, or down at the floor it lights.
+func _ceiling_spot(eye: Transform3D) -> Vector2:
+	var look := -eye.basis.z
+	if look.y <= 0.0:
+		return game.layout.floor_spot(eye, game.layout.HALL_REACH)
+	var up: float = CEILING - Config.DECOR[all[_held].kind].size.y / 2.0 - eye.origin.y
+	var flat := Vector2(look.x, look.z)
+	return Vector2(eye.origin.x, eye.origin.z) + flat.normalized() * minf(flat.length() * up / look.y, game.layout.HALL_REACH)
+
+
+func _follow_wall(eye: Transform3D) -> void:
+	var size: Vector3 = Config.DECOR[all[_held].kind].size
+	var look := -eye.basis.z
+	var hit := _feel(eye.origin, eye.origin + look * FAR)
+	_wall = _wall_at(hit)
+	if _wall == "":
+		var ahead := eye.origin + look * IN_FRONT
+		_put(_held, [ahead.x, clampf(ahead.y, HEIGHTS.x + size.y / 2.0, HEIGHTS.y - size.y / 2.0), ahead.z, roundi(atan2(-look.x, -look.z) / (PI / 2.0))])
+	else:
+		var normal: Vector3 = hit.normal
+		var spot: Vector3 = hit.position.snappedf(game.layout.GRID) * (Vector3.ONE - normal.abs()) + _wall_places()[_wall] * normal.abs()
+		spot.y = clampf(spot.y, HEIGHTS.x + size.y / 2.0, HEIGHTS.y - size.y / 2.0)
+		if spot.y - size.y / 2.0 < BANDS.get(_wall_name(), 0.0):
+			spot += normal * BAND_THICK
+		_put(_held, [spot.x, spot.y, spot.z, posmod(roundi(atan2(normal.x, normal.z) / (PI / 2.0)), 4)])
+	(_mark.mesh as BoxMesh).size = Vector3(size.x + 0.08, size.y + 0.08, 0.012)
+	_mark.transform = _nodes[_held].transform
+
+
+# --- What is free ---
+
+## The held piece, where it is now.
+func fits() -> bool:
+	return not all[_held].place.is_empty() and (_fits_wall() if holds_for_walls() else _fits_floor())
+
+
+func _fits_floor() -> bool:
+	var kind: String = all[_held].kind
+	var area := _area(_held)
+	if _meets_another(_held):
+		return false
+	if not _stands(kind):
+		return true
+	var in_hall := area.get_center().y < HALL_FRONT
+	if (FLOOR_TAKEN + (ROBOTS_IN_SMALL_HALL if game.layout.school == 0 else [])).any(func(taken): return area.intersects(taken)):
+		return false
+	return game.layout.is_free(area, in_hall, Config.DECOR[kind].size.y) and (not in_hall or game.layout.kids_can_walk([_held, all[_held].place.duplicate()]))
+
+
+func _fits_wall() -> bool:
+	if _wall == "":
+		return false
+	var area := _wall_area(_held)
+	for it: Array in TAKEN + [["back", _recipes()]]:
+		if it[0] in [_wall, _wall_name()] and area.intersects(it[1]):
+			return false
+	if _meets_another(_held):
+		return false
+	# The wall must be behind all of it, with nothing against it there.
+	var it := _where(all[_held].place)
+	var half: Vector3 = Config.DECOR[all[_held].kind].size / 2.0
+	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+		for y: float in [-1.0, 0.0, 1.0]:
+			var there := it * Vector3(x * half.x, y * half.y, FEEL)
+			var hit := _feel(there, there - it.basis.z * (FEEL + TOUCH * 2.0))
+			if hit.is_empty() or there.distance_to(hit.position) < FEEL - TOUCH:
+				return false
+	return true
+
+
+## Both sides of the hall are alike.
+func _wall_name() -> String:
+	return "hall_side" if _wall.begins_with("hall_side") else _wall
+
+
+func _feel(from: Vector3, to: Vector3) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(from, to, 1)
+	for cook in game.network.players.values():
+		ray.exclude += [cook.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(ray)
+
+
+## Where each wall is: x or z, on the side where things hang.
+func _wall_places() -> Dictionary:
+	return {"hall_far": -11.99, "hall_side_left": -6.99, "hall_side_right": game.layout.hall_right() - 0.01, "hall_front": -3.165,
+		"back": 5.99, "left": -6.99, "right": game.layout.kitchen_right() - 0.01, "front": -2.845}
+
+
+func _wall_at(hit: Dictionary) -> String:
+	if hit.is_empty() or absf(hit.normal.y) > 0.1:
+		return ""
+	var in_hall: bool = hit.position.z < HALL_FRONT
+	var side := ""
+	if absf(hit.normal.z) > 0.9:
+		side = ("hall_far" if hit.normal.z > 0.0 else "hall_front") if in_hall else "front" if hit.normal.z > 0.0 else "back"
+	else:
+		side = ("hall_side_" if in_hall else "") + ("left" if hit.normal.x > 0.0 else "right")
+	var place: float = _wall_places()[side]
+	return side if absf((hit.position * hit.normal.abs()).dot(Vector3.ONE) - place) < TOUCH else ""
+
+
+## How far along its axis the wall of a piece is.
+func _depth(i: int) -> float:
+	return all[i].place[2 if all[i].place[3] % 2 == 0 else 0]
+
+
+## What a piece covers, along the wall and in height.
+func _wall_area(i: int) -> Rect2:
+	var size: Vector3 = Config.DECOR[all[i].kind].size
+	var along: float = all[i].place[0 if all[i].place[3] % 2 == 0 else 2]
+	return Rect2(along - size.x / 2.0, all[i].place[1] - size.y / 2.0, size.x, size.y)
+
+
+func _area(i: int) -> Rect2:
+	return _area_at(all[i].kind, Vector2(all[i].place[0], all[i].place[2]), all[i].place[3])
+
+
+func _area_at(kind: String, spot: Vector2, turns: int) -> Rect2:
+	var size := Vector2(Config.DECOR[kind].size.x, Config.DECOR[kind].size.z)
+	if turns % 2 == 1:
+		size = Vector2(size.y, size.x)
+	return Rect2(spot - size / 2.0, size)
+
+
+## The floor under the pieces that stand on it.
+func floor_taken() -> Array:
+	return range(all.size()).filter(func(i): return not all[i].place.is_empty() and _stands(all[i].kind)).map(_area)
+
+
+# --- When the school changes ---
+
+## Where the board with the recipes hangs.
+func _recipes() -> Rect2:
+	var at: Vector3 = Config.KITCHENS[game.layout.kitchen].recipes
+	return Rect2(at.x - 0.87, at.y - 0.6, 1.74, 1.2)
+
+
+## The right wall of the hall, or of the kitchen, moved, with what hangs on it.
+func move_wall(from: float, to: float, in_hall := true) -> void:
+	for i in all.size():
+		var place: Array = all[i].place
+		if not place.is_empty() and is_for_walls(all[i].kind) and place[3] == 3 and (place[2] < HALL_FRONT) == in_hall and absf(place[0] - from) < TOUCH:
+			_put(i, [place[0] + to - from, place[1], place[2], 3])
+
+
+## The room was larger when this was saved: what hangs on its right wall comes with it, what is behind or through it goes back to the shop.
+func fit(right: float, in_hall: bool) -> void:
+	for i in all.size():
+		var place: Array = all[i].place
+		if place.is_empty() or (place[2] < HALL_FRONT) != in_hall:
+			continue
+		if (_area(i).end.x if _stands(all[i].kind) else place[0]) < right + TOUCH:
+			continue
+		if is_for_walls(all[i].kind) and place[3] == 3:
+			_put(i, [right, place[1], place[2], 3])
+		else:
+			_put(i, [])
+
+
+## Pieces that stand where furniture now is go back to the shop.
+func make_room(areas: Array) -> void:
+	for i in all.size():
+		if not all[i].place.is_empty() and _stands(all[i].kind) and areas.any(func(area): return area.intersects(_area(i))):
+			_put(i, [])

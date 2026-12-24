@@ -1,0 +1,44 @@
+; Engine configuration file.
+; Edited by hand for the Feed the French Kids prototype.
+
+config_version=5
+
+[application]
+
+config/name="Feed the French Kids"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/La Cantine"
+run/main_scene="res://boot.tscn"
+config/features=PackedStringArray("4.8")
+
+boot_splash/bg_color=Color(0.965, 0.906, 0.769, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=2
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/text.tres"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=0
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/use_debanding=true
+scaling_3d/scale=1.0
+limits/opengl/max_lights_per_object=12
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/atlas_size=4096
+lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
+lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=1
+textures/default_filters/texture_mipmap_bias=0.0

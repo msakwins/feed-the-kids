@@ -1,0 +1,132 @@
+extends RefCounted
+## The best stars for each day played, the machines they brought and the savings, kept on this computer, in one of three saves.
+## One that is erased stays next to them until the next time, in case it was a mistake.
+
+const Config = preload("res://src/game/config.gd")
+const Steps = preload("res://src/game/steps.gd")
+
+const SLOTS := [1, 2, 3]
+const SECTION := "days"
+const BEFORE := "avant"
+
+var slot := 1  # which of the saves
+var best := {}  # level -> stars
+var savings := 0  # what the days earned, for the shop
+var tier := 0  # the last machine that came, a number in Config.MACHINES
+var unlocked := 0  # the last one paid with stars: `tier`, or the next, which is on its way
+var known := []  # the dishes made so far
+var stock := {}  # good -> helpings left from the last day
+
+
+func _init(of_slot := 1) -> void:
+	slot = of_slot
+	var cfg := ConfigFile.new()
+	if cfg.load(path("cantine", slot)) != OK:
+		return
+	savings = cfg.get_value("money", "savings", 0)
+	stock = cfg.get_value("kitchen", "stock", {})
+	for key in cfg.get_section_keys(SECTION) if cfg.has_section(SECTION) else PackedStringArray():
+		best[int(key)] = cfg.get_value(SECTION, key)
+	# Before machines came one after the other, all of them were there from the first week.
+	tier = clampi(cfg.get_value("kitchen", "tier", 0 if best.is_empty() else Config.ALL_MACHINES), 0, Config.ALL_MACHINES)
+	unlocked = clampi(cfg.get_value("kitchen", "unlocked", tier), tier, mini(tier + 1, Config.ALL_MACHINES))
+	if cfg.has_section_key("kitchen", "known"):
+		known = cfg.get_value("kitchen", "known")
+	else:
+		for level in next_day():
+			_learn(Steps.dishes(level))
+
+
+## Where a save is: "cantine" for the days, "kitchen" for how it is arranged (layout.gd). The first one has no number.
+static func path(what: String, of_slot: int) -> String:
+	return "user://%s%s.cfg" % [what, "" if of_slot == 1 else "_%d" % of_slot]
+
+
+static func erase(of_slot: int) -> void:
+	for what: String in ["cantine", "kitchen"]:
+		var file := path(what, of_slot)
+		if FileAccess.file_exists(file):
+			DirAccess.rename_absolute(file, "user://%s_%s.cfg" % [what, BEFORE])
+
+
+func is_empty() -> bool:
+	return best.is_empty() and savings == 0
+
+
+## A day is over, with these machines and these dishes, and that much food `left`.
+func record(level: int, got: int, earned: int, with: int, dishes: Array, left: Dictionary) -> void:
+	best[level] = maxi(got, best.get(level, 0))
+	tier = maxi(tier, mini(with, next_tier()))
+	_learn(dishes)
+	stock = left
+	savings += earned
+	_save()
+
+
+func _learn(dishes: Array) -> void:
+	for dish: String in dishes:
+		if not dish in known:
+			known.append(dish)
+
+
+## All those won.
+func stars() -> int:
+	return best.values().reduce(func(sum, got): return sum + got, 0)
+
+
+## Those not spent yet. A kitchen from before can have more machines than its stars would pay.
+func stars_left() -> int:
+	return maxi(0, stars() - Config.MACHINES[maxi(unlocked, tier)].stars)
+
+
+## The machines of the next day.
+func next_tier() -> int:
+	return maxi(unlocked, tier)
+
+
+## One at a time: the next one waits for the last to be in the kitchen.
+func can_unlock() -> bool:
+	return unlocked <= tier and tier < Config.ALL_MACHINES and stars() >= Config.MACHINES[tier + 1].stars
+
+
+func unlock() -> bool:
+	if not can_unlock():
+		return false
+	unlocked = tier + 1
+	_save()
+	return true
+
+
+## False when there is not enough.
+func spend(price: int) -> bool:
+	if savings < price:
+		return false
+	savings -= price
+	_save()
+	return true
+
+
+func _save() -> void:
+	var cfg := ConfigFile.new()
+	for i: int in best:
+		if best[i] > 0:
+			cfg.set_value(SECTION, str(i), best[i])
+	cfg.set_value("kitchen", "tier", tier)
+	cfg.set_value("kitchen", "unlocked", unlocked)
+	cfg.set_value("kitchen", "known", known)
+	cfg.set_value("kitchen", "stock", stock)
+	cfg.set_value("money", "savings", savings)
+	cfg.save(path("cantine", slot))
+
+
+## A day opens once the one before has a star.
+func is_unlocked(level: int) -> bool:
+	return level == 0 or best.get(level - 1, 0) > 0
+
+
+## The first day not yet won.
+func next_day() -> int:
+	var i := 0
+	while best.get(i, 0) > 0:
+		i += 1
+	return i

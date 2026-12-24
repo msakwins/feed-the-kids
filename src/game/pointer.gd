@@ -1,0 +1,119 @@
+extends Node3D
+## A thin dark line around what this game's cook can use with E, and around the places
+## where what they hold goes.
+
+const Shapes = preload("res://src/art/shapes.gd")
+const Palette = preload("res://src/art/palette.gd")
+const LineShader = preload("res://src/art/line.gdshader")
+const LineShapeShader = preload("res://src/art/line_shape.gdshader")
+const LineNoneShader = preload("res://src/art/line_none.gdshader")
+
+const COLOR := Color(0.29, 0.18, 0.28)
+const LOOK_AGAIN := 0.15  # seconds between two looks for where things go, and for new pieces
+const SPOT := Vector2(0.46, 0.34)
+## What E also does with full hands, but is not where the thing goes.
+const NOT_THERE := ["E : remettre", "E : jeter", "E : échanger"]
+
+var game: Node
+var _shape := ShaderMaterial.new()
+var _none := ShaderMaterial.new()
+var _lines := {}  # what has a line -> the pieces that draw it
+var _goals: Array = []
+var _next_look := 0.0
+var _spot: Node3D  # the free place on a counter
+
+
+func _ready() -> void:
+	var line := ShaderMaterial.new()
+	line.shader = LineShader
+	line.set_shader_parameter("color", COLOR)
+	line.render_priority = 11
+	_shape.shader = LineShapeShader
+	_shape.render_priority = 10
+	_shape.next_pass = line
+	_none.shader = LineNoneShader
+	_spot = Shapes.pivot(self)
+	Shapes.frame(_spot, SPOT, 0.0, 0.007, 0.004, COLOR)
+	_spot.visible = false
+
+
+func _process(delta: float) -> void:
+	var cook: Node3D = game.network.local_player
+	var plays: bool = game.is_loaded and cook != null and game.in_game and game.service.started and not game.layout.editing and not game.on_a_screen()
+	_next_look -= delta
+	var again := _next_look <= 0.0
+	if again:
+		_next_look = LOOK_AGAIN
+		_goals = _where_it_goes(game.hands.of(cook.peer_id)) if plays else []
+	var things := _goals.duplicate()
+	_spot.visible = false
+	if plays:
+		for thing: Node3D in _aimed(cook):
+			if not thing in things:
+				things.append(thing)
+	for thing in _lines.keys():
+		if not is_instance_valid(thing) or not thing in things:
+			_rub_out(thing)
+	for thing in things:
+		if is_instance_valid(thing) and (again or not _lines.has(thing)):
+			_draw_around(thing)
+
+
+## What the crosshair is on, when E does something there.
+func _aimed(cook: Node3D) -> Array:
+	if not cook.prompt().begins_with("E : "):
+		return []
+	var l: Dictionary = cook.look()
+	if l.has("station"):
+		return l.station.outlined()
+	if l.has("drop"):
+		return [game.hands.drop_nodes[l.drop]] if game.hands.drop_nodes.has(l.drop) else []
+	if l.has("mess"):
+		return game.messes.shown(l.mess)
+	if l.has("kid"):
+		return [l.kid]
+	if l.has("cook"):
+		return [l.cook]
+	if l.has("counter"):
+		var at = game.hands.free_spot(l.counter)
+		if at != null:
+			_spot.position = at + Vector3(0, 0.004, 0)
+			_spot.rotation.y = game.hands.spots[at]
+			_spot.visible = true
+	return []
+
+
+## The stations that take what is held, and the burgers it goes on.
+func _where_it_goes(hand) -> Array:
+	if hand == null:
+		return []
+	var trays: Array = game.hands.drops.keys().filter(func(id): return game.hands.drop_nodes.has(id) and not game.hands.joined(id, hand).is_empty())
+	return trays.map(func(id): return game.hands.drop_nodes[id]) + game.stations.values().filter(func(station):
+		var text: String = station.prompt(hand) if station.visible else ""
+		return text.begins_with("E : ") and text != station.prompt(null) and not NOT_THERE.any(func(start): return text.begins_with(start)))
+
+
+## A twin of each piece, for the pieces that have none yet.
+func _draw_around(thing: Node3D) -> void:
+	if not _lines.has(thing):
+		_lines[thing] = []
+	for piece: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+		if piece.mesh == null or piece.has_meta("line") or piece.get_node_or_null("Line") != null or not piece.is_visible_in_tree() \
+				or piece.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		var twin := MeshInstance3D.new()
+		twin.name = "Line"
+		twin.mesh = piece.mesh
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		twin.set_meta("line", true)
+		for i in piece.mesh.get_surface_count():
+			twin.set_surface_override_material(i, _none if piece.get_active_material(i) == Shapes.soft_shadow() else _shape)
+		piece.add_child(twin)
+		_lines[thing].append(twin)
+
+
+func _rub_out(thing) -> void:
+	for twin in _lines[thing]:
+		if is_instance_valid(twin):
+			twin.free()
+	_lines.erase(thing)

@@ -1,0 +1,636 @@
+extends Node
+## One lunch service: the clock, the money, the stock, deliveries and stars.
+## The host's copy is the true one; friends get it in snapshots 15 times a second.
+
+signal began  # a service starts, in every game
+signal opened  # the kids are coming, in every game
+signal power_changed(on: bool)  # in every game
+signal strike_changed  # the same: it starts, or it ends
+signal unboxed  # the same: the new machine is out of its box
+
+const Config = preload("res://src/game/config.gd")
+const Calendar = preload("res://src/game/calendar.gd")
+const Menu = preload("res://src/game/menu.gd")
+const Steps = preload("res://src/game/steps.gd")
+const BurgerTray = preload("res://src/game/burger_tray.gd")
+const Characters = preload("res://src/game/characters.gd")
+## What the host sends to friends, besides the stations, the kids and the hands.
+const GROUPS := [2, 2, 3, 3, 4, 5, 6]  # how many kids come together
+const GROUP_GAP := Vector2(0.5, 1.2)  # seconds between two of the same group
+const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
+const SHARED := ["tier", "boxed", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
+	"preparing", "closing", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
+
+var game: Node
+var level := 0:
+	set(value):
+		if value != level:
+			level = value
+			make_rules()
+## Which machines there are: a number in Config.MACHINES. The last one may still be in its box.
+var tier := 0:
+	set(value):
+		if value != tier:
+			tier = value
+			if game != null and game.layout != null:
+				game.layout.kitchen = Config.kitchen_at(tier)
+			_count_machines()
+			make_rules()
+var boxed := false:
+	set(value):
+		if value != boxed:
+			boxed = value
+			_count_machines()
+			if not value and started:
+				unboxed.emit()
+var runs := 0  # goes up each time a service starts, even in the middle of another one
+var started := false
+## Before the canteen opens: no clock and no kids, cooks shop and cook. The host opens it.
+var preparing := false:
+	set(value):
+		if value != preparing:
+			preparing = value
+			if not value and started:
+				opened.emit()
+var closing := false  # nobody is left to serve: the clock is stopped, cooks stay until the host goes on
+var over := false
+var elapsed := 0.0
+var first_kid_in := 0.0  # seconds before the first kid, shown on everyone's HUD
+var served := 0
+var missed := 0
+var mistakes := 0  # kids sent off with a wrong or empty plate
+var wasted := 0
+var extras := 0  # starters and desserts taken
+var stars := 0
+var takings := 0  # what kids paid today: all of it goes to the savings
+var clean := 0  # money for a clean dining hall
+var earned := 0  # what the day added to the savings
+var stock := Menu.start_stock()
+var deliveries: Array = []  # [good, seconds left, how many]
+var machines := Config.machines_at(0)  # those out of their box
+var powered := true:  # false during a power cut
+	set(value):
+		if value != powered:
+			powered = value
+			power_changed.emit(value)
+## What kids went on strike for today, "" when they did not. It stays on the menu.
+var strike := "":
+	set(value):
+		if value != strike:
+			strike = value
+			make_rules()
+var striking := false:  # they still wait for it
+	set(value):
+		if value != striking:
+			striking = value
+			strike_changed.emit()
+var _rules := Calendar.day(0, 0, 0)
+
+# Host only.
+var all_machines := false  # whatever the stars, and with nothing left from the day before (for the tests)
+var fast := false  # the first kid comes at once
+var surprises := true  # false: no characters, allergies, power cuts… (for the tests)
+var spawned := 0
+var _spawn_in := 0.0
+var _group := 0  # how many more kids come right behind the last one
+var _snapshot_in := 0.0
+var _cuts: Array = []  # when the power will go off today
+var _breaks: Array = []  # when a machine will break down today
+var _strike_at := INF
+
+
+func _count_machines() -> void:
+	var before := machines
+	machines = Config.machines_at(tier - 1 if boxed else tier)
+	if game != null and game.layout != null:
+		game.layout.welcome(machines.filter(func(kind): return not kind in before))
+
+
+## Again when the school has grown.
+func make_rules() -> void:
+	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, tier)
+	if strike != "":
+		_rules = Calendar.on_strike(_rules, strike)
+	BurgerTray.with_cheese = "cheese" in goods() or not "burger" in foods()
+
+
+## Everything about the current day (see calendar.gd).
+func rules() -> Dictionary:
+	return _rules
+
+
+## What the big dishes hold today, main dishes first.
+func foods() -> Array:
+	return Menu.foods(_rules)
+
+
+## What today's menu is made from.
+func goods() -> Array:
+	return Menu.goods(_rules)
+
+
+## Can this machine run?
+func has_power(kind: String) -> bool:
+	return powered or not kind in Config.ELECTRIC
+
+
+func time_left() -> float:
+	return maxf(0.0, rules().time - elapsed)
+
+
+## Can kids still be served?
+func is_serving() -> bool:
+	return started and not closing
+
+
+# --- Host: the service ---
+
+func start(index: int) -> void:
+	started = false
+	tier = next_tier()
+	boxed = has_new_machine() and not fast
+	level = maxi(index, 0)
+	striking = false
+	strike = ""
+	game.kids.reset()
+	game.hands.reset()
+	game.messes.reset()
+	game.robots.reset()
+	game.throws.reset()
+	takings = 0
+	stock = Menu.start_stock()
+	if not all_machines:
+		stock.merge(game.progress.stock, true)
+	for station in game.stations.values():
+		station.reset()
+	deliveries.clear()
+	served = 0
+	missed = 0
+	mistakes = 0
+	wasted = 0
+	extras = 0
+	stars = 0
+	earned = 0
+	clean = 0
+	elapsed = 0.0
+	spawned = 0
+	_group = _pick_group(rules().kids) - 1 if surprises else 0
+	_spawn_in = 0.2 if fast else Config.FIRST_KID
+	first_kid_in = 0.0
+	closing = false
+	powered = true
+	_cuts = _plan("power")
+	_breaks = _plan("breaks")
+	_strike_at = Config.FIRST_KID + rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and randf() < Config.STRIKE_CHANCE else INF
+	over = false
+	started = true
+	preparing = not fast
+	runs += 1
+	began.emit()
+
+
+## Another day is being chosen: this one is given up.
+func stop() -> void:
+	started = false
+	preparing = false
+	closing = false
+	over = false
+	striking = false
+	powered = true
+	deliveries.clear()
+	game.kids.reset()
+	game.hands.reset()
+
+
+## The kids can come.
+func open_doors() -> void:
+	if boxed:
+		open_box()
+	preparing = false
+
+
+func tick(delta: float) -> void:
+	if started:
+		_tick_deliveries(delta)
+		if not preparing and not closing:
+			if striking:
+				delta *= Config.STRIKE_CLOCK
+			elapsed += delta
+			_tick_kids(delta)
+			_tick_power()
+			_tick_breaks()
+			_tick_strike()
+	if game.network.online:
+		_snapshot_in -= delta
+		if _snapshot_in <= 0.0:
+			_snapshot_in = Config.SNAPSHOT_EVERY
+			_snapshot.rpc(var_to_bytes(_make_snapshot()).compress(FileAccess.COMPRESSION_DEFLATE))
+
+
+## The machines of the day to come.
+func next_tier() -> int:
+	return Config.ALL_MACHINES if all_machines else game.progress.next_tier()
+
+
+func has_new_machine() -> bool:
+	return not all_machines and game.progress.next_tier() > game.progress.tier
+
+
+func new_machine() -> String:
+	return Config.MACHINES[tier].name
+
+
+## The new machine goes to its place.
+func open_box() -> void:
+	game.stations.big_box.state = "idle"
+	boxed = false
+	game.network.announce("Installé · " + new_machine())
+
+
+## A kid got a plate. `share`: how right it is (kid.how_right). A wrong one pays less, and does not
+## count for the stars. A second plate is paid, but it is the same kid. Returns what was earned.
+func meal_served(kid: Node3D, share := 1.0) -> int:
+	var is_right := share == 1.0
+	if not is_right:
+		mistakes += 1
+	elif not kid.had_seconds:
+		served += 1
+	var paid := floori(Config.MEAL_PRICE * share)
+	if is_right and kid.character == Characters.POLITE:
+		paid += Config.TIP
+	takings += paid
+	kid.paid = paid
+	kid.was_right = is_right
+	game.kids.go_eat(kid, is_right)
+	return paid
+
+
+## A kid fell with it: as if they had not been served yet.
+func meal_lost(kid: Node3D) -> void:
+	if not kid.was_right:
+		mistakes -= 1
+	elif not kid.had_seconds:
+		served -= 1
+	takings -= kid.paid
+	game.network.announce("Plateau renversé · -%d %s" % [kid.paid, Config.COIN])
+
+
+## A cook put a plaster on.
+func kid_healed() -> void:
+	takings += Config.TIP
+
+
+## A kid found the charm in the galette.
+func kid_crowned() -> void:
+	takings += Config.TIP
+	game.network.announce("Fève trouvée")
+
+
+## A kid is done eating, with nothing dirty around the table.
+func ate_at_clean_table() -> void:
+	clean += Config.CLEAN_TABLE
+	takings += Config.CLEAN_TABLE
+
+
+## Nobody came with the medikit.
+func hurt_kid_left() -> void:
+	takings -= Config.MEAL_PRICE
+	game.network.announce("Infirmerie · -%d %s" % [Config.MEAL_PRICE, Config.COIN])
+
+
+## A kid took a starter or a dessert.
+func extra_taken() -> void:
+	extras += 1
+	takings += Config.EXTRA_PRICE
+
+
+## A fed kid found nowhere to sit.
+func pay_back_meal() -> void:
+	takings -= Config.MEAL_PRICE
+	game.network.announce("Plus de place · -%d %s" % [Config.MEAL_PRICE, Config.COIN])
+
+
+## The last kid is gone from the line, or time is up. The others finish their meal, and cooks can clean.
+func close() -> void:
+	closing = true
+	striking = false
+	_strike_at = INF
+	powered = true
+	_cuts.clear()
+	_breaks.clear()
+	game.network.announce("Service terminé")
+
+
+func finish() -> void:
+	if served > 0:
+		var bonus := maxi(0, Config.CLEAN_HALL - Config.DIRT_COST * game.kids.dirt())
+		clean += bonus
+		takings += bonus
+	started = false
+	closing = false
+	preparing = false
+	powered = true
+	over = true
+	stars = rules().stars.filter(func(need): return served >= need).size()
+	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
+	game.progress.record(level, stars, earned, tier, Steps.dishes(level, tier), _left())
+
+
+## What the next day finds: the food put away, and what was still on its way, in crates or raw in the kitchen.
+func _left() -> Dictionary:
+	var out := {}
+	for good: String in stock:
+		var n: int = stock[good] + on_the_way(good)
+		for hand: Dictionary in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):
+			if hand.t == good and not hand.get("fresh", false):
+				n += hand.n
+		if n > 0:
+			out[good] = n
+	return out
+
+
+func _tick_deliveries(delta: float) -> void:
+	var arrived := false
+	for d in deliveries.duplicate():
+		d[1] -= delta
+		if d[1] <= 0.0:
+			deliveries.erase(d)
+			var left: int = d[2]
+			while left > 0:
+				var n := mini(left, Menu.in_a_crate(d[0]))
+				game.stations.drop_off.arrive([d[0], n])
+				left -= n
+			arrived = true
+	if arrived:
+		game.network.announce("Livraison arrivée")
+
+
+func _tick_kids(delta: float) -> void:
+	_spawn_in -= delta
+	first_kid_in = _spawn_in if spawned == 0 else 0.0
+	if spawned < rules().kids and _spawn_in <= 0.0:
+		_spawn_in = _next_gap()
+		spawned += 1
+		if surprises:
+			var who := Characters.pick(rules(), level)
+			game.kids.spawn(rules().patience, who.wants, who)
+		else:
+			game.kids.spawn(rules().patience, Menu.pick(rules()))
+	for kid in game.kids.waiting():
+		if kid.patience_left <= 0.0:
+			game.network.announce("Parti sans manger" if not kid.had_seconds else "Parti sans son rab")
+			_send_away_hungry(kid)
+	if spawned == rules().kids and game.kids.waiting().is_empty():
+		close()
+	elif time_left() <= 0.0:
+		# Time is up: whoever was not fed goes back to class hungry.
+		missed += rules().kids - spawned
+		for kid in game.kids.waiting():
+			_send_away_hungry(kid)
+		close()
+
+
+## Kids come by two to six, with quiet moments in between. On average, one
+## every `rules().every` seconds.
+func _next_gap() -> float:
+	if not surprises:
+		return rules().every
+	if _group > 0:
+		_group -= 1
+		return randf_range(GROUP_GAP.x, GROUP_GAP.y)
+	_group = _pick_group(rules().kids - spawned - 1) - 1
+	return rules().every * (_group + 1) * randf_range(0.55, 1.45) - _group * (GROUP_GAP.x + GROUP_GAP.y) / 2.0
+
+
+## Never leaves one alone for the end.
+func _pick_group(left: int) -> int:
+	var fitting := GROUPS.filter(func(n): return n <= left and left - n != 1)
+	return fitting.pick_random() if not fitting.is_empty() else maxi(1, left)
+
+
+func _send_away_hungry(kid: Node3D) -> void:
+	if not kid.had_seconds:
+		missed += 1
+	game.kids.leave_hungry(kid)
+
+
+# --- Power cuts and breakdowns (host) ---
+
+## When `what` happens today: once, or twice once cooks are used to it, while kids are there.
+func _plan(what: String) -> Array:
+	if not happens(what):
+		return []
+	var n: int = how_many(what)
+	return range(n).map(func(i): return Config.FIRST_KID + rules().kids * rules().every * (i + randf_range(0.2, 0.8)) / n)
+
+
+func _tick_power() -> void:
+	if powered and not striking and not _cuts.is_empty() and elapsed >= _cuts[0]:
+		_cuts.pop_front()
+		cut_power()
+
+
+func cut_power() -> void:
+	powered = false
+	game.stations.breaker.trip()
+	game.network.announce("Coupure de courant")
+
+
+## One trouble at a time: it waits for the power to be back, and for the last machine to be repaired.
+func _tick_breaks() -> void:
+	if _breaks.is_empty() or elapsed < _breaks[0] or not powered or striking:
+		return
+	var machines := Steps.used_on(level, tier).filter(func(kind): return kind in Config.BREAKABLE) + ["dishwasher"]
+	if machines.any(func(kind): return game.stations[kind].broken > 0):
+		return
+	machines = machines.filter(func(kind): return not game.stations[kind].is_burnt())
+	if machines.is_empty():
+		return
+	_breaks.pop_front()
+	break_down(machines.pick_random())
+
+
+func break_down(kind: String) -> void:
+	game.stations[kind].break_down()
+	game.network.announce("En panne · " + game.layout.NAMES[kind])
+
+
+## All the levers are up again.
+func restore_power() -> void:
+	powered = true
+
+
+# --- Strike (host) ---
+
+## It waits for some kids in line, and for the other troubles to be over.
+func _tick_strike() -> void:
+	if striking:
+		if _served_out(strike) >= Config.STRIKE_READY:
+			end_strike()
+	elif strike == "" and elapsed >= _strike_at and powered and game.kids.queue.size() >= 2 and game.kids.fight.is_empty() \
+			and not game.stations.values().any(func(station): return station.broken_turns() > 0):
+		var options := Calendar.strike_options(level, tier).filter(func(food): return _served_out(food) < Config.STRIKE_READY)
+		if options.is_empty():
+			_strike_at = INF
+		else:
+			start_strike(options.pick_random())
+
+
+func _dishes() -> Array:
+	return range(Config.DISHES_MAX).map(func(i): return game.stations["dish_%d" % i])
+
+
+## How many helpings of a food are on the counter, in one dish or several.
+func _served_out(food: String) -> int:
+	return _dishes().reduce(func(sum, dish): return sum + (dish.count if dish.food() == food else 0), 0)
+
+
+## The vegetables are lost, and what they ask for finds an empty dish.
+func start_strike(food: String) -> void:
+	strike = food
+	var today := foods()
+	for dish: Node3D in _dishes():
+		if not dish.food() in today:
+			dish.count = 0
+	if _served_out(food) == 0 and _dishes().all(func(dish): return dish.count > 0):
+		var twice := _dishes().filter(func(dish): return _dishes().filter(func(other): return other.food() == dish.food()).size() > 1)
+		twice.sort_custom(func(a, b): return a.count < b.count)
+		if not twice.is_empty():
+			twice[0].count = 0
+	if rules().starter == "":
+		game.stations.cold_0.count = 0
+	striking = true
+	game.kids.go_on_strike()
+	game.network.announce("Grève · " + Menu.FOODS[food].menu)
+
+
+func end_strike() -> void:
+	striking = false
+	game.network.announce("Fin de la grève")
+
+
+# --- Orders ---
+
+## Seconds before the next `good` arrives, or -1 if none is on its way.
+func delivery_eta(good: String) -> float:
+	for d in deliveries:
+		if d[0] == good:
+			return d[1]
+	return -1.0
+
+
+## How many of `good` are still in crates.
+func in_crates(good: String) -> int:
+	var n := 0
+	if not game.is_loaded:
+		return n
+	for crate: Array in game.stations.drop_off.crates + game.stations.dolly.crates:
+		if crate[0] == good:
+			n += crate[1]
+	for hand: Dictionary in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):
+		if hand.t == "crate" and hand.good == good:
+			n += hand.n
+	return n
+
+
+## How many of `good` were ordered and are not put away yet.
+func on_the_way(good: String) -> int:
+	var n := in_crates(good)
+	for d in deliveries:
+		if d[0] == good:
+			n += d[2]
+	return n
+
+
+func how_many(what: String) -> int:
+	return 1 if level < Config.FROM_DAY[what] + Config.TWICE_AFTER else 2
+
+
+## Does this happen yet? See FROM_DAY in config.gd.
+func happens(what: String) -> bool:
+	return surprises and level >= Config.FROM_DAY[what]
+
+
+## What can be ordered: for today first, then for the other recipes of the kitchen.
+func to_order() -> Array:
+	return goods() + Calendar.all_goods(tier).filter(func(good): return not good in goods())
+
+
+## How many trays' worth of `good` can still be ordered: the truck takes only so many at once, and the kitchen keeps only so many.
+func room_in_truck(good: String) -> int:
+	var n := 0
+	for d in deliveries:
+		if d[0] == good:
+			n += d[2]
+	var lot := float(Menu.lot(good))
+	return maxi(0, mini(Config.TRAYS_MAX - ceili(n / lot), Config.STOCK_MAX - ceili((stock[good] + on_the_way(good)) / lot)))
+
+
+## What the cooks own right now, with what kids paid today.
+func money() -> int:
+	return game.layout.savings() + maxi(0, takings)
+
+
+## Paper plates or glasses.
+func pay_paper() -> void:
+	takings -= Config.PAPER_PRICE
+
+
+## `boxes`: good -> how many trays' worth.
+func request_order(boxes: Dictionary) -> void:
+	_order.rpc_id(1, boxes)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _order(boxes: Dictionary) -> void:
+	order(boxes)
+
+
+## Host only. `boxes` may come from a friend's game: only what can be bought counts.
+func order(boxes: Dictionary) -> void:
+	var wanted := {}
+	for good: String in to_order():
+		var n := clampi(int(boxes.get(good, 0)), 0, room_in_truck(good))
+		if n > 0:
+			wanted[good] = n
+	if not is_serving() or wanted.is_empty():
+		return
+	for good: String in wanted:
+		deliveries.append([good, Config.DELIVERY_TIME, wanted[good] * Menu.lot(good)])
+
+
+# --- Snapshots: host -> friends ---
+
+func _make_snapshot() -> Dictionary:
+	var shared := {}
+	for key in SHARED:
+		shared[key] = get(key)
+	var stations := {}
+	for kind in game.stations:
+		stations[kind] = game.stations[kind].snapshot()
+	return {"service": shared, "stations": stations, "kids": game.kids.snapshot(),
+		"held": game.hands.held, "drops": game.hands.drops,
+		"messes": game.messes.all, "spills": game.messes.spills, "flying": game.throws.flying, "carafes": game.kids.carafes, "robots": game.robots.snapshot()}
+
+
+## Packed small: over the internet, what fits in one packet arrives more surely.
+@rpc("authority", "unreliable_ordered")
+func _snapshot(packed: PackedByteArray) -> void:
+	var s = bytes_to_var(packed.decompress_dynamic(SNAPSHOT_MAX, FileAccess.COMPRESSION_DEFLATE))
+	if not s is Dictionary:
+		return
+	var before := runs
+	for key in SHARED:
+		set(key, s.service[key])
+	for kind in s.stations:
+		game.stations[kind].apply_snapshot(s.stations[kind])
+	game.kids.apply_snapshot(s.kids)
+	game.hands.held = s.held
+	game.hands.drops = s.drops
+	game.messes.all = s.messes
+	game.messes.spills = s.spills
+	game.throws.flying = s.flying
+	game.kids.carafes = s.carafes
+	game.robots.apply_snapshot(s.robots)
+	if started and runs != before:
+		began.emit()
