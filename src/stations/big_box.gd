@@ -5,8 +5,10 @@ extends "res://src/stations/station.gd"
 const BigBox = preload("res://src/art/big_box.gd")
 
 const TRUCK := 3.0  # seconds after the day starts
-const HOP := 0.9  # seconds in the air
-const HOP_HIGH := 1.3
+const RISE := 0.3  # seconds straight up, out of the carton…
+const RISE_HIGH := 1.05
+const HOP := 0.8  # …then in the air
+const HOP_HIGH := 0.7
 const APART := 0.2  # seconds between two machines of the same box
 
 var _box: Node3D
@@ -110,14 +112,18 @@ func _open() -> void:
 
 func _hop(machine: Node3D, from: Vector3, wait: float) -> void:
 	var goal := machine.transform
+	var out := from + Vector3(0, RISE_HIGH, 0)
 	machine.refresh()
 	_set_solid(machine, false)
 	var move := func(share: float) -> void:
-		var at := from.lerp(goal.origin, share) + Vector3(0, HOP_HIGH * sin(PI * share), 0)
-		machine.transform = Transform3D(goal.basis.scaled(Vector3.ONE * lerpf(0.2, 1.0, share)), at)
-	move.call(0.0)
+		var at := out.lerp(goal.origin, share) + Vector3(0, HOP_HIGH * sin(PI * share), 0)
+		machine.transform = Transform3D(goal.basis.scaled(Vector3.ONE * lerpf(0.3, 1.0, share)), at)
+	var rise := func(share: float) -> void:
+		machine.transform = Transform3D(goal.basis.scaled(Vector3.ONE * lerpf(0.2, 0.3, share)), from.lerp(out, share))
+	rise.call(0.0)
 	var tween := machine.create_tween()
-	tween.tween_interval(wait + BigBox.PEEL + BigBox.UNFOLD)
+	tween.tween_interval(wait + BigBox.PEEL + BigBox.SECOND + BigBox.UNFOLD)
+	tween.tween_method(rise, 0.0, 1.0, RISE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_method(move, 0.0, 1.0, HOP).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func():
 		machine.transform = goal
