@@ -16,6 +16,7 @@ const BLOWS := 0.45  # seconds the extinguisher is still heard after a cloud
 const BLOWS_AT := 3.5  # how far from a cloud the cook who made it can be
 const STEPS := 8  # different footsteps…
 const SQUISHES := 3  # …and in what was spilled
+const CHOPS := 7  # a hand never cuts twice the same
 const ROLLS_AT := 5.6  # m/s: a trolley is as loud as it gets
 const TUNES := ["music_calm", "music_service", "music_rush"]
 const RUSH := 40.0  # the last seconds of the service, when the music hurries
@@ -335,7 +336,7 @@ func _watch_wheels(kind: String, delta: float) -> void:
 func _watch_blade(cutter: Node3D) -> void:
 	var stroke: int = cutter.strokes_done()
 	if stroke > _steps.get(cutter, 0):
-		play_at(cutter, "chop")
+		play_at(cutter, "chop_%d" % randi_range(1, CHOPS))
 	_steps[cutter] = stroke
 
 
