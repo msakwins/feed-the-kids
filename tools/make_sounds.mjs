@@ -1,4 +1,4 @@
-// Makes every sound of the game, and its music, from scratch: assets/sounds/*.wav
+// Makes the sounds of the game from scratch: assets/sounds/*.wav
 //   node tools/make_sounds.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -251,84 +251,6 @@ sound('end', 2.6, (o) => {
   ['F4', 'C5', 'A5', 'F6'].forEach((n) => ring(o, 0.68, bell(note(n), 0.5), 0.5));
 }, 0.45);
 sound('click', 0.09, (o) => slide(o, 0.001, 0.08, 560, 760, 0.8, 0.02), 0.3);
-
-// --- The music: a little waltz in F, 32 bars that loop ---
-
-const BEAT = 60 / 128;
-const CHORDS = `F F C7 C7 Gm C7 F F Bb Bb F D7 Gm C7 F C7
-  Dm A7 Dm F7 Bb F G7 C7 Dm A7 Bb F Gm C7 F C7`.trim().split(/\s+/);
-const SHAPES = { F: 'F2 C3 A3 C4 F4', C7: 'C3 G2 Bb3 C4 E4', Gm: 'G2 D3 Bb3 D4 G4', Bb: 'Bb2 F2 Bb3 D4 F4', D7: 'D3 A2 A3 C4 F#4', Dm: 'D3 A2 A3 D4 F4',
-  A7: 'A2 E3 A3 C#4 G4', F7: 'F2 C3 A3 Eb4 F4', G7: 'G2 D3 B3 D4 F4' };
-// note:beats, a bar between two |
-const MELODY = `A4:1 C5:1 F5:1|E5:1.5 D5:.5 C5:1|Bb4:1 C5:1 E5:1|D5:1.5 C5:.5 Bb4:1|G4:1 Bb4:1 D5:1|C5:1.5 Bb4:.5 G4:1|A4:2 C5:1|F4:2 -:1|
-D5:1 F5:1 Bb5:1|A5:1.5 G5:.5 F5:1|C5:1 F5:1 A5:1|F#5:2 A5:1|G5:1 F5:.5 D5:.5 Bb4:1|E5:1 D5:1 C5:1|F5:2 C5:1|E5:1 -:2|
-D5:.5 E5:.5 F5:1 A5:1|G5:1 E5:1 C#5:1|D5:1.5 E5:.5 F5:1|Eb5:1 C5:1 A4:1|D5:1 Bb4:1 F5:1|C5:2 A4:1|B4:1 D5:1 G5:1|E5:2 -:1|
-F5:.5 G5:.5 A5:1 D5:1|C#5:1 E5:1 A5:1|Bb5:1 A5:.5 G5:.5 F5:1|A5:1.5 F5:.5 C5:1|D5:1 G5:1 Bb5:1|A5:.5 G5:.5 E5:1 C5:1|F5:2 A5:1|F5:1 -:2`;
-
-const music = empty(CHORDS.length * 3 * BEAT);
-const wrapped = (at, samples, gain) => add(music, at, samples.length / RATE, (t) => samples[Math.round(t * RATE)] * gain, true);
-
-/** A plucked string: noise that goes round and loses its edge. */
-function pluck(hz, seconds, soft) {
-  const n = Math.round(RATE / hz - 0.5); // smoothing it adds half a sample
-  let string = filter(noise(n / RATE + 0.01), 'low', soft).slice(0, n);
-  const out = empty(seconds);
-  for (let i = 0; i < out.length; i++) {
-    const a = string[i % n];
-    out[i] = a * Math.min(1, (out.length - i) / 800);
-    string[i % n] = (a + string[(i + 1) % n]) * 0.4985;
-  }
-  return out;
-}
-
-/** A soft accordion: two reeds a hair apart. */
-function reed(hz, seconds) {
-  const out = empty(seconds + 0.12);
-  for (const detune of [0.9978, 1.0022]) for (let h = 1; h < 8; h++) add(out, 0, seconds + 0.12, (t) =>
-    (Math.sin(TAU * hz * detune * h * t) * [0, 1, 0.45, 0.3, 0.14, 0.1, 0.05, 0.03][h]) * Math.min(1, t / 0.05, (seconds + 0.12 - t) / 0.12) * (0.9 + 0.1 * Math.sin(TAU * 5 * t)));
-  return out;
-}
-
-CHORDS.forEach((name, bar) => {
-  const at = bar * 3 * BEAT;
-  const [root, fifth, ...top] = SHAPES[name].split(' ');
-  wrapped(at, pluck(note(bar % 2 ? fifth : root), 1.1, 900), 1.5);
-  for (const beat of [1, 2]) {
-    top.forEach((n, i) => wrapped(at + beat * BEAT + i * 0.011, pluck(note(n), 0.5, 2600), beat === 1 ? 0.42 : 0.34));
-    const brush = empty(0.12);
-    puff(brush, 0, 0.11, 'high', 5000, 0.7, 1, 0.022, 0.006);
-    wrapped(at + beat * BEAT, brush, 0.035);
-  }
-  if (bar >= 16) top.forEach((n) => wrapped(at, reed(note(n), 3 * BEAT - 0.08), 0.028));
-});
-MELODY.split('|').forEach((bar, b) => {
-  let beat = b * 3;
-  for (const part of bar.trim().split(/\s+/)) {
-    const [name, beats] = part.split(':');
-    if (name !== '-') {
-      const hz = note(name);
-      const strike = empty(1.3);
-      ring(strike, 0, marimba(hz));
-      wrapped(beat * BEAT + between(0, 0.008), strike, b < 16 ? 0.5 : 0.36);
-      wrapped(beat * BEAT, reed(hz, beats * BEAT * 0.92), b < 16 ? 0.03 : 0.085);
-    }
-    beat += +beats;
-  }
-});
-// A small room around it; two rounds, so that the end rings into the start.
-const room = empty(music.length / RATE);
-for (const [delay, back] of [[0.0297, 0.62], [0.0371, 0.6], [0.0411, 0.58], [0.0437, 0.56]]) {
-  const n = Math.round(delay * RATE);
-  const line = new Float32Array(n);
-  let dull = 0;
-  for (let i = 0; i < music.length * 2; i++) {
-    const heard = line[i % n];
-    dull = heard * 0.6 + dull * 0.4;
-    line[i % n] = music[i % music.length] + dull * back;
-    if (i >= music.length) room[i - music.length] += heard * 0.055;
-  }
-}
-save('music', filter(filter(mix(music, room), 'low', 9000), 'high', 45), 0.7);
 
 // --- Surprises ---
 

@@ -1,7 +1,7 @@
 extends Node
 ## Everything that is heard. It watches the game and plays what goes with it, so
 ## the kitchen doesn't know about sounds, and friends hear the same as the host.
-## The files are made by tools/make_sounds.mjs and tools/make_more_sounds.mjs.
+## The files are made by tools/make_sounds.mjs, make_more_sounds.mjs and make_music.mjs.
 
 const Items = preload("res://src/game/items.gd")
 
@@ -17,7 +17,10 @@ const BLOWS_AT := 3.5  # how far from a cloud the cook who made it can be
 const STEPS := 8  # different footsteps…
 const SQUISHES := 3  # …and in what was spilled
 const ROLLS_AT := 5.6  # m/s: a trolley is as loud as it gets
-const LOOPING := ["music", "fire", "roll", "sizzle", "fry", "boil", "wash", "oven", "peel", "spray"]
+const TUNES := ["music_calm", "music_service", "music_rush"]
+const RUSH := 40.0  # the last seconds of the service, when the music hurries
+const FADE := 1.2  # seconds from one tune to the other
+const LOOPING := TUNES + ["fire", "roll", "sizzle", "fry", "boil", "wash", "oven", "peel", "spray"]
 const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
 
 ## What is heard when a cook does something at a station.
@@ -35,7 +38,8 @@ const WORKING := {"grill": "sizzle", "fryer": "fry", "pot": "boil", "oven": "ove
 var game: Node
 var volumes := START_VOLUMES.duplicate()
 
-var _music: AudioStreamPlayer
+var _tunes := {}  # name -> its player. One is heard, the others wait
+var _radio := 1.0  # 0 when the power is cut
 var _streams := {}
 var _loops := {}  # station -> the player of the sound it makes at work
 var _fires := {}  # station -> the player of its flames
@@ -62,19 +66,24 @@ func _ready() -> void:
 	for bus: String in volumes:
 		_apply(bus, file.get_value("volumes", bus, volumes[bus]))
 	get_tree().node_added.connect(_on_node_added)
-	_music = AudioStreamPlayer.new()
-	_music.stream = _stream("music")
-	_music.bus = MUSIC
-	add_child(_music)
-	_music.play()
+	for tune: String in TUNES:
+		var player := AudioStreamPlayer.new()
+		player.stream = _stream(tune)
+		player.bus = MUSIC
+		player.volume_linear = 1.0 if tune == TUNES[0] else 0.0
+		add_child(player)
+		player.play()
+		player.stream_paused = tune != TUNES[0]
+		_tunes[tune] = player
 	for each in ResourceLoader.list_directory(FOLDER.get_base_dir()):  # or the first of each would come late
 		_stream(each.get_basename())
 	game.loaded.connect(_listen)
 
 
 func _exit_tree() -> void:
-	_music.stop()
-	_music.stream = null
+	for player: AudioStreamPlayer in _tunes.values():
+		player.stop()
+		player.stream = null
 	_streams.clear()
 
 
@@ -185,13 +194,36 @@ func _process(delta: float) -> void:
 	for peer: int in game.network.players:
 		_watch_cook(game.network.players[peer], delta)
 	_watch_service()
+	_watch_tunes(delta)
 
 
 ## The radio in the kitchen goes quiet too.
 func _on_power_changed(on: bool) -> void:
 	if game.service.started or not on:
 		play("power_on" if on else "power_off")
-	create_tween().tween_property(_music, "volume_linear", 1.0 if on else 0.0, 0.8 if on else 0.25)
+	create_tween().tween_property(self, "_radio", 1.0 if on else 0.0, 0.8 if on else 0.25)
+
+
+func _tune() -> String:
+	var service: Node = game.service
+	if not service.started or service.preparing or service.closing:
+		return "music_calm"
+	return "music_rush" if service.time_left() < RUSH else "music_service"
+
+
+## Each one starts from its beginning, while the one before fades.
+func _watch_tunes(delta: float) -> void:
+	var now := _tune()
+	for tune: String in _tunes:
+		var player: AudioStreamPlayer = _tunes[tune]
+		var share: float = move_toward(player.get_meta("share", 1.0 if tune == TUNES[0] else 0.0), 1.0 if tune == now else 0.0, delta / FADE)
+		if share > 0.0 and player.stream_paused:
+			player.stream_paused = false
+			player.seek(0.0)
+		elif share <= 0.0 and not player.stream_paused:
+			player.stream_paused = true
+		player.set_meta("share", share)
+		player.volume_linear = share * _radio
 
 
 func _on_kid_changed(kid: Node3D, what: String) -> void:
