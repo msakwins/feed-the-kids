@@ -210,12 +210,6 @@ for (let i = 1; i <= 3; i++) sound('squish_' + i, 0.3, (o) => {
   puff(o, 0.01, 0.2, 'band', between(1100, 1600), 0.9, 0.5, 0.035, 0.012);
   slide(o, between(0.07, 0.1), 0.09, between(260, 340), between(520, 680), 0.22, 0.025);
 }, 0.4);
-save('roll', loop(3, (s) => { // rubber wheels: an even, low rumble
-  const out = filter(filter(noise(s), 'low', 190), 'low', 320);
-  mix(out, filter(noise(s), 'band', 520, 0.5), 0.07);
-  for (let t = 0.2; t < s - 0.2; t += between(0.35, 0.8)) puff(out, t, 0.09, 'low', between(260, 420), 0.6, between(0.12, 0.25), 0.02, 0.008);
-  return out;
-}), 0.32);
 sound('jump', 0.2, (o) => { slide(o, 0.002, 0.16, 230, 470, 0.6, 0.06); puff(o, 0, 0.12, 'band', 1300, 0.8, 0.2, 0.03, 0.01); }, 0.3);
 sound('land', 0.3, (o) => { [0, 0.028].forEach((t, i) => { puff(o, t, 0.16, 'low', 210 + i * 40, 0.7, 1.4 - i * 0.4, 0.034, 0.003); puff(o, t, 0.05, 'band', 1000 + i * 250, 0.7, 0.4, 0.008, 0.0015); }); puff(o, 0.05, 0.16, 'band', 2400, 0.5, 0.08, 0.035, 0.015); }, 0.45);
 
