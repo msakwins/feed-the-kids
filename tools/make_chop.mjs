@@ -1,17 +1,15 @@
-// The sound of cutting, assets/sounds/chop.wav: one knock of a knife on a maple board.
-// node tools/make_chop.mjs
-import fs from 'fs';
-const R=48000,PI=Math.PI;let sd=11;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-// all the ways a wooden plate bends (ten times stiffer along the grain), and how fast each one dies
-const plate=(a,b,h,Ex,Ey,G,rho,loss,held,top)=>{const Dx=Ex*h**3/12,Dy=Ey*h**3/12,H=G*h**3/6+.3*Dy,l=[];for(let m=1;m<40;m++)for(let n=1;n<40;n++){const f=PI/2*Math.sqrt((Dx*(m/a)**4+2*H*(m*n/a/b)**2+Dy*(n/b)**4)/(rho*h));if(f<top&&f>70)l.push([f*(1+(rnd()-.5)*.03),m,n,PI*f*loss+held])}return l};
-const BOARD=[...plate(.36,.25,.02,11e9,1.1e9,.9e9,690,.055,115,7000),...plate(.47,.33,.02,11e9,1.1e9,.9e9,690,.05,85,7000)];
-// a push F somewhere on it -> what the air hears
-const ring=(modes,F,x,y,X,Y,tilt)=>{const o=new Float64Array(F.length);for(const[f,m,n,d]of modes){const w=2*PI*f/R,r=Math.exp(-d/R),c=2*r*Math.cos(w),g=Math.sin(PI*m*x)*Math.sin(PI*n*y)*Math.sin(PI*m*X)*Math.sin(PI*n*Y)*(f/400)**tilt;let p=0,q=0;for(let i=0;i<F.length;i++){const v=F[i]*Math.sin(w)*g+c*p-r*r*q;q=p;p=v;o[i]+=v}}return o};
+// The sound of cutting, assets/sounds/chop_*.wav: one chop of a knife on a wooden board, node tools/make_chop.mjs
+// Wood swallows sound: the higher a note, the sooner it dies, and nothing rings. Its balance is that of real ones.
+import fs from'fs';const R=48000,PI=Math.PI;let sd=7;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},rng=(a,b)=>a+(b-a)*rnd(),E=s=>new Float64Array(Math.round(s*R));
 const bq=(x,k,f,q=.7)=>{const w=2*PI*f/R,c=Math.cos(w),a=Math.sin(w)/2/q,b=k=='low'?[(1-c)/2,1-c,(1-c)/2]:k=='high'?[(1+c)/2,-1-c,(1+c)/2]:[a,0,-a],A=1+a,y=new Float64Array(x.length);let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<x.length;i++){const v=(b[0]*x[i]+b[1]*x1+b[2]*x2+2*c*y1-(1-a)*y2)/A;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}return y};
-const pk=x=>x.reduce((m,v)=>Math.max(m,Math.abs(v)),1e-9),add=(o,x,g)=>{for(let i=0;i<x.length&&i<o.length;i++)o[i]+=x[i]*g};
-const push=(F,at,ms,g)=>{const n=Math.round(ms/1000*R),s=Math.round(at*R);for(let i=0;i<n&&s+i<F.length;i++)F[s+i]+=g*Math.sin(PI*i/n)**1.5};
+const pk=x=>x.reduce((m,v)=>Math.max(m,Math.abs(v)),1e-9);
 const wav=(x,f)=>{const b=Buffer.alloc(44+x.length*2);b.write('RIFF');b.writeUInt32LE(36+x.length*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(R,24);b.writeUInt32LE(R*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(x.length*2,40);x.forEach((v,i)=>b.writeInt16LE(Math.round(Math.max(-1,Math.min(1,v))*32767),44+i*2));fs.writeFileSync(f,b)};
-const F=new Float64Array(Math.round(.2*R)),o=new Float64Array(F.length);push(F,.002,.95,1);
-for(const[x,y,X,Y,g]of[[.44,.4,.31,.42,1],[.54,.53,.62,.3,.8]])ring(BOARD,F,x,y,X,Y,.6).forEach((v,i)=>o[i]+=v*g);
-const s=bq(bq(o,'low',4500),'high',90),n=Math.round(.04*R);for(let i=0;i<n;i++)s[s.length-1-i]*=i/n;
-const k=.21/pk(s);wav(s.map(v=>v*k),new URL('../assets/sounds/chop.wav',import.meta.url));
+// the board: [Hz, how much]. How long each lasts comes from the wood: LOSS
+const BOARD=[[190,.42],[330,.2],[470,.3],[610,.55],[790,.85],[1010,1],[1290,.85],[1700,.5]],LOSS=.1;
+const chop=(up=1)=>{const o=E(.18),n=o.length;
+ for(const[f,a]of BOARD){const h=f*up*rng(.98,1.02),d=1/(PI*h*LOSS),w=2*PI*h/R,s=BOARD.findIndex(x=>x[0]==f)%2?-1:1;for(let i=0;i<n;i++){const t=i/R;o[i]+=s*a*Math.sin(w*i)*Math.min(1,t/.0006)*Math.exp(-t/d)}}
+ // the edge of the knife that bites the fibres, and the little air around, both dull
+ const b=E(.18),r=E(.18);for(let i=0;i<n;i++){const t=i/R;b[i]=(rnd()*2-1)*Math.min(1,t/.0004)*Math.exp(-t/.0035);r[i]=(rnd()*2-1)*Math.min(1,t/.006)*Math.exp(-t/.022)}
+ const c=bq(bq(b,'band',1350*up,.6),'low',2700),e=bq(bq(r,'band',420,.6),'low',900),m=pk(o),k=pk(c),l=pk(e);for(let i=0;i<n;i++)o[i]=o[i]/m+c[i]/k*.6+e[i]/l*.05;
+ const z=bq(bq(o,'low',3200),'high',110),q=Math.round(.04*R);for(let i=0;i<q;i++)z[n-1-i]*=i/q;const g=.2/pk(z);return z.map(v=>v*g)};
+const ups=[1,1.05,.97,1.03,.95,1.02];ups.forEach((u,i)=>wav(chop(u),new URL(`../assets/sounds/chop_${i+1}.wav`,import.meta.url)));

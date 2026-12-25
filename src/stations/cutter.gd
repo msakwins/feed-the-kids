@@ -4,7 +4,7 @@ extends "res://src/stations/cooker.gd"
 
 const Dishes = preload("res://src/art/dishes.gd")
 
-const STROKES := 4
+const STROKES := 10  # quick, as with a knife: slower, it sounds like tapping
 const LEVER_UP := 0.45
 const LEVER_DOWN := -0.25
 const BLADES := 0.13  # their height above the worktop
