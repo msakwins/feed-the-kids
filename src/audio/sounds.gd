@@ -22,7 +22,7 @@ const TUNES := ["music_calm", "music_service", "music_rush"]
 const RUSH := 40.0  # the last seconds of the service, when the music hurries
 const FADE := 1.2  # seconds from one tune to the other
 const LOOPING := TUNES + ["fire", "roll", "sizzle", "fry", "boil", "wash", "oven", "peel", "spray"]
-const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
+const DOOR_CLOSES := 1.65  # seconds after it began to open, when it is shut again, see station.gd
 
 ## What is heard when a cook does something at a station.
 const USED := {
