@@ -159,7 +159,6 @@ function door(out, at, hz, gain) {
   thud(out, at, hz, gain, 0.055);
   puff(out, at, 0.12, 'low', 900, 0.7, gain * 0.5, 0.02);
 }
-sound('chop', 0.3, (o) => { thud(o, 0.005, 150, 0.8, 0.04); puff(o, 0, 0.06, 'band', 2600, 1.2, 1.2, 0.008, 0.0006); }, 0.55);
 sound('fridge', 0.9, (o) => { // the seal lets go, bottles in the door
   puff(o, 0, 0.18, 'band', 520, 0.9, 1.1, 0.035, 0.012);
   thud(o, 0.02, 85, 0.7, 0.06);
@@ -236,16 +235,6 @@ sound('coin', 1.0, (o) => ['C6', 'E6', 'G6'].forEach((n, i) => ring(o, i * 0.065
 sound('small_coin', 0.6, (o) => ['G6', 'C7'].forEach((n, i) => ring(o, i * 0.06, bell(note(n), 0.14))), 0.25);
 sound('sad', 1.0, (o) => ['G4', 'E4', 'Eb4'].forEach((n, i) => ring(o, i * 0.19, marimba(note(n)))), 0.45);
 sound('order', 0.9, (o) => { puff(o, 0, 0.05, 'band', 2200, 1, 0.8, 0.01, 0.001); thud(o, 0.05, 140, 0.6, 0.025); ring(o, 0.12, bell(note('D7'), 0.22), 0.6); ring(o, 0.15, bell(note('A6'), 0.25), 0.5); }, 0.4);
-sound('truck', 0.9, (o) => { // toot-toot
-  const raw = empty(0.9);
-  for (const [at, length] of [[0, 0.16], [0.24, 0.34]]) for (const n of ['F4', 'A4']) add(raw, at, length, (t) => {
-    let x = 0;
-    for (let h = 1; h < 9; h++) x += Math.sin(TAU * note(n) * h * t) / h;
-    return x * 0.3 * Math.min(1, t / 0.015, (length - t) / 0.03);
-  });
-  mix(o, filter(raw, 'low', 1700));
-}, 0.35);
-sound('school_bell', 1.9, (o) => { for (let i = 0; i < 22; i++) ring(o, i * 0.058, [[1480, 0.3, 0.16], [2310, 0.22, 0.12], [3890, 0.12, 0.07]], i < 16 ? 1 : 1 - (i - 15) / 7); }, 0.3);
 sound('end', 2.6, (o) => {
   ['F4', 'A4', 'C5', 'F5', 'A5'].forEach((n, i) => ring(o, i * 0.11, marimba(note(n)), 0.8));
   ['F4', 'C5', 'A5', 'F6'].forEach((n) => ring(o, 0.68, bell(note(n), 0.5), 0.5));
@@ -258,12 +247,9 @@ sound('power_off', 1.1, (o) => { door(o, 0, 110, 0.9); slide(o, 0.02, 1.0, 190, 
 sound('power_on', 1.0, (o) => { door(o, 0, 120, 0.8); slide(o, 0.05, 0.7, 70, 210, 0.4, 0.4); slide(o, 0.05, 0.7, 140, 420, 0.14, 0.4); ring(o, 0.4, bell(784, 0.2), 0.35); }, 0.5);
 sound('lever', 0.4, (o) => { thud(o, 0.002, 140, 0.8, 0.035); puff(o, 0, 0.06, 'band', 2400, 1.2, 1, 0.008, 0.0006); ring(o, 0.012, [[930, 0.25, 0.05], [1710, 0.12, 0.035]]); }, 0.55);
 sound('open', 0.4, (o) => { [0, 0.08].forEach((t) => { ring(o, t, [[2600, 0.2, 0.025], [3900, 0.1, 0.02]]); thud(o, t, 260, 0.4, 0.018); }); }, 0.35);
-sound('sweep', 0.9, (o) => [0, 0.3, 0.56].forEach((t) => puff(o, t, 0.3, 'band', 3100, 0.7, 0.9, 0.075, 0.07)), 0.35);
 sound('drop', 0.7, (o) => { puff(o, 0, 0.15, 'low', 900, 0.8, 1, 0.03, 0.002); thud(o, 0.002, 130, 0.6, 0.03); [0.1, 0.17, 0.25].forEach((t, i) => slide(o, t, 0.07, 420 - i * 60, 620 - i * 60, 0.3, 0.02)); }, 0.42);
-sound('ouch', 0.75, (o) => { slide(o, 0.005, 0.2, 520, 880, 0.55, 0.12); slide(o, 0.22, 0.5, 820, 390, 0.6, 0.17); }, 0.32);
 sound('plaster', 0.5, (o) => { for (let i = 0; i < 6; i++) puff(o, i * 0.022, 0.05, 'band', 2200 + i * 260, 1, 0.6, 0.012, 0.003); slide(o, 0.22, 0.14, 520, 780, 0.5, 0.06); }, 0.36);
 sound('slip', 0.75, (o) => { slide(o, 0.005, 0.3, 1250, 420, 0.4, 0.14); thud(o, 0.34, 120, 0.9, 0.05); puff(o, 0.34, 0.12, 'low', 800, 0.8, 0.7, 0.03, 0.002); }, 0.42);
-sound('giggle', 0.8, (o) => [0, 0.13, 0.25, 0.37, 0.5].forEach((t, i) => slide(o, 0.005 + t, 0.1, 760 - i * 45, 1010 - i * 60, 0.5, 0.045)), 0.3);
 
 // --- Fire. Last, so that the sounds above stay what they were: they share the same random numbers ---
 
