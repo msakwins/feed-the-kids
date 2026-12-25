@@ -91,9 +91,7 @@ function looped(name, seconds, db, make) {
 sound('sizzle_in', 1.4, -16, o=>{const x=env(bq(bq(noise(1.4),'high',2600),'low',11000),t=>Math.min(1,t/.012)*(.75*Math.exp(-t/.16)+.3*Math.exp(-t/.55)));mix(o,x,.7);const g=grains(E(1.4),330,2000,10000,1,.0007,.003,3);mix(o,env(g,t=>Math.exp(-t/.4)));thump(o,0,150,.3,.03);room(o,.1)});
 looped('peel', 2.4, -19, s=>{const m=slow(s,.8,.5),o=env(bq(noise(s),'band',1700,.5),t=>.3*m(t));let p=0;mix(o,E(s).map((_,i)=>{p+=TAU*98*(1+.004*Math.sin(TAU*5/s*i/R))/R;return .12*Math.sin(p)+.09*Math.sin(2*p)+.06*Math.sin(3*p)+.03*Math.sin(5*p)}));for(let t=.02;t<s-.2;t+=rng(.05,.14)){thump(o,t,rng(110,210),rng(.1,.45),.025);nz(o,t,.05,'band',rng(700,1600),1,.3,.01)}return room(o,.12)});
 looped('boil', 3, -18, s=>{const o=bq(noise(s),'low',220).map(x=>x*.35);const P=['F3','A3','C4','D4','F4','A4'];for(let t=.03;t<s-.15;t+=rng(.05,.17)){const f=N(P[rnd()*6|0]);sl(o,t,.12,f*.8,f*1.9,rng(.2,.7),.035)}return o});
-sound('glass', .9, -17, o=>{tap(o,.001,.35,9000,.001);md(o,.002,2350,GLASS,.7,.8);thump(o,.001,320,.15,.012);md(o,.09,2390,GLASS,.12,.6);room(o,.16)});
 sound('lever', .45, -15, o=>{md(o,.002,560,WOOD,.8);md(o,.07,N('E5'),mar,.5,.5)});
-sound('tool', .45, -15, o=>{tap(o,.001,.9,5000,.002);md(o,.002,520,STEEL,.6,.45);thump(o,.002,130,.6,.025);md(o,.06,690,STEEL,.2,.4);room(o,.18)});
 sound('step', .26, -24, step, 8);
 sound('strike', 2.4, -16, o=>{const w=(at,len)=>{let p=0;const n=Math.round(len*R),f=Math.round(at*R);for(let i=0;i<n;i++){const t=i/R,tr=.5+.5*Math.sin(TAU*34*t);p+=TAU*(2550+170*tr)/R;o[f+i]+=(.22+.3*tr)*Math.sin(p)*Math.min(1,t/.012,(len-t)/.03)+.05*tr*(rnd()*2-1)}};w(.005,.24);w(.33,.52);for(const t of[1,1.25,1.5,1.63,1.76,2])for(let i=0;i<9;i++){const at=t+rng(0,.03);nz(o,at,.06,'band',rng(900,2600),1.6,rng(.2,.6),.009,.0006)}room(o,.24,.75)});
 sound('small_coin', .45, -21, o=>md(o,.002,N('A5'),kal,.8,.5));
