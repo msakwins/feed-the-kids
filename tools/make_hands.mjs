@@ -16,6 +16,19 @@ function touch(seconds, at, hz, lasts, top) {
   });
 }
 
+/** It leaves the counter: from `hz`, up to `rise` times that in `takes` seconds. */
+function lift(seconds, at, hz, rise, takes, swells, lasts, top) {
+  let turn = 0;
+  return Float32Array.from({ length: Math.round(seconds * R) }, (_, i) => {
+    const t = i / R - at;
+    if (t < 0) return 0;
+    const u = Math.min(1, t / takes);
+    turn += TAU * hz * (1 + (rise - 1) * u * u * (3 - 2 * u)) / R;
+    const strong = t < swells ? Math.sin(Math.PI / 2 * t / swells) ** 2 : Math.exp(-(t - swells) / lasts);
+    return strong * (Math.sin(turn) + top * Math.sin(2 * turn) + top * 0.35 * Math.sin(3 * turn));
+  });
+}
+
 /** `peak`: how high it goes, in decibels. The game plays effects 10 dB lower. */
 function save(name, raw, peak) {
   const x = bq(bq(raw, 'low', 5200), 'high', 75);
@@ -32,3 +45,4 @@ function save(name, raw, peak) {
 }
 
 save('put', touch(0.12, 0.003, 270, 0.012, 0.25), -21);
+save('take', lift(0.35, 0.002, 320, 1.35, 0.07, 0.006, 0.034, 0.4), -15.4);
