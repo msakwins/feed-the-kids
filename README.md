@@ -51,6 +51,10 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Two main dishes a day:** `mains` in `MENUS`, meat or fish first, then one without.
 - **Jumping:** `JUMP` in `src/actors/player.gd`; `_get_unstuck` takes cooks out of narrow gaps.
 - **Spills in the kitchen:** `DRIPS` and `SPILL_…` in `config.gd`, `spill_near` and `_spill_anywhere` in `messes.gd`. **Fights in the line:** `_pick_fights` in `kids.gd`.
+- **Yard:** `src/world/yard.gd` is behind the back door. The delivery truck (`src/stations/truck.gd`) comes there with the crates, and leaves once it is empty.
+- **Rubbish:** from `FROM_DAY.rubbish` in `config.gd` on, `bin.gd` gets full (`BIN_HOLDS`) and its bag goes in `yard_bins.gd`.
+- **Seasons:** `src/art/seasons.gd` has their colours and plants; `WEEKS_IN_SEASON` in `config.gd` is how long each lasts. What changes with them is in the group `SHOWS_SEASONS`.
+- **Flags:** `assets/flags/`, hung by `src/art/flags.gd` on the days with a dish from another country.
 - **Trays:** `src/stations/trolley.gd` is pushed to `bin.gd` and `dishwasher.gd`.
 - **Breakdowns:** what a broken machine looks like is `src/stations/damage.gd`; when one breaks is in `src/game/service.gd`, which ones and how many turns of the wrench in `src/game/config.gd`.
 - **The broom, the medikit and the wrench:** each hangs on a `src/stations/hook.gd`. Food on the floor is `src/game/messes.gd`.

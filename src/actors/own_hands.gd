@@ -5,6 +5,7 @@ extends Node3D
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
+const Materials = preload("res://src/art/materials.gd")
 const CookArm = preload("res://src/actors/cook_arm.gd")
 const CookClothes = preload("res://src/actors/cook_clothes.gd")
 
@@ -30,6 +31,8 @@ func _ready() -> void:
 		Shapes.cylinder(forearm, 0.066, 0.9, Vector3(0, 0.42, 0), sleeve, wears.get("weave", "fabric"))
 		CookArm.lower(forearm, -1.0 if i == 0 else 1.0, sleeve, wears.get("cuff", CookLook.color(look)), CookLook.skin(look), wears)
 		_arms.append(arm)
+	if from_eyes:
+		Materials.hold_near(self)
 	visible = false
 
 

@@ -10,6 +10,7 @@ const Materials = preload("res://src/art/materials.gd")
 const Food = preload("res://src/art/food.gd")
 const Extinguisher = preload("res://src/art/extinguisher.gd")
 const Wrench = preload("res://src/art/wrench.gd")
+const Rubbish = preload("res://src/art/rubbish.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
 const CookArm = preload("res://src/actors/cook_arm.gd")
 const CookClothes = preload("res://src/actors/cook_clothes.gd")
@@ -86,6 +87,8 @@ func show_hand(hand) -> void:
 		_build(hand)
 		if animated:
 			_grips = _find_grips(now.t)
+		if with_arms and animated:
+			Materials.hold_near(_items)
 	if _straining > 0.0:
 		_time_left = 0.0
 		_cover = Shapes.pivot(_items, POT_AT)
@@ -238,6 +241,8 @@ func _build_arm() -> void:
 		_forearm()
 	for food: String in SERVED:
 		_tools[food] = _build_tool(food)
+	if with_arms:
+		Materials.hold_near(_arm)
 	_arm.visible = false
 
 
@@ -392,6 +397,8 @@ func _build(hand: Dictionary) -> void:
 				one.rotation = Vector3(-0.45, 0.25, -0.12)
 			else:
 				one.rotation = Vector3(PI / 2.0, 0, PI / 2.0)
+		"rubbish":
+			Rubbish.bag(_items, Vector3(0, -0.22, 0) if animated else Vector3.ZERO, 0.72 if animated else 0.9)
 		"lentil_dish", "couscous", "chili", "curry", "paella":
 			_pan()
 			var kind: String = "lentils" if hand.t == "lentil_dish" else hand.t

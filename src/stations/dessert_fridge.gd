@@ -67,3 +67,7 @@ func _spots() -> Array:
 func _on_used() -> void:
 	_swing_open(_doors[0], "y", 1.4)
 	_swing_open(_doors[1], "y", -1.4)
+
+
+func sticks_out(x: float) -> float:
+	return swept(DOOR.x, _doors[0].rotation.y, DOOR.x - absf(x))

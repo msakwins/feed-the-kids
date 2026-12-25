@@ -212,9 +212,9 @@ func _lay(point: Vector3) -> void:
 	_lay_down(peer, Vector3(point.x, _floor_at(point.z), point.z))
 
 
-## Food and dishes go on counters: only tools lie on the floor.
+## Food and dishes go on counters: only tools and rubbish lie on the floor.
 func can_lay(hand) -> bool:
-	return hand != null and hand.t in Items.TOOLS
+	return hand != null and (hand.t in Items.TOOLS or hand.t == "rubbish")
 
 
 @rpc("any_peer", "call_local", "reliable")

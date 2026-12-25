@@ -15,7 +15,7 @@ const CHEST := Vector3(0, 1.15, 0)
 const LOST := -1.0  # below the floor: gone
 const NOBODY := 0  # who puts a thrown thing in a machine
 ## Not food: these stay in the hands.
-const KEPT := ["plate", "dirty", "clean", "crate"] + Items.CARAFES + Items.POTS + Items.CARTS + Items.TOOLS
+const KEPT := ["plate", "dirty", "clean", "crate", "rubbish"] + Items.CARAFES + Items.POTS + Items.CARTS + Items.TOOLS
 
 var game: Node
 var flying := {}  # id -> {"h": hand, "p": where}

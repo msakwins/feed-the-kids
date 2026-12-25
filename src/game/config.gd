@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-24.17"  # to change with each build given to friends: they must all have the same
+const VERSION := "2026-12-25.18"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -15,11 +15,11 @@ const DAYS := [
 	{"day": "Vendredi", "kids": 28, "every": 5.0, "patience": 75.0},
 ]
 ## Garlands.
-const ITALY := [Color(0.3, 0.62, 0.4), Color(0.98, 0.96, 0.9), Color(0.86, 0.33, 0.3)]
-const MOROCCO := [Color(0.8, 0.28, 0.27), Color(0.27, 0.55, 0.38)]
-const AMERICA := [Color(0.27, 0.42, 0.68), Color(0.98, 0.96, 0.9), Color(0.84, 0.32, 0.3)]
-const INDIA := [Color(0.96, 0.62, 0.3), Color(0.98, 0.96, 0.9), Color(0.32, 0.62, 0.38)]
-const SPAIN := [Color(0.83, 0.3, 0.28), Color(0.97, 0.78, 0.33)]
+const ITALY := "italy"
+const MOROCCO := "morocco"
+const AMERICA := "america"
+const INDIA := "india"
+const SPAIN := "spain"
 const GOLD := [Color(0.97, 0.78, 0.33), Color(0.98, 0.95, 0.85), Color(0.6, 0.45, 0.75)]
 const SWEET := [Color(0.97, 0.82, 0.5), Color(0.93, 0.6, 0.55), Color(0.98, 0.95, 0.85)]
 const CARNIVAL := [Color(0.93, 0.45, 0.42), Color(0.97, 0.78, 0.33), Color(0.4, 0.7, 0.5), Color(0.38, 0.6, 0.86), Color(0.63, 0.5, 0.82)]
@@ -147,7 +147,9 @@ const TRAYS_MAX := 4  # of each food on its way at once: food is free, but comes
 const STOCK_MAX := 8  # trays' worth of each food the kitchen keeps, from one day to the next, with what is on its way
 const CRATE := 24  # how many fit in one, for what is counted one by one…
 const BAGS_IN_A_CRATE := 6  # …and for what comes in bags
-const DELIVERY_TIME := 12.0
+const DELIVERY_TIME := 9.0  # and the truck needs a few seconds to park
+const WEEKS_IN_SEASON := 2
+const BIN_HOLDS := 12  # trays emptied and things thrown away, before the bag has to go out
 
 const BATCH := 8  # how much a cook carries at once, and what a machine takes until the shop improves it
 const DISH_MAX := 16
@@ -195,7 +197,7 @@ const CARAFE_WASH := 1.2  # seconds for each one
 ## What comes later in the year: from which day on (0 = the first Monday).
 ## Five days a week: never more than two new things in the same one.
 const FROM_DAY := {
-	"traits": 1, "messes": 2, "spills": 2,
+	"traits": 1, "messes": 2, "spills": 2, "rubbish": 3,
 	"bread": 5, "allergies": 7,
 	"cuts": 10, "fire": 12,
 	"power": 15, "strike": 17,

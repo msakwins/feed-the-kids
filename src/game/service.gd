@@ -10,6 +10,7 @@ signal unboxed  # the same: the new machine is out of its box
 
 const Config = preload("res://src/game/config.gd")
 const Calendar = preload("res://src/game/calendar.gd")
+const Seasons = preload("res://src/art/seasons.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Steps = preload("res://src/game/steps.gd")
 const Gifts = preload("res://src/game/gifts.gd")
@@ -28,6 +29,7 @@ var level := 0:
 		if value != level:
 			level = value
 			make_rules()
+			show_season()
 ## Which machines there are: a number in Config.MACHINES. The last one may still be in its box.
 var tier := 0:
 	set(value):
@@ -111,6 +113,10 @@ func _count_machines() -> void:
 	machines = Config.machines_at(tier - 1 if boxed else tier)
 	if game != null and game.layout != null:
 		game.layout.welcome(machines.filter(func(kind): return not kind in before))
+
+
+func show_season() -> void:
+	Seasons.change(get_tree(), Calendar.season(level))
 
 
 ## Again when the school has grown.
@@ -369,7 +375,7 @@ func _left() -> Dictionary:
 
 
 func _tick_deliveries(delta: float) -> void:
-	var arrived := false
+	var arrived := []
 	for d in deliveries.duplicate():
 		d[1] -= delta
 		if d[1] <= 0.0:
@@ -377,11 +383,10 @@ func _tick_deliveries(delta: float) -> void:
 			var left: int = d[2]
 			while left > 0:
 				var n := mini(left, Menu.in_a_crate(d[0]))
-				game.stations.drop_off.arrive([d[0], n])
+				arrived.append([d[0], n])
 				left -= n
-			arrived = true
-	if arrived:
-		game.network.announce("Livraison arrivée")
+	if not arrived.is_empty():
+		game.stations.truck.deliver(arrived)
 
 
 func _tick_kids(delta: float) -> void:
@@ -543,7 +548,7 @@ func in_crates(good: String) -> int:
 	var n := 0
 	if not game.is_loaded:
 		return n
-	for crate: Array in game.stations.drop_off.crates + game.stations.dolly.crates:
+	for crate: Array in game.stations.truck.all_crates() + game.stations.drop_off.crates + game.stations.dolly.crates:
 		if crate[0] == good:
 			n += crate[1]
 	for hand: Dictionary in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):

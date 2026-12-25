@@ -1,18 +1,31 @@
 extends "res://src/stations/station.gd"
-## The bin: leftovers, burnt food, and anything a cook wants to throw away.
-## A tall one on wheels, with a lid hinged at the back.
+## The bin: leftovers, burnt food, and anything a cook wants to throw away. `count`: how full its bag is.
+## Once it is full, a cook has to take the bag out to the yard. A tall one on wheels, with a lid hinged at the back.
 
-const KEEP := ["plate", "dirty", "clean"] + Items.CARAFES + Items.TOOLS  # never thrown away
+const Rubbish = preload("res://src/art/rubbish.gd")
+
+const KEEP := ["plate", "dirty", "clean", "rubbish"] + Items.CARAFES + Items.TOOLS  # never thrown away
 const RIM := 0.29  # height of the top of the body, from the middle
 
+const AJAR := 0.75  # how far its lid stays open over a full bag
+
 var _lid: Node3D
+var _bag: Node3D
 
 
 func _init() -> void:
 	takes = Items.TRAY_CARTS
 
 
+func is_full() -> bool:
+	return count >= Config.BIN_HOLDS and game.service.happens("rubbish")
+
+
 func prompt(hand) -> String:
+	if hand == null:
+		return "E : prendre le sac" if count > 0 and game.service.happens("rubbish") else ""
+	if is_full():
+		return "Poubelle pleine" if _takes(hand) else ""
 	if _trays(hand) != null:
 		return "E : vider un plateau" if _trays(hand).to_scrape() > 0 else ""
 	if Items.is_unscraped(hand):
@@ -23,22 +36,36 @@ func prompt(hand) -> String:
 
 
 func _use(peer: int, hand) -> void:
+	if hand == null:
+		if count > 0 and game.service.happens("rubbish"):
+			count = 0
+			game.hands.give(peer, {"t": "rubbish", "n": 1})
+		return
+	if is_full() or not _takes(hand):
+		return
+	count = mini(count + 1, Config.BIN_HOLDS)
 	if _trays(hand) != null:
-		if _trays(hand).to_scrape() > 0:
-			_trays(hand).scrape()
-			_uses += 1
+		_trays(hand).scrape()
 	elif Items.is_unscraped(hand):
 		hand.w -= 1
 	elif _has_meal(hand):
 		game.service.wasted += hand.on.size()
 		hand.on = []
-	elif hand != null and not hand.t in KEEP:
+	else:
 		game.service.wasted += hand.n
 		game.hands.empty(peer)
 
 
+## Does something of it go in the bin?
+func _takes(hand: Dictionary) -> bool:
+	if _trays(hand) != null:
+		return _trays(hand).to_scrape() > 0
+	return Items.is_unscraped(hand) or _has_meal(hand) or not hand.t in KEEP
+
+
 ## The robot emptied a tray here.
 func scraped_one() -> void:
+	count = mini(count + 1, Config.BIN_HOLDS)
 	_uses += 1
 	refresh()
 
@@ -57,6 +84,8 @@ func _build() -> void:
 	_crate(self, Vector3(0.58, RIM + top - 0.06, 0.54), 0.06, 0.055, -top + 0.06)
 	Shapes.rbox(self, Vector3(0.52, 0.012, 0.48), Vector3(0, RIM, 0), Palette.DARK.darkened(0.3), 0.005)  # the dark inside
 	_build_wheels()
+	_bag = Shapes.pivot(self, Vector3(0, RIM, 0))
+	Shapes.sphere(_bag, 0.5, 1.0, Vector3.ZERO, Rubbish.BAG, "smooth").scale = Vector3(0.46, 0.34, 0.42)
 	_lid = Shapes.pivot(self, Vector3(0, RIM, 0.3))
 	_crate(_lid, Vector3(0.64, 0.05, 0.62), 0.07, 0.0, 0.0, 0.2)
 	_crate(_lid, Vector3(0.52, 0.03, 0.48), 0.07, -0.03, 0.045, 0.2)
@@ -81,5 +110,16 @@ func _build_wheels() -> void:
 		Shapes.cylinder(self, 0.04, 0.09, at, Palette.MUSTARD, "smooth").rotation.z = PI / 2.0
 
 
+func _look() -> Array:
+	return [count, is_full()]
+
+
+func _update_look() -> void:
+	_bag.visible = count > 0 and game.service.happens("rubbish")
+	_bag.position.y = lerpf(RIM - 0.17, RIM, minf(1.0, count / float(Config.BIN_HOLDS)))
+	if not _swings.has(_lid) or not _swings[_lid].is_running():
+		_lid.rotation.x = AJAR if is_full() else 0.0
+
+
 func _on_used() -> void:
-	_swing_open(_lid, "x", 1.2)
+	_swing_open(_lid, "x", 1.2, AJAR if is_full() else 0.0)

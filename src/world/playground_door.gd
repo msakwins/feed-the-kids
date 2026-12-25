@@ -7,6 +7,9 @@ const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Config = preload("res://src/game/config.gd")
+const Lighting = preload("res://src/world/lighting.gd")
+const Seasons = preload("res://src/art/seasons.gd")
+const Settle = preload("res://src/art/settle.gd")
 
 const WALL := -12.0  # z of its inner face
 const THICK := 0.3
@@ -16,12 +19,13 @@ const HIGH := 2.25
 const LEAF := WIDE / 2.0 - 0.07
 const OPENS_AT := 1.25  # how close a kid comes before the doors open
 const FRAME := Palette.HALL_BAND
-const LEAVES := Color(0.3, 0.52, 0.38)
-const SNOW := Color(0.95, 0.97, 1.0)
+const COURT := Color(0.68, 0.66, 0.66)
+const HOPSCOTCH := [Vector2(0, 0), Vector2(0, 1), Vector2(-0.5, 2), Vector2(0.5, 2), Vector2(0, 3), Vector2(-0.5, 4), Vector2(0.5, 4)]
 
 var game: Node
 var _doors: Array[Node3D] = []
 var _open := 0.0
+var _playground: Node3D
 
 
 func _ready() -> void:
@@ -29,7 +33,8 @@ func _ready() -> void:
 	_build_frame()
 	for side: float in [-1.0, 1.0]:
 		_build_door(side)
-	_build_playground()
+	add_to_group(Seasons.SHOWS_SEASONS)
+	show_season(Seasons.now)
 
 
 ## The far wall, with a way through.
@@ -82,25 +87,55 @@ func _process(delta: float) -> void:
 		_doors[1].rotation.y = -turned
 
 
-## What can be seen from inside: the yard under the snow, a tree, hills and the sky.
-func _build_playground() -> void:
+## What can be seen from inside: the court with its hopscotch, a hedge, trees, hills and the sky.
+func show_season(season: int) -> void:
+	if _playground != null:
+		_playground.free()  # now, or its pieces would settle with the new ones
 	var out := Shapes.pivot(self, Vector3(MIDDLE, 0, WALL - THICK))
-	_flat(out, Vector3(16, 0.1, 9), Vector3(0, -0.055, -4.5), SNOW.darkened(0.06))
-	var sky := _flat(out, Vector3(26, 12, 0.1), Vector3(0, 4, -9), Color.WHITE)
-	sky.material_override = Materials.glowing(Color(0.68, 0.87, 0.97), Color(0.5, 0.72, 0.85), 0.55)
-	for hill: Array in [[-4.2, 6.5, 2.6, 0.0], [2.6, 8.0, 3.2, 0.1], [7.5, 6.0, 2.3, 0.04]]:
-		var one := Shapes.sphere(out, 0.5, 1.0, Vector3(hill[0], 0, -8.3), SNOW.darkened(hill[3]))
-		one.scale = Vector3(hill[1], hill[2], 1.2)
-	for i in 9:  # a hedge
-		var bush := Shapes.sphere(out, 0.5, 1.0, Vector3(-5.6 + i * 1.4, 0.35, -6.6 + 0.12 * (i % 2)), LEAVES.darkened(0.06 * (i % 3)), "fabric")
+	_playground = out
+	var snowy := season == Seasons.WINTER
+	_flat(out, Vector3(16, 0.1, 9), Vector3(0, -0.055, -4.5), Seasons.GRASS[season])
+	Seasons.glow(_flat(out, Vector3(26, 12, 0.1), Vector3(0, 4, -9), Color.WHITE), Seasons.SKIES[season], 0.45)
+	for hill: Array in [[-4.2, 6.5, 2.6, 0.0], [2.6, 8.0, 3.2, 0.06], [7.5, 6.0, 2.3, 0.02]]:
+		Seasons.ball(out, 0.5, 1.0, Vector3(hill[0], 0, -8.3), Seasons.FAR[season].darkened(hill[3])).scale = Vector3(hill[1], hill[2], 1.2)
+	Shapes.rbox(out, Vector3(5.2, 0.02, 4.0), Vector3(-0.4, -0.004, -2.0), Seasons.SNOW.darkened(0.05) if snowy else COURT, 0.008, "smooth")
+	for i in 9:
+		var bush := Seasons.ball(out, 0.5, 1.0, Vector3(-5.6 + i * 1.4, 0.35, -6.6 + 0.12 * (i % 2)), Seasons.HEDGES[season].darkened(0.05 * (i % 3)), "fabric")
 		bush.scale = Vector3(1.75, 1.15, 0.95)
-		Shapes.sphere(out, 0.5, 1.0, bush.position + Vector3(0, 0.3, 0.02), SNOW, "smooth").scale = Vector3(1.6, 0.66, 0.9)
-	var tree := Shapes.pivot(out, Vector3(1.35, 0, -4.4))
-	Shapes.cylinder(tree, 0.12, 1.7, Vector3(0, 0.85, 0), Palette.WOOD.darkened(0.2), "wood")
-	for leaf: Array in [[0.0, 2.2, 0.0, 1.5], [-0.55, 1.95, 0.15, 1.0], [0.55, 1.9, 0.1, 1.05], [0.1, 2.75, 0.0, 1.0]]:
-		Shapes.sphere(tree, leaf[3] / 2.0, leaf[3], Vector3(leaf[0], leaf[1], leaf[2]), LEAVES.lightened(0.05), "fabric")
-		Shapes.sphere(tree, leaf[3] * 0.47, leaf[3] * 0.94, Vector3(leaf[0], leaf[1] + leaf[3] * 0.09, leaf[2]), SNOW, "smooth")
-	Shapes.sphere(out, 0.16, 0.32, Vector3(0.45, 0.16, -2.7), Palette.RED)
+		if snowy:
+			Seasons.ball(out, 0.5, 1.0, bush.position + Vector3(0, 0.3, 0.02), Seasons.SNOW).scale = Vector3(1.6, 0.66, 0.9)
+		elif season == Seasons.SPRING:
+			for k in 4:
+				Seasons.ball(out, 0.07, 0.14, bush.position + Vector3(-0.5 + k * 0.34, 0.25 + 0.12 * (k % 2), 0.45), [Seasons.PINK, Seasons.IVORY][k % 2])
+	Seasons.leafy(out, Vector3(1.75, 0, -4.4), 3.0, season, 4)
+	Seasons.leafy(out, Vector3(-3.3, 0, -5.2), 2.8, season, 1)
+	Shapes.rbox(out, Vector3(1.3, 0.05, 0.34), Vector3(-1.75, 0.42, -4.2), Palette.WOOD, 0.016, "wood")
+	for x: float in [-0.5, 0.5]:
+		Shapes.rbox(out, Vector3(0.06, 0.4, 0.3), Vector3(-1.75 + x, 0.2, -4.2), Palette.DARK, 0.016, "smooth")
+	if snowy:
+		_snowman(Shapes.pivot(out, Vector3(-0.75, 0, -3.2)))
+	else:
+		for i in HOPSCOTCH.size():
+			var at: Vector2 = HOPSCOTCH[i] * 0.4
+			Shapes.rbox(out, Vector3(0.36, 0.008, 0.36), Vector3(0.05 + at.x, 0.01, -1.0 - at.y), [Seasons.YELLOW, Palette.BLUE, Palette.RED][i % 3], 0.003, "smooth")
+		Seasons.ball(out, 0.16, 0.32, Vector3(0.95, 0.16, -2.6), Palette.RED)
+		Seasons.fallen(out, Rect2(-2.8, -5.0, 6.0, 4.6), 50, season, 0.012)
+		if season == Seasons.SUMMER:
+			Seasons.pot(out, Vector3(1.45, 0, -1.1), season, 1.2)
+	Settle.still(self)
+	for piece: GeometryInstance3D in out.find_children("*", "GeometryInstance3D", true, false):
+		piece.layers = Lighting.HALL
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _snowman(man: Node3D) -> void:
+	for ball: Vector2 in [Vector2(0.3, 0.25), Vector2(0.22, 0.62), Vector2(0.16, 0.91)]:  # how big, how high
+		Seasons.ball(man, ball.x, ball.x * 1.9, Vector3(0, ball.y, 0), Seasons.SNOW.lightened(0.3))
+	Shapes.cylinder(man, 0.13, 0.06, Vector3(0, 0.79, 0), Palette.RED, "fabric")
+	Shapes.cylinder(man, 0.12, 0.13, Vector3(0, 1.1, 0), Seasons.BLUE, "fabric")
+	Shapes.rod(man, Vector3(0, 0.91, 0.13), Vector3(0, 0.89, 0.27), 0.022, Palette.ORANGE)
+	for x: float in [-0.055, 0.055]:
+		Seasons.ball(man, 0.016, 0.032, Vector3(x, 0.96, 0.145), Palette.DARK)
 
 
 func _flat(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:

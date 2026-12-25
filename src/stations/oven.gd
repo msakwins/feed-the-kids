@@ -147,3 +147,7 @@ func _process(delta: float) -> void:
 
 func _on_used() -> void:
 	_swing_open(_hinge, "x", OPEN)
+
+
+func sticks_out(_x: float) -> float:
+	return (CEILING - FLOOR + 0.07) * sin(-_hinge.rotation.x)

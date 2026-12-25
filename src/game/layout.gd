@@ -61,7 +61,7 @@ var school := 0:  # how big, a number in Config.SCHOOLS
 		if game.canteen.hall != null:
 			game.canteen.hall.grow(hall_right())
 			game.canteen.place_buffet()
-			_refresh_christmas()
+			_refresh_decor()
 		game.robots.settle_in(school)
 		game.service.make_rules()
 ## How big the kitchen is, a number in Config.KITCHENS.
@@ -706,13 +706,13 @@ func _move_wall(from: float) -> void:
 	for piece: String in went_home:  # once all have moved
 		if not _has_place(piece) and room(false).encloses(_floor_at(piece, went_home[piece])):
 			_place(piece, went_home[piece])
-	_refresh_christmas()
+	_refresh_decor()
 	_arranged()
 
 
-func _refresh_christmas() -> void:
-	if game.christmas != null:  # not while loading
-		game.christmas.refresh()
+func _refresh_decor() -> void:
+	if game.season_decor != null:  # not while loading
+		game.season_decor.refresh()
 
 
 ## New machines: something may already stand where they go. Then they take the first

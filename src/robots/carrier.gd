@@ -71,13 +71,15 @@ func _unload(delta: float) -> void:
 		_busy = TAKES
 		go(place)
 		return
-	is_working = pile.w > 0 or it.room() > 0
+	is_working = not it.is_full() if pile.w > 0 else it.room() > 0
 	_turn(atan2(it.position.x - position.x, it.position.z - position.z), delta * 6.0)
 	_busy -= delta
 	if _busy > 0.0:
 		return
 	_busy = TAKES
 	if pile.w > 0:
+		if it.is_full():  # until a cook takes the bag out
+			return
 		pile.w -= 1
 		it.scraped_one()
 		return

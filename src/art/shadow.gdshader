@@ -4,6 +4,11 @@
 // far the shadow fades.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+uniform float nearer = 1.0; // less than 1 in the cook's own hands, see hold_near() in materials.gd
+
+void vertex() {
+	Z_CLIP_SCALE = nearer;
+}
 
 void fragment() {
 	float corner = (COLOR.r * 255.0 + COLOR.g) / 8.0;

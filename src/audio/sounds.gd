@@ -25,12 +25,13 @@ const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
 
 ## What is heard when a cook does something at a station.
 const USED := {
-	"oven": "oven_door", "bin": "bin",
+	"oven": "oven_door", "bin": "bin", "yard_bins": "bag_away", "truck": "take",
 	"plates": "plate", "glasses": "glass", "trolley_1": "plates", "trolley_2": "plates", "dishwasher": "plates",
 	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool",
 	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "fridge",
 }
 const DOORS := ["cold_1", "oven"]  # those that open when they are used
+const TRUCK := {"coming": "truck", "leaving": "truck_go"}
 ## When a batch starts, and while it cooks.
 const STARTS := {"grill": "sizzle_in", "fryer": "sizzle_in", "pot": "splash"}
 const WORKING := {"grill": "sizzle", "fryer": "fry", "pot": "boil", "oven": "oven", "dishwasher": "wash", "peeler": "peel"}
@@ -269,7 +270,7 @@ func _on_used(station: Node3D) -> void:
 		spray(station.global_position)
 	elif _broken.get(station.kind, 0) > station.broken_turns():
 		play_at(station, "wrench")
-	elif USED.has(station.kind):
+	elif USED.has(station.kind) and not (station.kind == "bin" and station.count == 0):  # its bag is heard in the hands
 		play_at(station, USED[station.kind])
 	if station.kind in DOORS:
 		await get_tree().create_timer(DOOR_CLOSES, false).timeout
@@ -282,6 +283,8 @@ func _watch_station(station: Node3D, delta: float) -> void:
 		_puddles = station.puddles
 	if _states[kind] != station.state:
 		_states[kind] = station.state
+		if kind == "truck" and TRUCK.has(station.state):
+			play_at(station, TRUCK[station.state])
 		match station.state:
 			"cooking":
 				if STARTS.has(kind):
@@ -362,6 +365,8 @@ func _watch_cook(cook: Node3D, delta: float) -> void:
 			play_at(cook, "tray", 0.8)
 		elif kind in Items.CARAFES or before in Items.CARAFES:
 			play_at(cook, "tray", 0.5)
+		elif kind == "rubbish":
+			play_at(cook, "bag", 0.8)
 		elif not kind in Items.CARTS and not before in Items.CARTS:
 			play_at(cook, "put" if kind == "" else "take", 0.6)
 
@@ -391,5 +396,3 @@ func _watch_service() -> void:
 		play("sad")
 	if now.vans > before.vans:
 		play("order")
-	elif now.vans < before.vans and game.service.started and before.vans > 0:  # not when a new day clears them
-		play("truck")

@@ -93,3 +93,7 @@ func _box_shelves() -> BoxShelves:
 func _show_door(share: float) -> void:
 	_shelves.visible = share > 0.0
 	_hinge.rotation.y = 1.9 * share
+
+
+func sticks_out(x: float) -> float:
+	return swept(size.x, _hinge.rotation.y, x + size.x / 2.0)

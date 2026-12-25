@@ -11,6 +11,7 @@ const CookBody = preload("res://src/actors/cook_body.gd")
 const Crate = preload("res://src/art/crate.gd")
 const Packs = preload("res://src/art/packs.gd")
 const GameSettings = preload("res://src/game/settings.gd")
+const Seasons = preload("res://src/art/seasons.gd")
 const Menu = preload("res://src/game/menu.gd")
 
 const Characters = preload("res://src/game/characters.gd")
@@ -32,10 +33,9 @@ func _bake() -> void:
 	root.add_child(main)
 	await main.loaded
 	GameSettings.christmas = true
-	main.christmas.refresh()
 	main.network.play_solo()
 	main.service.surprises = false
-	for day in 30:
+	for day in 40:  # through the four seasons
 		main.service.start(day)
 		await process_frame
 		await process_frame
@@ -70,6 +70,8 @@ func _bake() -> void:
 	main.decor.show_all(main.Config.DECOR.keys().map(func(kind): return {"kind": kind, "place": [0.0, 1.0, 0.0, 0]}))
 	for school in 3:
 		main.layout.school = school
+	for season in 4:  # in the biggest school too
+		Seasons.change(self, season)
 	for it: Array in Settle.baked.values():
 		Lighter.lighten(it)
 	Shapes.keep_meshes(Settle.baked)

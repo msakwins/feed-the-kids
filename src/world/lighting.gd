@@ -7,6 +7,7 @@ extends Node3D
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
+const Seasons = preload("res://src/art/seasons.gd")
 
 const ROOMS := [1.6, -7.4]  # the middle of the kitchen and of the hall, along z
 const WARM := Color(1.0, 0.94, 0.82)
@@ -105,7 +106,6 @@ static func lamp(parent: Node, pos: Vector3, energy: float, reach: float, color:
 func _add_environment() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.62, 0.78, 0.92)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = DAY[0]
 	e.ambient_light_energy = DAY[1]
@@ -120,6 +120,12 @@ func _add_environment() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = e
 	add_child(world)
+	add_to_group(Seasons.SHOWS_SEASONS)
+	show_season(Seasons.now)
+
+
+func show_season(season: int) -> void:
+	_environment.background_color = Seasons.SKIES[season]
 
 
 ## Faint, from almost straight above. It casts no shadow: too faint to be worth drawing everything again.

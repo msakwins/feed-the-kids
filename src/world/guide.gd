@@ -42,4 +42,6 @@ func _goal(hand) -> String:
 		return "dishwasher"
 	if hand != null and hand.t in Items.CARAFES:
 		return "sink" if hand.t == "used_carafe" else "carafes"
+	if Items.is_type(hand, "rubbish"):
+		return "yard_bins"
 	return "plates" if Items.is_type(hand, "clean") else ""

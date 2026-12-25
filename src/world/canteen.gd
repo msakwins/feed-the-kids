@@ -58,6 +58,8 @@ const Breaker = preload("res://src/stations/breaker.gd")
 const Hook = preload("res://src/stations/hook.gd")
 const WitchHats = preload("res://src/stations/witch_hats.gd")
 const Mirror = preload("res://src/stations/mirror.gd")
+const TruckStation = preload("res://src/stations/truck.gd")
+const YardBins = preload("res://src/stations/yard_bins.gd")
 
 const DISH_SIZE := Vector3(0.78, 0.1, 0.65)
 const TROLLEY_SIZE := Vector3(0.8, 1.3, 0.6)
@@ -100,6 +102,9 @@ const STATIONS := [
 	["dolly", Dolly, Vector3(Dolly.WIDE, 0.48, Dolly.LONG), Vector3(-9.3, 0.24, 2.65), Color.TRANSPARENT],
 	["big_box", BigBoxStation, BigBox.SIZE, Vector3(-9.3, 0.655, 2.65), Color.TRANSPARENT],
 	["drop_off", DropOff, Vector3(1.41, 0.62, 0.4), Vector3(-9.6, 0.31, 1.14), Color.TRANSPARENT, PI],
+	# In the yard.
+	["truck", TruckStation, TruckStation.SIZE, TruckStation.PLACE, Color.TRANSPARENT, FROM_RIGHT],
+	["yard_bins", YardBins, YardBins.SIZE, Vector3(-11.42, 0.55, 5.07), Color.TRANSPARENT, FROM_RIGHT],
 	# In the changing room.
 	["mirror", Mirror, Vector3(ChangingRoom.MIRROR.x, ChangingRoom.MIRROR.y, 0.06), ChangingRoom.MIRROR_AT, Color.TRANSPARENT, PI],
 	# Behind the painting.
@@ -153,7 +158,7 @@ var _counters: Array[WorkCounter] = []
 func build(report: Callable) -> void:
 	var steps: Array[Callable] = [
 		_light, _build_floors_and_ceiling, _build_walls, _shade_corners,
-		_build_kitchen, _add_stock_room, _add_side, func(): add_child(DeliveryBay.new()), _add_changing_room, func(): add_child(ServingLine.new()), _add_trays, func(): add_child(SecretRoom.new()), _build_hall,
+		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, func(): add_child(ServingLine.new()), _add_trays, func(): add_child(SecretRoom.new()), _build_hall,
 	]
 	for c: Array in COUNTERS:
 		steps.append(_add_counter.bind(c))
@@ -184,6 +189,12 @@ func _add_trays() -> void:
 	trays.game = game
 	trays.position = TRAYS
 	add_child(trays)
+
+
+func _add_bay() -> void:
+	var bay := DeliveryBay.new()
+	bay.game = game
+	add_child(bay)
 
 
 func _add_stock_room() -> void:

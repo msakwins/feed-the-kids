@@ -6,6 +6,7 @@ extends RefCounted
 const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Gifts = preload("res://src/game/gifts.gd")
+const Seasons = preload("res://src/art/seasons.gd")
 
 const FRIDAY := 4  # always fish
 
@@ -26,6 +27,11 @@ static func on_strike(day: Dictionary, food: String) -> Dictionary:
 	if is_side and not "raw_potatoes" in Menu.goods(day):  # frozen ones, it is quicker
 		out.without = day.get("without", []) + ["raw_potatoes"]
 	return out
+
+
+## The school year starts in autumn. A number in src/art/seasons.gd.
+static func season(level: int) -> int:
+	return [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING, Seasons.SUMMER][int(level / float(Config.DAYS.size() * Config.WEEKS_IN_SEASON)) % 4]
 
 
 ## Everything the menus of a kitchen with these machines are made from, whatever the day.

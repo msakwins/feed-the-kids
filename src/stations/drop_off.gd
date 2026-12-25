@@ -1,6 +1,6 @@
 extends "res://src/stations/station.gd"
-## Beside the back door: crates left on the floor, when the flat trolley was not there
-## to take them. A cook loads them on it, or carries them one by one.
+## Beside the back door: the crates the driver left on the floor when the truck had to go. A cook loads
+## them on the flat trolley, or carries them one by one.
 
 const Menu = preload("res://src/game/menu.gd")
 const Crate = preload("res://src/art/crate.gd")
@@ -19,15 +19,6 @@ func _init() -> void:
 func reset() -> void:
 	crates = []
 	super()
-
-
-## The truck has come: on the trolley if it is there, or on the floor.
-func arrive(crate: Array) -> void:
-	var dolly: Node3D = game.stations.dolly
-	if dolly.is_parked() and dolly.room() > 0:
-		dolly.put_on(crate)
-	else:
-		leave(crate)
 
 
 func leave(crate: Array) -> void:

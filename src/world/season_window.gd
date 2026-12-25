@@ -1,34 +1,44 @@
 extends Node3D
-## A window with a wooden frame. Outside: two firs on snowy hills, under light snow.
+## A window with a wooden frame. Outside: two trees on hills, as they are in this season; in winter it snows lightly.
 ## It looks at +z, with its back on the wall.
 
 const Shapes = preload("res://src/art/shapes.gd")
-const Materials = preload("res://src/art/materials.gd")
+const Seasons = preload("res://src/art/seasons.gd")
 const Particles = preload("res://src/stations/particles.gd")
 
 const SIZE := Vector2(1.6, 1.1)
-const SKY := Color(0.76, 0.88, 0.97)
-const FAR := Color(0.88, 0.94, 1.0)
 const SNOW := Color(0.97, 0.98, 1.0)
+const FAR_SNOW := Color(0.88, 0.94, 1.0)
 const FIR := Color(0.2, 0.44, 0.31)
 const WOOD := Color(0.84, 0.65, 0.44)
-const HILLS := [[-0.5, 0.75, 0.38, FAR], [0.55, 0.7, 0.32, FAR], [0.0, 1.5, 0.2, SNOW]]  # where, how wide, how high
+const HILLS := [[-0.5, 0.75, 0.38, true], [0.55, 0.7, 0.32, true], [0.0, 1.5, 0.2, false]]  # where, how wide, how high, whether it is far
 const FIRS := [Vector3(-0.52, 0.16, 0.4), Vector3(-0.27, 0.18, 0.28)]  # z: how tall
+const SUN := Color(1, 0.86, 0.45)
 const FALLS := 0.16  # metres each second
 
-static var _glows := {}
+var _view: Node3D
 
 
 func _ready() -> void:
-	var still := Shapes.pivot(self)
-	_build_view(still)
+	add_to_group(Seasons.SHOWS_SEASONS)
+	show_season(Seasons.now)
+
+
+func show_season(season: int) -> void:
+	if _view != null:
+		_view.free()  # now, or its pieces would settle with the new ones
+	_view = Shapes.pivot(self)
+	var still := Shapes.pivot(_view)
+	_build_view(still, season)
 	_build_frame(still)
-	Shapes.merge(still, "snowy_window")
-	_build_snow()
+	Shapes.merge(still, "window_%d" % season)
+	if season == Seasons.WINTER:
+		_build_snow(_view)
 
 
-func _build_view(to: Node3D) -> void:
-	_glow(Shapes.rbox(to, Vector3(SIZE.x, SIZE.y, 0.01), Vector3(0, 0, 0.005), SKY, 0.002), SKY, 0.45)
+func _build_view(to: Node3D, season: int) -> void:
+	var snowy := season == Seasons.WINTER
+	Seasons.glow(Shapes.rbox(to, Vector3(SIZE.x, SIZE.y, 0.01), Vector3(0, 0, 0.005), Seasons.SKIES[season], 0.002), Seasons.SKIES[season], 0.45 if snowy else 0.3)
 	var ground := Shapes.pivot(to, Vector3(0, -SIZE.y / 2.0, 0.012))
 	var edge := SIZE.x / 2.0 - 0.01
 	for hill: Array in HILLS:
@@ -36,9 +46,28 @@ func _build_view(to: Node3D) -> void:
 		for i in 25:
 			var a := i * PI / 24.0
 			line.append(Vector2(clampf(hill[0] + cos(a) * hill[1], -edge, edge), maxf(sin(a) * hill[2], 0.0)))
-		_glow(Shapes.part(ground, Shapes.slab("hill%s" % hill[0], line, 0.006, 0.001), Vector3(0, 0, 0.004 if hill[3] == FAR else 0.012), hill[3]), hill[3], 0.35)
+		var color: Color = FAR_SNOW if snowy else Seasons.FAR[season].lightened(0.25)
+		if not hill[3]:
+			color = SNOW if snowy else Seasons.GRASS[season]
+		Seasons.glow(Shapes.part(ground, Shapes.slab("hill%s" % hill[0], line, 0.006, 0.001), Vector3(0, 0, 0.004 if hill[3] else 0.012), color), color, 0.35 if snowy else 0.25)
 	for it: Vector3 in FIRS:
-		_fir(ground, Vector3(it.x, it.y, 0.03), it.z)
+		if snowy:
+			_fir(ground, Vector3(it.x, it.y, 0.03), it.z)
+			continue
+		var tree := Shapes.pivot(ground, Vector3(it.x, it.y, 0.03))
+		tree.scale.z = 0.05
+		Seasons.leafy(tree, Vector3.ZERO, it.z * 1.25, season, 4)
+	match season:
+		Seasons.SPRING:
+			for i in 7:
+				Seasons.ball(ground, 0.014, 0.028, Vector3(0.12 + i * 0.09, 0.1 + 0.05 * (i % 2), 0.03), [Seasons.PINK, Seasons.YELLOW, Seasons.IVORY][i % 3])
+		Seasons.SUMMER:
+			var sun := Shapes.cylinder(to, 0.1, 0.004, Vector3(0.45, 0.33, 0.014), SUN)
+			sun.rotation.x = PI / 2.0
+			Seasons.glow(sun, SUN, 0.5)
+		Seasons.AUTUMN:
+			for i in 9:
+				Seasons.leaf(to, 0.032, Vector3(-0.6 + Seasons.scattered(i) * 1.25, -0.25 + Seasons.scattered(i + 40) * 0.65, 0.04), Seasons.LEAVES[i % 3]).rotation.z = i * 1.1
 
 
 func _fir(to: Node3D, at: Vector3, h: float) -> void:
@@ -64,7 +93,7 @@ func _build_frame(to: Node3D) -> void:
 
 
 ## Flakes that come down between the glass and the view.
-func _build_snow() -> void:
+func _build_snow(to: Node3D) -> void:
 	var snow := Particles.new()
 	var flake := SphereMesh.new()
 	flake.radius = 0.006
@@ -72,7 +101,7 @@ func _build_snow() -> void:
 	flake.radial_segments = 8
 	flake.rings = 4
 	snow.mesh = flake
-	snow.material_override = _glowing(SNOW, 0.6)
+	Seasons.glow(snow, SNOW, 0.6)
 	snow.amount = 26
 	snow.lifetime = (SIZE.y - 0.12) / FALLS
 	snow.preprocess = snow.lifetime
@@ -87,15 +116,4 @@ func _build_snow() -> void:
 	snow.scale_amount_min = 0.5
 	snow.scale_amount_max = 1.1
 	snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(snow)
-
-
-func _glow(piece: MeshInstance3D, color: Color, energy: float) -> void:
-	piece.material_override = _glowing(color, energy)
-
-
-static func _glowing(color: Color, energy: float) -> StandardMaterial3D:
-	var key := [color, energy]
-	if not _glows.has(key):
-		_glows[key] = Materials.glowing(color, color, energy)
-	return _glows[key]
+	to.add_child(snow)

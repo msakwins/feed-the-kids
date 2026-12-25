@@ -13,8 +13,7 @@ static var look_inverted := false
 static var wide_view := 0.5  # 0 to 1
 static var fullscreen := false
 static var show_keys := true
-static var christmas := false  # the decor. Until the player chooses, it is there in December
-static var _chose_christmas := false
+static var christmas := true  # its decor, in winter
 static var cook := {}  # how this player's cook looks, see cook_look.gd
 static var wardrobe := []  # what this player won to wear, like ["hat", 5]: see gifts.gd
 
@@ -27,9 +26,7 @@ static func read() -> void:
 	wide_view = file.get_value("screen", "wide_view", wide_view)
 	fullscreen = file.get_value("screen", "fullscreen", fullscreen)
 	show_keys = file.get_value("screen", "show_keys", show_keys)
-	_chose_christmas = file.has_section_key("screen", "christmas")
-	var today := Time.get_date_dict_from_system()
-	christmas = file.get_value("screen", "christmas", today.month == Time.MONTH_DECEMBER or today.month == Time.MONTH_JANUARY and today.day <= 6)
+	christmas = file.get_value("screen", "christmas", christmas)
 	cook = CookLook.checked(file.get_value("cook", "look", CookLook.of_number(randi() % 60)))
 	wardrobe = file.get_value("cook", "wardrobe", [])
 	for what: String in Gifts.TO_WEAR:
@@ -47,8 +44,7 @@ static func save() -> void:
 	file.set_value("screen", "wide_view", wide_view)
 	file.set_value("screen", "fullscreen", fullscreen)
 	file.set_value("screen", "show_keys", show_keys)
-	if _chose_christmas:
-		file.set_value("screen", "christmas", christmas)
+	file.set_value("screen", "christmas", christmas)
 	file.set_value("cook", "look", cook)
 	file.set_value("cook", "wardrobe", wardrobe)
 	file.set_value("keys", "chosen", Controls.chosen)
@@ -74,11 +70,6 @@ static func remember(progress: RefCounted) -> void:
 	for gift: Array in Gifts.CLOTHES:
 		if Gifts.has(progress, gift):
 			_keep(gift)
-
-
-static func choose_christmas(on: bool) -> void:
-	christmas = on
-	_chose_christmas = true
 
 
 static func show_fullscreen() -> void:

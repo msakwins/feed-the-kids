@@ -120,8 +120,8 @@ func _screen_page(page: Node) -> void:
 	_slider(page, "Champ de vision", Settings.wide_view, func(value: float): Settings.wide_view = value)
 	_switch(page, "Afficher les touches", Settings.show_keys, func(on: bool): Settings.show_keys = on)
 	_switch(page, "Décor de Noël", Settings.christmas, func(on: bool):
-		Settings.choose_christmas(on)
-		game.christmas.refresh())
+		Settings.christmas = on
+		game.season_decor.refresh())
 
 
 # --- What they are made of ---

@@ -50,6 +50,7 @@ const HOW := {
 	"wash": [["trolley", "Amener le chariot\nen cuisine"], ["bin", "Vider les restes\nà la poubelle"], ["dishwasher", "Laver\nla vaisselle"], ["plates", "Ranger\nles assiettes"], ["trolley", "Ramener le chariot\ndans la salle"]],
 	"water": [["", "Éponger\nles flaques", "puddle"], ["", "Changer\nla bonbonne", "bottle"], ["", "Laver les carafes\ndans l'évier", "carafe"]],
 	# What comes later in the year.
+	"rubbish": [["bin", "La poubelle\nse remplit"], ["", "Prendre\nle sac plein", "rubbish"], ["", "Le jeter dehors,\nprès du camion", "truck"]],
 	"traits": [["", "Les pressés\nattendent moins", "trait_hurried"], ["", "Les gourmands\nse resservent", "trait_hungry"], ["", "Les indécis\nchangent d'avis", "trait_undecided"], ["", "Les polis laissent\nun pourboire", "trait_polite"]],
 	"fire": [["", "Un plat brûlé\npeut prendre feu", "fire"], ["", "Prendre\nl'extincteur", "extinguisher"], ["", "Éteindre\nles flammes", "spray"]],
 	"messes": [["", "Un enfant glisse\navec son plateau", "trait_clumsy"], ["", "Prendre le balai\nau local électrique", "broom"], ["", "Balayer\nla salle", "mess"], ["", "Éponger\nla cuisine", "puddle"]],
@@ -98,7 +99,7 @@ const IN_SHORT := {
 }
 ## Not dishes: their name, icon, and the day they are explained.
 const TOPICS := {"shop": ["Commander", "truck", 0], "serve": ["Servir", "plate", 0], "wash": ["Vaisselle", "wash", 0], "water": ["Eau", "carafe", 0],
-	"traits": ["Caractères", "kid", Config.FROM_DAY.traits], "fire": ["Feu", "fire", Config.FROM_DAY.fire], "messes": ["Ménage", "broom", Config.FROM_DAY.messes], "allergies": ["Allergies", "allergy", Config.FROM_DAY.allergies],
+	"traits": ["Caractères", "kid", Config.FROM_DAY.traits], "fire": ["Feu", "fire", Config.FROM_DAY.fire], "messes": ["Ménage", "broom", Config.FROM_DAY.messes], "rubbish": ["Poubelle", "rubbish", Config.FROM_DAY.rubbish], "allergies": ["Allergies", "allergy", Config.FROM_DAY.allergies],
 	"power": ["Courant", "power", Config.FROM_DAY.power], "cuts": ["Bobos", "plaster", Config.FROM_DAY.cuts], "fights": ["Bagarres", "fight", Config.FROM_DAY.fights],
 	"strike": ["Grève", "strike", Config.FROM_DAY.strike],
 	"breaks": ["Pannes", "wrench", Config.FROM_DAY.breaks]}

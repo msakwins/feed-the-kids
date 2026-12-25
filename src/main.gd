@@ -25,7 +25,7 @@ const Menu = preload("res://src/game/menu.gd")
 const Layout = preload("res://src/game/layout.gd")
 const Decor = preload("res://src/game/decor.gd")
 const Canteen = preload("res://src/world/canteen.gd")
-const ChristmasDecor = preload("res://src/world/christmas_decor.gd")
+const SeasonDecor = preload("res://src/world/season_decor.gd")
 const Hud = preload("res://src/ui/hud.gd")
 const SavesScreen = preload("res://src/ui/saves_screen.gd")
 const MainMenu = preload("res://src/ui/main_menu.gd")
@@ -69,7 +69,7 @@ var robots: Node3D
 var layout: Node3D
 var decor: Node3D
 var canteen: Node3D
-var christmas: Node3D
+var season_decor: Node3D
 var hud: CanvasLayer
 var main_menu: CanvasLayer
 var saves_screen: CanvasLayer
@@ -116,7 +116,7 @@ func _ready() -> void:
 	await canteen.build(func(share: float): loading.show_progress(lerpf(0.45, 0.95, share)))
 	service.tier = progress.tier
 	layout.restore()
-	christmas = _part(ChristmasDecor, "Christmas")
+	season_decor = _part(SeasonDecor, "SeasonDecor")
 	await get_tree().process_frame
 	hud = _part(Hud, "Hud")
 	level_screen = _part(LevelScreen, "LevelScreen")

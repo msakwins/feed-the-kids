@@ -21,6 +21,8 @@ const SURFACES := {
 ## Clean paint, without a texture: machines, metal and plastic.
 const SMOOTH := ["enamel", "steel", "grain"]
 
+const NEARER := 0.4  # how far what is held is drawn, as a share of how far it is
+
 ## These follow the kitchen's set of colours; wood, fabric and food keep their own.
 const THEMED := ["smooth", "enamel", "grain", "plaster", "lino"]
 
@@ -49,7 +51,7 @@ static func _now(color: Color, surface: String) -> Color:
 ## Another set of colours: everything already there changes at once.
 static func repaint(set_of_colors: int) -> void:
 	Themes.chosen = posmod(set_of_colors, Themes.ALL.size())
-	for m: StandardMaterial3D in _made.values():
+	for m: Material in _made.values():
 		if m.has_meta("paint") or not m.has_meta("color"):
 			continue
 		m.albedo_color = _now(m.get_meta("color"), m.get_meta("surface"))
@@ -82,6 +84,38 @@ static func add_rim(node: Node) -> void:
 		m.rim_tint = 0.6
 		_made[plain] = m
 	node.material_override = _made[plain]
+
+
+## For what the cook of this game holds: drawn a little nearer than it is, so that it never sinks into
+## a machine or a counter they stand against.
+static func hold_near(node: Node) -> void:
+	for child in node.get_children():
+		hold_near(child)
+	if node is MultiMeshInstance3D and node.material_override == null:  # a heap of food
+		node.material_override = _nearer(node.multimesh.mesh.surface_get_material(0))
+	elif node is GeometryInstance3D and node.material_override != null:
+		node.material_override = _nearer(node.material_override)
+	elif node is MeshInstance3D and node.mesh != null:
+		for i in node.mesh.get_surface_count():
+			node.set_surface_override_material(i, _nearer(node.get_active_material(i)))
+
+
+static func _nearer(m: Material) -> Material:
+	if m == null:
+		return null
+	if m is ShaderMaterial and m.shader.resource_path.ends_with("liquid.gdshader"):  # each has its own already
+		m.set_shader_parameter("nearer", NEARER)
+		return m
+	var key := "near|%d" % m.get_instance_id()
+	if not _made.has(key):
+		var near: Material = m.duplicate()
+		if near is ShaderMaterial:
+			near.set_shader_parameter("nearer", NEARER)
+		else:
+			near.use_z_clip_scale = true
+			near.z_clip_scale = NEARER
+		_made[key] = near
+	return _made[key]
 
 
 ## Gives everything under `node` a colour of its own; null = back to the kitchen's.

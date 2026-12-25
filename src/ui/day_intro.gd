@@ -45,7 +45,7 @@ func _ready() -> void:
 	visible = false
 	multiplayer.peer_connected.connect(func(id: int):
 		if is_open and game.network.is_host():
-			_show.rpc_id(id, _level, _tier, _new))
+			_show.rpc_id(id, _level, _tier, _new, _dishes))
 
 
 func _process(_delta: float) -> void:

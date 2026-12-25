@@ -7,8 +7,13 @@ uniform sampler2D raw_facing : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grilled_facing : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float done = 0.0;
 uniform float burnt = 0.0;
+uniform float nearer = 1.0; // less than 1 in the cook's own hands, see hold_near() in materials.gd
 
 const vec3 COAL = vec3(0.045, 0.036, 0.033);
+
+void vertex() {
+	Z_CLIP_SCALE = nearer;
+}
 
 void fragment() {
 	vec3 facing = mix(texture(raw_facing, UV).xyz, texture(grilled_facing, UV).xyz, done) * 2.0 - 1.0;

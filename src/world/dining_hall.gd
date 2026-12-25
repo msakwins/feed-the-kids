@@ -12,7 +12,8 @@ const Blocks = preload("res://src/world/blocks.gd")
 const HallSide = preload("res://src/world/hall_side.gd")
 const Props = preload("res://src/world/props.gd")
 const PlaygroundDoor = preload("res://src/world/playground_door.gd")
-const SnowyWindow = preload("res://src/world/snowy_window.gd")
+const SeasonWindow = preload("res://src/world/season_window.gd")
+const Flags = preload("res://src/art/flags.gd")
 const Painting = preload("res://src/world/painting.gd")
 
 const PAPERS := [Color(1, 0.98, 0.9), Color(0.95, 0.97, 1), Color(1, 0.95, 0.95)]
@@ -61,8 +62,7 @@ func grow(right: float) -> void:
 	if _side != null:
 		if _side.right == right:
 			return
-		_side.queue_free()
-		remove_child(_side)
+		_side.free()
 	_side = HallSide.new()
 	add_child(_side)
 	_side.build(right)
@@ -80,7 +80,7 @@ func _wall_bands() -> void:
 
 func _windows_on(parent: Node, x: float, places: Array) -> void:
 	for z: float in places:
-		var window := SnowyWindow.new()
+		var window := SeasonWindow.new()
 		window.position = Vector3(x, 1.85, z)
 		window.rotation.y = -signf(x) * PI / 2.0  # toward the room
 		parent.add_child(window)
@@ -108,14 +108,15 @@ func show_menu(day: Dictionary) -> void:
 
 func _hang_garlands() -> void:
 	if _garlands != null:
-		_garlands.queue_free()
+		_garlands.free()
 	_garlands = Shapes.pivot(self)
 	for z: float in GARLANDS if _day.has("flags") else []:
 		_garland(z, _day.flags)
 
 
-## Paper pennants on a string, from wall to wall.
-func _garland(z: float, colors: Array) -> void:
+## Flags of a country, or paper pennants of these colours, on a string from wall to wall.
+func _garland(z: float, flags: Variant) -> void:
+	var row := Shapes.pivot(_garlands)
 	var half := (HUNG.x + _side.right - 0.15) / 2.0
 	var n := roundi(half * 2.0 / FLAG_EVERY)
 	var before := Vector3.ZERO
@@ -124,12 +125,13 @@ func _garland(z: float, colors: Array) -> void:
 		var sway := absf(sin(x / half * PI))  # hangs from both walls and the middle
 		var at := Vector3(x + half - HUNG.x, HUNG.y - SAG * sway, z)
 		if i > 0:
-			var string := Shapes.cylinder(_garlands, 0.006, before.distance_to(at), (before + at) / 2.0, Palette.PAPER)
+			var string := Shapes.cylinder(row, 0.006, before.distance_to(at), (before + at) / 2.0, Palette.PAPER)
 			string.rotation.z = PI / 2.0 + atan2(at.y - before.y, at.x - before.x)
-			var flag := Shapes.part(_garlands, _pennant(), (before + at) / 2.0, colors[i % colors.size()], "fabric")
+			var middle := (before + at) / 2.0
+			var flag := Flags.build(row, flags, middle) if flags is String else Shapes.part(row, _pennant(), middle, flags[i % flags.size()], "fabric")
 			flag.rotation = Vector3(0.12 * sin(i * 2.3), 0.14 * sin(i * 1.7), atan2(at.y - before.y, at.x - before.x))
 		before = at
-	Shapes.merge(_garlands)
+	Shapes.merge(row)
 
 
 ## Three corners, seen from both sides.

@@ -4,7 +4,7 @@ extends "res://src/stations/station.gd"
 
 const BigBox = preload("res://src/art/big_box.gd")
 
-const TRUCK := 3.0  # seconds after the day starts
+const TRUCK := 0.5  # seconds after the day starts, when the truck sets off
 const RISE := 0.3  # seconds straight up, out of the carton…
 const RISE_HIGH := 1.05
 const HOP := 0.8  # …then in the air
@@ -67,7 +67,9 @@ func _process(delta: float) -> void:
 	var dolly: Node3D = game.stations.dolly
 	if state == "coming" and game.network.is_host() and game.service.started:
 		timer += delta
-		if timer >= TRUCK and dolly.is_parked() and dolly.crates.is_empty():
+		if timer >= TRUCK:
+			game.stations.truck.visit()
+		if game.stations.truck.is_here() and dolly.is_parked() and dolly.crates.is_empty():
 			state = "here"
 			game.network.announce("Livré · " + game.service.new_machine())
 			refresh()

@@ -49,7 +49,13 @@ const HOP_UP := 2.9
 # Straining pasta.
 const TO_SINK := 3.2  # how fast they step in front of it
 const LOOKS_IN := -0.6  # and look down
-const STRAINS_AT := Vector3(0, 0.98, -0.52)  # friends' cooks, who are small
+const STRAINS_AT := Vector3(0, 1.02, -0.63)  # friends' cooks, who are small: the pot clears their belly as it leans
+const BELLY := 0.27  # a friend's cook, from the middle to the front…
+const HEAD := 0.38  # …and up there
+const CLEAR := 0.1  # left for the handles and knobs of what is in front
+const STEPS_BACK := 0.8  # at most, for that
+const BROOM_BACK := 0.42  # less with a broom…
+const UPRIGHT := -0.72  # …which turns to stand upright
 const SITS_LOWER := 0.42  # the eyes of who sits in front
 const HOP_OFF_TIME := 0.28
 const CLEAR_OF_CART := 0.95
@@ -114,6 +120,7 @@ var _fall := 0.0  # speed of the current fall
 var _down_left := 0.0
 var _steady_left := 0.0
 var _lying := 0.0  # 0 standing, 1 on the floor
+var _back := 0.0  # how far a friend's cook is seen behind their place, to keep clear of what is in front
 var _dip := 0.0  # the view dips a little on landing
 
 
@@ -478,9 +485,44 @@ func _process(delta: float) -> void:
 		if hand_view.strains():
 			hand_view.pours_to = game.stations.sink.global_position.y - 0.19
 			hand_view.position = hand_view.position.lerp(STRAINS_AT, hand_view.over_sink())
+		var soon := 1.0 - exp(-FOLLOW * delta)
+		var sweeps: bool = Items.is_type(game.hands.of(peer_id), "broom")
+		var back := 0.0 if pushing or rides() or is_down or hand_view.strains() else _in_the_way()
+		hand_view.rotation.x = lerpf(hand_view.rotation.x, UPRIGHT if sweeps and back > 0.1 else 0.0, soon)
+		_back = lerpf(_back, minf(back, BROOM_BACK) if sweeps else back, soon)
+		_body.position.z = _back
+		hand_view.position.z += _back
 		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (5.0 if is_down else 2.4))
 		_body.rotation.x = 1.45 * smoothstep(0.0, 1.0, _lying)  # flat on their back
 		_body.position.y = 0.2 * _lying + high
+
+
+## How far back a friend's cook has to be for them, and what they carry, not to go into a counter, a
+## machine or its open door.
+func _in_the_way() -> float:
+	var from_feet := {0.35: BELLY, 1.35: HEAD}  # height -> how far they come forward there
+	var held: AABB = hand_view.bounds()
+	var wide := 0.2
+	if held.size != Vector3.ZERO:
+		var holds_at := HELD_AT.y + (0.0 if hand_view.with_both() else TOOL_UP)
+		for high: float in [held.position.y + 0.02, held.end.y]:
+			from_feet[clampf(holds_at + high, 0.15, 1.3)] = -HELD_AT.z - held.position.z
+		wide = clampf(held.size.x / 2.0, 0.2, 0.3)
+	var space := get_world_3d().direct_space_state
+	var ahead := -global_basis.z
+	var most := 0.0
+	for high: float in from_feet:
+		for aside: float in [-wide, 0.0, wide]:
+			var from := global_position + Vector3(0, high, 0) + global_basis.x * aside
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * 1.6, 1, [get_rid()]))
+			if hit:
+				var out: float = hit.collider.sticks_out(hit.collider.to_local(global_position).x) if hit.collider.has_method("sticks_out") else 0.0
+				most = maxf(most, from_feet[high] + CLEAR + out - from.distance_to(hit.position))
+	if most <= 0.0:
+		return 0.0
+	var behind := global_position + Vector3(0, 0.5, 0)  # but not into what is behind
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(behind, behind - ahead * (STEPS_BACK + BELLY), 1, [get_rid()]))
+	return minf(most, maxf(0.0, behind.distance_to(wall.position) - BELLY) if wall else STEPS_BACK)
 
 
 ## Up on the trolley or down again; feet don't walk up there.

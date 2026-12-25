@@ -31,7 +31,7 @@ const NAMES := {
 	"sausages": "%d saucisses grillées", "merguez": "%d merguez grillées", "lentil_dish": "%d portions de lentilles-saucisses", "couscous": "%d portions de couscous",
 	"chili": "%d portions de chili", "curry": "%d portions de curry", "paella": "%d portions de paella", "bread": "%d portions de pain",
 	"raw_galette": "une galette à mettre au four", "baked_galette": "une galette à couper", "galette_slices": "%d parts de galette", "crepes": "%d crêpes", "donuts": "%d beignets", "log_slices": "%d parts de bûche",
-	"cart": "le chariot", "dolly": "le chariot", "trolley_1": "le chariot", "trolley_2": "le chariot", "crate": "la caisse", "broom": "le balai", "medikit": "la trousse de secours", "extinguisher": "l'extincteur", "wrench": "la clé plate",
+	"cart": "le chariot", "dolly": "le chariot", "trolley_1": "le chariot", "trolley_2": "le chariot", "crate": "la caisse", "broom": "le balai", "medikit": "la trousse de secours", "extinguisher": "l'extincteur", "wrench": "la clé plate", "rubbish": "le sac-poubelle",
 	"clean": "%d assiettes et verres propres", "used_carafe": "%d carafes à laver", "clean_carafe": "%d carafes propres", "burnt": "nourriture brûlée (poubelle)",
 }
 
@@ -72,7 +72,7 @@ const CARDS := {
 	"raw_log": ["raw_log", "Bûche de Noël", "à couper"], "log_slices": ["log_slices", "Bûche de Noël", "en parts"],
 	"yogurt": ["yogurt", "Yaourts", ""], "apples": ["apples", "Pommes", ""],
 	"clean": ["clean", "Vaisselle", "propre"], "used_carafe": ["carafe", "Carafes", "à laver"], "clean_carafe": ["carafe", "Carafes", "propres"], "burnt": ["burnt", "Raté", "tout est brûlé"], "cart": ["cart", "Chariot", ""], "dolly": ["dolly", "Chariot", ""], "trolley_1": ["dirty", "Chariot", ""], "trolley_2": ["dirty", "Chariot", ""],
-	"broom": ["broom", "Balai", ""], "medikit": ["medikit", "Trousse de secours", ""], "extinguisher": ["extinguisher", "Extincteur", ""], "wrench": ["wrench", "Clé plate", ""],
+	"broom": ["broom", "Balai", ""], "medikit": ["medikit", "Trousse de secours", ""], "extinguisher": ["extinguisher", "Extincteur", ""], "wrench": ["wrench", "Clé plate", ""], "rubbish": ["rubbish", "Sac-poubelle", ""],
 }
 ## Pushed, not carried.
 const TRAY_CARTS := ["trolley_1", "trolley_2"]  # for dirty trays
@@ -81,7 +81,7 @@ const CARTS := ["cart", "dolly"] + TRAY_CARTS
 const TOOLS := ["broom", "medikit", "extinguisher", "wrench"]
 const POTS := ["boiled_pasta", "drained_pasta"]  # the whole pot, off the stove (pot.gd)
 const CARAFES := ["used_carafe", "clean_carafe"]
-const ONE := ["raw_pizza", "baked_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "burnt"] + CARTS + TOOLS  # never counted
+const ONE := ["raw_pizza", "baked_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "burnt", "rubbish"] + CARTS + TOOLS  # never counted
 
 
 static func new_plate(foods := []) -> Dictionary:

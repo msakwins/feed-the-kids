@@ -129,6 +129,11 @@ func leave_at(place: Vector3, yaw: float) -> void:
 		_yaw = yaw
 
 
+## Out of the way of the truck (host).
+func move_to(place: Vector3) -> void:
+	_place = place
+
+
 func _stay_here() -> void:
 	if game.network.is_host():
 		_place = position

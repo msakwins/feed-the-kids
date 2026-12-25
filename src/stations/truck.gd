@@ -1,0 +1,209 @@
+extends "res://src/stations/station.gd"
+## The delivery truck: it backs into the yard with what was ordered, opens, and leaves once it is empty.
+## Cooks take the crates one by one, or load them on the flat trolley. When it has to fetch something else,
+## the driver leaves the last crates by the back door (drop_off.gd).
+
+const Crate = preload("res://src/art/crate.gd")
+const Menu = preload("res://src/game/menu.gd")
+const Truck = preload("res://src/art/truck.gd")
+const Yard = preload("res://src/world/yard.gd")
+
+const SIZE := Vector3(1.9, 2.3, 3.65)
+const PLACE := Vector3(-15.62, 1.15, Yard.LANE)
+const COMES := 3.0  # seconds to come…
+const LEAVES := 2.6  # …and to go
+const OPENS := 0.6
+const EMPTY := 1.2  # seconds it stays with nothing in it
+const PATIENCE := 4.0  # …and with crates left, when another order waits
+const FAR := 15.0
+const HOLDS := 18
+const ACROSS := 3
+const HIGH := 3
+const ROWS := [1.0, 1.44]  # z of the crates: at the back, then by the opening
+const ASIDE := 1.35  # from the middle of its lane: where there is room for who is in its way
+
+var crates := []  # each one [good, how many]
+var waiting := []  # for the next time it comes
+var _load: Node3D
+var _parts := []
+
+
+func _init() -> void:
+	takes = ["dolly"]
+
+
+func reset() -> void:
+	crates = []
+	waiting = []
+	super()
+
+
+## Host: what was ordered is ready.
+func deliver(more: Array) -> void:
+	waiting.append_array(more)
+
+
+## Host: it comes even with nothing to unload: the new machine is on it.
+func visit() -> void:
+	if state == "idle":
+		_go("coming")
+
+
+func all_crates() -> Array:
+	return crates + waiting
+
+
+func is_here() -> bool:
+	return state == "here"
+
+
+func used_today() -> bool:
+	return state != "idle"
+
+
+func refresh() -> void:
+	super()
+	collision_layer = 1 if is_here() else 0  # nobody is run over
+	collision_mask = 0
+
+
+func prompt(hand) -> String:
+	if not is_here():
+		return ""
+	if hand == null and not crates.is_empty():
+		return "E : prendre la caisse · %s" % Menu.GOODS[crates.back()[0]].name
+	if Items.is_type(hand, "crate") and crates.size() < HOLDS:
+		return "E : poser"
+	var n := mini(crates.size(), game.stations.dolly.room()) if Items.is_type(hand, "dolly") else 0
+	return "E : charger %d caisse%s" % [n, "s" if n > 1 else ""] if n > 0 else ""
+
+
+func _use(peer: int, hand) -> void:
+	if not is_here():
+		return
+	if hand == null and not crates.is_empty():
+		var one: Array = crates.pop_back()
+		game.hands.give(peer, {"t": "crate", "good": one[0], "n": one[1]})
+	elif Items.is_type(hand, "crate") and crates.size() < HOLDS:
+		crates.append([hand.good, hand.n])
+		game.hands.empty(peer)
+	elif Items.is_type(hand, "dolly"):
+		while not crates.is_empty() and game.stations.dolly.room() > 0:
+			game.stations.dolly.put_on(crates.pop_back())
+
+
+func _process(delta: float) -> void:
+	if state == "idle" and waiting.is_empty():
+		return
+	timer += delta
+	if game.network.is_host():
+		_drive()
+	_move()
+
+
+func _drive() -> void:
+	match state:
+		"idle":
+			crates = waiting.slice(0, HOLDS)
+			waiting = waiting.slice(HOLDS)
+			_go("coming")
+		"coming":
+			if timer >= COMES:
+				_go("here")
+				if not crates.is_empty():
+					game.network.announce("Livraison arrivée")
+		"here":
+			if not waiting.is_empty() and timer > (EMPTY if crates.is_empty() else PATIENCE):
+				for crate: Array in crates:
+					game.stations.drop_off.leave(crate)
+				crates = []
+				_go("leaving")
+			elif waiting.is_empty() and not crates.is_empty():
+				timer = minf(timer, OPENS)  # until it is empty
+			elif crates.is_empty() and timer >= OPENS + EMPTY:
+				_go("leaving")
+		"leaving":
+			if timer >= LEAVES:
+				_go("idle")
+
+
+func _go(to: String) -> void:
+	state = to
+	timer = 0.0
+	refresh()
+	if to == "coming":
+		for cart: String in Items.CARTS:
+			_push_aside(cart)
+
+
+## Where it is, and how open.
+func _move() -> void:
+	var far := 0.0
+	var is_open := 0.0
+	match state:
+		"coming":
+			far = pow(1.0 - minf(1.0, timer / COMES), 2.0)
+		"here":
+			is_open = smoothstep(0.0, OPENS, timer)
+		"leaving":
+			is_open = 1.0 - smoothstep(0.0, OPENS, timer)
+			far = pow(clampf((timer - OPENS) / (LEAVES - OPENS), 0.0, 1.0), 2.0)
+	position.x = PLACE.x - far * FAR
+	Truck.open(_parts, is_open)
+	var cook: Node3D = game.network.local_player
+	if cook != null and state in ["coming", "leaving"] and _is_in_the_way(cook.position):
+		cook.position.z = move_toward(cook.position.z, _aside(cook.position.z), 0.08)
+
+
+func _is_in_the_way(at: Vector3) -> bool:
+	return absf(at.x - position.x) < SIZE.z / 2.0 + 1.0 and absf(at.z - Yard.LANE) < ASIDE
+
+
+func _aside(z: float) -> float:
+	return Yard.LANE + ASIDE * (1.0 if z >= Yard.LANE - 0.4 else -1.0)
+
+
+func _push_aside(cart: String) -> void:
+	var it: Node3D = game.stations[cart]
+	if Yard.holds(it.position) and absf(it.position.z - Yard.LANE) < ASIDE and it.pusher() == null:
+		it.move_to(Vector3(it.position.x, it.position.y, _aside(it.position.z)))
+
+
+func snapshot() -> Array:
+	return super() + [crates, waiting]
+
+
+func apply_snapshot(data: Array) -> void:
+	var was := timer
+	super(data)
+	if state == _shown_state() and absf(was - timer) < 0.4:
+		timer = was  # it goes on smoothly
+	crates = data[4]
+	waiting = data[5]
+
+
+func _shown_state() -> String:
+	return "" if _shown.is_empty() else _shown[0]
+
+
+func _build() -> void:
+	var it := Shapes.pivot(self, Vector3(0, -top, 0.025))
+	_parts = Truck.build(it)
+	_load = Shapes.pivot(it)
+	Truck.open(_parts, 0.0)
+	var lift := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(Truck.WIDE, 0.48, Truck.LIFT)
+	lift.shape = box
+	lift.position = Vector3(0, 0.24 - top, SIZE.z / 2.0 + Truck.LIFT / 2.0)
+	add_child(lift)
+
+
+func _look() -> Array:
+	return [state] + crates
+
+
+func _update_look() -> void:
+	Crate.pile(_load, crates.slice(0, HOLDS).map(func(crate): return crate[0]), func(i: int) -> Array:
+		var in_row := i % (ACROSS * HIGH)
+		return [Vector3((in_row % ACROSS - 1) * 0.47, Truck.FLOOR + int(in_row / float(ACROSS)) * Crate.SIZE.y, ROWS[int(i / float(ACROSS * HIGH))]), 0.03 * sin(i * 2.0)])

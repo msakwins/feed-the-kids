@@ -213,16 +213,30 @@ func _door_handle(at: Vector2, door: Vector2, length: float, side := 0.0) -> voi
 	Fittings.handle(self, Vector3(at.x + on_door.x, at.y + on_door.y, front - Fittings.DOOR_DEEP), length, side != 0.0, accent, 0.014)
 
 
-## Opens a door or a lid (a node on its hinge), then closes it.
-func _swing_open(hinge: Node3D, axis: String, angle: float) -> Tween:
+## Opens a door or a lid (a node on its hinge), then closes it, or leaves it at `after`.
+func _swing_open(hinge: Node3D, axis: String, angle: float, after := 0.0) -> Tween:
 	if _swings.has(hinge):
 		_swings[hinge].kill()
 	var tween := create_tween()
 	_swings[hinge] = tween
 	tween.tween_property(hinge, "rotation:" + axis, angle, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(OPEN_TIME)
-	tween.tween_property(hinge, "rotation:" + axis, 0.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(hinge, "rotation:" + axis, after, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	return tween
+
+
+## How far a door comes out now, in front of a cook who stands at `x` along it.
+func sticks_out(_x: float) -> float:
+	return 0.0
+
+
+## The same for a door of this length, turned by `angle`, for who stands `along` it from its hinge.
+static func swept(length: float, angle: float, along: float) -> float:
+	const HALF := 0.27  # of a cook
+	var tip := length * cos(angle)
+	if angle <= 0.0 or tip <= along - HALF or along + HALF < 0.0:
+		return 0.0
+	return minf(along + HALF, tip) * tan(angle) if tip > 0.01 else length
 
 
 ## One less, for who helps themselves. True when there was one to take.

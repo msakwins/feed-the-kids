@@ -8,6 +8,7 @@ uniform vec4 light : source_color;
 uniform float boil = 0.0; // 0 = calm, 1 = boiling
 uniform float cells = 9.0; // per metre
 uniform bool is_round = false;
+uniform float nearer = 1.0; // less than 1 in the cook's own hands, see hold_near() in materials.gd
 
 varying vec2 place;
 
@@ -31,6 +32,7 @@ vec2 nearest(vec2 p, float t) {
 }
 
 void vertex() {
+	Z_CLIP_SCALE = nearer;
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	VERTEX.y += (0.0015 + 0.0015 * boil) * sin(TIME * 2.0 + place.x * 21.0) * sin(TIME * 2.7 + place.y * 25.0);
 }
