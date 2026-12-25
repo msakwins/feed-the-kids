@@ -45,6 +45,11 @@ func update(position: Vector3, delta: float) -> void:
 		heading = atan2(moved.x, moved.z)
 
 
+## In m/s, smoothed.
+func speed() -> float:
+	return _speed
+
+
 func is_walking() -> bool:
 	return _speed > 0.3
 

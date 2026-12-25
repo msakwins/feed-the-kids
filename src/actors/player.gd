@@ -665,6 +665,11 @@ func running() -> float:
 	return _walk.run
 
 
+## In m/s.
+func speed() -> float:
+	return _walk.speed()
+
+
 ## Above what is under their feet: the floor, a table…
 func height() -> float:
 	var least := 2.0

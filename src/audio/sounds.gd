@@ -15,7 +15,9 @@ const QUIETER := 0.5  # all of it, when the volumes are at their highest
 const BLOWS := 0.45  # seconds the extinguisher is still heard after a cloud
 const BLOWS_AT := 3.5  # how far from a cloud the cook who made it can be
 const STEPS := 8  # different footsteps…
-const SQUISHES := 3  # …and in what was spilled
+const SQUISHES := 4  # …and in what was spilled
+const WADES := Vector2(2.4, 4.6)  # m/s in it: the splash is the softest, then the loudest
+const SPLASH := Vector2(0.5, 1.25)  # how loud it is then
 const CHOPS := 6  # a hand never cuts twice the same
 const ROLLS_AT := 5.6  # m/s: a trolley is as loud as it gets
 const TUNES := ["music_calm", "music_service", "music_rush"]
@@ -356,6 +358,8 @@ func _watch_cook(cook: Node3D, delta: float) -> void:
 		_last_step = (_last_step + randi_range(1, STEPS - 1)) % STEPS  # never the same twice in a row
 		var in_it: bool = game.messes.spill_at(cook.position) > 0
 		var loud := (0.24 if cook.is_local else 0.4) * randf_range(0.8, 1.0) * lerpf(1.0, 1.5, cook.running())
+		if in_it:
+			loud *= remap(clampf(cook.speed(), WADES.x, WADES.y), WADES.x, WADES.y, SPLASH.x, SPLASH.y)
 		play_at(cook, "squish_%d" % randi_range(1, SQUISHES) if in_it else "step_%d" % (_last_step + 1), loud)
 	_steps[cook] = steps
 	var hand = game.hands.of(cook.peer_id)
