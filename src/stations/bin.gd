@@ -116,7 +116,7 @@ func _look() -> Array:
 
 func _update_look() -> void:
 	_bag.visible = count > 0 and game.service.happens("rubbish")
-	_bag.position.y = lerpf(RIM - 0.17, RIM, minf(1.0, count / float(Config.BIN_HOLDS)))
+	_bag.position.y = lerpf(RIM - 0.42, RIM, minf(1.0, count / float(Config.BIN_HOLDS)))
 	if not _swings.has(_lid) or not _swings[_lid].is_running():
 		_lid.rotation.x = AJAR if is_full() else 0.0
 

@@ -5,6 +5,7 @@ extends Node3D
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
+const Calendar = preload("res://src/game/calendar.gd")
 const Christmas = preload("res://src/art/christmas.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Blocks = preload("res://src/world/blocks.gd")
@@ -58,7 +59,7 @@ func show_season(_season: int) -> void:
 func refresh() -> void:
 	if game.canteen.hall == null:
 		return
-	var is_christmas := Seasons.now == Seasons.WINTER and Settings.christmas
+	var is_christmas := Calendar.is_christmas() and Settings.christmas
 	if _small_tree != null:
 		_small_tree.visible = is_christmas
 	var shows := [Seasons.now, is_christmas]

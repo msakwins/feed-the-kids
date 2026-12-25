@@ -29,9 +29,14 @@ static func on_strike(day: Dictionary, food: String) -> Dictionary:
 	return out
 
 
-## The school year starts in autumn. A number in src/art/seasons.gd.
-static func season(level: int) -> int:
-	return [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING, Seasons.SUMMER][int(level / float(Config.DAYS.size() * Config.WEEKS_IN_SEASON)) % 4]
+## The one outside, in France, by the date of this computer. A number in src/art/seasons.gd.
+static func season(date := Time.get_date_dict_from_system()) -> int:
+	return [Seasons.WINTER, Seasons.SPRING, Seasons.SUMMER, Seasons.AUTUMN][int(date.month % 12 / 3.0)]
+
+
+## From the first of December to Epiphany.
+static func is_christmas(date := Time.get_date_dict_from_system()) -> bool:
+	return date.month == 12 or date.month == 1 and date.day <= 6
 
 
 ## Everything the menus of a kitchen with these machines are made from, whatever the day.

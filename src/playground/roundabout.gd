@@ -7,6 +7,7 @@ const FLOOR := 0.22
 const FASTEST := 2.6  # radians a second
 const STANDS := 0.78  # from the middle
 const RAIL := 1.1
+const HOLDS_AT := 0.6
 const HIGH := 0.72  # of the bars: under the chin
 
 var _disc: Node3D
@@ -56,8 +57,26 @@ func carry(cook: Node3D, delta: float, _way: Vector2) -> bool:
 
 
 func begin(cook: Node3D) -> void:
-	var out := _place(cook.peer_id, 1.0, 0.0) - global_position
-	cook.rotation.y = atan2(-out.x, -out.z)
+	cook.rotation.y = _inward(cook.peer_id)
+
+
+## They face the middle.
+func _inward(peer: int) -> float:
+	var out := _place(peer, 1.0, 0.0) - global_position
+	return atan2(out.x, out.z)
+
+
+func facing(cook: Node3D) -> Variant:
+	return Quaternion(Vector3.UP, _inward(cook.peer_id))
+
+
+## The bars on both sides.
+func grips(cook: Node3D) -> Array:
+	if not cook.peer_id in riders:
+		return []
+	var a := _angle_of(cook.peer_id)
+	return [TAU / 12.0, -TAU / 12.0].map(func(aside: float):
+		return _disc.to_global(Vector3(cos(a + aside) * HOLDS_AT, lerpf(0.8, HIGH, HOLDS_AT / RAIL) + 0.03, sin(a + aside) * HOLDS_AT)))
 
 
 func way_off(cook: Node3D) -> Vector3:

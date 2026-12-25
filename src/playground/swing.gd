@@ -49,9 +49,19 @@ func seat_of(_peer: int) -> Variant:
 	return _seat()
 
 
+## They lean with it.
+func facing(_cook: Node3D) -> Variant:
+	return _swing.global_basis.get_rotation_quaternion() * Quaternion(Vector3.UP, PI)
+
+
+## Legs out on the way up in front, folded on the way back.
+func kick() -> float:
+	return 0.5 - 0.5 * sin(_phase + 0.5) * minf(1.0, _high * 3.0)
+
+
 func pose_at(_place: Vector3) -> int:
 	return SEAT
 
 
 func grips(_cook: Node3D) -> Array:
-	return [_swing.to_global(Vector3(ROPES, -LONG + 0.62, 0)), _swing.to_global(Vector3(-ROPES, -LONG + 0.62, 0))]
+	return [_swing.to_global(Vector3(ROPES, -LONG + 0.42, 0)), _swing.to_global(Vector3(-ROPES, -LONG + 0.42, 0))]

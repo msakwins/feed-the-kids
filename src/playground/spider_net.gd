@@ -80,12 +80,18 @@ func way_off(cook: Node3D) -> Vector3:
 	return Vector3(global_position.x, maxf(cook.position.y, 0.05), global_position.z) + out * (_from_mast(0.0) + 0.45 if cook.position.y < 0.6 else maxf(_from_mast(cook.position.y) + 0.45, 0.8))
 
 
+## Toward the mast.
+func facing(cook: Node3D) -> Variant:
+	var out := cook.position - global_position
+	return Quaternion(Vector3.UP, atan2(out.x, out.z))
+
+
 func grips(cook: Node3D) -> Array:
 	var at := look.to_local(cook.global_position)
 	var a := atan2(at.z, at.x)
 	var out := []
 	for side: float in [1.0, -1.0]:
-		var high := at.y + 0.85 + 0.14 * side * sin(at.y * 5.0)
+		var high := at.y + (0.85 if cook.is_local else 0.62) + 0.14 * side * sin(at.y * 5.0)
 		var turn := a + side * 0.22 / maxf(0.3, _from_mast(high))
 		var far := _from_mast(high)
 		out.append(look.to_global(Vector3(cos(turn) * far, high, sin(turn) * far)))

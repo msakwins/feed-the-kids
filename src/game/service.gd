@@ -116,7 +116,7 @@ func _count_machines() -> void:
 
 
 func show_season() -> void:
-	Seasons.change(get_tree(), Calendar.season(level))
+	Seasons.change(get_tree(), Calendar.season())
 
 
 ## Again when the school has grown.

@@ -6,10 +6,10 @@ const GETS_GOING := 9.0
 const SLOWS := 2.2  # when nobody pushes on…
 const BRAKES := 14.0  # …and when they brake
 const TURNS_WITH := 9.0  # how quickly it goes where they look
-const DECK := 0.13
+const HIGH_UP := 0.13  # its deck
 const COLORS := [Palette.RED, Palette.BLUE, Palette.YELLOW]
 const HIGH := 0.68  # the handlebar, under the chin
-const BAR := -0.34
+const BAR := -0.36
 const FROM_EYES := Vector3(1.25, 1.6, 1.55)  # how much bigger for who rides it: their eyes are higher than those of the small cooks others see
 const BEHIND := -0.07  # the middle of it, from the cook
 const FOLLOWS := 18.0
@@ -22,7 +22,7 @@ var _home := Transform3D.IDENTITY
 
 func _init() -> void:
 	rolls = true
-	lifts = DECK
+	lifts = HIGH_UP
 
 
 func _ready() -> void:
@@ -49,14 +49,14 @@ func apply_snapshot(data: Array) -> void:
 
 func _build_toy(on: Node3D) -> void:
 	var color: Color = COLORS[int(kind.right(1)) % COLORS.size()]
-	Shapes.shadow(on, Vector2(0.14, 0.7), Vector3(0, 0.03, 0), 0.1)
-	for z: float in [-0.36, 0.36]:
+	Shapes.shadow(on, Vector2(0.18, 0.8), Vector3(0, 0.03, 0), 0.1)
+	for z: float in [-0.4, 0.4]:
 		var wheel := Shapes.pivot(on, Vector3(0, 0.085, z))
 		Shapes.cylinder(wheel, 0.085, 0.045, Vector3.ZERO, Palette.DARK, "smooth").rotation.z = PI / 2.0
 		Shapes.cylinder(wheel, 0.045, 0.05, Vector3.ZERO, Palette.CHINA, "smooth").rotation.z = PI / 2.0
-	Shapes.rbox(on, Vector3(0.15, 0.03, 0.56), Vector3(0, 0.115, 0.04), color, 0.012, "smooth")
+	Shapes.rbox(on, Vector3(0.2, 0.03, 0.66), Vector3(0, 0.115, 0.04), color, 0.012, "smooth")
 	_stem = Shapes.pivot(on)
-	Shapes.rod(_stem, Vector3(0, 0.1, -0.36), Vector3(0, HIGH, BAR), 0.022, color)
+	Shapes.rod(_stem, Vector3(0, 0.1, -0.4), Vector3(0, HIGH, BAR), 0.022, color)
 	Shapes.rod(_stem, Vector3(-0.2, HIGH, BAR), Vector3(0.2, HIGH, BAR), 0.017, Palette.STEEL)
 	for x: float in [-0.17, 0.17]:
 		Shapes.rod(_stem, Vector3(x - 0.05, HIGH, BAR), Vector3(x + 0.05, HIGH, BAR), 0.025, Palette.DARK)
@@ -100,6 +100,14 @@ static func speed(now: Vector3, ahead: Vector3, way: Vector2, delta: float) -> V
 	else:
 		fast = move_toward(fast, 0.0, SLOWS * delta)
 	return flat.lerp(ahead * was, 1.0 - exp(-TURNS_WITH * delta)) + ahead * (fast - was)
+
+
+func pose_at(_place_of_theirs: Vector3) -> int:
+	return ROLLING
+
+
+func facing(_cook: Node3D) -> Variant:
+	return Quaternion(Vector3.UP, rotation.y)
 
 
 func grips(_cook: Node3D) -> Array:

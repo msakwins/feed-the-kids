@@ -530,13 +530,21 @@ func _process(delta: float) -> void:
 		if rides():
 			var seat: Vector3 = game.stations.dolly.seat_of(peer_id)
 			position = Vector3(seat.x, position.y, seat.z)
-		_body.rotation.y = lerp_angle(_body.rotation.y, game.stations.dolly.rotation.y - rotation.y if rides() else 0.0, minf(1.0, 12.0 * delta))  # they look around, their body stays
 		_toy = toy()
 		var place: Variant = _toy.seat_of(peer_id) if _toy != null else null
 		if place != null:
 			position = place
-		var sits: bool = _toy != null and _toy.pose_at(position) == 1
-		_body.ride(delta, game.stations.dolly.seats.find(peer_id) if rides() else 0 if sits else -1, rolls)
+		var turned: Variant = _toy.facing(self) if _toy != null else null
+		if turned != null:  # they look around, their body stays
+			var to: Quaternion = global_basis.get_rotation_quaternion().inverse() * turned
+			_body.quaternion = to if _body.quaternion.angle_to(to) < 0.2 else _body.quaternion.slerp(to, minf(1.0, 14.0 * delta))
+		else:
+			_body.rotation.z = 0.0
+			_body.rotation.y = lerp_angle(_body.rotation.y, game.stations.dolly.rotation.y - rotation.y if rides() else 0.0, minf(1.0, 12.0 * delta))
+		var pose: int = _toy.pose_at(position) if _toy != null else 0
+		_body.is_carried = _toy != null
+		_body.kick = _toy.kick() if _toy != null else 1.0
+		_body.ride(delta, game.stations.dolly.seats.find(peer_id) if rides() else 0 if pose == 1 else 2 if pose == 2 else -1, rolls)
 		_climb(delta)
 		_walk.update(position, delta)
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
@@ -559,7 +567,8 @@ func _process(delta: float) -> void:
 		_body.position.z = _back
 		hand_view.position.z += _back
 		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (5.0 if is_down else 2.4))
-		_body.rotation.x = 1.45 * smoothstep(0.0, 1.0, _lying)  # flat on their back
+		if turned == null:
+			_body.rotation.x = 1.45 * smoothstep(0.0, 1.0, _lying)  # flat on their back
 		_body.position.y = 0.2 * _lying + high + (_toy.lifts if _toy != null else 0.0)
 
 

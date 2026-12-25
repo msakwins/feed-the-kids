@@ -90,6 +90,14 @@ func pose_at(place: Vector3) -> int:
 	return SEAT if look.to_local(place).z > SITS_FROM else FEET
 
 
+## Toward the ladder, then leaning back on the way down.
+func facing(cook: Node3D) -> Variant:
+	var at := look.to_local(cook.global_position)
+	if at.x > 0.8:
+		return Quaternion(Vector3.UP, PI / 2.0)
+	return Quaternion(Vector3.UP, PI) * Quaternion(Vector3.RIGHT, 0.3 * smoothstep(0.9, 1.3, at.z) * (1.0 - smoothstep(2.3, 2.7, at.z))) if at.z > 0.2 else null
+
+
 ## On the ladder.
 func grips(cook: Node3D) -> Array:
 	var at := look.to_local(cook.global_position)

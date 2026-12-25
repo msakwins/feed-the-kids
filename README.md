@@ -55,7 +55,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Yard:** `src/world/yard.gd` is behind the back door. The delivery truck (`src/stations/truck.gd`) comes there with the crates, and leaves once it is empty.
 - **Playground:** `src/world/playground.gd` is behind the doors of the kids: the court, the hopscotch and the goal. What cooks play on (scooters, swings, the slide, the roundabout, the rope net, the ball) is in `src/playground/`; the first ones are built on `toy.gd`, and "In the playground" in `src/actors/player.gd` takes the cook along.
 - **Rubbish:** from `FROM_DAY.rubbish` in `config.gd` on, `bin.gd` gets full (`BIN_HOLDS`) and its bag goes in `yard_bins.gd`.
-- **Seasons:** `src/art/seasons.gd` has their colours and plants; `WEEKS_IN_SEASON` in `config.gd` is how long each lasts. What changes with them is in the group `SHOWS_SEASONS`.
+- **Seasons:** `src/art/seasons.gd` has their colours and plants; `season` and `is_christmas` in `src/game/calendar.gd` follow the date of the computer. What changes with them is in the group `SHOWS_SEASONS`.
 - **Flags:** `assets/flags/`, hung by `src/art/flags.gd` on the days with a dish from another country.
 - **Trays:** `src/stations/trolley.gd` is pushed to `bin.gd` and `dishwasher.gd`.
 - **Breakdowns:** what a broken machine looks like is `src/stations/damage.gd`; when one breaks is in `src/game/service.gd`, which ones and how many turns of the wrench in `src/game/config.gd`.

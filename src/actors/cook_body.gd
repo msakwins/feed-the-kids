@@ -59,6 +59,8 @@ var _held := [null, null]  # …and where they were last
 var _air := 0.0  # 0 on the ground, 1 in the air
 var _gripping := 0.0  # 0 to 1: hands on the trolley's bar
 var _bar: Array = []  # where they hold it, in the world
+var kick := 1.0  # sitting on a swing: 1 = legs out, 0 = folded
+var is_carried := false  # by a swing, a scooter…: off the ground, but not jumping
 var _seat := -1  # on the flat trolley: 0 sitting in front, 1 standing behind them, -1 not on it
 var _riding := 0.0
 var _cheer := 0.0  # arms up
@@ -220,7 +222,7 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float, is_serv
 	_holding = move_toward(_holding, 0.0 if _grips.is_empty() else 1.0, delta * 6.0)
 	_landing = move_toward(_landing, 0.0, delta * 4.5)
 	var was_up := _air > 0.5
-	_air = move_toward(_air, 1.0 if height > 0.06 else 0.0, delta * 14.0)
+	_air = move_toward(_air, 1.0 if height > 0.06 and not is_carried else 0.0, delta * 14.0)
 	if was_up and _air <= 0.5:
 		_landing = 1.0
 	var on := smoothstep(0.0, 1.0, walk.amount)
@@ -266,16 +268,40 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float, is_serv
 		elif _grips.is_empty():
 			_arms[i].rotation.x += reach * 0.5
 	if _riding > 0.0:
-		_ride_along(walk)
+		if _seat == 2:
+			_on_scooter()
+		else:
+			_ride_along(walk)
+		if _gripping > 0.0:
+			for i in 2:
+				_reach_for(i, _upper.to_local(_bar[i]), _gripping)
 	_shadow.position.y = 0.03 - height / BUILD.y
 
 
-## On the flat trolley, in one of its two places, or off it. `speed`: how fast it rolls.
+## On the flat trolley, in one of its two places, on a scooter (2), or off it. `speed`: how fast it rolls.
 func ride(delta: float, seat: int, speed: float) -> void:
 	_riding = move_toward(_riding, 1.0 if seat >= 0 else 0.0, delta * 5.0)
 	_cheer = move_toward(_cheer, 1.0 if speed > FAST_RIDE else 0.0, delta * 3.5)
 	if seat >= 0:
 		_seat = seat
+
+
+## One foot in front of the other on the deck; the right one pushes while it rolls.
+func _on_scooter() -> void:
+	var share := smoothstep(0.0, 1.0, _riding)
+	var beat := _time * 6.5
+	var pushes := _cheer * (0.5 - 0.5 * cos(beat * 0.5))
+	_hips.position.y = lerpf(_hips.position.y, HIP - 0.03, share)
+	_upper.rotation = _upper.rotation.lerp(Vector3(-0.12 - 0.08 * pushes, 0, 0), share)
+	_upper.position = _hips.position - Basis.from_euler(_upper.rotation) * Vector3(0, HIP, 0)
+	_head.rotation.x = lerpf(_head.rotation.x, -_upper.rotation.x * 0.8, share)
+	for i in 2:
+		var ahead := 0.42 if i == 0 else lerpf(-0.12, 0.1 + 0.6 * sin(beat), pushes)
+		var knee := -0.4 if i == 0 else lerpf(-0.32, -0.25 - 0.3 * maxf(0.0, cos(beat)), pushes)
+		var inward := 0.2 if i == 0 else lerpf(-0.2, 0.12, pushes)
+		_legs[i].rotation = _legs[i].rotation.lerp(Vector3(ahead, 0, inward), share)
+		_knees[i].rotation.x = lerpf(_knees[i].rotation.x, knee, share)
+		_feet[i].rotation.x = lerpf(_feet[i].rotation.x, -ahead - knee, share)
 
 
 ## In front they sit, legs ahead, and throw their arms up when it goes fast; behind, they stand on
@@ -292,10 +318,10 @@ func _ride_along(_walk: WalkCycle) -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var ahead := 1.38 + 0.06 * sin(_time * 5.0 + i * PI) if sits else (0.75 if i == 0 else 0.05)
-		var knee := -0.12 if sits else (-0.62 if i == 0 else -0.72)
+		var knee := lerpf(-1.5, -0.12, kick) if sits else (-0.62 if i == 0 else -0.72)
 		_legs[i].rotation = _legs[i].rotation.lerp(Vector3(ahead, 0, side * (0.12 if sits else 0.1)), share)
 		_knees[i].rotation.x = lerpf(_knees[i].rotation.x, knee, share)
-		_feet[i].rotation.x = lerpf(_feet[i].rotation.x, 0.1 if sits else -ahead - knee, share)
+		_feet[i].rotation.x = lerpf(_feet[i].rotation.x, lerpf(0.3, 0.1, kick) if sits else -ahead - knee, share)
 		var rest := Vector3(0.75, 0, side * 0.12) if sits else Vector3(0.25, 0, side * (0.75 + 0.1 * side * rock))
 		var up := Vector3(0.35 + 0.12 * rock, 0, side * (2.45 + 0.12 * rock)) if sits else Vector3(0.1, 0, side * (1.3 + 0.16 * side * rock))
 		_arms[i].rotation = _arms[i].rotation.lerp(rest.lerp(up, _cheer), share)
@@ -331,6 +357,10 @@ func _reach_for(i: int, point: Vector3, share: float) -> void:
 	_arms[i].rotation.x = lerpf(_arms[i].rotation.x, atan2(-way.z, -way.y) - at_shoulder, share)
 	_arms[i].rotation.z = lerpf(_arms[i].rotation.z, atan2(way.x, Vector2(way.y, way.z).length()), share)
 	_elbows[i].rotation.x = lerpf(_elbows[i].rotation.x, at_elbow, share)
+	# A bent arm held aside points a little off: turned so that the hand is right there.
+	var arm := _arms[i].quaternion
+	var hand := arm * (Vector3(0, -CookArm.UPPER, 0) + _elbows[i].quaternion * Vector3(0, -CookArm.LOWER, -0.02))
+	_arms[i].quaternion = Quaternion.IDENTITY.slerp(Quaternion(hand.normalized(), way.normalized()), share) * arm
 
 
 ## How far the chest is above its place at rest: what is held moves with it.

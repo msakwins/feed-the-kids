@@ -6,7 +6,8 @@ extends "res://src/stations/station.gd"
 ## The pieces a toy is made of go in `look`: playground.gd hides them when nobody can see them.
 
 const FEET := 0  # how a cook is on it: standing…
-const SEAT := 1  # …or sitting
+const SEAT := 1  # …sitting…
+const ROLLING := 2  # …or on a scooter
 
 var riders := []  # their peer ids
 var holds := 1
@@ -93,9 +94,19 @@ func seat_of(_peer: int) -> Variant:
 	return null
 
 
-## FEET or SEAT, for a cook who is there.
+## FEET, SEAT or ROLLING, for a cook who is there.
 func pose_at(_place: Vector3) -> int:
 	return FEET
+
+
+## Which way the body of a friend's cook is turned, in the world; null = where they look.
+func facing(_cook: Node3D) -> Variant:
+	return null
+
+
+## How far out their legs are, sitting: 0 to 1.
+func kick() -> float:
+	return 1.0
 
 
 ## Where their hands hold it: left, then right; none = nowhere.
