@@ -19,7 +19,7 @@ const Characters = preload("res://src/game/characters.gd")
 const GROUPS := [2, 2, 3, 3, 4, 5, 6]  # how many kids come together
 const GROUP_GAP := Vector2(0.5, 1.2)  # seconds between two of the same group
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
-const SHARED := ["tier", "boxed", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
+const SHARED := ["tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
 	"preparing", "closing", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
@@ -36,6 +36,12 @@ var tier := 0:
 			if game != null and game.layout != null:
 				game.layout.kitchen = Config.kitchen_at(tier)
 			_count_machines()
+			make_rules()
+## The recipes that were won, dish -> day. null: all of them.
+var recipes = {}:
+	set(value):
+		if value != recipes:
+			recipes = value
 			make_rules()
 var boxed := false:
 	set(value):
@@ -85,7 +91,7 @@ var striking := false:  # they still wait for it
 		if value != striking:
 			striking = value
 			strike_changed.emit()
-var _rules := Calendar.day(0, 0, 0)
+var _rules := Calendar.day(0, 0, 0, {})
 
 # Host only.
 var all_machines := false  # whatever the stars, and with nothing left from the day before (for the tests)
@@ -109,7 +115,7 @@ func _count_machines() -> void:
 
 ## Again when the school has grown.
 func make_rules() -> void:
-	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, tier)
+	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, tier, recipes)
 	if strike != "":
 		_rules = Calendar.on_strike(_rules, strike)
 	BurgerTray.with_cheese = "cheese" in goods() or not "burger" in foods()
@@ -149,6 +155,7 @@ func is_serving() -> bool:
 func start(index: int) -> void:
 	started = false
 	tier = next_tier()
+	recipes = next_recipes()
 	boxed = has_new_machine() and not fast
 	level = maxi(index, 0)
 	striking = false
@@ -231,6 +238,11 @@ func tick(delta: float) -> void:
 ## The machines of the day to come.
 func next_tier() -> int:
 	return Config.ALL_MACHINES if all_machines else game.progress.next_tier()
+
+
+## The recipes of the day to come.
+func next_recipes() -> Variant:
+	return null if all_machines else game.progress.recipes.duplicate()
 
 
 func has_new_machine() -> bool:
@@ -335,10 +347,12 @@ func finish() -> void:
 	stars = rules().stars.filter(func(need): return served >= need).size()
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
-	game.progress.record(level, stars, earned, tier, Steps.dishes(level, tier), _left())
+	game.progress.record(level, stars, earned, tier, Steps.dishes(level, tier, recipes), _left())
+	var gift := Gifts.next(game.progress, level, next_tier()) if is_first else []
+	if not gift.is_empty():
+		game.progress.win(gift, level)
+		game.gift_screen.win(game.layout.gift_here(gift))
 	game.layout.unpack(game.progress.new_decor())
-	if is_first and not Gifts.of_day(level).is_empty():
-		game.gift_screen.win(game.layout.gift_of(level))
 
 
 ## What the next day finds: the food put away, and what was still on its way, in crates or raw in the kitchen.
@@ -445,7 +459,7 @@ func cut_power() -> void:
 func _tick_breaks() -> void:
 	if _breaks.is_empty() or elapsed < _breaks[0] or not powered or striking:
 		return
-	var machines := Steps.used_on(level, tier).filter(func(kind): return kind in Config.BREAKABLE) + ["dishwasher"]
+	var machines := Steps.used_on(level, tier, recipes).filter(func(kind): return kind in Config.BREAKABLE) + ["dishwasher"]
 	if machines.any(func(kind): return game.stations[kind].broken > 0):
 		return
 	machines = machines.filter(func(kind): return not game.stations[kind].is_burnt())
@@ -474,7 +488,7 @@ func _tick_strike() -> void:
 			end_strike()
 	elif strike == "" and elapsed >= _strike_at and powered and game.kids.queue.size() >= 2 and game.kids.fight.is_empty() \
 			and not game.stations.values().any(func(station): return station.broken_turns() > 0):
-		var options := Calendar.strike_options(level, tier).filter(func(food): return _served_out(food) < Config.STRIKE_READY)
+		var options := Calendar.strike_options(level, tier, recipes).filter(func(food): return _served_out(food) < Config.STRIKE_READY)
 		if options.is_empty():
 			_strike_at = INF
 		else:
@@ -558,7 +572,7 @@ func happens(what: String) -> bool:
 
 ## What can be ordered: for today first, then for the other recipes of the kitchen.
 func to_order() -> Array:
-	return goods() + Calendar.all_goods(tier).filter(func(good): return not good in goods())
+	return goods() + Calendar.all_goods(tier, recipes).filter(func(good): return not good in goods())
 
 
 ## How many trays' worth of `good` can still be ordered: the truck takes only so many at once, and the kitchen keeps only so many.

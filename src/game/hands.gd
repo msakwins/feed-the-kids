@@ -229,7 +229,7 @@ func _show_puff(from: Vector3, way: Vector3) -> void:
 	var puff := Puff.new(way)
 	puff.position = from
 	add_child(puff)
-	game.sounds.play_at(puff, "spray")
+	game.sounds.spray(from)
 
 
 @rpc("any_peer", "call_local", "reliable")

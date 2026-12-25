@@ -9,6 +9,7 @@ const Gifts = preload("res://src/game/gifts.gd")
 const SLOTS := [1, 2, 3]
 const SECTION := "days"
 const BEFORE := "avant"
+const LONG_AGO := -9  # no day comes after that one
 
 var slot := 1  # which of the saves
 var best := {}  # level -> stars
@@ -16,7 +17,9 @@ var savings := 0  # what the days earned, for the shop
 var tier := 0  # the last machine that came, a number in Config.MACHINES
 var unlocked := 0  # the last one paid with stars: `tier`, or the next, which is on its way
 var known := []  # the dishes made so far
-var given := []  # the days whose decor was put in the shop, see gifts.gd
+var won := []  # the clothes and the furniture the days brought, see gifts.gd
+var recipes := {}  # dish -> the day that brought it
+var given := []  # the decor of those that was put in the shop
 var stock := {}  # good -> helpings left from the last day
 
 
@@ -27,6 +30,8 @@ func _init(of_slot := 1) -> void:
 		return
 	savings = cfg.get_value("money", "savings", 0)
 	stock = cfg.get_value("kitchen", "stock", {})
+	won = cfg.get_value("kitchen", "won", [])
+	recipes = cfg.get_value("kitchen", "recipes", {})
 	given = cfg.get_value("kitchen", "given", [])
 	for key in cfg.get_section_keys(SECTION) if cfg.has_section(SECTION) else PackedStringArray():
 		best[int(key)] = cfg.get_value(SECTION, key)
@@ -38,6 +43,17 @@ func _init(of_slot := 1) -> void:
 	else:
 		for level in next_day():
 			_learn(Steps.dishes(level))
+	if not cfg.has_section_key("kitchen", "won"):
+		_keep_what_was_won()
+
+
+## From before recipes were won: those already made are known, and nothing is lost.
+func _keep_what_was_won() -> void:
+	won = range(Gifts.BEFORE.size()).filter(func(day): return best.get(day, 0) > 0).map(func(day): return Gifts.BEFORE[day])
+	given = given.map(func(day): return Gifts.BEFORE[day][1])
+	for dish: String in Gifts.RECIPES:
+		if dish in known or dish == "burger" and "plain_burger" in known:
+			recipes[dish] = LONG_AGO
 
 
 ## Where a save is: "cantine" for the days, "kitchen" for how it is arranged (layout.gd). The first one has no number.
@@ -72,13 +88,22 @@ func _learn(dishes: Array) -> void:
 			known.append(dish)
 
 
-## The decor of the days that were won, once.
+## A day brought this.
+func win(gift: Array, level: int) -> void:
+	if gift[0] == "recipe":
+		recipes[gift[1]] = level
+	else:
+		won.append(gift)
+	_save()
+
+
+## The decor that was won, once.
 func new_decor() -> Array:
-	var days := range(Gifts.DAYS.size()).filter(func(day): return Gifts.DAYS[day][0] == "decor" and best.get(day, 0) > 0 and not day in given)
-	given.append_array(days)
-	if not days.is_empty():
+	var kinds := won.filter(func(gift): return gift[0] == "decor" and not gift[1] in given).map(func(gift): return gift[1])
+	given.append_array(kinds)
+	if not kinds.is_empty():
 		_save()
-	return days.map(func(day): return Gifts.DAYS[day][1])
+	return kinds
 
 
 ## All those won.
@@ -127,6 +152,8 @@ func _save() -> void:
 	cfg.set_value("kitchen", "unlocked", unlocked)
 	cfg.set_value("kitchen", "known", known)
 	cfg.set_value("kitchen", "stock", stock)
+	cfg.set_value("kitchen", "won", won)
+	cfg.set_value("kitchen", "recipes", recipes)
 	cfg.set_value("kitchen", "given", given)
 	cfg.set_value("money", "savings", savings)
 	cfg.save(path("cantine", slot))

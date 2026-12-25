@@ -1,7 +1,7 @@
 extends Node
 ## Everything that is heard. It watches the game and plays what goes with it, so
 ## the kitchen doesn't know about sounds, and friends hear the same as the host.
-## The files are made by tools/make_sounds.mjs.
+## The files are made by tools/make_sounds.mjs and tools/make_more_sounds.mjs.
 
 const Items = preload("res://src/game/items.gd")
 
@@ -11,17 +11,20 @@ const ALL := "Général"
 const MUSIC := "Musique"
 const EFFECTS := "Sons"
 const START_VOLUMES := {ALL: 1.0, MUSIC: 0.5, EFFECTS: 0.8}
+const QUIETER := 0.5  # all of it, when the volumes are at their highest
+const BLOWS := 0.45  # seconds the extinguisher is still heard after a cloud
+const BLOWS_AT := 3.5  # how far from a cloud the cook who made it can be
 const STEPS := 8  # different footsteps…
 const SQUISHES := 3  # …and in what was spilled
 const ROLLS_AT := 5.6  # m/s: a trolley is as loud as it gets
-const LOOPING := ["music", "fire", "roll", "sizzle", "fry", "boil", "wash", "oven", "peel"]
+const LOOPING := ["music", "fire", "roll", "sizzle", "fry", "boil", "wash", "oven", "peel", "spray"]
 const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
 
 ## What is heard when a cook does something at a station.
 const USED := {
 	"oven": "oven_door", "bin": "bin",
 	"plates": "plate", "glasses": "glass", "trolley_1": "plates", "trolley_2": "plates", "dishwasher": "plates",
-	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "extinguisher": "lever", "wrench": "lever",
+	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool",
 	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "fridge",
 }
 const DOORS := ["cold_1", "oven"]  # those that open when they are used
@@ -44,6 +47,7 @@ var _held := {}  # cook -> what they held last time
 var _steps := {}  # cook -> how many steps they had made
 var _last_step := 0
 var _down := {}  # cook -> true once they slipped
+var _blowing := {}  # cook -> [the player of their extinguisher, seconds it still blows]
 var _in_air := {}  # cook -> true while jumping
 var _score := {}  # what the service counts, last time
 
@@ -86,7 +90,7 @@ func set_volume(bus: String, volume: float) -> void:
 func _apply(bus: String, volume: float) -> void:
 	volumes[bus] = volume
 	var index := 0 if bus == ALL else AudioServer.get_bus_index(bus)  # 0: what all others go through
-	AudioServer.set_bus_volume_linear(index, volume * volume)  # feels even along the slider
+	AudioServer.set_bus_volume_linear(index, volume * volume * (QUIETER if bus == ALL else 1.0))  # feels even along the slider
 	AudioServer.set_bus_mute(index, volume <= 0.0)
 
 
@@ -179,7 +183,7 @@ func _process(delta: float) -> void:
 	for kind: String in _carts:
 		_watch_wheels(kind, delta)
 	for peer: int in game.network.players:
-		_watch_cook(game.network.players[peer])
+		_watch_cook(game.network.players[peer], delta)
 	_watch_service()
 
 
@@ -192,6 +196,29 @@ func _on_power_changed(on: bool) -> void:
 
 func _on_kid_changed(kid: Node3D, what: String) -> void:
 	play_at(kid, {"hurt": "ouch", "healed": "plaster", "undecided": "take", "wild": "giggle", "fight": "ouch", "fall": "ouch"}[what])
+
+
+## Someone's extinguisher makes a cloud near this place: it is heard without a break as long as clouds follow.
+func spray(at: Vector3) -> void:
+	for peer: int in game.network.players:
+		var cook: Node3D = game.network.players[peer]
+		if Items.is_type(game.hands.of(peer), "extinguisher") and cook.global_position.distance_to(at) < BLOWS_AT:
+			if not _blowing.has(cook):
+				var player := _player_3d(0.0)
+				player.process_mode = PROCESS_MODE_PAUSABLE
+				_start(player, cook, "spray")
+				_blowing[cook] = [player, 0.0]
+			_blowing[cook][1] = BLOWS
+			return
+
+
+func _watch_extinguisher(cook: Node3D, delta: float) -> void:
+	var it: Array = _blowing[cook]
+	it[1] -= delta
+	it[0].volume_linear = move_toward(it[0].volume_linear, 0.8 if it[1] > 0.0 else 0.0, delta * (12.0 if it[1] > 0.0 else 5.0))
+	if it[1] <= 0.0 and it[0].volume_linear <= 0.0:
+		it[0].queue_free()
+		_blowing.erase(cook)
 
 
 ## A place in the room, for a sound that nothing there can carry.
@@ -207,7 +234,7 @@ func _on_used(station: Node3D) -> void:
 	if station.kind == "fountain":
 		play_at(station, "mop" if station.puddles < _puddles else "water")
 	elif _fires.has(station.kind):
-		play_at(station, "spray")
+		spray(station.global_position)
 	elif _broken.get(station.kind, 0) > station.broken_turns():
 		play_at(station, "wrench")
 	elif USED.has(station.kind):
@@ -276,7 +303,9 @@ func _watch_blade(cutter: Node3D) -> void:
 	_steps[cutter] = stroke
 
 
-func _watch_cook(cook: Node3D) -> void:
+func _watch_cook(cook: Node3D, delta: float) -> void:
+	if _blowing.has(cook):
+		_watch_extinguisher(cook, delta)
 	if cook.is_down != _down.get(cook, false):
 		_down[cook] = cook.is_down
 		if cook.is_down:

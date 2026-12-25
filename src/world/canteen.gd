@@ -267,7 +267,7 @@ func _build_kitchen() -> void:
 	_recipes = RecipeBoard.new()
 	_recipes.position = Config.KITCHENS.back().recipes
 	add_child(_recipes)
-	var write := func(): _recipes.show_day(game.service.level, game.service.tier, game.service.strike)
+	var write := func(): _recipes.show_day(game.service.level, game.service.tier, game.service.recipes, game.service.strike)
 	game.service.began.connect(write)
 	game.service.strike_changed.connect(write)
 

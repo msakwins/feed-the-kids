@@ -30,6 +30,7 @@ var game: Node
 var _level := 0
 var _tier := 0  # the machines of that day
 var _new := []  # what this kitchen never made, and "machine" when one is coming
+var _dishes := []  # what there is to cook
 var _start: Button  # "start" alone, "ready" with friends
 var is_open := false  # for the cooks, even while this one is arranging the kitchen
 
@@ -67,12 +68,13 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Host: here and in friends' games.
 func open(level: int) -> void:
 	var tier: int = game.service.next_tier()
-	var fresh: Array = Steps.dishes(level, tier).filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
+	var dishes := Steps.dishes(level, tier, game.service.next_recipes())
+	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
 	if game.service.has_new_machine():
 		fresh.append("machine")
-	_show(level, tier, fresh)
+	_show(level, tier, fresh, dishes)
 	if game.network.online:
-		_show.rpc(level, tier, fresh)
+		_show.rpc(level, tier, fresh, dishes)
 	game.everyone.ask()
 	game.layout.share()
 
@@ -127,12 +129,13 @@ func _stop_arranging() -> void:
 
 
 @rpc("authority", "reliable")
-func _show(level: int, tier: int, fresh: Array) -> void:
+func _show(level: int, tier: int, fresh: Array, dishes: Array) -> void:
 	_stop_arranging()
 	_selected = ""
 	is_open = true
 	_tier = tier
 	_new = fresh
+	_dishes = dishes
 	_build(level)
 
 
@@ -156,7 +159,7 @@ func _build(level: int) -> void:
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var topics := Steps.topics(level)
 	var shop := topics.filter(func(what): return what == "shop")  # nothing to cook without it
-	var todo := _new.filter(func(what): return what == "machine") + shop + Steps.dishes(level, _tier) + topics.filter(func(what): return what != "shop")
+	var todo := _new.filter(func(what): return what == "machine") + shop + _dishes + topics.filter(func(what): return what != "shop")
 	for what: String in todo:
 		_tabs[what] = _tab(list, what, level > 0 and what in _new)
 		_tabs[what].custom_minimum_size.y = minf(TAB.y, (CARD.y - EDGE * 2.0) / todo.size() - 4.0)

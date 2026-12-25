@@ -71,8 +71,8 @@ static func can_wear(what: String, n: int) -> bool:
 
 ## What the days won in a save brought.
 static func remember(progress: RefCounted) -> void:
-	for gift: Array in Gifts.DAYS:
-		if gift[0] in Gifts.TO_WEAR and Gifts.has(progress, gift):
+	for gift: Array in Gifts.CLOTHES:
+		if Gifts.has(progress, gift):
 			_keep(gift)
 
 

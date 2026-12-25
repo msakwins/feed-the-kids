@@ -27,7 +27,7 @@ const SPRINT_WIDER := 7.0  # degrees added to the view in a run
 const ACCELERATION := 30.0  # they get going in a step…
 const STOPPING := 40.0  # …and stop a little quicker
 const FLOOR_BELOW := 0.1  # what is hit lower than this, and flat, is the floor
-const SPRAY_AGAIN := 0.3  # seconds between two clouds of the extinguisher
+const SPRAY_AGAIN := 0.25  # seconds between two clouds of the extinguisher, as long as it is pressed
 const NOZZLE := Vector3(0.14, -0.22, -0.5)  # from the eyes
 const ON_SPILL := 7.0  # the same on food or water on the floor: hard to turn, hard to stop
 const IN_SPILL := 0.55  # and slower, in what was spilled in the kitchen
@@ -98,6 +98,7 @@ var _body: Node3D
 var _walk: WalkCycle
 var _cart_hands: OwnHands  # only for the local cook, like…
 var _own_hands: OwnHands  # …those on what they carry
+var _lever_pressed := false  # of the extinguisher
 var _sprayed := 0.0  # when the extinguisher was last used
 var _jump_asked := 0.0  # seconds left to obey a press on the jump key
 var _mount_asked := false  # the key to get on the trolley, or off it
@@ -419,6 +420,7 @@ func _throw(way: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	if is_local:
+		_keep_spraying()
 		if rides():
 			_ride_along()
 		# Seen from inside: the view and the hands move a little with each step.
@@ -607,7 +609,7 @@ func _throw_ahead() -> void:
 		game.hands.request_shove(-basis.z)
 		return
 	if not is_down and _sprays():
-		_spray()
+		_press_lever()
 	elif not is_down and not game.layout.editing:
 		_throw(-_camera.global_basis.z)
 
@@ -619,8 +621,8 @@ func _act() -> void:
 		game.layout.act(target())
 		return
 	var l := look()
-	if _sprays() and not prompt().begins_with("E : "):
-		_spray()
+	if _sprays() and (_faces_fire() or not prompt().begins_with("E : ")):
+		_press_lever()
 	elif game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):
 		game.hands.request_let_go()
 	elif l.has("station") and l.station.has_method("open_screen"):
@@ -649,10 +651,32 @@ func _sprays() -> bool:
 	return not game.layout.editing and Items.is_type(game.hands.of(peer_id), "extinguisher")
 
 
+## It blows until the key or the button is let go.
+func _press_lever() -> void:
+	_lever_pressed = true
+	_spray()
+
+
+func _keep_spraying() -> void:
+	if not _lever_pressed:
+		return
+	_lever_pressed = _sprays() and not is_down and _can_play() and (Input.is_action_pressed("interact") or Input.is_action_pressed("throw")
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+	if _lever_pressed:
+		_spray()
+
+
+func _faces_fire() -> bool:
+	var station: Node = look().get("station")
+	return station != null and station.state == "fire"
+
+
 func _spray() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _sprayed >= SPRAY_AGAIN:
 		_sprayed = now
+		if _faces_fire():
+			game.hands.request_interact(look().station.kind, "")
 		game.hands.request_spray(_camera.global_transform * NOZZLE, -_camera.global_basis.z)
 
 

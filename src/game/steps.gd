@@ -109,8 +109,8 @@ const UNLOCKED := ["fridge", "grill", "pot", "oven", "fryer", "freezer", "cutter
 
 
 ## What a day asks cooks to make, main dishes first.
-static func dishes(level: int, tier := Config.ALL_MACHINES) -> Array:
-	var day := Calendar.day(level, 0, tier)
+static func dishes(level: int, tier := Config.ALL_MACHINES, recipes: Variant = null) -> Array:
+	var day := Calendar.day(level, 0, tier, recipes)
 	var out: Array = []
 	for food: String in Menu.foods(day) + Menu.cold(day):
 		if food != "":
@@ -131,9 +131,9 @@ static func delivery(tier: int) -> Array:
 
 
 ## The machines that the dishes of a day go through.
-static func used_on(level: int, tier: int) -> Array:
+static func used_on(level: int, tier: int, recipes: Variant = null) -> Array:
 	var out := []
-	for dish: String in dishes(level, tier):
+	for dish: String in dishes(level, tier, recipes):
 		for thing: String in IN_SHORT.get(dish, []):
 			if thing in UNLOCKED and not thing in out:
 				out.append(thing)

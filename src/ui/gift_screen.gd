@@ -6,6 +6,7 @@ signal closed
 const Kit = preload("res://src/ui/kit.gd")
 const Controls = preload("res://src/game/controls.gd")
 const Gifts = preload("res://src/game/gifts.gd")
+const Items = preload("res://src/game/items.gd")
 const Settings = preload("res://src/game/settings.gd")
 
 const CARD := Vector2(400, 440)
@@ -67,7 +68,10 @@ func _show(gift: Array) -> void:
 	Controls.free_mouse()
 	var column := Kit.pop_up(self, CARD)
 	Kit.title(column, Gifts.name_of(gift), 34)
-	Kit.photo(column, Gifts.picture_of(gift), PICTURE)
+	if gift[0] == "recipe":
+		Kit.drawing(column, Items.icon_of_food(gift[1]), PICTURE)
+	else:
+		Kit.photo(column, Gifts.picture_of(gift), PICTURE)
 	var button := Kit.button(column, "Continuer", Kit.MAIN, close, 270.0)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.grab_focus.call_deferred()

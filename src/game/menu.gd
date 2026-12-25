@@ -90,6 +90,8 @@ const GOODS := {
 
 ## Dishes of pasta, potatoes, rice, grain or dough: one of them is enough on a plate.
 const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella"]
+const MEATLESS := ["omelette", "tomato_pasta", "pizza", "dauphinois"]
+const DESSERTS := ["galette", "crepes", "donuts", "log"]  # those that are cooked
 const WITH_DOUGH := ["pizza", "burger"]  # no bread with those
 
 

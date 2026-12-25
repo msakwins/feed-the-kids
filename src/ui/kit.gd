@@ -213,6 +213,19 @@ static func _picture(icon: String, size: Vector2i) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
+## An icon drawn large, in the middle of `size`.
+static func drawing(parent: Node, icon: String, size: Vector2) -> TextureRect:
+	var image := TextureRect.new()
+	image.texture = load("res://assets/icons/%s.svg" % icon)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	image.custom_minimum_size = size
+	parent.add_child(image)
+	return image
+
+
 ## A flat area inside a card.
 static func inset(parent: Node, color := PALE, radius := 16, margin := Vector2(14, 10)) -> PanelContainer:
 	var panel := card(parent, color, radius, margin)

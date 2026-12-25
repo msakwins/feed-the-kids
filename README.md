@@ -24,7 +24,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 | `src/ui/` | Menus and the in-game display. `kit.gd` has the buttons, cards and colours they all share, `backdrop.gd` the exercise-book page behind full screens |
 | `assets/textures/` | Textures painted by `textures.gd`, saved so the game starts quickly |
 | `assets/pictures/` | Photos of the machines, for those cards |
-| `assets/sounds/` | Music and noises, all made by `tools/make_sounds.mjs` |
+| `assets/sounds/` | Music and noises, all made by `tools/make_sounds.mjs`, then `tools/make_more_sounds.mjs` |
 | `assets/icons/`, `assets/fonts/` | The icons (SVG, one per name) and the Nunito font (free licence, in `LICENSE.txt`) |
 | `tests/`, `tools/` | Checks, and helper scripts |
 
@@ -75,7 +75,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Buttons:** `MAIN` and `PLAIN` in `src/ui/kit.gd`, their shape in `key_style.gd`.
 - **Riding the flat trolley:** `src/stations/dolly.gd` (`ride`, `shove`) and "On the flat trolley" in `src/actors/player.gd`. Both trolleys are built on `wheeled.gd`. Two can ride, each on their `SEATS`, and someone pushes: E takes the handle, F climbs on.
 - **How cooks look:** the choices are in `src/game/cook_look.gd`, the shapes in `src/actors/cook_head.gd` and `cook_body.gd`, the screen in `src/ui/cook_screen.gd`.
-- **What each day brings:** the list is in `src/game/gifts.gd`; each one needs a picture of the same name in `assets/pictures/`.
+- **What each day brings:** the lists are in `src/game/gifts.gd`; clothes and furniture need a picture of the same name in `assets/pictures/`.
 - **Wooden furniture:** the styles players choose from are in `src/art/woodwork.gd`; those of the utensils and the shelf above the sink in `src/art/kitchenware.gd`.
 - **Water:** kids take a clean carafe from its rack (`src/stations/carafe_rack.gd`), fill it at the fountain and bring it to their table (`carafes` in `src/game/kids.gd`), `CARAFE` glasses in each. Cooks clear the empty ones, wash them in the sink and put them back; there are `CARAFES`.
 - **The start of the line:** a kid takes a tray, then cutlery, then a glass (`_help_themselves` in `src/game/kids.gd`; the movement is `take` in `src/actors/kid_body.gd`).
@@ -91,7 +91,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **The kitchen's colours:** `src/art/palette.gd` names them by role (what is hot, what is cold…); `src/art/themes.gd` has the sets players choose from. After changing tile colours, run the texture bake.
 - **Where machines and counters stand at first:** `STATIONS` and `COUNTERS` in `src/world/canteen.gd`.
   Players can move them, and pick the colours, just before a day (`src/game/layout.gd`).
-- **A sound:** change `tools/make_sounds.mjs`, run it with node, then `godot --headless --path . --import`.
+- **A sound:** change `tools/make_sounds.mjs` or `tools/make_more_sounds.mjs`, run the first then the second with node, then `godot --headless --path . --import`.
 - **A texture:** change `src/art/textures.gd`, then run the bake command below.
 
 ## Commands

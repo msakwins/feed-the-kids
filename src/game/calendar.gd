@@ -5,6 +5,9 @@ extends RefCounted
 
 const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
+const Gifts = preload("res://src/game/gifts.gd")
+
+const FRIDAY := 4  # always fish
 
 
 ## The same day once kids are on strike for `food`: it comes on the menu, and vegetables go.
@@ -26,32 +29,33 @@ static func on_strike(day: Dictionary, food: String) -> Dictionary:
 
 
 ## Everything the menus of a kitchen with these machines are made from, whatever the day.
-static func all_goods(tier: int) -> Array:
+static func all_goods(tier: int, recipes: Variant = null) -> Array:
 	var out := []
 	for level in Config.MENUS.size() * Config.DAYS.size():
-		for good: String in Menu.goods(day(level, 0, tier)):
+		for good: String in Menu.goods(day(level, 0, tier, recipes)):
 			if not good in out:
 				out.append(good)
 	return out
 
 
 ## What kids can go on strike for: they had it before, and it fits on the counter and on the order screen.
-static func strike_options(level: int, tier := Config.ALL_MACHINES) -> Array:
+static func strike_options(level: int, tier := Config.ALL_MACHINES, recipes: Variant = null) -> Array:
 	var had := []
 	for before in level + 1:
-		had.append_array(Menu.foods(day(before, 0, tier)))
+		had.append_array(Menu.foods(day(before, 0, tier, recipes)))
 	return Config.STRIKE_FOR.filter(func(food):
-		var then := on_strike(day(level, 0, tier), food)
+		var then := on_strike(day(level, 0, tier, recipes), food)
 		return food in had and (food != "fries" or then.mains.any(func(main): return not main in Menu.STARCHY)) and Menu.foods(then).size() <= Config.DISHES_MAX and Menu.goods(then).size() <= Config.GOODS_MAX)
 
 
 ## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
-## `tier`: which machines there are, a number in Config.MACHINES.
-static func day(level: int, school := 0, tier := Config.ALL_MACHINES) -> Dictionary:
+## `tier`: which machines there are, a number in Config.MACHINES. `recipes`: those that were won, null for all of them.
+static func day(level: int, school := 0, tier := Config.ALL_MACHINES, recipes: Variant = null) -> Dictionary:
 	var week := int(level / float(Config.DAYS.size()))
 	var out: Dictionary = Config.DAYS[level % Config.DAYS.size()].duplicate()
 	var menus: Array = Config.MENUS[week % Config.MENUS.size()] if tier >= Config.ALL_MACHINES else Config.EARLY_MENUS[tier]
-	out.merge(menus[level % Config.DAYS.size()])
+	var menu: Dictionary = menus[level % Config.DAYS.size()]
+	out.merge(menu if recipes == null else _with(recipes, menu, level, tier))
 	if tier < Config.CUTTING:
 		out.without = ["raw_potatoes", "cheese"]
 	out.bread = tier >= Config.CUTTING and level >= Config.FROM_DAY.bread and Menu.foods(out).size() < Config.DISHES_MAX and Menu.goods(out).size() < Config.GOODS_MAX
@@ -64,3 +68,62 @@ static func day(level: int, school := 0, tier := Config.ALL_MACHINES) -> Diction
 	out.time = Config.BASE_TIME + out.kids * Config.TIME_PER_KID
 	out.stars = Config.STAR_SHARES.map(func(share): return ceili(out.kids * share))
 	return out
+
+
+## A menu with only the `recipes` that were won, dish -> day. The one of the day before is on it.
+static func _with(recipes: Dictionary, menu: Dictionary, level: int, tier: int) -> Dictionary:
+	var is_known := func(dish): return not dish in Gifts.RECIPES or dish in recipes
+	var fresh: String = "" if recipes.find_key(level - 1) == null else recipes.find_key(level - 1)
+	var out := menu.duplicate()
+	if not is_known.call(menu.dessert):
+		out.dessert = "yogurt"
+	var other: String = menu.mains[-1]  # without meat or fish
+	if not is_known.call(other):
+		other = "tomato_pasta" if level % 2 == 0 else "omelette"
+	var mains: Array = menu.mains.slice(0, -1).filter(is_known)
+	if mains.is_empty():
+		var some := ["steak", "chicken"] if tier >= Config.ALL_MACHINES else ["steak"]
+		some.append_array(recipes.keys().filter(func(dish): return Gifts.RECIPES[dish] <= tier and not dish in Menu.DESSERTS + Menu.MEATLESS))
+		mains = [some[level % some.size()]]
+	if fresh in Menu.DESSERTS:
+		out.dessert = fresh
+	elif fresh in Menu.MEATLESS:
+		other = fresh
+	elif fresh != "" and not fresh in mains:
+		mains = mains + [fresh] if level % Config.DAYS.size() == FRIDAY else [fresh]
+	out.mains = mains + [other]
+	if out.mains == menu.mains and out.dessert == menu.dessert:
+		return menu
+	if out.mains != menu.mains:
+		_choose_sides(out, tier)
+	var feast := _feast_of([out.dessert, mains[-1]])
+	out.title = feast.title if not feast.is_empty() else "Jour du poisson" if "fish" in mains else Menu.FOODS[mains[0]].menu
+	out.erase("flags")
+	if feast.has("flags"):
+		out.flags = feast.flags
+	return out
+
+
+## What goes with other main dishes than those of the menu.
+static func _choose_sides(day: Dictionary, tier: int) -> void:
+	if day.sides.is_empty() and day.mains.any(func(main): return main in ["steak", "chicken", "burger"]):
+		day.sides = [[], ["beans", "peas"], ["fries", "beans"]][mini(tier, 2)]
+		day.without = ["raw_potatoes"]
+	if not day.mains.any(func(main): return not main in Menu.STARCHY):
+		day.sides = []
+	day.sides = day.sides.slice(0, Config.DISHES_MAX - day.mains.size())
+	while Menu.goods(day).size() > Config.GOODS_MAX and day.sides.size() > 1:
+		day.sides = day.sides.slice(0, -1)
+	if Menu.goods(day).size() > Config.GOODS_MAX:
+		day.starter = ""
+	if Menu.goods(day).size() > Config.GOODS_MAX:
+		day.sides = []
+
+
+## The menu of the feast one of these dishes is for, if there is one.
+static func _feast_of(dishes: Array) -> Dictionary:
+	for week: Array in Config.EARLY_MENUS + Config.MENUS:
+		for menu: Dictionary in week:
+			if menu.has("flags") and (menu.dessert in dishes if menu.dessert in Menu.DESSERTS else menu.mains[0] in dishes):
+				return menu
+	return {}

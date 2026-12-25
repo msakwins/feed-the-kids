@@ -606,9 +606,8 @@ func is_locked(gift: Array) -> bool:
 	return gift in (Gifts.locked(game.progress, first_tables) if game.network.is_host() else _host_locked)
 
 
-## What a day brings here: the tables are those that were not chosen first.
-func gift_of(level: int) -> Array:
-	var gift := Gifts.of_day(level)
+## What a day brings, seen from here: the tables are those that were not chosen first.
+func gift_here(gift: Array) -> Array:
 	return ["tables", 1 - (first_tables if first_tables >= 0 else style_of("hall_0"))] if gift[0] == "tables" else gift
 
 
