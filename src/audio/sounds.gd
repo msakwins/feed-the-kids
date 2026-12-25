@@ -27,8 +27,8 @@ const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
 ## What is heard when a cook does something at a station.
 const USED := {
 	"oven": "oven_door", "bin": "bin", "yard_bins": "bag_away", "truck": "take",
-	"plates": "plate", "glasses": "glass", "trolley_1": "plates", "trolley_2": "plates", "dishwasher": "plates",
-	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool", "ball": "step_1",
+	"glasses": "glass", "trolley_1": "plates", "trolley_2": "plates", "dishwasher": "plates",
+	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool", "ball": "step_1",
 	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "fridge",
 }
 const DOORS := ["cold_1", "oven"]  # those that open when they are used
@@ -364,9 +364,9 @@ func _watch_cook(cook: Node3D, delta: float) -> void:
 	if kind != before:
 		_held[cook] = kind
 		if kind in ["plate", "dirty", "clean"] or before in ["plate", "dirty", "clean"]:
-			play_at(cook, "tray", 0.8)
+			play_at(cook, "plate", 0.8)
 		elif kind in Items.CARAFES or before in Items.CARAFES:
-			play_at(cook, "tray", 0.5)
+			play_at(cook, "glass", 0.5)
 		elif kind == "rubbish":
 			play_at(cook, "bag", 0.8)
 		elif not kind in Items.CARTS and not before in Items.CARTS:
