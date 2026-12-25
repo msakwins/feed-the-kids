@@ -3,7 +3,7 @@ extends "res://src/playground/toy.gd"
 
 const LOG := Color(0.72, 0.52, 0.34)
 const HANGS := 2.28  # height of the bar
-const LONG := 1.74
+const LONG := 1.93
 const HIGHEST := 0.85  # radians
 const BEAT := 2.3  # radians of its movement in a second
 const ROPES := 0.42  # they pass on each side of a cook's head
