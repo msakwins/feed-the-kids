@@ -387,8 +387,8 @@ func ask(change: Array) -> void:
 
 @rpc("any_peer", "reliable")
 func _ask(change: Array) -> void:
-	var is_between_days: bool = game.day_intro != null and (game.day_intro.is_open or game.service.preparing)
-	if is_between_days and not change.is_empty():
+	var is_before_a_day: bool = game.service.preparing or not game.service.started
+	if is_before_a_day and not change.is_empty():
 		_do(change)
 	save()  # when it could not be done, that game sees it
 

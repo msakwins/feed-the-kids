@@ -154,6 +154,8 @@ func _ready() -> void:
 	level_screen.menu_requested.connect(back_to_menu)
 	day_intro.kitchen_requested.connect(_arrange_kitchen)
 	day_intro.shop_requested.connect(shop_screen.open)
+	level_screen.kitchen_requested.connect(func(): _arrange_kitchen(service.level))
+	level_screen.shop_requested.connect(shop_screen.open)
 	network.entered.connect(_on_entered)
 	await _warm_up()
 	await loading.finish()
@@ -225,7 +227,10 @@ func _keys() -> void:
 		elif service.preparing and Input.is_action_just_pressed("arrange"):
 			_arrange_kitchen(service.level)
 		return
-	if not network.is_host() or level_screen.visible or day_intro.visible:
+	if not network.is_host():
+		_keys_while_waiting()
+		return
+	if level_screen.visible or day_intro.visible:
 		return
 	if options.autostart and network.online and not service.over:
 		if network.players.size() > 1:
@@ -234,6 +239,18 @@ func _keys() -> void:
 		show_level_screen()
 	elif service.over and Input.is_action_just_pressed("restart"):
 		service.start(service.level)
+
+
+## The host chooses the next day: friends can already build and buy.
+func _keys_while_waiting() -> void:
+	if shop_screen.visible and Input.is_action_just_pressed("shop"):
+		shop_screen.close()
+	elif on_a_screen():
+		return
+	elif Input.is_action_just_pressed("shop"):
+		_open_shop()
+	elif Input.is_action_just_pressed("arrange"):
+		_arrange_kitchen(service.level)
 
 
 ## Does the day wait for the cooks: to open the canteen, or to end?
@@ -311,6 +328,7 @@ func _arrange_kitchen(level: int) -> void:
 	if service.started:
 		_free_hands()
 	day_intro.step_out()
+	level_screen.visible = false
 	shop_screen.close()
 	Controls.capture_mouse()
 	layout.begin()
@@ -329,7 +347,7 @@ func _free_hands() -> void:
 
 ## Where Enter goes, for who arranges the kitchen.
 func arranging_leads_to() -> String:
-	return "Retour à la boutique" if _from_shop else "Retour en cuisine" if service.started and not day_intro.is_open else "Retour au menu"
+	return "Retour à la boutique" if _from_shop else "Retour en cuisine" if not day_intro.is_open and (service.started or not network.is_host()) else "Retour au menu"
 
 
 func _leave_arranging() -> void:
@@ -338,7 +356,7 @@ func _leave_arranging() -> void:
 		day_intro.step_in()
 		if _from_shop:
 			shop_screen.open()
-	elif service.started:
+	elif service.started or not network.is_host():
 		if _from_shop:
 			_open_shop()
 	else:

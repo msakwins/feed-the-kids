@@ -95,7 +95,7 @@ func update(delta: float) -> void:
 	_purse.visible = game.layout.editing and not menu_open
 	_savings.text = str(game.layout.savings())
 	_colors.visible = game.layout.editing and _swatches.has_choice() and not game.decor.is_holding()
-	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "")
+	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "waiting")
 	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else game.arranging_leads_to() if game.layout.editing else ("Ouvrir la cantine" if service.preparing else "Continuer") + game.everyone.words()
 	_next.visible = _next_text.text != ""
 	_message_left -= delta
@@ -361,6 +361,8 @@ func _keys_to_show() -> Array:
 			return [[act, "Descendre"]]
 		"before":
 			return [[act, "Agir"], [Controls.name_of("arrange"), "Aménager la cuisine"], [Controls.name_of("shop"), "Boutique"], ["Échap", "Pause"]]
+		"waiting":
+			return [[Controls.name_of("arrange"), "Aménager la cuisine"], [Controls.name_of("shop"), "Boutique"], ["Échap", "Pause"]]
 		"choice":
 			return [["Entrée", "Choisir un jour"], ["Échap", "Pause"]]
 	return [[Controls.walking_keys(), "Bouger"], [Controls.name_of("sprint"), "Courir"], [Controls.name_of("jump"), "Sauter"],

@@ -3,11 +3,13 @@ extends CanvasLayer
 ## - the day picker, Monday to Friday of the week cooks have reached: today's service in the middle with its start button,
 ##   the day before on the left and the next day on the right, smaller. They glide when the day changes;
 ## - the end-of-day card: the summary of the service.
-## Only the host chooses; friends see the summary without buttons.
+## Only the host chooses; meanwhile, friends can build and buy.
 
 signal chosen(index: int)
 signal levels_requested
 signal menu_requested
+signal kitchen_requested  # by a friend, from the summary
+signal shop_requested
 
 const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
@@ -266,6 +268,9 @@ func show_summary(service: Node, is_host: bool) -> void:
 	Kit.line(parts[2], "coin", "Économies", "+%d" % service.earned, 19)
 	if not is_host:
 		Kit.label(column, "En attente de l'hôte", 18)
+		var meanwhile := Kit.row(column, 16)
+		Kit.button(meanwhile, "Boutique", Kit.PLAIN, func(): shop_requested.emit(), 210.0, "coin").focus_mode = Control.FOCUS_NONE
+		Kit.button(meanwhile, "Aménager la cuisine", Kit.PLAIN, func(): kitchen_requested.emit(), 350.0, "arrange").focus_mode = Control.FOCUS_NONE
 		return
 	var buttons := Kit.row(column, 16)
 	Kit.button(buttons, "Rejouer", Kit.PLAIN, func(): chosen.emit(service.level), 260, "again")

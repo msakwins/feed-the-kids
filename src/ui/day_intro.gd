@@ -117,26 +117,21 @@ func _open_shop() -> void:
 func _hide() -> void:
 	visible = false
 	is_open = false
-	_stop_arranging()
-	Controls.capture_mouse()
-
-
-## Whatever this cook was doing between two days.
-func _stop_arranging() -> void:
-	game.shop_screen.close()
-	if game.layout.editing:
-		game.layout.end()
+	if not game.on_a_screen():
+		Controls.capture_mouse()
 
 
 @rpc("authority", "reliable")
 func _show(level: int, tier: int, fresh: Array, dishes: Array) -> void:
-	_stop_arranging()
 	_selected = ""
 	is_open = true
 	_tier = tier
 	_new = fresh
 	_dishes = dishes
-	_build(level)
+	if game.layout.editing:  # this cook goes on building, and finds the page afterwards
+		_level = level
+	else:
+		_build(level)
 
 
 func _build(level: int) -> void:
