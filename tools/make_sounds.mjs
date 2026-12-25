@@ -86,6 +86,7 @@ function loop(seconds, make) {
   return out;
 }
 
+const PICKED = new Set(['pat', 'mop', 'stamp']); // chosen by ear since, see assets/sounds/PICKED.md: never written over
 function save(name, samples, peak = 0.6) {
   let top = 0;
   for (const x of samples) top = Math.max(top, Math.abs(x));
@@ -95,7 +96,7 @@ function save(name, samples, peak = 0.6) {
   data.writeUInt32LE(RATE, 24); data.writeUInt32LE(RATE * 2, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34);
   data.write('data', 36); data.writeUInt32LE(samples.length * 2, 40);
   samples.forEach((x, i) => data.writeInt16LE(Math.round((x / top) * peak * 32767), 44 + i * 2));
-  fs.writeFileSync(path.join(OUT, name + '.wav'), data);
+  if (!PICKED.has(name)) fs.writeFileSync(path.join(OUT, name + '.wav'), data);
 }
 
 const sound = (name, seconds, make, peak) => {
