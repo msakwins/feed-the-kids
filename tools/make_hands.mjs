@@ -1,4 +1,4 @@
-// What the hands do: assets/sounds/*.wav, node tools/make_hands.mjs
+// Putting something down: assets/sounds/put.wav, node tools/make_hands.mjs
 // One small, round, low touch each: nothing around it.
 import fs from 'node:fs';
 import { bq } from './sound_kit.mjs';
@@ -13,19 +13,6 @@ function touch(seconds, at, hz, lasts, top) {
     return Math.min(1, t / 0.004) * (Math.sin(w) * Math.exp(-t / lasts)
       + top * Math.sin(2.02 * w) * Math.exp(-t / lasts * 1.8)
       + top * 0.4 * Math.sin(3.05 * w) * Math.exp(-t / lasts * 3));
-  });
-}
-
-/** It leaves the counter: from `hz`, up to `rise` times that in `takes` seconds. */
-function lift(seconds, at, hz, rise, takes, swells, lasts, top) {
-  let turn = 0;
-  return Float32Array.from({ length: Math.round(seconds * R) }, (_, i) => {
-    const t = i / R - at;
-    if (t < 0) return 0;
-    const u = Math.min(1, t / takes);
-    turn += TAU * hz * (1 + (rise - 1) * u * u * (3 - 2 * u)) / R;
-    const strong = t < swells ? Math.sin(Math.PI / 2 * t / swells) ** 2 : Math.exp(-(t - swells) / lasts);
-    return strong * (Math.sin(turn) + top * Math.sin(2 * turn) + top * 0.35 * Math.sin(3 * turn));
   });
 }
 
@@ -45,4 +32,3 @@ function save(name, raw, peak) {
 }
 
 save('put', touch(0.12, 0.003, 270, 0.012, 0.25), -21);
-save('take', lift(0.35, 0.002, 320, 1.35, 0.07, 0.006, 0.034, 0.4), -15.4);

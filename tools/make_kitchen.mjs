@@ -1,5 +1,5 @@
 // What cooks do in the kitchen: node tools/make_kitchen.mjs
-// oven_door, bin, serve, splash (food in the pot), drop, plaster, land, squish_1..3 (steps in water).
+// oven_door, bin, serve, drop, plaster, land, squish_1..3 (steps in water).
 // One family: short, round, a little cartoon. Steps and landings are made from the footsteps of the game.
 import fs from 'node:fs';
 import { R, TAU, E, rnd, rng, noise, bq, env, mix, reseed } from './sound_kit.mjs';
@@ -98,7 +98,6 @@ function sound(name, seed, seconds, parts, louder) {
 sound('oven_door', 11, 0.5, (o) => { add(o, touch(700, 0.02), 0.8); add(o, ring(196, 0.07, STEEL), 1); });
 sound('bin', 12, 0.45, (o) => { add(o, touch(600, 0.03, 0.008), 1); add(o, thrown(0.2, 2200, 900, 0.8), 0.35, 0.015); });
 sound('serve', 13, 0.35, (o) => { add(o, plop(420, 260, 0.05, 0.022), 1); add(o, thrown(0.12, 1500, 700), 0.45); add(o, ring(880, 0.035, CHINA), 0.2, 0.02); });
-sound('splash', 14, 0.65, (o) => { add(o, thrown(0.45, 2400, 600), 0.8); add(o, plop(210, 380, 0.13, 0.05), 1, 0.035); });
 sound('drop', 15, 0.5, (o) => { add(o, touch(350, 0.028), 1); add(o, thrown(0.34, 900, 300, 0.7), 0.9, 0.012); });
 sound('plaster', 16, 0.6, (o) => { add(o, touch(1000, 0.014), 0.7); add(o, ring(523, 0.07, [[1, 1, 1], [2, 0.12, 0.5]]), 0.45, 0.1); add(o, ring(659, 0.09, [[1, 1, 1], [2, 0.12, 0.5]]), 0.5, 0.2); });
 sound('land', 17, 0.4, (o) => { add(o, played('step_1', 0.72), 1); add(o, played('step_3', 0.8), 0.6, 0.022); add(o, touch(260, 0.03, 0.002), 0.5); }, 2);
