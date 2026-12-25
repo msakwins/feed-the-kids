@@ -3,6 +3,7 @@ extends "res://src/stations/wheeled.gd"
 ## the kitchen, empty the trays one by one over the bin, load the dishwasher, and bring it back.
 ## Kids use it wherever it stands in the hall. While it is full or away, they leave their trays on the tables.
 
+const Playground = preload("res://src/world/playground.gd")
 const Messes = preload("res://src/game/messes.gd")
 
 var scraped := 0  # how many trays have no leftovers any more
@@ -25,7 +26,7 @@ func used_today() -> bool:
 
 
 func is_here() -> bool:
-	return visible and pusher() == null and position.z < Messes.KITCHEN
+	return visible and pusher() == null and position.z < Messes.KITCHEN and not Playground.holds(position)
 
 
 func has_room() -> bool:

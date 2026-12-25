@@ -317,6 +317,7 @@ func _arrange_kitchen(level: int) -> void:
 ## Trolleys stay here.
 func _free_hands() -> void:
 	var me: int = network.my_id()
+	hands.request_get_off()
 	if network.local_player.rides():
 		hands.request_ride(false)
 	elif hands.pushes_cart(me):

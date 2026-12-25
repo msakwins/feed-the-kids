@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-25.18"
+const VERSION := "2026-12-25.19"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -285,7 +285,8 @@ const LEVERS := 3  # to push back up in the electrical room
 
 # Places the kids walk to.
 const ENTRANCE := Vector3(-6.0, 0.0, -11.5)
-const PLAYGROUND := Vector3(-6.0, 0.0, -14.2)  # behind the doors: they come from there
+const DOORSTEP := Vector3(-6.0, 0.0, -13.7)  # straight out of the doors
+const PLAYGROUND := Vector3(-8.7, 0.0, -15.5)  # out of the school, across the playground: they come from there
 const TAKE_TIME := 0.75  # for a kid to take a tray, cutlery or a glass by the line
 const FOUNTAIN := Vector3(-6.1, 0.0, -6.2)
 const CARAFE_RACK := Vector3(-6.1, 0.0, -6.92)  # where kids stand too

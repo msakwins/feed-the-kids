@@ -298,9 +298,9 @@ func show_keys() -> void:
 
 func _playing_with() -> String:
 	var cook: Node3D = game.network.local_player
-	if cook != null and game.service.preparing and not cook.rides() and not game.hands.pushes_cart(cook.peer_id):
+	if cook != null and game.service.preparing and not cook.rides() and cook.toy() == null and not game.hands.pushes_cart(cook.peer_id):
 		return "before"
-	return "play" if cook == null else "ride" if cook.rides() else _pushing(game.hands.pushed_by(cook.peer_id))
+	return "play" if cook == null else "ride" if cook.rides() else "toy" if cook.toy() != null else _pushing(game.hands.pushed_by(cook.peer_id))
 
 
 func _arranging() -> String:
@@ -317,7 +317,7 @@ func _pushing(cart: Node3D) -> String:
 
 ## While playing, the options can hide them.
 func _show_keys(what: String) -> void:
-	_keys.visible = what != "" and (Settings.show_keys or not what in ["play", "before", "spray", "push", "push_empty", "push_full", "ride"])
+	_keys.visible = what != "" and (Settings.show_keys or not what in ["play", "before", "spray", "push", "push_empty", "push_full", "ride", "toy"])
 	if what == "" or what == _keys_for:
 		return
 	_keys_for = what
@@ -357,6 +357,8 @@ func _keys_to_show() -> Array:
 			return [[act, "Agir"], [Controls.name_of("throw") + " ou clic droit", "Pulvériser"], ["Échap", "Pause"]]
 		"ride":
 			return [[Controls.name_of("throw"), "Descendre"]]
+		"toy":
+			return [[act, "Descendre"]]
 		"before":
 			return [[act, "Agir"], [Controls.name_of("arrange"), "Aménager la cuisine"], [Controls.name_of("shop"), "Boutique"], ["Échap", "Pause"]]
 		"choice":

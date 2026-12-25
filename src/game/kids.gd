@@ -14,6 +14,8 @@ const Kid = preload("res://src/actors/kid.gd")
 const Characters = preload("res://src/game/characters.gd")
 const Ways = preload("res://src/game/ways.gd")
 
+const OUT := Config.PLAYGROUND  # where those who leave go
+
 var _galette_slices := 0
 var _charm_in := randi() % Config.CROWN_EVERY
 
@@ -314,9 +316,14 @@ func _line_up() -> void:
 func _walk(kid: Node3D, state: String, places: Array, seconds := 0.0, last := Vector3.INF) -> void:
 	var path: Array[Vector3] = []
 	var here := kid.position
+	if here.z < -12.0:  # still outside: through the doors first
+		path.assign([Config.DOORSTEP, Config.ENTRANCE] if here.z < Config.DOORSTEP.z else [Config.ENTRANCE])
+		here = Config.ENTRANCE
 	for place: Vector3 in places:
 		path.append_array(ways.route(here, place))
 		here = path[-1]
+	if last == OUT:
+		path.append(Config.DOORSTEP)
 	if last != Vector3.INF:
 		path.append(last)
 	kid.go(state, path, seconds)
@@ -392,7 +399,7 @@ func leave_hungry(kid: Node3D) -> void:
 		kid.glass_no = 0
 	kid.mood = Kid.HUNGRY
 	kid.has_tray = false
-	_walk(kid, "leaving", [Config.ENTRANCE], 0.0, Config.PLAYGROUND)
+	_walk(kid, "leaving", [Config.ENTRANCE], 0.0, OUT)
 	_line_up()
 
 
@@ -545,7 +552,7 @@ func _next_step(kid: Node3D) -> void:
 			var seat := seats.seat_of(kid.kid_id)
 			seat.kid = 0
 			_leave_tray_on_table(kid, seat)
-			_walk(kid, "leaving", [Config.ENTRANCE], 0.0, Config.PLAYGROUND)
+			_walk(kid, "leaving", [Config.ENTRANCE], 0.0, OUT)
 		"wild":
 			if randf() < Config.WILD_MESS:
 				game.messes.add(kid.position)
@@ -586,7 +593,7 @@ func _finish_meal(kid: Node3D) -> void:
 		_bring_tray_back(kid, way_out, near[0])
 		return
 	_leave_tray_on_table(kid, seat)
-	_walk(kid, "leaving", way_out + [Config.ENTRANCE], 0.0, Config.PLAYGROUND)
+	_walk(kid, "leaving", way_out + [Config.ENTRANCE], 0.0, OUT)
 
 
 func _line_up_again(kid: Node3D) -> void:
@@ -603,7 +610,7 @@ func _go_to_nurse(kid: Node3D) -> void:
 	var seat := seats.seat_of(kid.kid_id)
 	seat.kid = 0
 	_leave_tray_on_table(kid, seat)
-	_walk(kid, "leaving", [Seats.floor_spot(seat), Config.ENTRANCE], 0.0, Config.PLAYGROUND)
+	_walk(kid, "leaving", [Seats.floor_spot(seat), Config.ENTRANCE], 0.0, OUT)
 	game.service.hurt_kid_left()
 
 
@@ -648,7 +655,7 @@ func _drop_on_trolley(kid: Node3D) -> void:
 		return
 	_trolley(mine).add_tray()
 	kid.has_tray = false
-	_walk(kid, "leaving", [Config.ENTRANCE], 0.0, Config.PLAYGROUND)
+	_walk(kid, "leaving", [Config.ENTRANCE], 0.0, OUT)
 
 
 func _leave_tray_on_table(kid: Node3D, seat: Dictionary) -> void:

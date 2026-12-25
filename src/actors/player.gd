@@ -13,6 +13,7 @@ const GlassView = preload("res://src/actors/glass_view.gd")
 const OwnHands = preload("res://src/actors/own_hands.gd")
 const WorkCounter = preload("res://src/world/work_counter.gd")
 const Dolly = preload("res://src/stations/dolly.gd")
+const Scooter = preload("res://src/playground/scooter.gd")
 const WalkCycle = preload("res://src/actors/walk_cycle.gd")
 const Throws = preload("res://src/game/throws.gd")
 
@@ -114,6 +115,7 @@ var _sitting := 0.0
 var _cart_yaw := 0.0  # which way the trolley under them was going
 var _ride_left := 0.0  # seconds before the trolley answers another hop
 var _hop_left := 0.0  # seconds a hop off still carries them
+var _toy: Node3D  # what they play on in the playground
 var _through := []  # the trolleys they push, ride or still walk out of
 var _send_in := 0.0
 var _fall := 0.0  # speed of the current fall
@@ -216,7 +218,17 @@ func _physics_process(delta: float) -> void:
 		else:
 			game.hands.request_ride(true)
 		riding = rides()
+	var gets_off := _jump_asked > 0.0 or _mount_asked
 	_mount_asked = false
+	_play_on(toy())
+	if _toy != null:
+		if gets_off or is_down:
+			_jump_asked = 0.0
+			_get_off()
+		if not _toy.rolls:
+			velocity = Vector3.ZERO
+			_send(delta)
+			return
 	if riding:
 		_ride(delta)
 		_send(delta)
@@ -235,7 +247,7 @@ func _physics_process(delta: float) -> void:
 		if game.in_game and not pushing and Controls.has_mouse() and _jump_asked > 0.0 and not is_down:
 			_jump_asked = 0.0
 			velocity.y = JUMP
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if game.in_game and not game.order_screen.visible and not game.shop_screen.visible and not game.day_intro.visible else Vector2.ZERO
+	var input := _walks()
 	if is_down:
 		input = Vector2.ZERO
 	var wet: int = game.messes.spill_at(position) if game.is_loaded and _is_down_there() else 0
@@ -243,7 +255,9 @@ func _physics_process(delta: float) -> void:
 	_watch_step(spill, wet, delta)
 	var goal := transform.basis * Vector3(input.x, 0, input.y).normalized() * (SPRINT if Input.is_action_pressed("sprint") else SPEED) * (IN_SPILL if wet > 0 else 1.0)
 	var grip := ON_SPILL if spill or is_down else ACCELERATION if goal != Vector3.ZERO else STOPPING
-	if _hop_left <= 0.0:
+	if _toy != null and _hop_left <= 0.0:
+		velocity = Scooter.speed(velocity, -basis.z, input, delta)
+	elif _hop_left <= 0.0:
 		velocity.x = move_toward(velocity.x, goal.x, grip * delta)
 		velocity.z = move_toward(velocity.z, goal.z, grip * delta)
 	if pushing and _room < pushed.close:
@@ -253,6 +267,13 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_get_unstuck(before, delta)
 	_send(delta)
+
+
+## Where the keys send them.
+func _walks() -> Vector2:
+	if not game.in_game or game.order_screen.visible or game.shop_screen.visible or game.day_intro.visible:
+		return Vector2.ZERO
+	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 
 
 ## In front of the sink, looking in it, until the pasta is strained.
@@ -291,7 +312,7 @@ func _send(delta: float) -> void:
 	_send_in -= delta
 	if game.network.online and _send_in <= 0.0:
 		_send_in = SEND_EVERY
-		game.network.sync_player.rpc(position, rotation.y, is_down, get_real_velocity() if not rides() else Vector3.ZERO)
+		game.network.sync_player.rpc(position, rotation.y, is_down, get_real_velocity() if not rides() and (_toy == null or _toy.rolls) else Vector3.ZERO)
 
 
 ## News of a friend.
@@ -316,6 +337,43 @@ func rides() -> bool:
 	return game.is_loaded and peer_id in game.stations.dolly.riders
 
 
+# --- In the playground ---
+
+## The swing, the scooter… they are on, or null.
+func toy() -> Node3D:
+	if game.is_loaded:
+		for it: Node3D in get_tree().get_nodes_in_group("toys"):
+			if peer_id in it.riders:
+				return it
+	return null
+
+
+func _play_on(it: Node3D) -> void:
+	if it == _toy:
+		return
+	if _toy != null and (it == null or not it.rolls):
+		position = _toy.way_off(self)
+		_was = position
+		velocity = Vector3.ZERO
+	_toy = it
+	if _toy != null:
+		_toy.begin(self)
+		_ride_left = 0.4
+
+
+func _get_off() -> void:
+	if _ride_left <= 0.0:
+		_ride_left = 0.4
+		game.hands.request_get_off()
+
+
+## With each picture: the game they play on takes them along.
+func _carry(delta: float) -> void:
+	if not _toy.carry(self, delta, _walks()):
+		_get_off()
+	_was = position
+
+
 func _can_play() -> bool:
 	return game.in_game and Controls.has_mouse() and not game.order_screen.visible and not game.layout.editing
 
@@ -329,7 +387,7 @@ func _can_hop_on(pushed: Node3D) -> bool:
 
 ## Holding the empty trolley, or in front of it: the throw key gets on it.
 func can_mount() -> bool:
-	if not game.is_loaded or is_down or not game.service.started or game.layout.editing or rides():
+	if not game.is_loaded or is_down or _toy != null or not game.service.started or game.layout.editing or rides():
 		return false
 	var pushed: Node3D = game.hands.pushed_by(peer_id)
 	var away: Vector3 = game.stations.dolly.position - position
@@ -430,6 +488,8 @@ func _process(delta: float) -> void:
 		_keep_spraying()
 		if rides():
 			_ride_along()
+		elif _toy != null and not _toy.rolls:
+			_carry(delta)
 		# Seen from inside: the view and the hands move a little with each step.
 		var behind := basis.inverse() * (seen() - position)
 		_climb(delta)
@@ -458,7 +518,7 @@ func _process(delta: float) -> void:
 		if hand_view.strains():
 			_hold_over_sink()
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
-		_cart_hands.follow(delta, pushed.grips() if pushed != null else [])
+		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if _toy != null else [])
 		_own_hands.follow(delta, hand_view.grips())
 	else:
 		_heard += delta
@@ -471,12 +531,18 @@ func _process(delta: float) -> void:
 			var seat: Vector3 = game.stations.dolly.seat_of(peer_id)
 			position = Vector3(seat.x, position.y, seat.z)
 		_body.rotation.y = lerp_angle(_body.rotation.y, game.stations.dolly.rotation.y - rotation.y if rides() else 0.0, minf(1.0, 12.0 * delta))  # they look around, their body stays
-		_body.ride(delta, game.stations.dolly.seats.find(peer_id) if rides() else -1, rolls)
+		_toy = toy()
+		var place: Variant = _toy.seat_of(peer_id) if _toy != null else null
+		if place != null:
+			position = place
+		var sits: bool = _toy != null and _toy.pose_at(position) == 1
+		_body.ride(delta, game.stations.dolly.seats.find(peer_id) if rides() else 0 if sits else -1, rolls)
 		_climb(delta)
 		_walk.update(position, delta)
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
 		var pushing := pushed != null
-		_body.hold_bar(delta, pushing, pushed.grips() if pushing else [])
+		var grips: Array = pushed.grips() if pushing else _toy.grips(self) if _toy != null else []
+		_body.hold_bar(delta, not grips.is_empty(), grips)
 		_body.hold(hand_view.grips())
 		_body.animate(delta, _walk, hand_view.reach, height(), hand_view.is_serving)
 		hand_view.hold_tool_at(_body.hand_at(1))
@@ -487,14 +553,14 @@ func _process(delta: float) -> void:
 			hand_view.position = hand_view.position.lerp(STRAINS_AT, hand_view.over_sink())
 		var soon := 1.0 - exp(-FOLLOW * delta)
 		var sweeps: bool = Items.is_type(game.hands.of(peer_id), "broom")
-		var back := 0.0 if pushing or rides() or is_down or hand_view.strains() else _in_the_way()
+		var back := 0.0 if pushing or rides() or _toy != null or is_down or hand_view.strains() else _in_the_way()
 		hand_view.rotation.x = lerpf(hand_view.rotation.x, UPRIGHT if sweeps and back > 0.1 else 0.0, soon)
 		_back = lerpf(_back, minf(back, BROOM_BACK) if sweeps else back, soon)
 		_body.position.z = _back
 		hand_view.position.z += _back
 		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (5.0 if is_down else 2.4))
 		_body.rotation.x = 1.45 * smoothstep(0.0, 1.0, _lying)  # flat on their back
-		_body.position.y = 0.2 * _lying + high
+		_body.position.y = 0.2 * _lying + high + (_toy.lifts if _toy != null else 0.0)
 
 
 ## How far back a friend's cook has to be for them, and what they carry, not to go into a counter, a
@@ -529,8 +595,9 @@ func _in_the_way() -> float:
 func _climb(delta: float) -> void:
 	var riding := rides()
 	_on_cart = move_toward(_on_cart, 1.0 if riding else 0.0, 5.0 * delta)
-	_sitting = move_toward(_sitting, 1.0 if riding and game.stations.dolly.seats[0] == peer_id else 0.0, 5.0 * delta)
-	if riding:
+	var sits: bool = riding and game.stations.dolly.seats[0] == peer_id or _toy != null and _toy.pose_at(position) == 1
+	_sitting = move_toward(_sitting, 1.0 if sits else 0.0, 5.0 * delta)
+	if riding or _toy != null:
 		_walk.stand(seen())
 
 
@@ -570,6 +637,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Machines may appear where the cook stands: back to a free place then.
 func step_out() -> void:
 	for station in game.stations.values():
+		if station.is_in_group("toys"):
+			continue
 		var at: Vector3 = station.to_local(global_position)
 		if station.visible and absf(at.x) < station.size.x / 2.0 + 0.3 and absf(at.z) < station.size.z / 2.0 + 0.3:
 			position = Vector3(-1.5, 0.1, 1.0)
@@ -662,6 +731,9 @@ func _act() -> void:
 	if game.layout.editing:
 		game.layout.act(target())
 		return
+	if _toy != null:
+		_get_off()
+		return
 	var l := look()
 	if _sprays() and (_faces_fire() or not prompt().begins_with("E : ")):
 		_press_lever()
@@ -731,6 +803,8 @@ func _cart_goes_to(l: Dictionary) -> bool:
 func prompt() -> String:
 	if game.layout.editing:
 		return game.layout.prompt(target())
+	if _toy != null:
+		return ""
 	var hand = game.hands.of(peer_id)
 	var l := look()
 	if game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):

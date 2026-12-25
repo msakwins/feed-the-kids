@@ -62,6 +62,9 @@ func show_season(season: int) -> void:
 	_plants(season)
 	Settle.still(self)
 	for piece: GeometryInstance3D in _around.find_children("*", "GeometryInstance3D", true, false):
+		if piece.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:  # a twin made for the lamps that cast shadows: none here
+			piece.visible = false
+			continue
 		piece.layers = OUTSIDE
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

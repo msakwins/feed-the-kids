@@ -59,6 +59,13 @@ const Hook = preload("res://src/stations/hook.gd")
 const WitchHats = preload("res://src/stations/witch_hats.gd")
 const Mirror = preload("res://src/stations/mirror.gd")
 const TruckStation = preload("res://src/stations/truck.gd")
+const Playground = preload("res://src/world/playground.gd")
+const Roundabout = preload("res://src/playground/roundabout.gd")
+const Slide = preload("res://src/playground/slide.gd")
+const SpiderNet = preload("res://src/playground/spider_net.gd")
+const Swing = preload("res://src/playground/swing.gd")
+const Scooter = preload("res://src/playground/scooter.gd")
+const Ball = preload("res://src/playground/ball.gd")
 const YardBins = preload("res://src/stations/yard_bins.gd")
 
 const DISH_SIZE := Vector3(0.78, 0.1, 0.65)
@@ -121,6 +128,16 @@ const STATIONS := [
 	["trolley_2", Trolley, TROLLEY_SIZE, Config.TROLLEYS[1] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.FOUNTAIN + Vector3(-0.6, 0.425, 0), Color.TRANSPARENT, FROM_LEFT],
 	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.CARAFE_RACK + Vector3(-0.6, 0.4, 0), Palette.CREAM, FROM_LEFT],
+	# In the playground.
+	["roundabout", Roundabout, Vector3(2.3, 1.0, 2.3), Vector3(4.3, 0.5, -17.6), Color.TRANSPARENT],
+	["slide", Slide, Vector3(1.6, 2.6, 1.5), Playground.TOWER + Vector3(0, 1.3, 0), Color.TRANSPARENT],
+	["spider_net", SpiderNet, Vector3(0.3, 3.0, 0.3), Playground.NET + Vector3(0, 1.5, 0), Color.TRANSPARENT],
+	["swing_1", Swing, Vector3(0.9, 0.5, 0.4), Playground.SWINGS + Vector3(-0.7, 0.55, 0), Color.TRANSPARENT],
+	["swing_2", Swing, Vector3(0.9, 0.5, 0.4), Playground.SWINGS + Vector3(0.7, 0.55, 0), Color.TRANSPARENT],
+	["scooter_1", Scooter, Vector3(0.34, 0.9, 0.86), Vector3(1.9, 0.45, -12.95), Color.TRANSPARENT],
+	["scooter_2", Scooter, Vector3(0.34, 0.9, 0.86), Vector3(2.55, 0.45, -12.95), Color.TRANSPARENT],
+	["scooter_3", Scooter, Vector3(0.34, 0.9, 0.86), Vector3(3.2, 0.45, -12.95), Color.TRANSPARENT],
+	["ball", Ball, Vector3.ONE * Ball.R * 2.0, Vector3(7.2, Ball.R, -17.2), Color.TRANSPARENT],
 ]
 ## Where cooks can put things down: name, size, place, number of spots.
 ## The last one lies on the middle table.
@@ -169,6 +186,7 @@ func build(report: Callable) -> void:
 	steps.append(_add_ready_shelves)
 	steps.append(func(): Settle.still(self, [game.layout]))
 	steps.append(func(): Lighting.sort_rooms(self))
+	steps.append(_light_playground)
 	var since := Time.get_ticks_msec()
 	for i in steps.size():
 		steps[i].call()
@@ -182,6 +200,16 @@ func _light() -> void:
 	var lighting := Lighting.new()
 	lighting.game = game
 	add_child(lighting)
+
+
+## Its lamps light what stays there. Scooters and the ball may come inside: they are lit like cooks.
+func _light_playground() -> void:
+	for toy: Node3D in get_tree().get_nodes_in_group("toys"):
+		Playground.draw_outside(toy)
+		if toy is Scooter or toy is Ball:
+			for piece: GeometryInstance3D in toy.find_children("*", "GeometryInstance3D", true, false):
+				piece.layers = 1
+	hall.playground.light_again()
 
 
 func _add_trays() -> void:
@@ -309,7 +337,11 @@ func counter(called: String) -> WorkCounter:
 func _add_station(s: Array) -> void:
 	var station: StaticBody3D = s[1].new()
 	station.setup(s[0], game, s[2])
-	Blocks.fill(station, s[2], s[3], s[4])
+	if station.is_in_group("toys"):  # with their own shadows
+		station.position = s[3]
+		Blocks.shape(station, s[2])
+	else:
+		Blocks.fill(station, s[2], s[3], s[4])
 	if s.size() > 5:
 		station.rotation.y = s[5]
 	add_child(station)

@@ -18,6 +18,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 | `src/game/` | The rules. `config.gd` has every number and the five days, `menu.gd` the recipes and what is ordered, `calendar.gd` the weeks, `controls.gd` the keys, `settings.gd` what the player chose in the options, `steps.gd` how each dish is made (the cards before a day) |
 | `src/stations/` | Everything used with E or a left click: fridge, oven, pot, dishes… One file each, all built on `station.gd`; machines that cook also use `cooker.gd` |
 | `src/actors/` | Kids and cooks: bodies, arms, hair, walking, what they hold, the bubbles |
+| `src/playground/` | What cooks play on behind the canteen, all built on `toy.gd`, itself a station |
 | `src/world/` | The rooms and the furniture. `canteen.gd` lists where each station stands |
 | `src/art/` | Colours, materials, textures, shapes, food models, and `fittings.gd`, the doors, handles and knobs all machines share |
 | `src/audio/` | `sounds.gd` watches the kitchen and the cooks, and plays the music and the noises |
@@ -52,6 +53,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Jumping:** `JUMP` in `src/actors/player.gd`; `_get_unstuck` takes cooks out of narrow gaps.
 - **Spills in the kitchen:** `DRIPS` and `SPILL_…` in `config.gd`, `spill_near` and `_spill_anywhere` in `messes.gd`. **Fights in the line:** `_pick_fights` in `kids.gd`.
 - **Yard:** `src/world/yard.gd` is behind the back door. The delivery truck (`src/stations/truck.gd`) comes there with the crates, and leaves once it is empty.
+- **Playground:** `src/world/playground.gd` is behind the doors of the kids: the court, the hopscotch and the goal. What cooks play on (scooters, swings, the slide, the roundabout, the rope net, the ball) is in `src/playground/`; the first ones are built on `toy.gd`, and "In the playground" in `src/actors/player.gd` takes the cook along.
 - **Rubbish:** from `FROM_DAY.rubbish` in `config.gd` on, `bin.gd` gets full (`BIN_HOLDS`) and its bag goes in `yard_bins.gd`.
 - **Seasons:** `src/art/seasons.gd` has their colours and plants; `WEEKS_IN_SEASON` in `config.gd` is how long each lasts. What changes with them is in the group `SHOWS_SEASONS`.
 - **Flags:** `assets/flags/`, hung by `src/art/flags.gd` on the days with a dish from another country.

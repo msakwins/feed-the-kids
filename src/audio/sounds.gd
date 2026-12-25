@@ -27,7 +27,7 @@ const DOOR_CLOSES := 1.05  # seconds after it opened, see station.gd
 const USED := {
 	"oven": "oven_door", "bin": "bin", "yard_bins": "bag_away", "truck": "take",
 	"plates": "plate", "glasses": "glass", "trolley_1": "plates", "trolley_2": "plates", "dishwasher": "plates",
-	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool",
+	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "carafes": "tray", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool", "ball": "step_1",
 	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "fridge",
 }
 const DOORS := ["cold_1", "oven"]  # those that open when they are used
@@ -107,8 +107,9 @@ func _apply(bus: String, volume: float) -> void:
 # --- Playing ---
 
 ## Heard the same everywhere.
-func play(sound: String, loudness := 1.0) -> void:
+func play(sound: String, loudness := 1.0, pitch := 1.0) -> void:
 	var player := AudioStreamPlayer.new()
+	player.pitch_scale = pitch
 	player.volume_linear = loudness
 	_start(player, self, sound)
 
@@ -345,7 +346,7 @@ func _watch_cook(cook: Node3D, delta: float) -> void:
 		_down[cook] = cook.is_down
 		if cook.is_down:
 			play_at(cook, "slip")
-	var up: bool = cook.height() > 0.08
+	var up: bool = cook.height() > 0.08 and cook.toy() == null
 	if up != _in_air.get(cook, false):
 		_in_air[cook] = up
 		play_at(cook, "jump" if up else "land", 0.7)

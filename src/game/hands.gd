@@ -148,6 +148,11 @@ func request_ride(on: bool) -> void:
 	_ride.rpc_id(1, on)
 
 
+## Of the swing, the scooter…
+func request_get_off() -> void:
+	_get_off.rpc_id(1)
+
+
 func request_shove(way: Vector3) -> void:
 	_shove.rpc_id(1, way)
 
@@ -185,6 +190,17 @@ func _let_go_of_cart(place: Vector3, yaw: float) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _ride(on: bool) -> void:
 	game.stations.dolly.ride(_sender(), on)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _get_off() -> void:
+	_off_toys(_sender())
+
+
+func _off_toys(peer: int) -> void:
+	for toy: Node3D in get_tree().get_nodes_in_group("toys"):
+		if peer in toy.riders:
+			toy.let_go(peer)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -363,6 +379,7 @@ func on_cook_left(peer: int) -> void:
 		game.stations.drop_off.leave([hand.good, hand.n])
 	empty(peer)
 	game.stations.dolly.ride(peer, false)
+	_off_toys(peer)
 
 
 # --- Showing it (every game) ---

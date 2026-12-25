@@ -11,6 +11,7 @@ const Settle = preload("res://src/art/settle.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const HallSide = preload("res://src/world/hall_side.gd")
 const Props = preload("res://src/world/props.gd")
+const Playground = preload("res://src/world/playground.gd")
 const PlaygroundDoor = preload("res://src/world/playground_door.gd")
 const SeasonWindow = preload("res://src/world/season_window.gd")
 const Flags = preload("res://src/art/flags.gd")
@@ -29,6 +30,7 @@ const SAG := 0.34
 
 var game: Node
 var tables: Array[HallTable] = []
+var playground: Playground
 var _side: HallSide
 var _day := {}
 var _menu: Label3D
@@ -54,6 +56,9 @@ func _ready() -> void:
 	var doors := PlaygroundDoor.new()
 	doors.game = game
 	add_child(doors)
+	playground = Playground.new()
+	playground.game = game
+	add_child(playground)
 	grow(Config.SCHOOLS[0].right)
 
 
@@ -74,8 +79,8 @@ func grow(right: float) -> void:
 
 ## A calm green band low on the walls, and baseboards.
 func _wall_bands() -> void:
-	Blocks.look(self, Vector3(0.05, 1.0, 8.6), Vector3(-6.98, 0.5, -7.6), Palette.HALL_BAND)
-	Shapes.rbox(self, Vector3(0.03, 0.1, 8.6), Vector3(-6.97, 0.05, -7.6), Palette.HALL_BAND.darkened(0.2), 0.01)
+	Blocks.look(self, Vector3(0.05, 1.0, 8.7), Vector3(-6.98, 0.5, -7.65), Palette.HALL_BAND)
+	Shapes.rbox(self, Vector3(0.03, 0.1, 8.7), Vector3(-6.97, 0.05, -7.65), Palette.HALL_BAND.darkened(0.2), 0.01)
 
 
 func _windows_on(parent: Node, x: float, places: Array) -> void:

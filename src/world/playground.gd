@@ -1,0 +1,397 @@
+extends Node3D
+## The playground behind the glass doors of the dining hall: the court, its fence, the big tree with a
+## bench around it, the hopscotch and the goal. What cooks play on is in src/playground/. Only the sky,
+## the hills and the ground are drawn when the cook is too far to see the rest.
+
+const Shapes = preload("res://src/art/shapes.gd")
+const Palette = preload("res://src/art/palette.gd")
+const Seasons = preload("res://src/art/seasons.gd")
+const Blocks = preload("res://src/world/blocks.gd")
+const Settle = preload("res://src/art/settle.gd")
+const Config = preload("res://src/game/config.gd")
+
+const WALL := -12.3  # z of the canteen, seen from outside
+const AREA := Rect2(-7.6, -24.9, 19.0, 12.6)  # where cooks can go: x and z
+const MIDDLE := Vector3(1.9, 0, -18.6)
+const DOOR := [Config.ENTRANCE.x - 0.75, Config.ENTRANCE.x + 0.75, 2.25]  # of the canteen: from, to, height
+const SCHOOL_DOOR := Vector2(-16.35, -14.65)  # z: kids come out of there
+const LOG := Color(0.72, 0.52, 0.34)
+const GROUND := Color(0.66, 0.57, 0.46)
+const SAND := Color(0.74, 0.62, 0.45)
+const PAINT := Color(0.95, 0.93, 0.87)
+const TREE := Vector3(-4.3, 0, -18.3)
+const NET := Vector3(-3.7, 0, -22.2)
+const TOWER := Vector3(1.9, 0, -23.2)
+const SWINGS := Vector3(7.4, 0, -22.6)
+const GOAL := Vector3(10.0, 0, -17.2)
+const GOAL_SIZE := Vector3(0.9, 1.4, 2.0)
+const HOPSCOTCH := Vector3(-0.6, 0.0, -13.6)
+const SQUARE := 0.52
+const ROWS := [[1], [2], [3], [4, 5], [6], [7, 8]]
+const LIT := 0.7  # seconds a square stays pale once a foot has been on it
+const DRAWN_FROM := -3.3  # z: a cook closer than this may see the games through the doors
+const OUTSIDE := 8  # the layer its own lamps light
+const LIGHT := [Color(1, 0.98, 0.95), Color(1, 0.96, 0.88), Color(1, 0.9, 0.76), Color(0.95, 0.97, 1)]
+
+var game: Node
+var _season := -1
+var _far: Node3D  # always there
+var _near: Node3D  # only when it can be seen
+var _lamps: Array[OmniLight3D] = []
+var _squares := {}  # number -> its coloured part
+var _step := 0  # rows done, one after the other
+var _lit := {}  # number -> seconds left
+
+
+func _ready() -> void:
+	_build_edges()
+	for x: float in [-3.4, 7.2]:
+		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 20.0, 0.36, OUTSIDE))
+	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.0, 0), 13.0, 0.4, 1))  # for the cooks and the kids
+	add_to_group(Seasons.SHOWS_SEASONS)
+	show_season(Seasons.now)
+
+
+## The floor, and what nobody walks through.
+func _build_edges() -> void:
+	var at := AREA.get_center()
+	Blocks.barrier(self, Vector3(AREA.size.x + 4.0, 0.2, AREA.size.y + 1.4), Vector3(at.x - 1.0, -0.1, at.y + 0.2))
+	Blocks.barrier(self, Vector3(AREA.size.x + 1.0, 5, 0.3), Vector3(at.x, 2.5, AREA.position.y - 0.15))
+	Blocks.barrier(self, Vector3(0.3, 5, AREA.size.y + 1.0), Vector3(AREA.end.x + 0.15, 2.5, at.y))
+	Blocks.barrier(self, Vector3(0.3, 5, AREA.size.y + 1.0), Vector3(AREA.position.x - 0.15, 2.5, at.y))
+	Blocks.barrier(self, Vector3(AREA.end.x - 6.9, 5, 0.3), Vector3((AREA.end.x + 6.9) / 2.0, 2.5, WALL + 0.15))  # the canteen's wall stops before
+	Blocks.barrier(self, Vector3(14.6, 2.0, 0.3), Vector3(0, 4.0, WALL + 0.15))  # nobody jumps on the roof
+	Blocks.barrier(self, Vector3(0.6, 3, 0.6), TREE + Vector3(0, 1.5, 0))
+	for i in 8:
+		var a := (i + 0.5) * TAU / 8.0
+		_box_at(Vector3(0.98, 0.47, 0.34), TREE + Vector3(cos(a) * 1.2, 0.235, sin(a) * 1.2), -a + PI / 2.0)
+	for x: float in [-1.6, 1.6]:
+		_box_at(Vector3(0.2, 2.3, 1.5), SWINGS + Vector3(x, 1.15, 0), 0.0)
+	_box_at(Vector3(1.6, 0.47, 0.42), Vector3(4.5, 0.235, -24.2), 0.0)
+	var half := GOAL_SIZE.z / 2.0
+	for z: float in [-half, half]:
+		_box_at(Vector3(GOAL_SIZE.x, GOAL_SIZE.y, 0.08), GOAL + Vector3(GOAL_SIZE.x / 2.0, GOAL_SIZE.y / 2.0, z), 0.0)
+	_box_at(Vector3(0.08, GOAL_SIZE.y, GOAL_SIZE.z), GOAL + Vector3(GOAL_SIZE.x, GOAL_SIZE.y / 2.0, 0), 0.0)
+	_box_at(Vector3(GOAL_SIZE.x, 0.08, GOAL_SIZE.z), GOAL + Vector3(GOAL_SIZE.x / 2.0, GOAL_SIZE.y, 0), 0.0)
+
+
+func _box_at(size: Vector3, at: Vector3, turn: float) -> void:
+	var body := StaticBody3D.new()
+	body.position = at
+	body.rotation.y = turn
+	Blocks.shape(body, size)
+	add_child(body)
+
+
+## Where the ball counts.
+static func in_goal() -> AABB:
+	return AABB(GOAL + Vector3(0.15, 0, -GOAL_SIZE.z / 2.0), Vector3(GOAL_SIZE.x, GOAL_SIZE.y, GOAL_SIZE.z))
+
+
+static func holds(place: Vector3) -> bool:
+	return place.z < WALL
+
+
+func _lamp(at: Vector3, reaches: float, energy: float, lights: int) -> OmniLight3D:
+	var it := OmniLight3D.new()
+	it.position = at
+	it.omni_range = reaches
+	it.omni_attenuation = 0.5
+	it.light_energy = energy
+	it.light_cull_mask = lights
+	add_child(it)
+	return it
+
+
+# --- Its look ---
+
+func show_season(season: int) -> void:
+	if season == _season:
+		return
+	_season = season
+	for old: Node3D in [_far, _near]:
+		if old != null:
+			old.free()  # now, or its pieces would settle with the new ones
+	_far = Shapes.pivot(self)
+	_near = Shapes.pivot(self)
+	for lamp in _lamps:
+		lamp.light_color = LIGHT[season]
+	_landscape(season)
+	_buildings(season)
+	_fence(season)
+	_big_tree(season)
+	_swing_frame()
+	_goal()
+	_bench(Vector3(4.5, 0, -24.2))
+	_hopscotch()
+	if season == Seasons.WINTER:
+		_snowman(Shapes.pivot(_near, Vector3(8.9, 0, -14.0)))
+	else:
+		Seasons.fallen(_near, Rect2(AREA.position + Vector2(0.4, 0.6), AREA.size - Vector2(0.8, 1.6)), 110, season, 0.03)
+	Settle.still(self)
+	draw_outside(self)
+
+
+## Lit by its own lamps again, after the rooms have been sorted.
+func light_again() -> void:
+	draw_outside(self)
+
+
+## Everything of the playground is lit by its own lamps.
+static func draw_outside(node: Node) -> void:
+	for piece: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
+		if piece.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:  # a twin made for the lamps that cast shadows: none here
+			piece.visible = false
+			continue
+		piece.layers = OUTSIDE
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Too big to be round.
+func _slab(on: Node3D, size: Vector3, at: Vector3, color: Color, surface := "smooth") -> MeshInstance3D:
+	var flat := BoxMesh.new()
+	flat.size = size
+	return Shapes.part(on, flat, at, color, surface)
+
+
+func _landscape(season: int) -> void:
+	var snowy := season == Seasons.WINTER
+	_slab(_far, Vector3(80, 0.1, 40), Vector3(MIDDLE.x, -0.08, WALL - 20.0), Seasons.GRASS[season])
+	_slab(_far, Vector3(AREA.size.x, 0.06, AREA.size.y), Vector3(MIDDLE.x, -0.03, AREA.get_center().y), Seasons.SNOW.darkened(0.06) if snowy else GROUND)
+	for wall: Array in [[Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 10, -46)], [Vector3(0.1, 44, 90), Vector3(-34, 10, -20)], [Vector3(0.1, 44, 90), Vector3(38, 10, -20)], [Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 28, 6)], [Vector3(90, 0.1, 90), Vector3(MIDDLE.x, 31, -20)]]:
+		_slab(_far, wall[0], wall[1], Color.WHITE).material_override = _sky(Seasons.SKIES[season])
+	for i in 8:
+		var hill := Seasons.ball(_far, 0.5, 1.0, Vector3(-24.0 + i * 7.6, 0, -39.0 - 2.0 * (i % 2)), Seasons.FAR[season].darkened(0.06 * (i % 2)))
+		hill.scale = Vector3(13, 6.2 + 1.4 * (i % 2), 5)
+	for i in 4:
+		var hill := Seasons.ball(_far, 0.5, 1.0, Vector3(29.0 + 1.5 * (i % 2), 0, -36.0 + i * 7.4), Seasons.FAR[season].darkened(0.05 * (i % 2)))
+		hill.scale = Vector3(5, 5.4 + i % 2, 12)
+	for i in 6:
+		var at := Vector3(-8.6 + i * 4.4, -0.05, -27.6 - 0.9 * (i % 2))
+		if snowy and i % 2 == 1:
+			Seasons.fir(_far, at, 3.8, season)
+		else:
+			Seasons.leafy(_far, at, 4.2 + 0.5 * (i % 2), season, i)
+	for i in 3:
+		Seasons.leafy(_far, Vector3(14.2 + 0.6 * (i % 2), -0.05, -23.0 + i * 4.6), 4.0 + 0.4 * (i % 2), season, i + 2)
+	for round: Array in [[Vector3(NET.x, 0, NET.z), 2.3], [TOWER + Vector3(0, 0, 1.3), 1.9]]:
+		if not snowy:
+			Shapes.cylinder(_near, round[1], 0.03, round[0] + Vector3(0, 0.004, 0), SAND, "smooth")
+
+
+## The same colour whatever shines on it.
+static func _sky(color: Color) -> StandardMaterial3D:
+	var it := StandardMaterial3D.new()
+	it.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	it.albedo_color = color
+	return it
+
+
+## The canteen from outside, and the school on the left, where kids come from.
+func _buildings(season: int) -> void:
+	var snowy := season == Seasons.WINTER
+	for part: Array in [[-9.0, DOOR[0], 0.0], [DOOR[1], 14.5, 0.0], [DOOR[0], DOOR[1], DOOR[2]]]:  # along x, and from which height
+		_slab(_near, Vector3(part[1] - part[0], 3.4 - part[2], 0.06), Vector3((part[0] + part[1]) / 2.0, (3.4 + part[2]) / 2.0, WALL - 0.03), Palette.HALL_WALL, "plaster")
+		if part[2] == 0.0:
+			_slab(_near, Vector3(part[1] - part[0], 0.7, 0.05), Vector3((part[0] + part[1]) / 2.0, 0.35, WALL - 0.075), Palette.BRICK)
+	_slab(_near, Vector3(23.9, 0.16, 0.5), Vector3(2.75, 3.46, WALL - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
+	for side: float in [DOOR[0], DOOR[1]]:
+		Shapes.rbox(_near, Vector3(0.12, DOOR[2], 0.1), Vector3(side, DOOR[2] / 2.0, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
+	Shapes.rbox(_near, Vector3(1.74, 0.12, 0.1), Vector3(Config.ENTRANCE.x, DOOR[2] + 0.04, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
+	for x: float in [-1.8, 1.6, 5.0, 8.4]:
+		_window(Vector3(x, 1.85, WALL - 0.07), 0.0, snowy)
+	var left := AREA.position.x
+	for part: Array in [[AREA.position.y - 0.4, SCHOOL_DOOR.x, 0.0], [SCHOOL_DOOR.y, WALL, 0.0], [SCHOOL_DOOR.x, SCHOOL_DOOR.y, 2.35]]:  # along z
+		_slab(_near, Vector3(0.1, 4.2 - part[2], part[1] - part[0]), Vector3(left - 0.05, (4.2 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL.lightened(0.18), "plaster")
+		if part[2] == 0.0:
+			_slab(_near, Vector3(0.06, 0.7, part[1] - part[0]), Vector3(left + 0.03, 0.35, (part[0] + part[1]) / 2.0), Palette.BRICK)
+	_slab(_near, Vector3(0.6, 0.16, AREA.size.y + 0.6), Vector3(left - 0.1, 4.26, AREA.get_center().y - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
+	var door := SCHOOL_DOOR.y - SCHOOL_DOOR.x
+	var middle := (SCHOOL_DOOR.x + SCHOOL_DOOR.y) / 2.0
+	_slab(_near, Vector3(0.05, 2.4, door + 1.0), Vector3(left - 1.7, 1.2, middle), Palette.HALL_BAND.darkened(0.45))  # a dark corridor
+	for z: float in [SCHOOL_DOOR.x, SCHOOL_DOOR.y]:
+		_slab(_near, Vector3(1.6, 2.4, 0.05), Vector3(left - 0.9, 1.2, z), Palette.HALL_BAND.darkened(0.35))
+		Shapes.rbox(_near, Vector3(0.14, 2.35, 0.12), Vector3(left + 0.02, 1.175, z), Palette.WOOD, 0.02, "wood")
+	Shapes.rbox(_near, Vector3(0.14, 0.12, door + 0.1), Vector3(left + 0.02, 2.38, middle), Palette.WOOD, 0.02, "wood")
+	for z: float in [-23.2, -20.4, -18.2]:
+		_window(Vector3(left + 0.03, 2.1, z), PI / 2.0, snowy)
+
+
+func _window(at: Vector3, turn: float, snowy: bool) -> void:
+	var it := Shapes.pivot(_near, at)
+	it.rotation.y = turn
+	Shapes.rbox(it, Vector3(1.5, 1.15, 0.07), Vector3.ZERO, PAINT, 0.03, "smooth")
+	for side: float in [-1.0, 1.0]:
+		Shapes.rbox(it, Vector3(0.63, 0.97, 0.02), Vector3(side * 0.35, 0, -0.035 if turn == 0.0 else 0.035), Color(0.42, 0.56, 0.64), 0.01, "smooth")
+	Shapes.rbox(it, Vector3(1.66, 0.09, 0.2), Vector3(0, -0.6, 0), Seasons.SNOW if snowy else PAINT, 0.03, "smooth")
+
+
+func _fence(season: int) -> void:
+	var corner := Vector3(AREA.position.x, 0, AREA.position.y)
+	var other := Vector3(AREA.end.x, 0, AREA.position.y)
+	for side: Array in [[corner, other], [other, Vector3(AREA.end.x, 0, WALL)]]:
+		var from: Vector3 = side[0]
+		var long: float = from.distance_to(side[1])
+		var way: Vector3 = (side[1] - from) / long
+		var it := Shapes.pivot(_near, from)
+		it.rotation.y = -atan2(way.z, way.x)
+		for y: float in [0.28, 0.66]:
+			Shapes.rbox(it, Vector3(long, 0.07, 0.04), Vector3(long / 2.0, y, 0.04), LOG.darkened(0.12), 0.015, "wood")
+		var n := int(long / 0.3)
+		for i in n + 1:
+			var high := 0.9 + 0.05 * (i % 2)
+			Shapes.rbox(it, Vector3(0.14, high, 0.045), Vector3(i * long / n, high / 2.0, 0), LOG.lightened(0.05 * (i % 3)), 0.04, "wood")
+			if season == Seasons.WINTER:
+				Shapes.rbox(it, Vector3(0.15, 0.05, 0.07), Vector3(i * long / n, high + 0.01, 0), Seasons.SNOW, 0.02, "smooth")
+
+
+func _big_tree(season: int) -> void:
+	var it := Shapes.pivot(_near, TREE)
+	Shapes.shadow(it, Vector2(2.6, 2.6), Vector3(0, 0.02, 0), 0.5, 0.4, true)
+	Shapes.cylinder(it, 0.95, 0.05, Vector3.ZERO, Color(0.45, 0.34, 0.26), "smooth")
+	Seasons.leafy(it, Vector3.ZERO, 5.4, season, 2)
+	for i in 8:
+		var a := (i + 0.5) * TAU / 8.0
+		var seat := Shapes.pivot(it, Vector3(cos(a) * 1.2, 0, sin(a) * 1.2))
+		seat.rotation.y = -a + PI / 2.0
+		Shapes.rbox(seat, Vector3(0.98, 0.06, 0.34), Vector3(0, 0.44, 0), Palette.WOOD.darkened(0.05 * (i % 2)), 0.025, "wood")
+		Shapes.rbox(seat, Vector3(0.09, 0.42, 0.26), Vector3(0.44, 0.21, 0), LOG.darkened(0.15), 0.02, "wood")
+		if season == Seasons.WINTER:
+			Shapes.rbox(seat, Vector3(0.94, 0.05, 0.3), Vector3(0, 0.485, 0), Seasons.SNOW, 0.024, "smooth")
+
+
+func _swing_frame() -> void:
+	var it := Shapes.pivot(_near, SWINGS)
+	for x: float in [-1.5, 1.5]:
+		for z: float in [-0.75, 0.75]:
+			Shapes.rod(it, Vector3(x * 1.06, 0, z), Vector3(x, 2.3, 0), 0.075, LOG)
+		Shapes.rod(it, Vector3(x * 1.03, 1.1, -0.39), Vector3(x * 1.03, 1.1, 0.39), 0.052, LOG)
+	Shapes.rod(it, Vector3(-1.62, 2.3, 0), Vector3(1.62, 2.3, 0), 0.082, LOG)
+
+
+## Posts and a net, open toward -x.
+func _goal() -> void:
+	var it := Shapes.pivot(_near, GOAL)
+	var half := GOAL_SIZE.z / 2.0
+	var high := GOAL_SIZE.y
+	var deep := GOAL_SIZE.x
+	for z: float in [-half, half]:
+		Shapes.rod(it, Vector3(0, 0, z), Vector3(0, high, z), 0.05, PAINT)
+		Shapes.sphere(it, 0.05, 0.1, Vector3(0, high, z), PAINT, "smooth")
+		Shapes.rod(it, Vector3(0, high, z), Vector3(deep, 0, z), 0.026, PAINT)
+		for i in 4:
+			var x := deep * (i + 1) / 5.0
+			Shapes.rod(it, Vector3(x, 0, z), Vector3(x, high * (1.0 - x / deep), z), 0.007, PAINT)
+			Shapes.rod(it, Vector3(0, high * (i + 1) / 5.0, z), Vector3(deep * (1.0 - (i + 1) / 5.0), high * (i + 1) / 5.0, z), 0.007, PAINT)
+	Shapes.rod(it, Vector3(0, high, -half), Vector3(0, high, half), 0.05, PAINT)
+	Shapes.rod(it, Vector3(deep, 0.03, -half), Vector3(deep, 0.03, half), 0.026, PAINT)
+	for i in 9:
+		var z := lerpf(-half, half, (i + 1) / 10.0)
+		Shapes.rod(it, Vector3(0, high, z), Vector3(deep, 0, z), 0.007, PAINT)
+	for i in 6:
+		var down := (i + 1) / 7.0
+		Shapes.rod(it, Vector3(deep * down, high * (1.0 - down), -half), Vector3(deep * down, high * (1.0 - down), half), 0.007, PAINT)
+
+
+func _bench(at: Vector3) -> void:
+	var it := Shapes.pivot(_near, at)
+	Shapes.shadow(it, Vector2(1.5, 0.4), Vector3(0, 0.02, 0), 0.12)
+	for i in 2:
+		Shapes.rbox(it, Vector3(1.6, 0.06, 0.19), Vector3(0, 0.45, -0.105 + i * 0.21), Palette.WOOD, 0.025, "wood")
+		Shapes.rbox(it, Vector3(1.6, 0.15, 0.05), Vector3(0, 0.68 + i * 0.2, -0.24 - i * 0.03), Palette.WOOD, 0.025, "wood")
+	for x: float in [-0.6, 0.6]:
+		Shapes.rbox(it, Vector3(0.07, 0.44, 0.38), Vector3(x, 0.22, 0), Palette.HALL_BAND.darkened(0.4), 0.02, "smooth")
+		Shapes.rbox(it, Vector3(0.07, 0.6, 0.05), Vector3(x, 0.66, -0.29), Palette.HALL_BAND.darkened(0.4), 0.02, "smooth")
+
+
+func _snowman(man: Node3D) -> void:
+	for ball: Vector2 in [Vector2(0.42, 0.36), Vector2(0.31, 0.9), Vector2(0.23, 1.32)]:  # how big, how high
+		Seasons.ball(man, ball.x, ball.x * 1.9, Vector3(0, ball.y, 0), Seasons.SNOW.lightened(0.3))
+	Shapes.cylinder(man, 0.19, 0.08, Vector3(0, 1.14, 0), Palette.RED, "fabric")
+	Shapes.cylinder(man, 0.17, 0.18, Vector3(0, 1.59, 0), Seasons.BLUE, "fabric")
+	Shapes.rod(man, Vector3(0, 1.32, -0.18), Vector3(0, 1.29, -0.38), 0.032, Palette.ORANGE)
+	for x: float in [-0.08, 0.08]:
+		Seasons.ball(man, 0.022, 0.044, Vector3(x, 1.39, -0.2), Palette.DARK)
+
+
+# --- The hopscotch ---
+
+## From the canteen's side: TERRE, the squares, then CIEL.
+func _hopscotch() -> void:
+	var it := Shapes.pivot(_near, HOPSCOTCH + Vector3(0, 0.006, 0))
+	_mark(it, Vector3.ZERO, Vector2(1.04, 0.5), PAINT, "TERRE")
+	_squares.clear()
+	for row in ROWS.size():
+		for number: int in ROWS[row]:
+			var x: float = 0.0 if ROWS[row].size() == 1 else (-0.5 if number == ROWS[row][0] else 0.5)
+			_squares[number] = _mark(it, Vector3(x * SQUARE, 0, -(row + 1) * SQUARE), Vector2(SQUARE, SQUARE), _color_of(number), str(number))
+			_squares[number].set_meta(Settle.APART, true)
+	var sky := Vector3(0, -0.003, -(ROWS.size() + 0.5) * SQUARE)
+	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(0, 0.008), Vector2(0.5, 0.008), Vector2(0.52, 0.0), Vector2(0, 0.0)])), sky, Palette.BLUE, "smooth")
+	_write(it, "CIEL", sky + Vector3(0, 0.018, -0.25), 75, Color(0.98, 0.97, 0.93))
+
+
+static func _color_of(number: int) -> Color:
+	return [Palette.YELLOW, Palette.BLUE, Palette.RED][(number - 1) % 3]
+
+
+func _mark(on: Node3D, at: Vector3, size: Vector2, color: Color, text: String) -> MeshInstance3D:
+	Shapes.rbox(on, Vector3(size.x, 0.012, size.y), at, PAINT, 0.004, "smooth")
+	var it := Shapes.rbox(on, Vector3(size.x - 0.07, 0.014, size.y - 0.07), at + Vector3(0, 0.003, 0), color, 0.004, "smooth")
+	_write(on, text, at + Vector3(0, 0.02, 0), 60 if text == "TERRE" else 120, Color(0.3, 0.4, 0.5) if text == "TERRE" else Color(0.98, 0.97, 0.93))
+	return it
+
+
+func _write(on: Node3D, text: String, at: Vector3, big: int, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font = preload("res://assets/fonts/title.tres")
+	label.font_size = big
+	label.pixel_size = 0.0028
+	label.outline_size = 0
+	label.modulate = color
+	label.rotation = Vector3(-PI / 2.0, 0, 0)
+	label.position = at
+	on.add_child(label)
+
+
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var seen := camera != null and camera.global_position.z < DRAWN_FROM
+	if _near.visible != seen:
+		_near.visible = seen
+		for toy: Node in get_tree().get_nodes_in_group("toys"):
+			toy.look.visible = seen or toy.global_position.z > WALL
+	for number: int in _lit.keys():
+		_lit[number] -= delta
+		if _lit[number] <= 0.0:
+			_lit.erase(number)
+			_paint(number, 0.0)
+	if seen and game != null and game.network.local_player != null:
+		_watch_feet(game.network.local_player)
+
+
+func _paint(number: int, pale: float) -> void:
+	_squares[number].material_override = Shapes.Materials.of(_color_of(number).lightened(pale), "smooth")
+
+
+## One row after the other up to the sky: a note each time, higher and higher. Beside them, it starts again.
+func _watch_feet(cook: Node3D) -> void:
+	var at := cook.position - HOPSCOTCH
+	if not cook.is_on_floor() or cook.position.y > 0.2:
+		return
+	var row := roundi(-at.z / SQUARE)
+	if absf(at.x) > SQUARE * 1.15 or row < 0 or row > ROWS.size() + 2:
+		_step = 0
+	elif row == 0:
+		_step = 0
+	elif row == _step + 1:
+		_step = row
+		if row > ROWS.size():
+			game.sounds.play("coin", 0.8)
+			_step = 100  # until they leave
+			return
+		game.sounds.play("small_coin", 0.8, pow(2.0, [0, 2, 4, 5, 7, 9][row - 1] / 12.0))
+		for number: int in ROWS[row - 1]:
+			_lit[number] = LIT
+			_paint(number, 0.45)
