@@ -34,12 +34,14 @@ const ON_THE_WALL := Rect2(-0.6, 1.05, 0.6, 2.4)  # the order screen and the fir
 const FREE := Color(0.4, 0.85, 0.5, 0.45)
 const TAKEN := Color(0.95, 0.35, 0.3, 0.5)
 const Config = preload("res://src/game/config.gd")
+const FloorGrid = preload("res://src/game/floor_grid.gd")
 const Progress = preload("res://src/game/progress.gd")
 const Hands = preload("res://src/game/hands.gd")
 const Items = preload("res://src/game/items.gd")
 const Seats = preload("res://src/game/seats.gd")
 const Gifts = preload("res://src/game/gifts.gd")
 const Ways = preload("res://src/game/ways.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 const HallTable = preload("res://src/world/hall_table.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Themes = preload("res://src/art/themes.gd")
@@ -88,6 +90,9 @@ func _ready() -> void:
 	_mark.mesh = BoxMesh.new()
 	_mark.visible = false
 	add_child(_mark)
+	var grid := FloorGrid.new()
+	grid.layout = self
+	add_child(grid)
 	multiplayer.peer_connected.connect(func(id: int):
 		if game.network.is_host():
 			_receive.rpc_id(id, _all()))
@@ -587,6 +592,8 @@ func aimed(target: Node) -> String:
 	if _held != "":
 		return _held
 	var piece := _piece_of(target)
+	if piece == "" and target != null and target.has_meta(FloorLook.PIECE):
+		return target.get_meta(FloorLook.PIECE)
 	return target.kind if piece == "" and target != null and "kind" in target and has_styles(target.kind) else piece
 
 
@@ -781,6 +788,20 @@ func _fits(piece: String) -> bool:
 	if not _is_clear(area, _pieces[piece].size.y, piece) or game.decor.floor_taken().any(func(taken): return area.intersects(taken)):
 		return false
 	return not _in_hall(piece) or kids_can_walk([piece, _pieces[piece].place])
+
+
+## Everything the grid on the floor depends on.
+func what_stands() -> Array:
+	var out := [kitchen_right(), hall_right(), _held]
+	for piece: String in _pieces:
+		if piece != _held and _pieces[piece].nodes[0][0].visible:
+			out.append(_footprint(piece))
+	return out + game.decor.floor_taken() + _buffet_floor()
+
+
+## Could something stand there? Cooks are not looked at.
+func has_floor(area: Rect2, in_hall: bool) -> bool:
+	return not _keep_free(in_hall).any(func(free): return area.intersects(free)) and has_room(area) and not game.decor.floor_taken().any(area.intersects) and not (in_hall and _buffet_floor().any(area.intersects))
 
 
 ## For decor of this height.

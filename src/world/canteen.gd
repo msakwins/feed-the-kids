@@ -59,6 +59,7 @@ const Hook = preload("res://src/stations/hook.gd")
 const WitchHats = preload("res://src/stations/witch_hats.gd")
 const Mirror = preload("res://src/stations/mirror.gd")
 const TruckStation = preload("res://src/stations/truck.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 const Playground = preload("res://src/world/playground.gd")
 const Roundabout = preload("res://src/playground/roundabout.gd")
 const Slide = preload("res://src/playground/slide.gd")
@@ -161,6 +162,7 @@ const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 
 var game: Node
 var hall: DiningHall
+var floor_look := FloorLook.new(FloorLook.HALL)  # the floor of the dining hall
 var _kitchen: Kitchen
 var _side: KitchenSide
 var _stock_room: StockRoom
@@ -358,7 +360,11 @@ func _add_station(s: Array) -> void:
 func _build_floors_and_ceiling() -> void:
 	var ceiling := Blocks.solid(self, Vector3(14.6, 0.2, 18.6), Vector3(0, 3.1, -3), Palette.CEILING)
 	(ceiling.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Blocks.solid(self, Vector3(14, 0.2, 18), Vector3(0, -0.1, -3), Palette.HALL_FLOOR)
+	add_child(floor_look)
+	game.layout.add_styled("floor_hall", floor_look)
+	var under := Blocks.solid(self, Vector3(14, 0.2, 18), Vector3(0, -0.1, -3), Palette.HALL_FLOOR)
+	under.set_meta(FloorLook.PIECE, "floor_hall")
+	(under.get_child(0) as MeshInstance3D).material_override = floor_look.material
 	var tiles := Blocks.solid(self, Vector3(14, 0.02, 9), Vector3(0, 0.01, 1.5), Color.WHITE)
 	(tiles.get_child(0) as MeshInstance3D).material_override = Materials.tiles("floor", 1.4)
 	var splash := Blocks.look(self, Vector3(13.6, 1.8, 0.05), Vector3(0, 0.9, 5.98), Color.WHITE)

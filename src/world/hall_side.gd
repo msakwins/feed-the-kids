@@ -6,6 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Lighting = preload("res://src/world/lighting.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 const Props = preload("res://src/world/props.gd")
 
 const FIRST := 7.0  # what is built up to here is in canteen.gd; in a small school, some of it is behind the wall
@@ -16,6 +17,7 @@ const BACK := -12.0  # z of the far wall
 const FRONT := -3.17  # z of the wall between the hall and the kitchen
 
 var right := 0.0  # x of the wall
+var ground: FloorLook  # the floor of the whole hall
 
 
 func build(to: float) -> void:
@@ -36,7 +38,11 @@ func build(to: float) -> void:
 	Shapes.part(self, band, Vector3((BAND + right) / 2.0, 0.5, BACK + 0.02), Palette.HALL_BAND)
 	var more := right - FIRST
 	var x := FIRST + more / 2.0
-	Blocks.slab(self, Vector3(more, 0.2, deep), Vector3(x, -0.1, middle), Palette.HALL_FLOOR)
+	var under := Blocks.solid(self, Vector3(more, 0.2, deep), Vector3(x, -0.1, middle), Color.TRANSPARENT)
+	under.set_meta(FloorLook.PIECE, "floor_hall")
+	var flat := BoxMesh.new()
+	flat.size = Vector3(more, 0.2, deep)
+	Shapes.part(under, flat, Vector3.ZERO, Color.WHITE).material_override = ground.material
 	var ceiling := Blocks.slab(self, Vector3(more, 0.2, deep + 0.3), Vector3(x + 0.3, 3.1, middle - 0.15), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Blocks.solid(self, Vector3(more + 0.3, 3, 0.3), Vector3(x + 0.15, 1.5, BACK - 0.15), Palette.HALL_WALL)

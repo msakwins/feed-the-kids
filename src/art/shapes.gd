@@ -567,6 +567,62 @@ static func folded(line: Array, folds: int, deep: float) -> ArrayMesh:
 	return _meshes[key]
 
 
+## A smooth surface: `place` and `shade` say where each point is and its colour, for u and v from 0 to 1.
+static func sheet(key: String, across: int, along: int, place: Callable, shade: Callable) -> ArrayMesh:
+	key = "sheet|" + key
+	if _meshes.has(key):
+		return _meshes[key]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var corners := PackedInt32Array()
+	const E := 0.004
+	for i in across + 1:
+		for j in along + 1:
+			var u := i / float(across)
+			var v := j / float(along)
+			var w := clampf(u, 0.02, 1.0 - E)
+			points.append(place.call(u, v))
+			colors.append(shade.call(u, v))
+			var out: Vector3 = (place.call(w, v + E) - place.call(w, v - E)).cross(place.call(w + E, v) - place.call(w - E, v))
+			normals.append(-out.normalized() if out.y < 0.0 else out.normalized())
+			if i < across and j < along:
+				var at := i * (along + 1) + j
+				corners.append_array([at, at + along + 2, at + along + 1, at, at + 1, at + along + 2])
+	var parts := []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = points
+	parts[Mesh.ARRAY_NORMAL] = normals
+	parts[Mesh.ARRAY_COLOR] = colors
+	parts[Mesh.ARRAY_INDEX] = corners
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	_meshes[key] = mesh
+	return mesh
+
+
+## The two cut sides of a slice whose point is at the origin. `heights`: from where to where, at a distance from 0 to 1.
+static func walls(key: String, angle: float, steps: int, heights: Callable) -> ArrayMesh:
+	key = "walls|" + key
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		var way := Vector3(sin(side * angle / 2.0), 0, cos(angle / 2.0)) * 0.965
+		var out := Vector3(side * cos(angle / 2.0), 0, -sin(angle / 2.0))
+		for i in steps:
+			var near := 1.0 - pow(1.0 - i / float(steps), 1.8)
+			var far := 1.0 - pow(1.0 - (i + 1) / float(steps), 1.8)
+			var a: Vector2 = heights.call(near)
+			var b: Vector2 = heights.call(far)
+			var corners := [way * near + Vector3.UP * a.x, way * far + Vector3.UP * b.x, way * far + Vector3.UP * b.y, way * near + Vector3.UP * a.y]
+			for three: Array in [[0, 1, 2], [0, 2, 3]]:
+				_tri(st, [corners[three[0]], out], [corners[three[1]], out], [corners[three[2]], out], 0.0)
+	_meshes[key] = shared(st)
+	return _meshes[key]
+
+
 ## A copy of a mesh with shading painted on it: `shade` gives each point its colour.
 static func painted(key: String, mesh: Mesh, shade: Callable) -> ArrayMesh:
 	key = "painted|" + key

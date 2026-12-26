@@ -63,8 +63,8 @@ const CLEAR_OF_CART := 0.95
 const CLEAR_OF_WALL := 0.52
 const COOK := 16  # collision layer of the other cooks, for the crosshair only
 const EYES := 1.48
-const HELD_AT := Vector3(0, 0.6, -0.43)  # by friends' cooks, who are small, at the belly
-const TOOL_UP := 0.18  # what is held in one hand, higher
+const HELD_AT := Vector3(0, 0.62, -0.47)  # by friends' cooks, who are small, at the belly
+const HAND_AT := Vector3(0.29, 0.59, -0.27)  # the hand that holds something alone
 # How quick the steps are: calm seen from inside, little and lively on short legs.
 const VIEW_STRIDE := 1.9
 const BODY_STRIDE := 2.9
@@ -76,7 +76,7 @@ const SEES := 2.2  # how far they reach…
 const SEES_KID := 3.4  # …to the first kid in line
 const NEAR_KID := 0.4  # from the middle of them, a cook aims at them
 const SEES_OVER := 2.9  # …and over a trolley
-const HANDS_IN_VIEW := Vector3(0.26, -0.36, -0.75)  # with one hand…
+const HAND_IN_VIEW := Vector3(0.25, -0.27, -0.68)  # with one hand…
 const BOTH_IN_VIEW := Vector3(0, -0.4, -0.72)  # …and with both
 
 var peer_id := 1
@@ -180,7 +180,7 @@ func wear(new_look: Dictionary) -> void:
 	hand_view.look = clothes
 	hand_view.with_arms = is_local
 	if is_local:
-		hand_view.position = HANDS_IN_VIEW
+		hand_view.position = HAND_IN_VIEW
 		hand_view.scale = Vector3.ONE * 0.75
 		_camera.add_child(hand_view)
 		_own_hands = OwnHands.new()
@@ -521,13 +521,13 @@ func _process(delta: float) -> void:
 			game.layout.follow(_camera.global_transform)
 		# The hands swing a little wider, and a little later.
 		var late := sin(beat - 0.5) * on
-		hand_view.position = (BOTH_IN_VIEW if hand_view.with_both() else HANDS_IN_VIEW) + Vector3(-0.024 * late, -0.024 * (0.5 + 0.5 * cos(2.0 * beat - 0.9)) * on - 0.02 * _walk.run, 0.02 * _walk.run)
+		hand_view.position = (BOTH_IN_VIEW if hand_view.with_both() else HAND_IN_VIEW - hand_view.grip() * hand_view.scale) + Vector3(-0.024 * late, -0.024 * (0.5 + 0.5 * cos(2.0 * beat - 0.9)) * on - 0.02 * _walk.run, 0.02 * _walk.run)
 		hand_view.rotation = Vector3(0.02 * drop, 0, 0.03 * late)
 		if hand_view.strains():
 			_hold_over_sink()
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
-		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if _toy != null else [])
-		_own_hands.follow(delta, hand_view.grips())
+		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if _toy != null else [], _toy.thumbs() if pushed == null and _toy != null else [])
+		_own_hands.follow(delta, hand_view.grips(), hand_view.thumbs())
 	else:
 		_heard += delta
 		position = position.lerp(net_pos + net_speed * minf(_heard, GUESS), 1.0 - exp(-FOLLOW * delta))
@@ -558,12 +558,12 @@ func _process(delta: float) -> void:
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
 		var pushing := pushed != null
 		var grips: Array = pushed.grips() if pushing else _toy.grips(self) if _toy != null else []
-		_body.hold_bar(delta, not grips.is_empty(), grips)
-		_body.hold(hand_view.grips())
+		_body.hold_bar(delta, not grips.is_empty(), grips, _toy.thumbs() if not pushing and _toy != null else [])
+		_body.hold(hand_view.grips(), hand_view.thumbs())
 		_body.animate(delta, _walk, hand_view.reach, height(), hand_view.is_serving)
 		hand_view.hold_tool_at(_body.hand_at(1))
 		var high := _on_cart * Dolly.RIDE_HEIGHT
-		hand_view.position = HELD_AT + Vector3(0.0 if hand_view.with_both() else 0.2, _body.lift() + high + (0.0 if hand_view.with_both() else TOOL_UP), 0)
+		hand_view.position = _held_at() + Vector3(0, _body.lift() + high, 0)
 		if hand_view.strains():
 			hand_view.pours_to = game.stations.sink.global_position.y - 0.19
 			hand_view.position = hand_view.position.lerp(STRAINS_AT, hand_view.over_sink())
@@ -580,6 +580,13 @@ func _process(delta: float) -> void:
 		_body.position.y = 0.2 * _lying + high + (_toy.lifts if _toy != null else 0.0)
 
 
+## Where a friend's cook holds things: close to the belly, or hanging from one hand.
+func _held_at() -> Vector3:
+	if hand_view.with_both():
+		return HELD_AT + Vector3(0, 0, HandView.NOT_NEAR - hand_view.deep)
+	return HAND_AT - hand_view.grip()
+
+
 ## How far back a friend's cook has to be for them, and what they carry, not to go into a counter, a
 ## machine or its open door.
 func _in_the_way() -> float:
@@ -587,9 +594,9 @@ func _in_the_way() -> float:
 	var held: AABB = hand_view.bounds()
 	var wide := 0.2
 	if held.size != Vector3.ZERO:
-		var holds_at := HELD_AT.y + (0.0 if hand_view.with_both() else TOOL_UP)
+		var holds_at := _held_at()
 		for high: float in [held.position.y + 0.02, held.end.y]:
-			from_feet[clampf(holds_at + high, 0.15, 1.3)] = -HELD_AT.z - held.position.z
+			from_feet[clampf(holds_at.y + high, 0.15, 1.3)] = -holds_at.z - held.position.z
 		wide = clampf(held.size.x / 2.0, 0.2, 0.3)
 	var space := get_world_3d().direct_space_state
 	var ahead := -global_basis.z

@@ -45,11 +45,12 @@ static func look(parent: Node, size: Vector3, pos: Vector3, color: Color) -> Mes
 
 
 ## Only the body of a box, around things built from many pieces.
-static func barrier(parent: Node, size: Vector3, pos: Vector3) -> void:
+static func barrier(parent: Node, size: Vector3, pos: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = pos
 	shape(body, size)
 	parent.add_child(body)
+	return body
 
 
 static func _is_furniture(size: Vector3) -> bool:

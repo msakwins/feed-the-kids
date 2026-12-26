@@ -69,6 +69,7 @@ func grow(right: float) -> void:
 			return
 		_side.free()
 	_side = HallSide.new()
+	_side.ground = game.canteen.floor_look
 	add_child(_side)
 	_side.build(right)
 	_windows_on(_side, right - 0.02, [-4.9, -10.4] if right >= HallSide.FIRST else [-10.4])  # in a small one, desserts stand there

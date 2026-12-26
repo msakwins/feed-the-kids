@@ -112,3 +112,8 @@ func kick() -> float:
 ## Where their hands hold it: left, then right; none = nowhere.
 func grips(_cook: Node3D) -> Array:
 	return []
+
+
+## Which way their thumbs point there; none = toward each other.
+func thumbs() -> Array:
+	return []

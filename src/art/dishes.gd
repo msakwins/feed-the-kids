@@ -313,6 +313,42 @@ static func galette(parent: Node, pos: Vector3, radius: float, layers := 3, bake
 	return whole
 
 
+## How high the puffed top of a galette is, from its middle (0) to its edge (1).
+static func _puffed(r: float) -> float:
+	return 0.05 + 0.19 * sqrt(maxf(0.0, 1.0 - pow(r, 6.0))) + 0.08 * (1.0 - r * r)
+
+
+## The top of a slice, golden, with a leaf scored on it with a knife.
+static func _galette_top(angle: float) -> ArrayMesh:
+	return Shapes.sheet("galette_top", 44, 36, func(u: float, v: float) -> Vector3:
+		var r := 1.0 - pow(1.0 - u, 1.8)
+		var a := (v - 0.5) * angle
+		var out := r * (0.965 + 0.022 * cos(a * 48.0) * smoothstep(0.86, 1.0, r))
+		return Vector3(sin(a) * out, _puffed(r) - 0.022 * _scored(r, a, angle), cos(a) * out),
+	func(u: float, v: float) -> Color:
+		var r := 1.0 - pow(1.0 - u, 1.8)
+		return Color(1, 0.95, 0.86).lerp(Color(0.93, 0.76, 0.55), smoothstep(0.8, 1.0, r)).lerp(Color(0.66, 0.4, 0.22), 0.85 * _scored(r, (v - 0.5) * angle, angle)))
+
+
+## Both sides of a slice, as the knife leaves them: the frangipane (`part` 0), and the pastry on it (1).
+static func _galette_cut(angle: float, part: int) -> ArrayMesh:
+	return Shapes.walls("galette_cut%d" % part, angle, 16, func(r: float) -> Vector2:
+		var under := maxf(0.05, _puffed(r) - 0.05)
+		return Vector2(0.05, under) if part == 0 else Vector2(under, _puffed(r)))
+
+
+## How deep the knife went there, 0 to 1.
+static func _scored(r: float, a: float, angle: float) -> float:
+	var on := smoothstep(0.05, 0.16, r) * (1.0 - smoothstep(0.86, 0.92, r))
+	var half := angle * 0.43 * pow(sin(PI * clampf((r - 0.1) / 0.8, 0.0, 1.0)), 0.7)
+	var side := absf(a)
+	var far := minf(side, absf(side - half)) * r
+	if side < half:
+		var vein := r - side * r * 1.1
+		far = minf(far, absf(vein - roundf(vein / 0.125) * 0.125) * 0.75)
+	return exp(-pow(far / 0.0125, 2.0)) * on
+
+
 ## Its point at the origin and its edge toward +z.
 static func galette_slice(parent: Node, pos: Vector3, radius: float, layers := 3, baked := 1.0) -> Node3D:
 	const ANGLE := TAU / SLICES
@@ -322,15 +358,11 @@ static func galette_slice(parent: Node, pos: Vector3, radius: float, layers := 3
 	if layers >= 2:
 		Shapes.part(slice, Shapes.wedge(0.88, ANGLE, 0.05), Vector3(0, 0.05, 0), FRANGIPANE)
 	if layers >= 3:
-		Shapes.part(slice, Shapes.wedge(0.93, ANGLE, 0.06), Vector3(0, 0.1, 0), DOUGH).add_to_group(PIZZA_DOUGH)
-		Shapes.part(slice, _crust_mesh(ANGLE), Vector3(0, 0.035, 0), DOUGH).add_to_group(PIZZA_DOUGH)
-		for i in 3:  # curved rays, scored with a knife
-			var turn := (i - 1) * ANGLE / 3.0
-			for k in 3:
-				var away := 0.33 + k * 0.2
-				var line := Shapes.rbox(slice, Vector3(0.024, 0.012, 0.23), Vector3(sin(turn + k * 0.07 - 0.07) * away, 0.161, cos(turn + k * 0.07 - 0.07) * away), CRUST, 0.006)
-				line.rotation.y = turn + 0.25 + k * 0.12
-				line.add_to_group(GRATIN_SPOT)
+		for top in 2:
+			var cut := Shapes.part(slice, _galette_cut(ANGLE, top), Vector3.ZERO, [FRANGIPANE, DOUGH][top])
+			if top == 1:
+				cut.add_to_group(PIZZA_DOUGH)
+		Shapes.part(slice, _galette_top(ANGLE), Vector3.ZERO, DOUGH).add_to_group(PIZZA_DOUGH)
 	bake_pizza(slice, baked)
 	return slice
 

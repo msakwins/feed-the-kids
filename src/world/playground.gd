@@ -7,8 +7,10 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const Surroundings = preload("res://src/art/surroundings.gd")
 const Settle = preload("res://src/art/settle.gd")
 const Config = preload("res://src/game/config.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 
 const WALL := -12.3  # z of the canteen, seen from outside
 const AREA := Rect2(-7.6, -30.4, 22.4, 18.1)  # where cooks can go: x and z
@@ -16,7 +18,6 @@ const MIDDLE := Vector3(3.6, 0, -21.35)
 const DOOR := [Config.ENTRANCE.x - 0.75, Config.ENTRANCE.x + 0.75, 2.25]  # of the canteen: from, to, height
 const SCHOOL_DOOR := Vector2(-16.35, -14.65)  # z: kids come out of there
 const LOG := Color(0.72, 0.52, 0.34)
-const GROUND := Color(0.66, 0.57, 0.46)
 const SAND := Color(0.74, 0.62, 0.45)
 const PAINT := Color(0.95, 0.93, 0.87)
 const TREE := Vector3(-3.9, 0, -19.0)
@@ -32,9 +33,11 @@ const ROWS := [[1], [2], [3], [4, 5], [6], [7, 8]]
 const LIT := 0.7  # seconds a square stays pale once a foot has been on it
 const DRAWN_FROM := -3.3  # z: a cook closer than this may see the games through the doors
 const OUTSIDE := 8  # the layer its own lamps light
+const HOUSES := [[21.8, -16.0], [22.4, -22.6], [21.8, -29.4], [-5.0, -37.0], [2.6, -38.0], [10.2, -37.0], [18.0, -37.4]]  # x and z
 const LIGHT := [Color(1, 0.98, 0.95), Color(1, 0.96, 0.88), Color(1, 0.9, 0.76), Color(0.95, 0.97, 1)]
 
 var game: Node
+var ground := FloorLook.new(FloorLook.PLAYGROUND)
 var _season := -1
 var _far: Node3D  # always there
 var _near: Node3D  # only when it can be seen
@@ -45,6 +48,8 @@ var _lit := {}  # number -> seconds left
 
 
 func _ready() -> void:
+	add_child(ground)
+	game.layout.add_styled("floor_playground", ground)
 	_build_edges()
 	for x: float in [-3.2, 10.2]:
 		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
@@ -56,7 +61,7 @@ func _ready() -> void:
 ## The floor, and what nobody walks through.
 func _build_edges() -> void:
 	var at := AREA.get_center()
-	Blocks.barrier(self, Vector3(AREA.size.x + 4.0, 0.2, AREA.size.y + 1.4), Vector3(at.x - 1.0, -0.1, at.y + 0.2))
+	Blocks.barrier(self, Vector3(AREA.size.x + 4.0, 0.2, AREA.size.y + 0.85), Vector3(at.x - 1.0, -0.1, at.y - 0.075)).set_meta(FloorLook.PIECE, "floor_playground")
 	Blocks.barrier(self, Vector3(AREA.size.x + 1.0, 5, 0.3), Vector3(at.x, 2.5, AREA.position.y - 0.15))
 	Blocks.barrier(self, Vector3(0.3, 5, AREA.size.y + 1.0), Vector3(AREA.end.x + 0.15, 2.5, at.y))
 	Blocks.barrier(self, Vector3(0.3, 5, AREA.size.y + 1.0), Vector3(AREA.position.x - 0.15, 2.5, at.y))
@@ -119,6 +124,7 @@ func show_season(season: int) -> void:
 		lamp.light_color = LIGHT[season]
 	_landscape(season)
 	_buildings(season)
+	_village(season)
 	_fence(season)
 	_big_tree(season)
 	_swing_frame()
@@ -158,9 +164,10 @@ func _slab(on: Node3D, size: Vector3, at: Vector3, color: Color, surface := "smo
 func _landscape(season: int) -> void:
 	var snowy := season == Seasons.WINTER
 	_slab(_far, Vector3(80, 0.1, 40), Vector3(MIDDLE.x, -0.08, WALL - 20.0), Seasons.GRASS[season])
-	_slab(_far, Vector3(AREA.size.x, 0.06, AREA.size.y), Vector3(MIDDLE.x, -0.03, AREA.get_center().y), Seasons.SNOW.darkened(0.06) if snowy else GROUND)
+	_slab(_far, Vector3(AREA.size.x, 0.06, AREA.size.y), Vector3(MIDDLE.x, -0.03, AREA.get_center().y), Color.WHITE).material_override = ground.material
+	ground.show_snow(snowy)
 	for wall: Array in [[Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 10, -46)], [Vector3(0.1, 44, 90), Vector3(-34, 10, -20)], [Vector3(0.1, 44, 90), Vector3(38, 10, -20)], [Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 28, 6)], [Vector3(90, 0.1, 90), Vector3(MIDDLE.x, 31, -20)]]:
-		_slab(_far, wall[0], wall[1], Color.WHITE).material_override = _sky(Seasons.SKIES[season])
+		_slab(_far, wall[0], wall[1], Color.WHITE).material_override = Surroundings.sky_look(season)
 	for i in 8:
 		var hill := Seasons.ball(_far, 0.5, 1.0, Vector3(-24.0 + i * 7.6, 0, -39.0 - 2.0 * (i % 2)), Seasons.FAR[season].darkened(0.06 * (i % 2)))
 		hill.scale = Vector3(13, 6.2 + 1.4 * (i % 2), 5)
@@ -180,12 +187,13 @@ func _landscape(season: int) -> void:
 			Shapes.cylinder(_near, round[1], 0.03, round[0] + Vector3(0, 0.004, 0), SAND, "smooth")
 
 
-## The same colour whatever shines on it.
-static func _sky(color: Color) -> StandardMaterial3D:
-	var it := StandardMaterial3D.new()
-	it.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	it.albedo_color = color
-	return it
+## Houses behind the fence.
+func _village(season: int) -> void:
+	_slab(_far, Vector3(110, 0.08, 90), Vector3(4, -0.14, -36), Seasons.GRASS[season])
+	Surroundings.sky(_far, Vector3(30, 30, 0.1), Vector3(33.2, 14.5, WALL + 0.4), season)
+	for i in HOUSES.size():
+		var at: Array = HOUSES[i]
+		Surroundings.house(_far, Vector3(at[0], 0, at[1]), -PI / 2.0 if at[0] > AREA.end.x + 5.0 else 0.0, Vector3(5.4, 4.8 if i % 2 == 0 else 3.4, 4.4), i, season)
 
 
 ## The canteen from outside, and the school on the left, where kids come from.

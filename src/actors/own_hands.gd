@@ -9,14 +9,18 @@ const Materials = preload("res://src/art/materials.gd")
 const CookArm = preload("res://src/actors/cook_arm.gd")
 const CookClothes = preload("res://src/actors/cook_clothes.gd")
 
-const ELBOW := Vector3(0.33, 1.12, 0.02)  # from the cook's feet
+const ELBOW := Vector3(0.33, 1.12, 0.02)  # from the cook's feet: on a bar
+const LOW_ELBOW := Vector3(0.33, 0.78, -0.3)  # what they carry: under the hands, or the arms look long
+const LONE_ELBOW := Vector3(0.4, 0.78, -0.3)  # when one hand is enough
 const REST := Vector3(0.3, 0.85, -0.12)  # where a hand comes from and goes back to
 const TIME := 0.22
 const EYES := 1.48
 
 var look := {}  # the cook's, see cook_look.gd
 var _arms: Array[Node3D] = []
+var _wrists: Array[Node3D] = []
 var _bar := []  # held last
+var _thumbs := []  # which way the thumbs point there
 var from_eyes := false  # they go with the view, and not with the feet
 var _grip := 0.0  # 0 = arms down, 1 = on the bar
 
@@ -29,7 +33,7 @@ func _ready() -> void:
 		var forearm := Shapes.pivot(arm)
 		forearm.rotation.x = PI / 2.0  # arms hang toward -y, this one points to -z
 		Shapes.cylinder(forearm, 0.066, 0.9, Vector3(0, 0.42, 0), sleeve, wears.get("weave", "fabric"))
-		CookArm.lower(forearm, -1.0 if i == 0 else 1.0, sleeve, wears.get("cuff", CookLook.color(look)), CookLook.skin(look), wears)
+		_wrists.append(CookArm.lower(forearm, -1.0 if i == 0 else 1.0, sleeve, wears.get("cuff", CookLook.color(look)), CookLook.skin(look), wears))
 		_arms.append(arm)
 	if from_eyes:
 		Materials.hold_near(self)
@@ -37,9 +41,11 @@ func _ready() -> void:
 
 
 ## `bar`: the two places to hold, in the world, `null` for a hand that is busy; none = let go.
-func follow(delta: float, bar: Array) -> void:
+## `thumbs`: which way they point; none = toward each other.
+func follow(delta: float, bar: Array, thumbs := []) -> void:
 	if not bar.is_empty():
 		_bar = bar
+		_thumbs = thumbs
 	_grip = move_toward(_grip, 1.0 if not bar.is_empty() else 0.0, delta / TIME)
 	visible = _grip > 0.0
 	if not visible:
@@ -51,8 +57,22 @@ func follow(delta: float, bar: Array) -> void:
 			continue
 		var mirror := Vector3(-1.0 if i == 0 else 1.0, 1, 1)
 		var feet := Vector3(0, -EYES if from_eyes else 0.0, 0)
-		var elbow := ELBOW * mirror + feet
-		var hand := (REST * mirror + feet).lerp(to_local(_bar[i]) + Vector3(0, 0.03, 0), share)
+		var elbow := (ELBOW if not from_eyes else LONE_ELBOW if _bar[1 - i] == null else LOW_ELBOW) * mirror + feet
+		var hand := (REST * mirror + feet).lerp(to_local(_bar[i]), share)
 		hand.y += 0.07 * sin(share * PI)  # over the bar, then down on it
-		_arms[i].basis = Basis.looking_at(hand - elbow)
-		_arms[i].position = hand + _arms[i].basis.z * CookArm.LOWER
+		var side := mirror.x
+		var there := global_basis.inverse()
+		var inward: Vector3 = Vector3.ZERO if _bar[1 - i] == null else (there * (_bar[1 - i] - _bar[i])).normalized()
+		var thumb: Vector3 = inward if _thumbs.is_empty() else (there * _thumbs[i]).normalized()
+		var turned := Quaternion(Vector3.UP, side * CookArm.TURNED)
+		var forearm := Basis()
+		for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
+			var held := CookArm.inside(turned, side)
+			forearm = Basis.looking_at(hand - elbow) * Basis(Vector3.RIGHT, PI / 2.0)
+			forearm = Basis(Quaternion((forearm * held).normalized(), (hand - elbow).normalized())) * forearm
+			if again < 7:
+				turned = turned.slerp(CookArm.grasp(forearm, thumb, inward, side), 0.8)
+		_wrists[i].quaternion = Quaternion(Vector3.UP, side * CookArm.TURNED).slerp(turned, share)
+		CookArm.close(_wrists[i], share > 0.6)
+		_arms[i].basis = forearm * Basis(Vector3.RIGHT, -PI / 2.0)
+		_arms[i].position = hand - forearm * CookArm.inside(_wrists[i].quaternion, side)

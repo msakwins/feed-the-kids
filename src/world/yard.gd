@@ -6,6 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const Surroundings = preload("res://src/art/surroundings.gd")
 const Settle = preload("res://src/art/settle.gd")
 
 const WALL := -10.9  # x of the building, seen from outside
@@ -16,6 +17,7 @@ const ROAD := Color(0.55, 0.55, 0.57)
 const STONE := Color(0.8, 0.74, 0.66)
 const PAVING := Color(0.7, 0.65, 0.58)
 const TREES := [[-9.0, 2.6], [-6.4, 2.7], [-3.8, 3.4], [-1.2, 2.6], [1.4, 2.7]]  # along the back: x, how tall
+const HOUSES := [[-3.6, 11.0], [-10.4, 11.6], [-17.4, 10.4], [2.6, 12.4], [-13.0, -8.2], [-20.0, -7.6], [-27.0, -8.0], [-26.0, 9.0]]  # x and z
 const LIGHT := [Color(1, 0.98, 0.95), Color(1, 0.96, 0.86), Color(1, 0.88, 0.72), Color(0.95, 0.97, 1)]
 const OUTSIDE := 4  # the layer its own lamp lights, so that it does not shine through the walls
 
@@ -60,6 +62,7 @@ func show_season(season: int) -> void:
 	_walls(season)
 	_shelter(season)
 	_plants(season)
+	_village(season)
 	Settle.still(self)
 	for piece: GeometryInstance3D in _around.find_children("*", "GeometryInstance3D", true, false):
 		if piece.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:  # a twin made for the lamps that cast shadows: none here
@@ -101,11 +104,11 @@ func _ground(season: int) -> void:
 
 ## The canteen from outside, and what covers the rooms behind.
 func _building(season: int) -> void:
-	var x := WALL - MIDDLE.x - 0.05
+	var x := WALL - MIDDLE.x - 0.12  # clear of the rooms behind
 	var door := [LANE - MIDDLE.z - 0.9, LANE - MIDDLE.z + 0.9]
-	for part: Array in [[-18.0, door[0], 0.0], [door[1], 8.0, 0.0], [door[0], door[1], 2.24]]:  # along z, and from which height
+	for part: Array in [[-34.0, door[0], 0.0], [door[1], 20.0, 0.0], [door[0], door[1], 2.24]]:  # along z, and from which height
 		_slab(Vector3(0.1, 3.3 - part[2], part[1] - part[0]), Vector3(x, (3.3 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL, "plaster")
-	_slab(Vector3(0.34, 0.14, 26.0), Vector3(x, 3.33, -5.0), Seasons.SNOW if season == Seasons.WINTER else Palette.BRICK)
+	_slab(Vector3(0.34, 0.14, 54.0), Vector3(x, 3.33, -7.0), Seasons.SNOW if season == Seasons.WINTER else Palette.BRICK)
 
 
 func _walls(season: int) -> void:
@@ -149,6 +152,21 @@ func _plants(season: int) -> void:
 	Seasons.fallen(_around, Rect2(-4.4, -2.4, 7.0, 0.9), 16, season, 0.03)
 	Blocks.barrier(_around, Vector3(1.5, 0.5, 0.45), Vector3(-2.0, 0.25, 2.6))
 	Blocks.barrier(_around, Vector3(0.5, 2.0, 0.5), Vector3(-3.75, 1.0, 2.45))
+
+
+## Houses, hedges and the sky, wherever a cook looks.
+func _village(season: int) -> void:
+	for wall: Array in [[Vector3(110, 50, 0.1), Vector3(-10, 12, 38)], [Vector3(0.1, 50, 90), Vector3(-44, 12, 0)], [Vector3(70, 50, 0.1), Vector3(-30, 12, -34)], [Vector3(110, 0.1, 110), Vector3(-10, 25, 0)]]:
+		Surroundings.sky(_around, wall[0], wall[1], season)
+	_slab(Vector3(90, 0.08, 90), Vector3(-10, -0.12, 0), Seasons.GRASS[season])
+	for i in 7:
+		var hill := Seasons.ball(_around, 0.5, 1.0, Vector3(-34.0 + i * 8.0, 0, 30.0 - (i % 2) * 2.0), Seasons.FAR[season].darkened(0.07 * (i % 2)))
+		hill.scale = Vector3(13, 6.0 + 1.5 * (i % 2), 5)
+	for i in HOUSES.size():
+		var at: Array = HOUSES[i]
+		Surroundings.house(_around, Vector3(at[0], 0, at[1]), PI if at[1] > 0.0 else 0.0, Vector3(5.2, 4.6 if i % 3 == 0 else 3.2, 4.2), i, season)
+	Surroundings.hedge(_around, Vector3(-9.0, 0, 5.6), Vector3(4.0, 0, 5.6), 1.1, season)
+	Surroundings.hedge(_around, Vector3(-30.0, 0, -3.4), Vector3(-7.0, 0, -3.4), 0.9, season)
 
 
 ## Is this place outside?

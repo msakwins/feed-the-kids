@@ -12,11 +12,13 @@ const RichLine = preload("res://src/ui/rich_line.gd")
 const Dial = preload("res://src/ui/dial.gd")
 const Controls = preload("res://src/game/controls.gd")
 const Settings = preload("res://src/game/settings.gd")
+const EnterArrow = preload("res://src/ui/enter_arrow.gd")
 const HeldCard = preload("res://src/ui/held_card.gd")
 
 const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
 
+const ENTER := "Entrée"  # the key drawn with its arrow
 const HURRY_TIME := 30  # seconds left when the clock turns red
 const FEW := 4  # left when a tile turns orange, or a single bag
 const PROMPT_BELOW := 140  # from the middle of the screen: clear of what the cook looks at
@@ -56,6 +58,7 @@ var _next: Control  # opens the canteen, or ends the day
 var _next_text: Label
 var _center: Label
 var _lobby: Label
+var _building: Control  # says that the kitchen is being arranged
 var _swatches: Swatches
 var _colors: Control  # to choose from, while the kitchen is being arranged
 var _cards := {}  # text -> the card that disappears when it is empty
@@ -79,7 +82,9 @@ func _ready() -> void:
 	_swatches = Swatches.new()
 	_swatches.game = game
 	_colors.add_child(_swatches)
-	_lobby = _pill(_anchored(self, Control.PRESET_CENTER_TOP, 16), 18)
+	var top := _anchored(self, Control.PRESET_CENTER_TOP, 16)
+	_build_sign(top)
+	_lobby = _pill(top, 18)
 
 
 func say(text: String, seconds := 3.0) -> void:
@@ -95,6 +100,7 @@ func update(delta: float) -> void:
 	if _play.visible:
 		_show_service(service)
 	_purse.visible = game.layout.editing and not menu_open
+	_building.visible = _purse.visible
 	_savings.text = str(game.layout.savings())
 	_colors.visible = game.layout.editing and _swatches.has_choice() and not game.decor.is_holding()
 	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "waiting")
@@ -282,6 +288,13 @@ func _badge(parent: Node, icon: String, color: Color) -> Array:
 	return [row, number]
 
 
+func _build_sign(parent: Node) -> void:
+	_building = Kit.chunky(parent, Kit.INK, 20, Vector2(22, 8))
+	var row := Kit.row(_building, 12)
+	row.add_child(Icon.new("arrange", 30))
+	Kit.title(row, "Aménagement", 24, Color.WHITE)
+
+
 ## The controls, in a see-through panel in the bottom right corner.
 func _build_keys() -> void:
 	_keys = Kit.card(self, Color(Kit.INK, 0.28), 16, Vector2(14, 10))
@@ -314,7 +327,8 @@ func _playing_with() -> String:
 func _arranging() -> String:
 	if game.decor.is_holding():
 		return "picture" if game.decor.holds_for_walls() else "decor"
-	return "style" if game.layout.has_styles(game.layout.aimed(game.network.local_player.target())) else "kitchen"
+	var piece: String = game.layout.aimed(game.network.local_player.target())
+	return "floor" if piece.begins_with("floor_") else "style" if game.layout.has_styles(piece) else "kitchen"
 
 
 func _pushing(cart: Node3D) -> String:
@@ -338,7 +352,10 @@ func _show_keys(what: String) -> void:
 		var cap := Kit.card(_key_lines, Color(1, 1, 1, 0.2), 7, Vector2(8, 1))
 		cap.get_theme_stylebox("panel").shadow_size = 0
 		cap.size_flags_horizontal = Control.SIZE_SHRINK_END
-		Kit.label(cap, key[0], 14, Color.WHITE)
+		if key[0] == ENTER:
+			cap.add_child(EnterArrow.new(19))
+		else:
+			Kit.label(cap, key[0], 14, Color.WHITE)
 		var what_for := RichLine.new(14, Color.WHITE)
 		what_for.alignment = BoxContainer.ALIGNMENT_BEGIN
 		what_for.text = key[1]
@@ -349,12 +366,14 @@ func _keys_to_show() -> Array:
 	var act := Controls.name_of("interact") + " ou clic"
 	match _keys_for:
 		"decor":
-			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Ranger"], ["Entrée", "Retour"]]
+			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Ranger"], [ENTER, "Retour"]]
 		"picture":
-			return [[act, "Poser"], [Controls.name_of("colors"), "Ranger"], ["Entrée", "Retour"]]
+			return [[act, "Poser"], [Controls.name_of("colors"), "Ranger"], [ENTER, "Retour"]]
 		"kitchen", "style":
 			return [[act, "Déplacer"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Style" if _keys_for == "style" else "Couleur"],
-				["Retour arrière", "Tout remettre"], ["Entrée", "Retour"]]
+				["Retour arrière", "Tout remettre"], [ENTER, "Retour"]]
+		"floor":
+			return [[Controls.name_of("colors"), "Style"], ["Retour arrière", "Tout remettre"], [ENTER, "Retour"]]
 		"push":
 			return [[act, "Lâcher"]]
 		"push_full":
@@ -372,7 +391,7 @@ func _keys_to_show() -> Array:
 		"waiting":
 			return [[Controls.name_of("arrange"), "Aménager la cuisine"], [Controls.name_of("shop"), "Boutique"], ["Échap", "Pause"]]
 		"choice":
-			return [["Entrée", "Choisir un jour"], ["Échap", "Pause"]]
+			return [[ENTER, "Choisir un jour"], ["Échap", "Pause"]]
 	return [[Controls.walking_keys(), "Bouger"], [Controls.name_of("sprint"), "Courir"], [Controls.name_of("jump"), "Sauter"],
 		[act, "Agir"], [Controls.name_of("throw") + " ou clic droit", "Lancer"], ["Échap", "Pause"]]
 
@@ -446,9 +465,10 @@ func _build_next(parent: Node) -> void:
 	_next = Kit.chunky(parent, Kit.GREEN, 20, Vector2(20, 8))
 	_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var row := Kit.row(_next, 12)
-	var cap := Kit.card(row, Kit.GREEN.darkened(0.3), 9, Vector2(10, 2))
+	var cap := Kit.card(row, Kit.GREEN.darkened(0.3), 9, Vector2(6, 4))
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cap.get_theme_stylebox("panel").shadow_size = 0
-	Kit.label(cap, "Entrée", 17, Color.WHITE)
+	cap.add_child(EnterArrow.new(26))
 	_next_text = Kit.title(row, "", 23, Color.WHITE)
 
 

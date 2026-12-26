@@ -51,17 +51,48 @@ func apply_snapshot(data: Array) -> void:
 
 func _build_toy(on: Node3D) -> void:
 	var color: Color = COLORS[int(kind.right(1)) % COLORS.size()]
-	Shapes.shadow(on, Vector2(0.18, 0.8), Vector3(0, 0.03, 0), 0.1)
-	for z: float in [-0.4, 0.4]:
-		var wheel := Shapes.pivot(on, Vector3(0, 0.085, z))
-		Shapes.cylinder(wheel, 0.085, 0.045, Vector3.ZERO, Palette.DARK, "smooth").rotation.z = PI / 2.0
-		Shapes.cylinder(wheel, 0.045, 0.05, Vector3.ZERO, Palette.CHINA, "smooth").rotation.z = PI / 2.0
-	Shapes.rbox(on, Vector3(0.2, 0.03, 0.66), Vector3(0, 0.115, 0.04), color, 0.012, "smooth")
+	Shapes.shadow(on, Vector2(0.22, 0.84), Vector3(0, 0.03, 0), 0.1)
 	_stem = Shapes.pivot(on)
-	Shapes.rod(_stem, Vector3(0, 0.1, -0.4), Vector3(0, HIGH, BAR), 0.022, color)
-	Shapes.rod(_stem, Vector3(-0.2, HIGH, BAR), Vector3(0.2, HIGH, BAR), 0.017, Palette.STEEL)
-	for x: float in [-0.17, 0.17]:
-		Shapes.rod(_stem, Vector3(x - 0.05, HIGH, BAR), Vector3(x + 0.05, HIGH, BAR), 0.025, Palette.DARK)
+	_wheels(on, _stem, 0.095, 0.075, Palette.DARK, Palette.CHINA)
+	Shapes.rbox(on, Vector3(0.24, 0.05, 0.56), Vector3(0, 0.105, 0.03), color, 0.024, "smooth")
+	Shapes.rbox(on, Vector3(0.17, 0.01, 0.4), Vector3(0, 0.13, 0.05), color.darkened(0.25), 0.005, "smooth")
+	var foot := Vector3(0, 0.27, -0.395)
+	Shapes.rod(on, Vector3(0, 0.11, -0.2), foot, 0.036, color)
+	for x: float in [-0.055, 0.055]:
+		Shapes.rod(_stem, Vector3(x, 0.095, -0.4), Vector3(x * 0.8, 0.22, -0.396), 0.017, color)
+	Shapes.sphere(_stem, 0.058, 0.09, Vector3(0, 0.235, -0.396), color, "smooth")
+	Shapes.rod(_stem, foot, Vector3(0, HIGH, BAR), 0.03, color)
+	_guard(on, 0.4, 0.095, 0.09, 0.9, 2.6, color)
+	_bar_with(Palette.DARK, color, 1.15)
+	Shapes.sphere(_stem, 0.034, 0.05, Vector3(0.09, HIGH + 0.035, BAR), Palette.CHINA, "smooth")  # its bell
+	Shapes.sphere(_stem, 0.07, 0.13, Vector3(0, HIGH - 0.035, BAR - 0.04), color, "smooth")
+	Shapes.cylinder(_stem, 0.045, 0.03, Vector3(0, HIGH - 0.035, BAR - 0.1), Palette.CHINA, "smooth").rotation.x = PI / 2.0  # its lamp
+
+
+## Two of them, the front one turns with the handlebar.
+func _wheels(on: Node3D, front: Node3D, r: float, wide: float, tyre: Color, hub: Color) -> void:
+	for z: float in [-0.4, 0.4]:
+		var wheel := Shapes.pivot(on if z > 0.0 else front, Vector3(0, r, z))
+		wheel.rotation.z = PI / 2.0
+		var w := wide / 2.0
+		Shapes.part(wheel, Shapes.lathe(PackedVector2Array([Vector2(0, w * 0.7), Vector2(r * 0.6, w * 0.8), Vector2(r * 0.86, w), Vector2(r, w * 0.5), Vector2(r, -w * 0.5), Vector2(r * 0.86, -w), Vector2(r * 0.6, -w * 0.8), Vector2(0, -w * 0.7)]), 36), Vector3.ZERO, tyre, "smooth")
+		Shapes.cylinder(wheel, r * 0.56, wide * 1.06, Vector3.ZERO, hub, "smooth")
+		Shapes.cylinder(wheel, r * 0.2, wide * 1.22, Vector3.ZERO, tyre, "smooth")
+
+
+## A mudguard, bent around a wheel.
+func _guard(on: Node3D, z: float, r: float, wide: float, from: float, to: float, color: Color) -> void:
+	for i in 7:
+		var a := lerpf(from, to, (i + 0.5) / 7.0)
+		var it := Shapes.rbox(on, Vector3(wide, 0.018, r * absf(to - from) / 7.0 * 1.25), Vector3(0, r + sin(a) * r * 1.22, z - cos(a) * r * 1.22), color, 0.008, "smooth")
+		it.rotation.x = -(PI / 2.0 - a)
+
+
+func _bar_with(grip: Color, color: Color, fat: float) -> void:
+	Shapes.rod(_stem, Vector3(-0.13, HIGH, BAR), Vector3(0.13, HIGH, BAR), 0.02 * fat, color)
+	for side: float in [-1.0, 1.0]:
+		Shapes.rod(_stem, Vector3(side * 0.12, HIGH, BAR), Vector3(side * 0.22, HIGH, BAR), 0.026 * fat, grip)
+		Shapes.sphere(_stem, 0.03 * fat, 0.06 * fat, Vector3(side * 0.225, HIGH, BAR), grip, "smooth")
 
 
 func refresh() -> void:

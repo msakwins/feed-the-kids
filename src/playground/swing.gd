@@ -65,3 +65,7 @@ func pose_at(_place: Vector3) -> int:
 
 func grips(_cook: Node3D) -> Array:
 	return [_swing.to_global(Vector3(ROPES, -LONG + 0.42, 0)), _swing.to_global(Vector3(-ROPES, -LONG + 0.42, 0))]
+
+
+func thumbs() -> Array:
+	return [_swing.global_basis.y, _swing.global_basis.y]

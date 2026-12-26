@@ -30,10 +30,21 @@ const Steam = preload("res://src/stations/steam.gd")
 const REACH_TIME := 0.5
 const SERVE_TIME := 0.7
 const CLOSE_TIME := 0.7  # for the tops of the burgers to come down
-const ONE_HAND := {"broom": Vector3(0, 0.12, 0), "extinguisher": Vector3(0, 0.24, 0), "wrench": Vector3(0, -0.12, 0)}  # and where, along it
+const BROOM_FOOT := Vector3(-0.52, 0.03, -0.72)  # from the feet of the cook
+const BROOM_TOP := Vector3(0.22, 0.875, -0.17)
+const BROOM_GRIPS := [0.17, 0.39]  # along its stick
+const HELD_FROM := Vector3(0, 0.62, -0.47)  # where a body carries things
+## What one hand holds: where, along it, and which way the thumb points.
+const ONE_HAND := {"wrench": [Vector3(0, -0.12, 0), Vector3.UP]}
 const PAN := Vector2(0.42, 0.29)  # the tray cooked food is carried in
 const PAN_FLOOR := -0.02
+const GRATIN_HANDLES := Vector3(0.256, 0.049, 0.035)
 const BASKET := Vector3(0.28, 0.11, 0.22)  # fries come in it
+const ROUND_ONES := {"plate": 0.128, "salad": 0.174, "frangipane": 0.134, "rubbish": 0.213, "raw_pizza": 0.224, "baked_pizza": 0.224, "raw_galette": 0.224, "baked_galette": 0.224}  # how far out they are held
+const ON_A_TRAY := ["dirty", "clean"]  # held by the tray, however high what is on it
+const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
+const UNDER := 0.022  # how far below an edge the middle of the hand is: the thumb goes over it
+const NOT_NEAR := 0.165  # `deep` of what stays as far as it is
 const POT_SIZE := 0.72  # smaller than on the stove, or it would hide everything
 const POT_AT := Vector3(0, -0.16, 0)
 const TIPPED := 1.12  # how far the pot leans over the sink
@@ -55,6 +66,9 @@ var _arm: Node3D  # the free hand that comes in, with its tool
 var _tools := {}
 var _time_left := 0.0
 var _grips := []  # where hands hold it; one = with the right hand
+var _thumbs := []  # which way the thumbs point there
+var _handles := Vector3.ZERO  # where the right one is, if it has two
+var deep := 0.0  # how far what both hands hold comes toward the cook
 var _lids: Array[Node3D] = []  # of burgers being closed
 var _closing := 0.0
 var _straining := 0.0  # seconds left with the pot over the sink
@@ -83,10 +97,12 @@ func show_hand(hand) -> void:
 	for item in _items.get_children():
 		item.queue_free()
 	_grips = []
+	_handles = Vector3.ZERO
 	if hand != null and not now.t in Items.CARTS:
 		_build(hand)
 		if animated:
 			_grips = _find_grips(now.t)
+			deep = _bounds(_items, Transform3D.IDENTITY).end.z if with_both() and now.t != "broom" else NOT_NEAR
 		if with_arms and animated:
 			Materials.hold_near(_items)
 	if _straining > 0.0:
@@ -114,6 +130,11 @@ func with_both() -> bool:
 	return _grips.size() == 2
 
 
+## Where the one hand that holds it is, from the middle of what it holds.
+func grip() -> Vector3:
+	return _grips[0] if _grips.size() == 1 else Vector3.ZERO
+
+
 ## In the world: left, then right; `null` for a hand that is not on it.
 func grips() -> Array:
 	match _grips.size():
@@ -124,18 +145,38 @@ func grips() -> Array:
 	return [_items.to_global(_grips[0]), null if is_serving else _items.to_global(_grips[1])]
 
 
+## Which way the thumbs point there, in the world: like the grips.
+func thumbs() -> Array:
+	var way := _items.global_basis.orthonormalized()
+	return [way * _thumbs[0], way * _thumbs[-1]] if not _grips.is_empty() else []
+
+
 func _find_grips(what: String) -> Array:
+	_thumbs = [Vector3.FORWARD]
+	if what == "broom":
+		var stick: Node3D = _items.get_child(-1)
+		_thumbs = [stick.basis.y.normalized()]
+		return BROOM_GRIPS.map(func(high): return stick.transform * Vector3(0, high, 0))
 	if what in ONE_HAND:
-		var held: Node3D = _items.get_child(-1)
-		return [held.transform * ONE_HAND[what]]
-	if what == "medikit":
-		return [Vector3(0, 0.14, 0)]
+		var held: Transform3D = _items.get_child(-1).transform
+		_thumbs = [(held.basis * ONE_HAND[what][1]).normalized()]
+		return [held * ONE_HAND[what][0]]
+	# With both hands: palms toward each other, thumbs up, over the edge or the handle.
+	_thumbs = [THUMB_UP * Vector3(-1, 1, 1), THUMB_UP]
 	if what in Items.POTS:
-		var handle := Vector3(Stockpot.HANDLES.x, Stockpot.HANDLES.y, 0) * POT_SIZE
-		return [POT_AT + handle * Vector3(-1, 1, 1), POT_AT + handle]
-	var box := _bounds(_items, Transform3D.IDENTITY)
-	var half := clampf(box.size.x / 2.0, 0.07, 0.24) + 0.012
-	return [Vector3(-half, clampf(box.get_center().y, -0.08, 0.02), minf(0.1, box.size.z * 0.22)), Vector3(half, clampf(box.get_center().y, -0.08, 0.02), minf(0.1, box.size.z * 0.22))]
+		_handles = POT_AT + Vector3(Stockpot.HANDLES.x, Stockpot.HANDLES.y, 0.13) * POT_SIZE
+	if _handles == Vector3.ZERO:
+		var box := _bounds(_items, Transform3D.IDENTITY)
+		var tall := box.size.y > 0.14 and not what in ON_A_TRAY
+		var half := clampf(box.size.x / 2.0, 0.07, 0.27) if not what in ["clean", "dirty"] else 0.216
+		var back := maxf(minf(0.12, box.size.z * 0.32), box.end.z - 0.1)
+		if what in ROUND_ONES:  # not as wide there as in the middle
+			half = ROUND_ONES[what]
+			back = half - 0.1 if half > 0.13 else 0.03
+			half = sqrt(half * half - back * back)
+		_handles = Vector3(half + (0.014 if tall else 0.006), maxf(box.position.y + (0.09 if tall else 0.015), -0.07), back)
+	var at := _handles - Vector3(0, UNDER, 0)
+	return [at * Vector3(-1, 1, 1), at]
 
 
 static func _bounds(node: Node3D, at: Transform3D) -> AABB:
@@ -252,7 +293,10 @@ func _forearm() -> void:
 	var it := Shapes.pivot(_arm, Vector3(0, 0, 0.2))
 	it.rotation.x = PI / 2.0  # arms hang toward -y, this one points to -z
 	Shapes.cylinder(it, 0.066, 0.6, Vector3(0, 0.28, 0), sleeve, wears.get("weave", "fabric"))
-	CookArm.lower(it, 1.0, sleeve, wears.get("cuff", CookLook.color(look)), CookLook.skin(look), wears)
+	var wrist := CookArm.lower(it, 1.0, sleeve, wears.get("cuff", CookLook.color(look)), CookLook.skin(look), wears)
+	wrist.quaternion = CookArm.grasp(it.basis, Vector3.FORWARD, Vector3.ZERO, 1.0)
+	CookArm.close(wrist, true)
+	it.position -= it.basis * CookArm.inside(wrist.quaternion, 1.0) + Vector3(0, 0, 0.2)
 
 
 ## In the hand of the body it goes with.
@@ -322,8 +366,10 @@ func _build(hand: Dictionary) -> void:
 			_in_pan("peas", Food.PEAS_DONE, 200, hand.n)
 		"raw_lasagna", "lasagna", "raw_hachis", "hachis", "raw_dauphinois", "dauphinois":
 			Food.gratin(_items, Vector3(0, -0.03, 0), hand.t.trim_prefix("raw_"), Vector2(0.44, 0.3), 3, 0.0 if hand.t.begins_with("raw_") else 1.0)
+			_handles = GRATIN_HANDLES
 		"sheets":
 			Food.sample(_items, Vector3.ZERO, "sheets").scale *= 1.7
+			_handles = Vector3(0.107, 0.0, 0.1)
 		"raw_cucumbers":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.cucumber(on, at, 0.15).rotation.y = PI / 2.0)
 		"slices":
@@ -333,8 +379,10 @@ func _build(hand: Dictionary) -> void:
 			Food.pizza(_items, Vector3(0, 0.01, 0), 0.19, 3, 0.0 if hand.t == "raw_pizza" else 1.0)
 		"cheese":
 			Food.sample(_items, Vector3(0, 0.02, 0.03), "cheese").scale *= 1.7
+			_handles = Vector3(0.162, 0.045, 0.165)
 		"grated_cheese":
 			Packs.bowl(_items, 0.17, 0.1, Palette.CHINA)
+			_handles = Vector3(0.155, 0.04, 0.06)
 			Food.heap(_items, Vector3(0, -0.01, 0), "grated", Food.CHEESE, 260, Vector2(0.3, 0.3), true)
 		"cooked_carrots":
 			_in_pan("carrots", Food.CARROT_DONE, 130, hand.n)
@@ -343,10 +391,12 @@ func _build(hand: Dictionary) -> void:
 		"raw_fries":
 			if hand.get("fresh", false):
 				Packs.bowl(_items, 0.17, 0.1, Palette.STEEL)
+				_handles = Vector3(0.155, 0.04, 0.06)
 				Food.heap(_items, Vector3(0, -0.02, 0), "fries", Food.FRIES_RAW, 46, Vector2(0.26, 0.26), true)
 			else:
 				Packs.build(_items, hand.t)
 		"fries":  # the fryer's basket
+			_handles = Vector3(BASKET.x / 2.0 + 0.004, BASKET.y / 2.0, 0.05)
 			Shapes.part(_items, Shapes.wire_basket(BASKET, 0.03), Vector3.ZERO, Palette.STEEL_DARK)
 			Shapes.frame(_items, Vector2(BASKET.x + 0.014, BASKET.z + 0.014), BASKET.y / 2.0 - 0.006, 0.014, 0.014, Palette.STEEL)
 			Shapes.rbox(_items, Vector3(0.02, 0.016, 0.1), Vector3(0, 0.055, 0.15), Palette.STEEL, 0.006)
@@ -363,25 +413,28 @@ func _build(hand: Dictionary) -> void:
 		"used_carafe", "clean_carafe":
 			for i in hand.n:
 				var carafe := Carafe.new()
-				carafe.position = Vector3(0, -0.04, 0) if hand.n == 1 else Vector3((i % 2 - 0.5) * 0.19, -0.04, (int(i / 2.0) - 0.5) * 0.17 if hand.n > 2 else 0.0)
+				carafe.position = Vector3(-0.024, -0.04, 0) if hand.n == 1 else Vector3((i % 2 - 0.5) * 0.19, -0.04, (int(i / 2.0) - 0.5) * 0.17 if hand.n > 2 else 0.0)
 				_items.add_child(carafe)
 		"dirty", "clean":
 			_build_dishes(hand)
 		"broom":
 			var one := Shapes.pivot(_items)
 			broom(one)
-			if animated:  # its brush ahead, near the floor
-				one.position = Vector3(0.04, -0.12, -0.3)
-				one.rotation = Vector3(0.7, 0, 0.35)
+			if animated:  # its brush ahead, on the floor
+				var up := (BROOM_TOP - BROOM_FOOT).normalized()
+				var across := Vector3(up.z, 0, -up.x).normalized()
+				one.basis = Basis(across, up, across.cross(up))
+				one.position = BROOM_FOOT + up * 0.7 - HELD_FROM
 			else:
 				one.rotation = Vector3(PI / 2.0, 0, PI / 2.0)
 				one.scale = Vector3.ONE * (1.0 if is_laid else 0.62)
 		"extinguisher":
 			var one := Shapes.pivot(_items)
 			Extinguisher.build(one)
-			if animated:  # upright, seen from behind
-				one.position = Vector3(0.05, -0.3, -0.05)
-				one.rotation = Vector3(-0.15, 0.3, 0)
+			if animated:  # upright, seen from behind, a hand on each side of it
+				one.position = Vector3(0, -0.3, 0)
+				one.rotation.y = 0.3
+				_handles = Vector3(0.088, -0.04, 0.01)
 				one.scale = Vector3.ONE * 0.8
 			else:
 				one.position = Vector3(0.24, 0.06, 0)
@@ -389,6 +442,7 @@ func _build(hand: Dictionary) -> void:
 				one.scale = Vector3.ONE * 0.8
 		"medikit":
 			medikit(_items)
+			_handles = Vector3(0.174, 0.02, 0.03)  # by its two sides
 		"wrench":
 			var one := Shapes.pivot(_items)
 			Wrench.build(one)
@@ -474,6 +528,7 @@ func _build_burnt(what: String, n: int) -> void:
 	match what:
 		"lasagna", "hachis", "dauphinois":
 			Food.gratin(_items, Vector3(0, -0.03, 0), what, Vector2(0.44, 0.3), 3, 2.0)
+			_handles = GRATIN_HANDLES
 		"baked_pizza":
 			Shapes.cylinder(_items, 0.21, 0.015, Vector3.ZERO, Palette.WOOD)
 			Food.burn(Food.pizza(_items, Vector3(0, 0.01, 0), 0.19))
@@ -491,6 +546,7 @@ func _on_sheet(n: int, put: Callable) -> void:
 	Shapes.rbox(_items, Vector3(0.44, 0.03, 0.32), Vector3.ZERO, Palette.STEEL, 0.012)
 	Shapes.frame(_items, Vector2(0.44, 0.32), 0.013, 0.012, 0.016, Palette.STEEL.lightened(0.2))
 	_dish_parts = _items.get_child_count()
+	_handles = Vector3(0.226, 0.0, 0.1)  # its edge, whatever sticks out of it
 	for i in mini(n, 8):
 		_one_of_many(put, Vector3(-0.15 + (i % 4) * 0.1, 0.025, -0.07 if i < 4 else 0.07))
 
@@ -553,6 +609,7 @@ func _pan() -> void:
 	for side: float in [-1.0, 1.0]:
 		Shapes.rbox(_items, Vector3(0.045, 0.014, 0.12), Vector3(side * (PAN.x / 2.0 + 0.026), PAN_FLOOR + 0.05, 0), Palette.STEEL_DARK, 0.006)
 	_dish_parts = _items.get_child_count()
+	_handles = Vector3(PAN.x / 2.0 + 0.036, PAN_FLOOR + 0.05, 0.035)
 
 
 ## Trays, plates and glasses, each in its own straight stack. Clean dishes

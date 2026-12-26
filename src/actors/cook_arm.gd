@@ -4,8 +4,18 @@ extends RefCounted
 
 const Shapes = preload("res://src/art/shapes.gd")
 
-const UPPER := 0.175  # shoulder to elbow
-const LOWER := 0.205  # elbow to the middle of the hand
+const LEFT = preload("res://assets/hand_left.res")
+const RIGHT = preload("res://assets/hand_right.res")
+const LEFT_FIST = preload("res://assets/fist_left.res")
+const RIGHT_FIST = preload("res://assets/fist_right.res")
+
+const WRIST := LOWER - 0.05  # elbow to wrist, where the hand turns
+const ROUND := Vector3(0.039, -0.052, 0)  # from the wrist, what a closed hand goes round
+const ACROSS := Vector3(0.2, -0.25, -1.0)  # how that lies in it, toward the thumb: under it, not through it
+const BENDS := 0.3  # how far a wrist turns, at most
+const TURNED := 0.6  # its back a little to the front, like an arm that hangs
+const UPPER := 0.2  # shoulder to elbow
+const LOWER := 0.218  # elbow to the middle of the hand
 ## The top of the sleeve, from the shoulder down: [radius, height].
 const CAP := [Vector2(0, 0.07), Vector2(0.028, 0.063), Vector2(0.053, 0.043), Vector2(0.071, 0.01), Vector2(0.08, -0.03), Vector2(0.079, -0.08)]
 
@@ -22,9 +32,9 @@ static func upper(parent: Node3D, sleeve: Color, wears := {}) -> void:
 	Shapes.part(parent, Shapes.lathe(PackedVector2Array(CAP + [Vector2(0.073, -0.14), Vector2(0.069, -UPPER), Vector2(0.05, -UPPER - 0.045), Vector2(0, -UPPER - 0.064)]), 32), Vector3.ZERO, sleeve, wears.get("weave", "fabric"))
 
 
-## From the elbow: the sleeve, its turned-up cuff, the wrist and the hand.
-## `side`: -1 or 1, where the thumb is not.
-static func lower(parent: Node3D, side: float, sleeve: Color, cuff: Color, skin: Color, wears := {}) -> void:
+## From the elbow: the sleeve, its turned-up cuff, and the hand with its wrist.
+## `side`: -1 = left, 1 = right. Returns its wrist.
+static func lower(parent: Node3D, side: float, sleeve: Color, cuff: Color, skin: Color, wears := {}) -> Node3D:
 	_rings(parent, wears, [[-0.03, 0.0695], [-0.076, 0.0665]])
 	Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, 0.066), Vector2(0.045, 0.052), Vector2(0.067, 0.015), Vector2(0.069, -0.02),
 		Vector2(0.065, -0.07), Vector2(0.063, -0.115), Vector2(0, -0.118)]), 32), Vector3.ZERO, sleeve, wears.get("weave", "fabric"))
@@ -34,8 +44,7 @@ static func lower(parent: Node3D, side: float, sleeve: Color, cuff: Color, skin:
 	else:
 		Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, -0.09), Vector2(0.066, -0.092), Vector2(0.074, -0.1), Vector2(0.075, -0.122),
 			Vector2(0.071, -0.133), Vector2(0.058, -0.134), Vector2(0, -0.126)]), 32), Vector3.ZERO, cuff, wears.get("weave", "fabric"))
-	Shapes.cylinder(parent, 0.04, 0.05, Vector3(0, -0.145, 0), skin)
-	hand(parent, Vector3(0, -LOWER, 0), side, skin)
+	return hand(parent, side, skin)
 
 
 ## Stripes around a sleeve: [height, radius] of each.
@@ -45,13 +54,42 @@ static func _rings(parent: Node3D, wears: Dictionary, places: Array) -> void:
 			Vector2(at[1], at[0]), Vector2(at[1] - 0.0005, at[0] - 0.01), Vector2(at[1] - 0.012, at[0] - 0.01)]), 32), Vector3.ZERO, wears.rings, "fabric")
 
 
-## A soft mitten of a hand: palm, three fingers that curl forward, a thumb.
-static func hand(parent: Node3D, at: Vector3, side: float, skin: Color) -> void:
-	var palm := Shapes.pivot(parent, at)
-	Shapes.sphere(palm, 0.5, 1.0, Vector3(0, 0.008, 0), skin).scale = Vector3(0.078, 0.108, 0.104)
-	for i in 3:
-		var finger := Shapes.sphere(palm, 0.5, 1.0, Vector3(0, -0.038 + absf(i - 1) * 0.004, -0.031 + i * 0.03), skin)
-		finger.scale = Vector3(0.052, 0.062, 0.036)
-	var thumb := Shapes.sphere(palm, 0.5, 1.0, Vector3(-side * 0.026, 0.004, -0.046), skin)
-	thumb.scale = Vector3(0.036, 0.066, 0.038)
-	thumb.rotation = Vector3(0.55, 0, 0)
+## Open, and closed around something: only one of them shows. It turns at the wrist. Made by tools/make_hands.mjs.
+static func hand(parent: Node3D, side: float, skin: Color) -> Node3D:
+	var wrist := Shapes.pivot(parent, Vector3(0, -WRIST, 0))
+	for mesh: Mesh in [LEFT, LEFT_FIST] if side < 0.0 else [RIGHT, RIGHT_FIST]:
+		Shapes.part(wrist, mesh, Vector3(0, WRIST - LOWER, 0), skin).set_meta("hand", true)
+	rest(wrist, side)
+	return wrist
+
+
+## Open, as it hangs.
+static func rest(wrist: Node3D, side: float) -> void:
+	wrist.rotation = Vector3(0, side * TURNED, 0)
+	close(wrist, false)
+
+
+static func close(wrist: Node3D, closed: bool) -> void:
+	wrist.get_child(0).visible = not closed
+	wrist.get_child(1).visible = closed
+
+
+## How a wrist turns to hold something that lies along `thumb`, the side where the thumb is.
+## `forearm`: how it is turned, `inward`: toward the other hand; all seen from the same place.
+static func grasp(forearm: Basis, thumb: Vector3, inward: Vector3, side: float) -> Quaternion:
+	var out := -forearm.y + Vector3.DOWN * 0.4 + inward * 0.35  # where the back of the hand goes
+	out = (out - thumb * out.dot(thumb)).normalized()
+	var hanging := Quaternion(Vector3.UP, side * TURNED)
+	if out == Vector3.ZERO:
+		return hanging
+	var there := (forearm.inverse() * Basis(out.cross(thumb), -out, -thumb)).orthonormalized().get_rotation_quaternion()
+	there *= Quaternion((ACROSS * Vector3(-side, 1, 1)).normalized(), Vector3.FORWARD)
+	var rolled := Quaternion(0, there.y, 0, there.w)  # along the forearm, as much as needed; aside, only a little
+	rolled = rolled.normalized() if rolled.length() > 0.01 else hanging
+	var bent := there * rolled.inverse()
+	return Quaternion.IDENTITY.slerp(bent, minf(1.0, BENDS / maxf(0.01, bent.get_angle() if bent.w >= 0.0 else TAU - bent.get_angle()))) * rolled
+
+
+## What the closed hand goes round, from the elbow.
+static func inside(turned: Quaternion, side: float) -> Vector3:
+	return Vector3(0, -WRIST, 0) + turned * (ROUND * Vector3(-side, 1, 1))
