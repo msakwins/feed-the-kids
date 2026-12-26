@@ -49,6 +49,8 @@ var _key_name: Label
 var _mount: Control
 var _mount_name: Label
 var _prompt: RichLine
+var _prompt_place: Control
+var _bottom: Control
 var _held: HeldCard  # what the cook holds
 var _next: Control  # opens the canteen, or ends the day
 var _next_text: Label
@@ -114,6 +116,12 @@ func update(delta: float) -> void:
 	_mount.visible = cook != null and cook.can_mount()
 	for line: Control in _cards:
 		_cards[line].visible = line.text != "" or line == _prompt and _mount.visible
+	# always above the cards at the bottom
+	var high := _aim.size.y
+	var room := high + _bottom.offset_bottom - _bottom.get_combined_minimum_size().y - _prompt_place.get_combined_minimum_size().y - 12.0
+	var top := minf(PROMPT_BELOW, room - high / 2.0)
+	_prompt_place.offset_top = top
+	_prompt_place.offset_bottom = top
 
 
 func _center_text(service: Node) -> String:
@@ -388,19 +396,20 @@ func _build_aim() -> void:
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_aim.add_child(dot)
 
-	var card := Kit.chunky(_anchored(_aim, Control.PRESET_CENTER, PROMPT_BELOW))
+	_prompt_place = _anchored(_aim, Control.PRESET_CENTER, PROMPT_BELOW)
+	var card := Kit.chunky(_prompt_place)
 	var row := Kit.row(card)
 	_key = _cap()
 	row.add_child(_key)
-	_key_name = Kit.title(_key, "", 19, Color.WHITE)
-	_prompt = RichLine.new(19)
+	_key_name = Kit.title(_key, "", 17, Color.WHITE)
+	_prompt = RichLine.new(17)
 	row.add_child(_prompt)
 	_cards[_prompt] = card
 	_mount = Kit.row(row)  # a second key, for the trolley
 	var second := _cap()
 	_mount.add_child(second)
-	_mount_name = Kit.title(second, "", 19, Color.WHITE)
-	Kit.label(_mount, "Monter", 19)
+	_mount_name = Kit.title(second, "", 17, Color.WHITE)
+	Kit.label(_mount, "Monter", 17)
 
 
 func _cap() -> PanelContainer:
@@ -416,7 +425,8 @@ func _cap() -> PanelContainer:
 
 ## Messages, and under them what the cook holds.
 func _build_bottom() -> void:
-	var bottom := Kit.column(self, 34)  # the picture sticks out of the card below
+	var bottom := Kit.column(self, 8)
+	_bottom = bottom
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN

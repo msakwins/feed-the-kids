@@ -6,9 +6,10 @@ const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
 const Items = preload("res://src/game/items.gd")
 
-const PICTURE := 86.0
-const ROOM := Vector2(72, 50)  # what the picture takes of the card: the rest sticks out above
-const FOOD := 32.0
+const PICTURE := 66.0
+const OUT := 26  # how much of it sticks out
+const ROOM := Vector2(56, 40)  # what the picture takes of the card: the rest sticks out above
+const FOOD := 26.0
 
 var _picture: Icon
 var _badge: PanelContainer
@@ -23,10 +24,12 @@ func _init() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var card := Kit.chunky(self, Kit.CREAM, 24, Vector2(12, 7))
-	card.get_theme_stylebox("panel").content_margin_right = 24
-	var row := Kit.row(card, 12)
+	var around := StyleBoxEmpty.new()
+	around.content_margin_top = OUT
+	add_theme_stylebox_override("panel", around)
+	var card := Kit.chunky(self, Kit.CREAM, 20, Vector2(10, 5))
+	card.get_theme_stylebox("panel").content_margin_right = 18
+	var row := Kit.row(card, 10)
 	var place := Control.new()
 	place.custom_minimum_size = ROOM
 	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -37,13 +40,13 @@ func _init() -> void:
 	_picture.pivot_offset = _picture.size / 2.0
 	place.add_child(_picture)
 	_badge = Kit.inset(place, Kit.CORAL, 15, Vector2(9, 1))
-	_badge.position = Vector2(ROOM.x - 24.0, ROOM.y - 28.0)
-	_count = Kit.title(_badge, "", 21, Color.WHITE)
+	_badge.position = Vector2(ROOM.x - 20.0, ROOM.y - 23.0)
+	_count = Kit.title(_badge, "", 17, Color.WHITE)
 	var words := Kit.column(row, -3)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_name = Kit.title(words, "", 21)
+	_name = Kit.title(words, "", 16)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_state = Kit.label(words, "", 16, Kit.SOFT_INK)
+	_state = Kit.label(words, "", 13, Kit.SOFT_INK)
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_foods = Kit.row(row, 5)
 

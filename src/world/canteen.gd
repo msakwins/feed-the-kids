@@ -129,7 +129,7 @@ const STATIONS := [
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.FOUNTAIN + Vector3(-0.6, 0.425, 0), Color.TRANSPARENT, FROM_LEFT],
 	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.CARAFE_RACK + Vector3(-0.6, 0.4, 0), Palette.CREAM, FROM_LEFT],
 	# In the playground.
-	["roundabout", Roundabout, Vector3(2.3, 1.0, 2.3), Vector3(4.3, 0.5, -17.6), Color.TRANSPARENT],
+	["roundabout", Roundabout, Vector3(2.3, 1.0, 2.3), Vector3(4.8, 0.5, -19.6), Color.TRANSPARENT],
 	["slide", Slide, Vector3(1.6, 2.6, 1.5), Playground.TOWER + Vector3(0, 1.3, 0), Color.TRANSPARENT],
 	["spider_net", SpiderNet, Vector3(0.3, 3.0, 0.3), Playground.NET + Vector3(0, 1.5, 0), Color.TRANSPARENT],
 	["swing_1", Swing, Vector3(0.9, 0.5, 0.4), Playground.SWINGS + Vector3(-0.7, 0.36, 0), Color.TRANSPARENT],
@@ -137,7 +137,7 @@ const STATIONS := [
 	["scooter_1", Scooter, Vector3(0.34, 0.9, 0.86), Vector3(1.9, 0.45, -12.95), Color.TRANSPARENT],
 	["scooter_2", Scooter, Vector3(0.34, 0.9, 0.86), Vector3(2.55, 0.45, -12.95), Color.TRANSPARENT],
 	["scooter_3", Scooter, Vector3(0.34, 0.9, 0.86), Vector3(3.2, 0.45, -12.95), Color.TRANSPARENT],
-	["ball", Ball, Vector3.ONE * Ball.R * 2.0, Vector3(7.2, Ball.R, -17.2), Color.TRANSPARENT],
+	["ball", Ball, Vector3.ONE * Ball.R * 2.0, Vector3(9.8, Ball.R, -18.6), Color.TRANSPARENT],
 ]
 ## Where cooks can put things down: name, size, place, number of spots.
 ## The last one lies on the middle table.

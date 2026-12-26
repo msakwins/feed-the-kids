@@ -4,8 +4,6 @@ extends CanvasLayer
 ## It starts once every cook is ready (everyone.gd). Meanwhile, each can leave it for the shop or the kitchen.
 
 signal back
-signal kitchen_requested(level: int)
-signal shop_requested
 
 const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
@@ -16,7 +14,7 @@ const Steps = preload("res://src/game/steps.gd")
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
 
-const CARD := Vector2(1040, 472)
+const CARD := Vector2(1064, 488)  # room for the longest recipe: nothing moves from one tab to the next
 const EDGE := 20  # around what is in the card
 const TAB := Vector2(250, 50)  # lower when there are many
 ## The width of a step, of its picture, and the size of its words: when there are up to three on a row, or two by two.
@@ -108,11 +106,6 @@ func _press_start() -> void:
 	game.everyone.say(not game.everyone.am_ready)
 
 
-func _open_shop() -> void:
-	game.everyone.say(false)
-	shop_requested.emit()
-
-
 @rpc("authority", "reliable")
 func _hide() -> void:
 	visible = false
@@ -163,8 +156,6 @@ func _build(level: int) -> void:
 	var buttons := Kit.row(column, 14)
 	if game.network.is_host():
 		Kit.button(buttons, "Retour", Kit.PLAIN, func(): back.emit(), 190.0, "return").focus_mode = Control.FOCUS_NONE
-	Kit.button(buttons, "Boutique", Kit.PLAIN, _open_shop, 210.0, "coin").focus_mode = Control.FOCUS_NONE
-	Kit.button(buttons, "Aménager la cuisine", Kit.PLAIN, func(): kitchen_requested.emit(level), 350.0, "arrange").focus_mode = Control.FOCUS_NONE
 	game.friends_screen.add_button(self)
 	_start = Kit.button(buttons, "", Kit.MAIN, _press_start, 340.0, "go")
 	focus()

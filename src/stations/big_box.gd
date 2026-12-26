@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 			game.network.announce("Livré · " + game.service.new_machine())
 			refresh()
 	if is_here():
-		transform = dolly.transform * Transform3D(Basis.IDENTITY, Vector3(0, dolly.RIDE_HEIGHT - dolly.top + top, -0.1))
+		transform = dolly.transform * Transform3D(Basis.IDENTITY, Vector3(0, dolly.RIDE_HEIGHT - dolly.top + top, -0.06))
 
 
 func _look() -> Array:

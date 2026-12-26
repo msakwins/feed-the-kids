@@ -9,13 +9,14 @@ const SMOOTH := 14.0  # how quickly friends' games catch up with one that rolls 
 
 const LATE := 1.5  # metres
 const GUESS := 0.1  # seconds it is thought to go on, until there is news
-const ROUND := 0.33  # the room it needs around its middle; less than a cook, or walking along a wall would stop it
-const COMES_IN := 32.0  # how quickly it comes closer when something is in the way…
-const GOES_OUT := 7.0  # …and gets back to its place once there is room again
+const SKIN := 0.03  # it feels its way a little smaller than it is, or walking along a wall would stop it
+const COMES_IN := 3.0  # how quickly it comes closer when something is in the way and the cook has no room to step back…
+const COMES_IN_TAKEN := 32.0  # …the same while they take it…
+const GOES_OUT := 5.0  # …and gets back to its place once there is room again
 
-var close := 0.6  # the closest it comes to the cook; they step back when there is less room
-var nose := 0.0  # how much longer than ROUND it is, in front
+var close := 0.6  # the closest it comes to the cook; they step back when there is less room (player.gd)
 var ahead := 0.9  # how far in front of the cook it rolls, when nothing is in the way
+var through_walls := false  # the one behind the painting
 var bar := Vector3.ZERO  # the right end of its push bar, held at both ends
 var home_yaw := 0.0
 var _place := Vector3.ZERO
@@ -33,10 +34,7 @@ func _ready() -> void:
 	_home = position
 	_out = ahead
 	_feeler = PhysicsShapeQueryParameters3D.new()
-	var around := CylinderShape3D.new()
-	around.radius = ROUND
-	around.height = 0.9
-	_feeler.shape = around
+	_feeler.shape = BoxShape3D.new()
 	_feeler.collision_mask = 1
 	super()
 
@@ -64,16 +62,30 @@ func pusher() -> Node3D:
 	return null
 
 
-## How far it can be in front of this cook before it meets something, at most `ahead`.
+## How far it can be in front of this cook before it meets something, from `close` to `ahead`.
 func room_ahead(cook: Node3D) -> float:
-	var way := -cook.global_basis.z * (ahead + nose)
-	_feeler.transform = Transform3D(Basis.IDENTITY, Vector3(cook.global_position.x, 0.55, cook.global_position.z))
-	_feeler.motion = Vector3(way.x, 0.0, way.z)
-	var skip: Array[RID] = [get_rid(), get_tree().get_first_node_in_group("secret_way").get_rid()]
+	var way := -cook.global_basis.z
+	var room := bulk()
+	_feeler.shape.size = Vector3(room.x - SKIN * 2.0, 0.9, room.z - SKIN * 2.0)
+	_feeler.transform = Transform3D(Basis(Vector3.UP, cook.global_rotation.y), Vector3(cook.global_position.x, 0.55, cook.global_position.z) + way * close)
+	_feeler.motion = way * (ahead - close)
+	var skip: Array[RID] = [get_rid()]
+	if through_walls:
+		skip.append(get_tree().get_first_node_in_group("secret_way").get_rid())
 	for player: PhysicsBody3D in game.network.players.values():  # who rides it is not in its way
 		skip.append(player.get_rid())
 	_feeler.exclude = skip
-	return get_world_3d().direct_space_state.cast_motion(_feeler)[0] * (ahead + nose) - nose
+	return close + get_world_3d().direct_space_state.cast_motion(_feeler)[0] * (ahead - close)
+
+
+## With what is on it.
+func bulk() -> Vector3:
+	return size
+
+
+## How far it is in front of who pushes it now. 0 while it still comes to their hands.
+func reach() -> float:
+	return _out if _taken >= 1.0 else 0.0
 
 
 ## Where hands hold the bar: left, then right.
@@ -103,8 +115,8 @@ func _process(delta: float) -> void:
 			_from = transform
 		_taken = move_toward(_taken, 1.0, delta / TAKE_TIME)
 		var share := smoothstep(0.0, 1.0, _taken)
-		var room := maxf(close, room_ahead(cook))
-		_out = lerpf(_out, room, 1.0 - exp(-(COMES_IN if room < _out else GOES_OUT) * delta))
+		var room := room_ahead(cook)
+		_out = lerpf(_out, room, 1.0 - exp(-(GOES_OUT if room > _out else COMES_IN if _taken >= 1.0 else COMES_IN_TAKEN) * delta))
 		var goal: Vector3 = cook.seen() - cook.basis.z * _out
 		position = _from.origin.lerp(Vector3(goal.x, _home.y, goal.z), share)
 		rotation.y = lerp_angle(_from.basis.get_euler().y, cook.rotation.y, share)

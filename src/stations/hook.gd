@@ -60,5 +60,10 @@ func _build() -> void:
 		_thing.rotation.y = PI  # its cross toward the room
 
 
+## The thing itself, without what it hangs on.
+func outlined() -> Array:
+	return [_thing if count > 0 else self]
+
+
 func _update_look() -> void:
 	_thing.visible = count > 0

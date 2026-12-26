@@ -11,6 +11,8 @@ const COLORS := [Palette.RED, Palette.BLUE, Palette.YELLOW]
 const HIGH := 0.68  # the handlebar, under the chin
 const BAR := -0.36
 const FROM_EYES := Vector3(1.25, 1.6, 1.55)  # how much bigger for who rides it: their eyes are higher than those of the small cooks others see
+## What it takes of room around who rides it: [radius, from, to (heights), ahead]. Its front, up to the handlebar, and its back wheel.
+const ROOM := [[0.26, 0.2, 1.1, 0.6], [0.14, 0.12, 0.42, -0.5]]
 const BEHIND := -0.07  # the middle of it, from the cook
 const FOLLOWS := 18.0
 
@@ -71,7 +73,7 @@ func refresh() -> void:
 func _process(delta: float) -> void:
 	var cook: Node3D = game.network.players.get(riders[0]) if not riders.is_empty() else null
 	collision_layer = 1 if cook == null else 0
-	_stem.scale = FROM_EYES if cook != null and cook.is_local else Vector3.ONE
+	look.scale = FROM_EYES if cook != null and cook.is_local else Vector3.ONE  # all of it, or its front would come off
 	if cook == null:
 		var near := 1.0 - exp(-FOLLOWS * delta)
 		position = position.lerp(_place, near)
@@ -84,8 +86,25 @@ func _process(delta: float) -> void:
 		_yaw = rotation.y
 
 
+## On the side where there is room.
 func way_off(cook: Node3D) -> Vector3:
-	return cook.position + cook.basis.x * 0.45
+	for side: float in [0.45, -0.45]:
+		if not cook.test_move(cook.global_transform, cook.basis.x * side):
+			return cook.position + cook.basis.x * side
+	return cook.position
+
+
+## Solid in front and behind, for the cook of this game while they ride one: it stops at furniture and walls.
+static func bumpers() -> Array:
+	return ROOM.map(func(room):
+		var it := CollisionShape3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = room[0]
+		shape.height = room[2] - room[1]
+		it.shape = shape
+		it.position = Vector3(0, (room[1] + room[2]) / 2.0, -room[3])
+		it.disabled = true
+		return it)
 
 
 ## The speed of the cook of this game on it, from the one they have.

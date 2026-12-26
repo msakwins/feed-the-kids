@@ -17,8 +17,8 @@ const Scooter = preload("res://src/playground/scooter.gd")
 const WalkCycle = preload("res://src/actors/walk_cycle.gd")
 const Throws = preload("res://src/game/throws.gd")
 
-const SPEED := 5.6
-const SPRINT := 8.4
+const SPEED := 4.8
+const SPRINT := 7.0
 const JUMP := 6.4  # a little over a metre: enough for tables and countertops, not for a fridge
 const LOW := 0.3  # lower than this, they are on the floor
 const FIRM := 0.15  # seconds on their feet before a place counts as safe
@@ -72,8 +72,6 @@ const BODY_STRIDE := 2.9
 const STEP_DOWN := Vector2(0.036, 0.058)
 const STEP_ASIDE := Vector2(0.018, 0.024)
 const STEP_ROLL := 0.0045
-# With a trolley.
-const STEP_BACK := 2.4  # how fast they make room for it, when they turn toward a wall
 const SEES := 2.2  # how far they reach…
 const SEES_KID := 3.4  # …to the first kid in line
 const NEAR_KID := 0.4  # from the middle of them, a cook aims at them
@@ -109,13 +107,14 @@ var _lever_pressed := false  # of the extinguisher
 var _sprayed := 0.0  # when the extinguisher was last used
 var _jump_asked := 0.0  # seconds left to obey a press on the jump key
 var _mount_asked := false  # the key to get on the trolley, or off it
-var _room := 0.0  # what the pushed trolley has in front of them
+var _trolley: CollisionShape3D  # the one they push is as solid as they are: they step back when it has no room
 var _on_cart := 0.0  # 0 on the floor, 1 on the trolley
 var _sitting := 0.0
 var _cart_yaw := 0.0  # which way the trolley under them was going
 var _ride_left := 0.0  # seconds before the trolley answers another hop
 var _hop_left := 0.0  # seconds a hop off still carries them
 var _toy: Node3D  # what they play on in the playground
+var _bumpers := []  # of the scooter they ride
 var _through := []  # the trolleys they push, ride or still walk out of
 var _send_in := 0.0
 var _fall := 0.0  # speed of the current fall
@@ -141,6 +140,12 @@ func _ready() -> void:
 	shape.position.y = 0.85
 	add_child(shape)
 	if is_local:
+		_bumpers = Scooter.bumpers()
+		_bumpers.map(add_child)
+		_trolley = CollisionShape3D.new()
+		_trolley.shape = BoxShape3D.new()
+		_trolley.disabled = true
+		add_child(_trolley)
 		_add_camera()
 	else:  # friends' cooks only follow network positions: they don't push anyone
 		collision_layer = 0
@@ -260,9 +265,6 @@ func _physics_process(delta: float) -> void:
 	elif _hop_left <= 0.0:
 		velocity.x = move_toward(velocity.x, goal.x, grip * delta)
 		velocity.z = move_toward(velocity.z, goal.z, grip * delta)
-	if pushing and _room < pushed.close:
-		var back := minf(STEP_BACK, (pushed.close - _room) * 14.0)
-		velocity += basis.z * maxf(0.0, back - velocity.dot(basis.z))
 	var before := position
 	move_and_slide()
 	_get_unstuck(before, delta)
@@ -356,6 +358,8 @@ func _play_on(it: Node3D) -> void:
 		_was = position
 		velocity = Vector3.ZERO
 	_toy = it
+	for bumper: CollisionShape3D in _bumpers:
+		bumper.disabled = _toy == null or not _toy.rolls
 	if _toy != null:
 		_toy.begin(self)
 		_ride_left = 0.4
@@ -396,9 +400,13 @@ func can_mount() -> bool:
 
 ## A trolley never pushes back the cook who holds it, rides it, or just left it.
 func _meet_carts(pushed: Node3D, riding: bool) -> void:
-	_room = pushed.room_ahead(self) if pushed != null else 0.0
+	var reach: float = pushed.reach() if pushed != null else 0.0
+	_trolley.disabled = reach == 0.0
+	if reach > 0.0:
+		_trolley.shape.size = Vector3(pushed.bulk().x, 0.7, pushed.bulk().z)
+		_trolley.position = Vector3(0, 0.55, -reach)
 	_ray.target_position.z = -SEES_OVER if pushed != null else -SEES
-	_meet_secret_way(pushed != null or riding)
+	_meet_secret_way(riding or pushed == game.stations.dolly)
 	for cart: Node3D in Items.CARTS.map(func(kind): return game.stations[kind]):
 		var away := cart.position - position
 		away.y = 0.0
@@ -411,7 +419,7 @@ func _meet_carts(pushed: Node3D, riding: bool) -> void:
 			remove_collision_exception_with(cart)
 
 
-## The wall behind the painting lets trolleys through, and whoever is behind it come out.
+## The wall behind the painting lets the flat trolley through, pushed or ridden, and whoever is behind it come out.
 func _meet_secret_way(with_cart: bool) -> void:
 	var gate: StaticBody3D = get_tree().get_first_node_in_group("secret_way")
 	var open := with_cart or position.x < gate.global_position.x + CLEAR_OF_WALL and position.z < 0.0 and gate in _through

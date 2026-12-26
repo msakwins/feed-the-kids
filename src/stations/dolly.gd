@@ -4,17 +4,19 @@ extends "res://src/stations/wheeled.gd"
 ## in front and one standing behind them, and a third one pushes. Shoved, it rolls on for a while.
 
 const Crate = preload("res://src/art/crate.gd")
+const BigBox = preload("res://src/art/big_box.gd")
 
 const HOLDS := 6  # crates
 const RIDE_HEIGHT := 0.235  # of the feet of who rides it
-const WIDE := 0.6
-const LONG := 1.26
-const SEATS := [-0.33, 0.24]  # along it: who sits in front, who stands behind
+const WIDE := 0.54
+const LONG := 1.06
+const HIGH := 0.88  # its bar
+const SEATS := [-0.31, 0.26]  # along it: who sits in front, who stands behind
 const HOP_REACH := 1.7  # how close to hop on
 const SHOVE := 7.5  # m/s
 const FRICTION := 2.6  # lost each second when it rolls alone
 const BOUNCE := 0.45
-const STACKS := [Vector2(0.01, -0.42), Vector2(-0.01, -0.04), Vector2(0.01, 0.34)]  # x and z of the piles
+const STACKS := [Vector2(0.01, -0.35), Vector2(-0.01, -0.02), Vector2(0.01, 0.31)]  # x and z of the piles
 const TURNS := [0.04, -0.05, -0.06, 0.03, 0.05, -0.03]
 
 var crates := []  # each one [good, how many]
@@ -27,10 +29,10 @@ var _load: Node3D
 
 
 func _init() -> void:
-	bar = Vector3(0.18, 0.74, LONG / 2.0 + 0.04)
-	ahead = 1.03
-	close = 0.74
-	nose = 0.3
+	bar = Vector3(0.17, HIGH - 0.24, LONG / 2.0 + 0.04)
+	ahead = 0.93
+	close = 0.66
+	through_walls = true
 	home_yaw = PI / 2.0
 
 
@@ -124,6 +126,11 @@ func _roll(delta: float) -> void:
 	_place = position
 
 
+## The big box is wider than it.
+func bulk() -> Vector3:
+	return size.max(BigBox.SIZE + Vector3(0, 0, 0.12)) if game.stations.big_box.is_here() else size
+
+
 func _is_ridden() -> bool:
 	return not riders.is_empty()
 
@@ -157,16 +164,16 @@ func _build() -> void:
 	Shapes.shadow(it, Vector2(WIDE + 0.04, LONG), Vector3(0, 0.026, 0), 0.12, 0.45)
 	Shapes.rbox(it, Vector3(WIDE, 0.07, LONG), Vector3(0, 0.2, 0), Palette.COUNTER_BLUE, 0.03, "smooth")
 	for x: float in [-1.0, 1.0]:
-		for z: float in [-0.48, 0.48]:
-			_wheel(it, Vector3(x * 0.22, 0.08, z), 0.08)
-		_tube(it, Vector3(x * 0.245, 0.22, LONG / 2.0 - 0.04), Vector3(x * 0.245, 0.98, LONG / 2.0 + 0.04), 0.022)
-	_tube(it, Vector3(-0.245, 0.98, LONG / 2.0 + 0.04), Vector3(0.245, 0.98, LONG / 2.0 + 0.04), 0.026)
+		for z: float in [-0.39, 0.39]:
+			_wheel(it, Vector3(x * 0.19, 0.08, z), 0.08)
+		_tube(it, Vector3(x * 0.22, 0.22, LONG / 2.0 - 0.04), Vector3(x * 0.22, HIGH, LONG / 2.0 + 0.04), 0.022)
+	_tube(it, Vector3(-0.22, HIGH, LONG / 2.0 + 0.04), Vector3(0.22, HIGH, LONG / 2.0 + 0.04), 0.026)
 	_load = Shapes.pivot(it)
 	var shape := CollisionShape3D.new()  # of the bar
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.54, 0.5, 0.06)
+	box.size = Vector3(0.48, 0.42, 0.06)
 	shape.shape = box
-	shape.position = Vector3(0, 0.5, LONG / 2.0)
+	shape.position = Vector3(0, 0.44, LONG / 2.0)
 	add_child(shape)
 
 

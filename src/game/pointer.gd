@@ -9,6 +9,7 @@ const LineShapeShader = preload("res://src/art/line_shape.gdshader")
 const LineNoneShader = preload("res://src/art/line_none.gdshader")
 
 const COLOR := Color(0.29, 0.18, 0.28)
+const IN_THE_DARK := Color(1.0, 0.95, 0.8)
 const LOOK_AGAIN := 0.15  # seconds between two looks for where things go, and for new pieces
 const SPOT := Vector2(0.46, 0.34)
 ## What E also does with full hands, but is not where the thing goes.
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_spot = Shapes.pivot(self)
 	Shapes.frame(_spot, SPOT, 0.0, 0.007, 0.004, COLOR)
 	_spot.visible = false
+	game.service.power_changed.connect(func(on: bool): line.set_shader_parameter("color", COLOR if on else IN_THE_DARK))
 
 
 func _process(delta: float) -> void:

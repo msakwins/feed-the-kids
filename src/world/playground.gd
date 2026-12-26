@@ -11,19 +11,20 @@ const Settle = preload("res://src/art/settle.gd")
 const Config = preload("res://src/game/config.gd")
 
 const WALL := -12.3  # z of the canteen, seen from outside
-const AREA := Rect2(-7.6, -24.9, 19.0, 12.6)  # where cooks can go: x and z
-const MIDDLE := Vector3(1.9, 0, -18.6)
+const AREA := Rect2(-7.6, -30.4, 22.4, 18.1)  # where cooks can go: x and z
+const MIDDLE := Vector3(3.6, 0, -21.35)
 const DOOR := [Config.ENTRANCE.x - 0.75, Config.ENTRANCE.x + 0.75, 2.25]  # of the canteen: from, to, height
 const SCHOOL_DOOR := Vector2(-16.35, -14.65)  # z: kids come out of there
 const LOG := Color(0.72, 0.52, 0.34)
 const GROUND := Color(0.66, 0.57, 0.46)
 const SAND := Color(0.74, 0.62, 0.45)
 const PAINT := Color(0.95, 0.93, 0.87)
-const TREE := Vector3(-4.3, 0, -18.3)
-const NET := Vector3(-3.7, 0, -22.2)
-const TOWER := Vector3(1.9, 0, -23.2)
-const SWINGS := Vector3(7.4, 0, -22.6)
-const GOAL := Vector3(10.0, 0, -17.2)
+const TREE := Vector3(-3.9, 0, -19.0)
+const NET := Vector3(-3.7, 0, -26.0)
+const TOWER := Vector3(2.6, 0, -27.4)
+const SWINGS := Vector3(10.2, 0, -26.4)
+const GOAL := Vector3(13.0, 0, -18.6)
+const BENCH := Vector3(6.4, 0, -29.3)
 const GOAL_SIZE := Vector3(0.9, 1.4, 2.0)
 const HOPSCOTCH := Vector3(-0.6, 0.0, -13.6)
 const SQUARE := 0.52
@@ -45,9 +46,9 @@ var _lit := {}  # number -> seconds left
 
 func _ready() -> void:
 	_build_edges()
-	for x: float in [-3.4, 7.2]:
-		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 20.0, 0.36, OUTSIDE))
-	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.0, 0), 13.0, 0.4, 1))  # for the cooks and the kids
+	for x: float in [-3.2, 10.2]:
+		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
+	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, 1))  # for the cooks and the kids
 	add_to_group(Seasons.SHOWS_SEASONS)
 	show_season(Seasons.now)
 
@@ -67,7 +68,7 @@ func _build_edges() -> void:
 		_box_at(Vector3(0.98, 0.47, 0.34), TREE + Vector3(cos(a) * 1.2, 0.235, sin(a) * 1.2), -a + PI / 2.0)
 	for x: float in [-1.6, 1.6]:
 		_box_at(Vector3(0.2, 2.3, 1.5), SWINGS + Vector3(x, 1.15, 0), 0.0)
-	_box_at(Vector3(1.6, 0.47, 0.42), Vector3(4.5, 0.235, -24.2), 0.0)
+	_box_at(Vector3(1.6, 0.47, 0.42), BENCH + Vector3(0, 0.235, 0), 0.0)
 	var half := GOAL_SIZE.z / 2.0
 	for z: float in [-half, half]:
 		_box_at(Vector3(GOAL_SIZE.x, GOAL_SIZE.y, 0.08), GOAL + Vector3(GOAL_SIZE.x / 2.0, GOAL_SIZE.y / 2.0, z), 0.0)
@@ -122,12 +123,12 @@ func show_season(season: int) -> void:
 	_big_tree(season)
 	_swing_frame()
 	_goal()
-	_bench(Vector3(4.5, 0, -24.2))
+	_bench(BENCH)
 	_hopscotch()
 	if season == Seasons.WINTER:
-		_snowman(Shapes.pivot(_near, Vector3(8.9, 0, -14.0)))
+		_snowman(Shapes.pivot(_near, Vector3(12.4, 0, -14.4)))
 	else:
-		Seasons.fallen(_near, Rect2(AREA.position + Vector2(0.4, 0.6), AREA.size - Vector2(0.8, 1.6)), 110, season, 0.03)
+		Seasons.fallen(_near, Rect2(AREA.position + Vector2(0.4, 0.6), AREA.size - Vector2(0.8, 1.6)), 180, season, 0.03)
 	Settle.still(self)
 	draw_outside(self)
 
@@ -167,13 +168,13 @@ func _landscape(season: int) -> void:
 		var hill := Seasons.ball(_far, 0.5, 1.0, Vector3(29.0 + 1.5 * (i % 2), 0, -36.0 + i * 7.4), Seasons.FAR[season].darkened(0.05 * (i % 2)))
 		hill.scale = Vector3(5, 5.4 + i % 2, 12)
 	for i in 6:
-		var at := Vector3(-8.6 + i * 4.4, -0.05, -27.6 - 0.9 * (i % 2))
+		var at := Vector3(-8.6 + i * 5.1, -0.05, AREA.position.y - 2.7 - 0.9 * (i % 2))
 		if snowy and i % 2 == 1:
 			Seasons.fir(_far, at, 3.8, season)
 		else:
 			Seasons.leafy(_far, at, 4.2 + 0.5 * (i % 2), season, i)
-	for i in 3:
-		Seasons.leafy(_far, Vector3(14.2 + 0.6 * (i % 2), -0.05, -23.0 + i * 4.6), 4.0 + 0.4 * (i % 2), season, i + 2)
+	for i in 4:
+		Seasons.leafy(_far, Vector3(AREA.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.8), 4.0 + 0.4 * (i % 2), season, i + 2)
 	for round: Array in [[Vector3(NET.x, 0, NET.z), 2.3], [TOWER + Vector3(0, 0, 1.3), 1.9]]:
 		if not snowy:
 			Shapes.cylinder(_near, round[1], 0.03, round[0] + Vector3(0, 0.004, 0), SAND, "smooth")
@@ -190,15 +191,15 @@ static func _sky(color: Color) -> StandardMaterial3D:
 ## The canteen from outside, and the school on the left, where kids come from.
 func _buildings(season: int) -> void:
 	var snowy := season == Seasons.WINTER
-	for part: Array in [[-9.0, DOOR[0], 0.0], [DOOR[1], 14.5, 0.0], [DOOR[0], DOOR[1], DOOR[2]]]:  # along x, and from which height
+	for part: Array in [[-9.0, DOOR[0], 0.0], [DOOR[1], AREA.end.x + 3.1, 0.0], [DOOR[0], DOOR[1], DOOR[2]]]:  # along x, and from which height
 		_slab(_near, Vector3(part[1] - part[0], 3.4 - part[2], 0.06), Vector3((part[0] + part[1]) / 2.0, (3.4 + part[2]) / 2.0, WALL - 0.03), Palette.HALL_WALL, "plaster")
 		if part[2] == 0.0:
 			_slab(_near, Vector3(part[1] - part[0], 0.7, 0.05), Vector3((part[0] + part[1]) / 2.0, 0.35, WALL - 0.075), Palette.BRICK)
-	_slab(_near, Vector3(23.9, 0.16, 0.5), Vector3(2.75, 3.46, WALL - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
+	_slab(_near, Vector3(AREA.end.x + 12.5, 0.16, 0.5), Vector3((AREA.end.x - 6.1) / 2.0, 3.46, WALL - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
 	for side: float in [DOOR[0], DOOR[1]]:
 		Shapes.rbox(_near, Vector3(0.12, DOOR[2], 0.1), Vector3(side, DOOR[2] / 2.0, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
 	Shapes.rbox(_near, Vector3(1.74, 0.12, 0.1), Vector3(Config.ENTRANCE.x, DOOR[2] + 0.04, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
-	for x: float in [-1.8, 1.6, 5.0, 8.4]:
+	for x: float in [-1.8, 1.6, 5.0, 8.4, 11.8]:
 		_window(Vector3(x, 1.85, WALL - 0.07), 0.0, snowy)
 	var left := AREA.position.x
 	for part: Array in [[AREA.position.y - 0.4, SCHOOL_DOOR.x, 0.0], [SCHOOL_DOOR.y, WALL, 0.0], [SCHOOL_DOOR.x, SCHOOL_DOOR.y, 2.35]]:  # along z
@@ -213,7 +214,7 @@ func _buildings(season: int) -> void:
 		_slab(_near, Vector3(1.6, 2.4, 0.05), Vector3(left - 0.9, 1.2, z), Palette.HALL_BAND.darkened(0.35))
 		Shapes.rbox(_near, Vector3(0.14, 2.35, 0.12), Vector3(left + 0.02, 1.175, z), Palette.WOOD, 0.02, "wood")
 	Shapes.rbox(_near, Vector3(0.14, 0.12, door + 0.1), Vector3(left + 0.02, 2.38, middle), Palette.WOOD, 0.02, "wood")
-	for z: float in [-23.2, -20.4, -18.2]:
+	for z: float in [-29.0, -26.4, -23.8, -21.0, -18.2]:
 		_window(Vector3(left + 0.03, 2.1, z), PI / 2.0, snowy)
 
 

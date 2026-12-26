@@ -152,10 +152,6 @@ func _ready() -> void:
 	day_intro.back.connect(show_level_screen)
 	level_screen.levels_requested.connect(show_level_screen)
 	level_screen.menu_requested.connect(back_to_menu)
-	day_intro.kitchen_requested.connect(_arrange_kitchen)
-	day_intro.shop_requested.connect(shop_screen.open)
-	level_screen.kitchen_requested.connect(func(): _arrange_kitchen(service.level))
-	level_screen.shop_requested.connect(shop_screen.open)
 	network.entered.connect(_on_entered)
 	await _warm_up()
 	await loading.finish()
@@ -205,7 +201,11 @@ func _process(delta: float) -> void:
 
 ## Something to click is in front of the kitchen: the mouse stays free.
 func on_a_screen() -> bool:
-	return [main_menu, level_screen, unlock_screen, gift_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, cook_screen, order_screen].any(func(screen): return screen.visible)
+	return not _screens_open().is_empty()
+
+
+func _screens_open() -> Array:
+	return [main_menu, level_screen, unlock_screen, gift_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
 
 
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).
@@ -227,10 +227,20 @@ func _keys() -> void:
 		elif service.preparing and Input.is_action_just_pressed("arrange"):
 			_arrange_kitchen(service.level)
 		return
+	if day_intro.visible:
+		if shop_screen.visible and Input.is_action_just_pressed("shop"):
+			shop_screen.close()
+		elif _screens_open() != [day_intro]:
+			return
+		elif Input.is_action_just_pressed("shop"):
+			_open_shop()
+		elif Input.is_action_just_pressed("arrange"):
+			_arrange_kitchen(day_intro.chosen_day())
+		return
 	if not network.is_host():
 		_keys_while_waiting()
 		return
-	if level_screen.visible or day_intro.visible:
+	if level_screen.visible:
 		return
 	if options.autostart and network.online and not service.over:
 		if network.players.size() > 1:
@@ -245,7 +255,7 @@ func _keys() -> void:
 func _keys_while_waiting() -> void:
 	if shop_screen.visible and Input.is_action_just_pressed("shop"):
 		shop_screen.close()
-	elif on_a_screen():
+	elif not _screens_open() in [[], [level_screen]]:  # the summary of the day
 		return
 	elif Input.is_action_just_pressed("shop"):
 		_open_shop()
