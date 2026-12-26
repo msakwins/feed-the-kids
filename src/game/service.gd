@@ -20,6 +20,7 @@ const Characters = preload("res://src/game/characters.gd")
 const GROUPS := [2, 2, 3, 3, 4, 5, 6]  # how many kids come together
 const GROUP_GAP := Vector2(0.5, 1.2)  # seconds between two of the same group
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
+const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
 const SHARED := ["tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
 	"preparing", "closing", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
@@ -238,7 +239,7 @@ func tick(delta: float) -> void:
 		_snapshot_in -= delta
 		if _snapshot_in <= 0.0:
 			_snapshot_in = Config.SNAPSHOT_EVERY
-			_snapshot.rpc(var_to_bytes(_make_snapshot()).compress(FileAccess.COMPRESSION_DEFLATE))
+			_send(_make_snapshot())
 
 
 ## The machines of the day to come.
@@ -638,17 +639,50 @@ func _make_snapshot() -> Dictionary:
 
 
 ## Packed small: over the internet, what fits in one packet arrives more surely.
+## A full canteen does not fit: it goes in several, each of use without the others.
+func _send(all: Dictionary) -> void:
+	var packed := _pack(all)
+	if packed.size() <= PACKET_MAX:
+		_snapshot.rpc(packed)
+		return
+	_send_stations(all.stations)
+	_snapshot.rpc(_pack({"kids": all.kids}))
+	all.erase("stations")
+	all.erase("kids")
+	_snapshot.rpc(_pack(all))
+
+
+func _send_stations(stations: Dictionary) -> void:
+	var packed := _pack({"stations": stations})
+	if packed.size() <= PACKET_MAX or stations.size() < 2:
+		_snapshot.rpc(packed)
+		return
+	var halves := [{}, {}]
+	for kind in stations:
+		halves[0 if halves[0].size() < stations.size() / 2 else 1][kind] = stations[kind]
+	for half in halves:
+		_send_stations(half)
+
+
+func _pack(what: Dictionary) -> PackedByteArray:
+	return var_to_bytes(what).compress(FileAccess.COMPRESSION_DEFLATE)
+
+
 @rpc("authority", "unreliable_ordered")
 func _snapshot(packed: PackedByteArray) -> void:
 	var s = bytes_to_var(packed.decompress_dynamic(SNAPSHOT_MAX, FileAccess.COMPRESSION_DEFLATE))
 	if not s is Dictionary:
 		return
 	var before := runs
-	for key in SHARED:
-		set(key, s.service[key])
-	for kind in s.stations:
+	if s.has("service"):
+		for key in SHARED:
+			set(key, s.service[key])
+	for kind in s.get("stations", {}):
 		game.stations[kind].apply_snapshot(s.stations[kind])
-	game.kids.apply_snapshot(s.kids)
+	if s.has("kids"):
+		game.kids.apply_snapshot(s.kids)
+	if not s.has("service"):
+		return
 	game.hands.held = s.held
 	game.hands.drops = s.drops
 	game.messes.all = s.messes
