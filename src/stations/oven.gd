@@ -7,6 +7,7 @@ const Dishes = preload("res://src/art/dishes.gd")
 const OPEN := -1.35  # radians
 const FLOOR := -0.1  # of the hot part, from the middle of the oven
 const CEILING := 0.42
+const HOME := -0.14  # how deep dishes stand
 const SHELVES := [FLOOR + 0.06, FLOOR + 0.31]  # the second one comes from the shop
 
 var _hinge: Node3D
@@ -38,7 +39,7 @@ func _build() -> void:
 	for shelf: float in SHELVES:
 		for i in 7:
 			Shapes.rbox(self if shelf == SHELVES[0] else _shelf, Vector3(0.012, 0.012, 0.6), Vector3(-0.36 + i * 0.12, shelf, -0.06), Palette.STEEL, 0.004)
-	var places := SHELVES.map(func(shelf): return Vector3(0, shelf + 0.015, -0.08))
+	var places := SHELVES.map(func(shelf): return Vector3(0, shelf + 0.015, HOME))
 	_rounds.raw_pizza = places.map(func(at): return Food.pizza(self, at, 0.31, 3, 0.0))
 	_rounds.raw_galette = places.map(func(at): return Dishes.galette(self, at, 0.31, 3, 0.0))
 	_build_chicken(places)
@@ -143,6 +144,11 @@ func _update_look() -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	_clock += delta
+	if _came_from != null:
+		var shelf := 1 if count > Config.BATCH else 0
+		var inside: Node3D = _tins[shelf] if what == "raw_chicken" else _gratins[what][shelf] if _gratins.has(what) else _rounds[what][shelf] if _rounds.has(what) else null
+		if inside != null:
+			_slide_in(inside, Vector3(0, SHELVES[shelf] + 0.015, HOME), delta)
 	_glow.material_override.emission_energy_multiplier = 1.0 + 0.08 * sin(_clock * 2.0)
 
 
@@ -155,6 +161,15 @@ func sticks_out(_x: float) -> float:
 	return (CEILING - FLOOR + 0.07) * sin(-_hinge.rotation.x)
 
 
+## Over the open door.
+func bends_most() -> float:
+	return 0.3 if _hinge.rotation.x < -0.5 else 0.0
+
+
+func lets_heads_in() -> float:
+	return sticks_out(0.0)
+
+
 ## The bar of its door.
 func _door_hands(now: Job) -> Array:
 	return now.right(_hinge.to_global(Vector3(-0.1, CEILING - FLOOR - 0.03, -0.078)), global_basis.x)
@@ -163,3 +178,18 @@ func _door_hands(now: Job) -> Array:
 ## In it, over the open door.
 func _spot(_now: Job) -> Vector3:
 	return to_global(Vector3(0, SHELVES[0] + 0.08, front + 0.12))
+
+
+func door_time() -> float:
+	return DOOR_TIME
+
+
+## Dishes are carried smaller than they are.
+func grows(thing: String) -> float:
+	var dish := thing.trim_prefix("raw_").trim_prefix("baked_")
+	return 0.66 / HandView.GRATIN.x if Food.GRATINS.has(dish) else 0.31 / HandView.ROUND if dish in ["pizza", "galette"] else 0.74 / HandView.PAN.x if dish in ["chicken", "roast_chicken"] else 0.0
+
+
+## On the shelf, as far as arms go.
+func lands(_now: Job, item: HandView) -> Vector3:
+	return to_global(Vector3(0, SHELVES[1 if count > Config.BATCH else 0] + 0.02 + item.low() * item.scale.y, front + 0.3))

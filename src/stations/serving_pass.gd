@@ -24,9 +24,9 @@ func concerns(hand) -> bool:
 	return kid != null and (kid.keeps_plate if hand == null else Items.is_type(hand, "plate"))
 
 
-## Toward the kid.
-func _spot(now: Job) -> Vector3:
-	return now.ahead() + Vector3(0, 0.1, 0) - now.aside().cross(Vector3.UP) * 0.2
+## Over the other side of the counter: the kid pulls it from there.
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, 0.09, -0.27))
 
 
 func _use(peer: int, hand) -> void:
@@ -61,3 +61,7 @@ func _give(peer: int, kid, foods: Array) -> void:
 		tell(peer, "Assiette vide")
 	else:
 		tell(peer, "Mauvais plat · +%d %s" % [paid, Config.COIN])
+
+
+func lands(now: Job, _item: HandView) -> Vector3:
+	return _spot(now)

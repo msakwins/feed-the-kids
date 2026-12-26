@@ -133,13 +133,19 @@ func _process(delta: float) -> void:
 	if _stared > STARE:
 		_door_left = maxf(_door_left, LINGER)
 	var before := _opened
-	_opened = move_toward(_opened, 1.0 if _door_left > 0.0 else 0.0, DOOR_SPEED * delta)
+	if _door_left > 0.0 or not _is_in_the_way():
+		_opened = move_toward(_opened, 1.0 if _door_left > 0.0 else 0.0, DOOR_SPEED * delta)
 	if _opened != before:
 		if before == 0.0 and _stared > STARE and game.network.local_player != null:
 			game.network.local_player.begin_job("open", kind)
 		if before == 0.0 or _opened == 0.0:
 			door_moved.emit(before == 0.0)
 		_show_door(smoothstep(0.0, 1.0, _opened))
+
+
+## Does its door have to wait, open?
+func _is_in_the_way() -> bool:
+	return false
 
 
 ## `share`: 0 = shut, 1 = wide open.
@@ -220,9 +226,12 @@ func job_at() -> Vector3:
 func work(now: Job) -> Array:
 	if now.what == "open":
 		return _door_hands(now) if _opened < 0.95 and now.t < 0.7 else []
-	var place := now.place() if now.place() != Vector3.ZERO else _spot(now)
-	if has_door and _opened < 0.6 and now.t < DOOR_TIME:
-		return _door_hands(now)
-	if now.t > (Job.REACH if _opened > 0.0 and now.t < DOOR_TIME else Job.REACH + (0.2 if has_door else 0.0)):
-		return []
-	return now.right(place) if now.is_one_handed() else now.both(place, 0.2)
+	return super(now)
+
+
+func door_time() -> float:
+	return DOOR_TIME if has_door and _opened < 0.5 else 0.0
+
+
+func lands(now: Job, _item: HandView) -> Vector3:
+	return now.place() if now.place() != Vector3.ZERO else _spot(now)

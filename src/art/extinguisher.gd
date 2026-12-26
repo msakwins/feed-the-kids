@@ -9,6 +9,7 @@ const BLACK := Color(0.17, 0.15, 0.17)
 const BRASS := Color(0.85, 0.65, 0.3)
 const YELLOW := Color(0.95, 0.72, 0.22)
 const LABEL := Color(0.93, 0.89, 0.81)
+const HORN := Vector3(0.18, 0.72, 0.05)  # where its horn turns when it is held ahead: over the front of a cooker
 const TALL := 0.5  # of the body, without the valve
 const R := 0.078
 
@@ -25,7 +26,7 @@ static func build(parent: Node3D) -> void:
 	_flame(parent, Vector3(0, 0.159, -R - 0.001), 0.026, RED)
 	_flame(parent, Vector3(0, 0.159, -R - 0.0035), 0.0135, YELLOW)
 	_valve(parent)
-	_hose(parent)
+	_hose(Shapes.pivot(parent))
 
 
 static func _valve(parent: Node3D) -> void:
@@ -46,10 +47,30 @@ static func _hose(parent: Node3D) -> void:
 	path.add_point(Vector3(0.02, TALL + 0.045, 0), Vector3.ZERO, Vector3(0.07, 0.02, 0))
 	path.add_point(Vector3(R + 0.05, TALL - 0.07, 0), Vector3(0.006, 0.075, 0), Vector3(-0.004, -0.06, 0))
 	path.add_point(Vector3(R + 0.022, 0.2, 0), Vector3(0.012, 0.09, 0), Vector3(0, -0.03, 0))
+	_tube(parent, path)
+	Shapes.rbox(parent, Vector3(0.05, 0.022, 0.03), Vector3(R + 0.012, 0.225, 0), LABEL, 0.006)
+	_horn(parent, Vector3(R + 0.022, 0.075, 0))
+
+
+static func _tube(parent: Node3D, path: Curve3D) -> void:
 	for at in path.get_baked_points():
 		Shapes.sphere(parent, 0.0115, 0.023, at, BLACK, "smooth")
-	Shapes.rbox(parent, Vector3(0.05, 0.022, 0.03), Vector3(R + 0.012, 0.225, 0), LABEL, 0.006)
-	Shapes.part(parent, Shapes.lathe([Vector2(0, 0.13), Vector2(0.015, 0.13), Vector2(0.017, 0.1), Vector2(0.019, 0.07), Vector2(0.032, 0.0), Vector2(0.027, 0.0), Vector2(0, 0.02)]), Vector3(R + 0.022, 0.075, 0), BLACK, "smooth")
+
+
+static func _horn(parent: Node3D, at: Vector3) -> Node3D:
+	return Shapes.part(parent, Shapes.lathe([Vector2(0, 0.13), Vector2(0.015, 0.13), Vector2(0.017, 0.1), Vector2(0.019, 0.07), Vector2(0.032, 0.0), Vector2(0.027, 0.0), Vector2(0, 0.02)]), at, BLACK, "smooth")
+
+
+## Its hose when it is used: a hand holds the horn ahead. Returns the horn, which blows toward its -y; what it is in turns.
+static func aimed(parent: Node3D) -> Node3D:
+	var path := Curve3D.new()
+	path.bake_interval = 0.008
+	path.add_point(Vector3(0.02, TALL + 0.045, 0), Vector3.ZERO, Vector3(0.12, 0.0, 0.04))
+	path.add_point(HORN, Vector3(0.03, -0.09, 0.16), Vector3.ZERO)
+	_tube(parent, path)
+	var horn := _horn(Shapes.pivot(parent, HORN), Vector3(0, 0, -0.12))
+	horn.rotation.x = PI / 2.0
+	return horn
 
 
 ## A sticker around the front of the body: `half` of its angle, PI = all around.

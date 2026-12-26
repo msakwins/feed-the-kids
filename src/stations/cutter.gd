@@ -116,3 +116,11 @@ func _start_hands(now: Job) -> Array:
 
 func _spot(_now: Job) -> Vector3:
 	return to_global(Vector3(0, top + 0.12, front + 0.12))
+
+
+func is_poured(thing: String) -> bool:
+	return thing != "cheese"
+
+
+func lands(now: Job, item: HandView) -> Vector3:
+	return _above(now, item, Vector3(0, top + BLADES + 0.12, 0.02)) if now.had != null and is_poured(item.what()) else to_global(Vector3(0, top + 0.06 + item.low() * item.scale.y, front + 0.16))

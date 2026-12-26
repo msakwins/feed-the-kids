@@ -158,7 +158,7 @@ func _update_look() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	var closed := state == "cooking"
+	var closed := state == "cooking" and _awaited == 0
 	var on := is_running()
 	_spray.emitting = on
 	_clock += delta
@@ -187,7 +187,7 @@ func _process(delta: float) -> void:
 
 ## Both hands pull the hood down.
 func _start_hands(now: Job) -> Array:
-	if now.t > 0.6:
+	if now.t > 0.9:
 		return []
 	var bar := Vector3(0, 0.05, -(size.z - 0.06) / 2.0 - 0.05)
 	return [[_hood.to_global(bar + Vector3(0.2, 0, 0)), -global_basis.x, false], [_hood.to_global(bar - Vector3(0.2, 0, 0)), global_basis.x, false]]
@@ -195,3 +195,8 @@ func _start_hands(now: Job) -> Array:
 
 func _spot(_now: Job) -> Vector3:
 	return to_global(Vector3(0, _bench + 0.16, front + 0.18))
+
+
+## On the rack.
+func lands(_now: Job, item: HandView) -> Vector3:
+	return to_global(Vector3(0, _bench + 0.1 + item.low() * item.scale.y, front + 0.2))

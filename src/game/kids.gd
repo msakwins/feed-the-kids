@@ -31,6 +31,7 @@ const FILL_TIME := 1.6
 const CHOOSE_TIME := 0.5  # at the starters, and at the desserts
 ## Where wild kids run: around the hall, and between the tables.
 const LAP := [Vector3(0.3, 0, -8.2), Vector3(4.2, 0, -8.2), Vector3(0.3, 0, -8.2), Vector3(-0.6, 0, -11.2), Vector3(-5.0, 0, -9.4), Vector3(-5.0, 0, -6.4)]
+const AT_COUNTER := -3.9  # their belly close to the rails
 const FAR := 1.5  # a shorter walk is a step in the line, straight
 
 var game: Node
@@ -307,7 +308,7 @@ func _line_up() -> void:
 		queue[i].slot = last
 		var row := int(last / 8.0)
 		var col := last % 8 if row % 2 == 0 else 7 - last % 8
-		var place := Vector3(Config.PASS_X - col * 0.8, 0, -4.1 - row * 1.3)
+		var place := Vector3(Config.PASS_X - col * 0.8, 0, AT_COUNTER - row * 1.3)
 		if queue[i].state == "strike" and queue[i].position.distance_to(place) < 0.35:
 			continue
 		if queue[i].position.distance_to(place) < FAR:
@@ -421,6 +422,10 @@ func go_eat(kid: Node3D, happy := true) -> void:
 	else:
 		_go_and_choose(kid, 0)
 	_line_up()
+	kid.stays = Config.GIVE_TIME + Config.GET_TIME + 0.1
+	for i in queue.size():  # one after the other
+		if queue[i].state == "queue":
+			queue[i].stays = kid.stays + 0.25 * (i + 1)
 
 
 ## To the starters, then to the desserts, when there are any left.

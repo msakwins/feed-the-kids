@@ -198,3 +198,7 @@ func work(now: Job) -> Array:
 
 func _spot(_now: Job) -> Vector3:
 	return to_global(Vector3(0, 0.08, -0.04))
+
+
+func lands(now: Job, _item: HandView) -> Vector3:
+	return _spot(now)

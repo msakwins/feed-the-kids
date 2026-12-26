@@ -26,7 +26,7 @@ const WAIST := 0.18  # the torso's drawing starts this much lower than it stands
 const MOUTH := -0.115
 const TRAY := 0.88  # smaller than in a cook's hands
 const TRAY_IN_HANDS := Vector3(0, 0.69, 0.335)  # against the belly; grows with the kid, like their arms
-const TRAY_ON_RAILS := Vector3(0, 0.815, 0.45)  # slid along the counter, whatever the kid's size
+const TRAY_ON_RAILS := Vector3(0, 0.85, 0.345)  # slid along the counter, whatever the kid's size
 const COUNTER_LINE := -4.5  # closer to the counter than this, trays rest on the rails
 const SIGN_HAND := Vector3(0.3, 0.78, 0.34)  # in front of the hair, whatever its size
 const OVER_HAIR := 0.07  # from there to the board
@@ -49,6 +49,8 @@ const FARTHEST := 0.6  # from their chest
 const LEANS := 0.32
 
 var meal := {}  # the pieces of the tray, see tableware.gd
+var gets := 1.0  # 0 to 1: the plate comes from the counter to the tray
+var _served := {}  # where plate and food are on it
 var _taking := ""
 var _taking_for := 0.0
 var _rests := {}  # where the cutlery and the glass are on the tray
@@ -113,6 +115,8 @@ func build(kid_id: int, start: Vector3, character: String) -> void:
 	Materials.add_rim(self)
 	meal = Tableware.meal(_upper, [], TRAY_IN_HANDS)
 	meal.tray.scale = Vector3.ONE * TRAY
+	for piece in ["plate", "food"]:
+		_served[piece] = meal[piece].position
 	for piece: String in ["cutlery", "glass"]:
 		_rests[piece] = meal[piece].position
 	_carafe = Carafe.new()
@@ -362,6 +366,7 @@ func _animate_taking(delta: float) -> void:
 	for piece: String in _rests:
 		meal[piece].position = _rests[piece]
 	if _taking == "":
+		_pull_plate()
 		return
 	_taking_for += delta
 	var t := minf(1.0, _taking_for / Config.TAKE_TIME)
@@ -386,6 +391,15 @@ func _animate_taking(delta: float) -> void:
 		it.global_position = _upper.to_global(there).lerp(it.global_position, home)
 	var held: Vector3 = meal.tray.position + Vector3(Tableware.TRAY.x * TRAY / 2.0, 0, -0.07)
 	_reach(1, held.lerp(there, sin(minf(1.0, t * 1.25) * PI / 2.0) if t < 0.8 else (1.0 - t) * 5.0) if t < 0.5 else _upper.to_local(it.global_position).lerp(held, smoothstep(0.85, 1.0, t)))
+
+
+## The plate a cook holds out over the counter: a hand pulls it on the tray.
+func _pull_plate() -> void:
+	var off := Vector3(0, 0.05, 0.25) * (1.0 - smoothstep(0.0, 1.0, gets))
+	for piece in ["plate", "food"]:
+		meal[piece].position = _served[piece] + off
+	if gets > 0.0 and gets < 1.0:
+		_reach(1, _upper.to_local(meal.plate.to_global(Vector3(-0.1, 0, -0.06))))
 
 
 func _hold_tray(i: int) -> void:

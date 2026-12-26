@@ -40,7 +40,7 @@ func _counter() -> void:
 		Shapes.rbox(self, Vector3(long - 0.04, 0.1, 0.02), Vector3(x, 0.07, Z + side * 0.405), Palette.DARK)
 		Shapes.wall_shadow(self, Vector2(long, 0.05), Vector3(x, 0.725, Z + side * 0.423), 0.07, 0.35)
 	for dz: float in [-0.62, -0.5]:  # the rails kids slide their trays on
-		Shapes.rbox(self, Vector3(long, 0.03, 0.03), Vector3(x, 0.78, Z + dz), Palette.STEEL)
+		Shapes.rbox(self, Vector3(long, 0.03, 0.03), Vector3(x, 0.815, Z + dz), Palette.STEEL)
 
 
 ## Glass over the dishes on steel posts, with warm lamps that keep the food hot.

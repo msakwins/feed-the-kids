@@ -67,6 +67,10 @@ var takes := ""  # "tray", "cutlery" or "glass", while they reach for it
 var take_left := 0.0  # host: seconds until they are done with it
 var has_been_by_trays := false  # host: the tray they took waits for them, whatever they do meanwhile
 var has_food := false
+var stays := 0.0  # seconds before they walk: their plate is on its way
+var _fed_for := 9.0  # seconds since they were given a plate, and since theirs was taken
+var _gave_for := 9.0
+var _had := [false, false]
 var has_eaten := false
 var glass_no := 0  # the number under the glass on the tray (0 = no glass)
 
@@ -96,6 +100,7 @@ func go(new_state: String, path: Array, seconds := 0.0) -> void:
 	state = new_state
 	_path = path.duplicate()
 	_wait = seconds
+	stays = 0.0
 	if not state in ["eating", "hurt", "fight", "fall"]:
 		facing = 0.0
 
@@ -179,7 +184,7 @@ func _process(delta: float) -> void:
 		position = position.lerp(_net_pos, minf(1.0, 10.0 * delta))
 	else:
 		_live(delta)
-	_show_tray()
+	_show_tray(delta)
 	_show_dust()
 	_bubble.visible = state in ["queue", "fight"] or mood == HUNGRY
 	_bubble.asking = mood == WAITING
@@ -191,9 +196,9 @@ func _process(delta: float) -> void:
 	body.take(takes)
 	body.show_plaster(has_plaster)
 	body.show_crown(is_king)
-	body.animate(delta, position, state, mood, patience_left)
+	body.animate(delta, position, "queue" if _is_served() else state, mood, patience_left)
 	var heading = body.heading()
-	rotation.y = lerp_angle(rotation.y, facing if heading == null else heading, minf(1.0, 9.0 * delta))
+	rotation.y = lerp_angle(rotation.y, _faces() if heading == null else heading, minf(1.0, 9.0 * delta))
 
 
 ## Puffs around those who fight.
@@ -216,7 +221,9 @@ func _live(delta: float) -> void:
 		patience_left = maxf(0.0, patience_left - delta / _wait_time * (Config.FIGHT_ANGER if state == "fight" else 1.0))
 	elif state == "hurt":
 		patience_left = clampf(_wait / Config.HURT_PATIENCE, 0.0, 1.0)
-	if not _path.is_empty():
+	if stays > 0.0:
+		stays -= delta
+	elif not _path.is_empty():
 		position = position.move_toward(_path[0], _pace() * delta)
 		if position.is_equal_approx(_path[0]):
 			_path.remove_at(0)
@@ -231,12 +238,26 @@ func _pace() -> float:
 	return SPEED * Characters.PACE.get(character, 1.0) * (WILD_SPEED if state == "wild" else IN_MESS if slowed else 1.0)
 
 
-func _show_tray() -> void:
+func _faces() -> float:
+	return 0.0 if stays > 0.0 or _is_served() else facing
+
+
+## Is their plate on its way? They stay at the counter, their tray on its rails.
+func _is_served() -> bool:
+	return has_food and _fed_for < Config.GIVE_TIME + Config.GET_TIME + 0.1
+
+
+func _show_tray(delta: float) -> void:
+	_fed_for = 0.0 if has_food and not _had[0] else _fed_for + delta
+	_gave_for = 0.0 if _had[1] and not keeps_plate and not has_food else _gave_for + delta
+	_had = [has_food, keeps_plate]
+	var gets_it := _fed_for < Config.GIVE_TIME and state != "eating"  # still in the hands of a cook
+	body.gets = clampf((_fed_for - Config.GIVE_TIME) / Config.GET_TIME, 0.0, 1.0)
 	body.meal.tray.visible = has_tray
-	body.meal.plate.visible = has_food or keeps_plate
+	body.meal.plate.visible = has_food and not gets_it or keeps_plate or _gave_for < Config.TAKE_TIME / 2.0
 	body.meal.glass.visible = glass_no > 0
 	body.meal.cutlery.visible = has_cutlery
-	body.meal.food.visible = has_food and not has_eaten
+	body.meal.food.visible = has_food and not has_eaten and not gets_it
 	body.show_meal(meal)
 	body.show_extras([] if has_eaten else extras)
 
@@ -260,7 +281,7 @@ func _add_glass_reader() -> void:
 # --- Snapshots: host -> friends ---
 
 func snapshot() -> Array:
-	return [kid_id, position, state, mood, patience_left, facing, has_tray, has_food, has_eaten, glass_no, wants, extras,
+	return [kid_id, position, state, mood, patience_left, _faces(), has_tray, has_food, has_eaten, glass_no, wants, extras,
 		character, allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes]
 
 

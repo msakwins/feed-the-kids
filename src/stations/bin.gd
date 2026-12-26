@@ -122,7 +122,7 @@ func _update_look() -> void:
 
 
 func _on_used() -> void:
-	_swing_open(_lid, "x", 1.2, AJAR if is_full() else 0.0)
+	_swing_open(_lid, "x", 1.2, AJAR if is_full() else 0.0, POUR_TIME + Job.GOES + 0.4)
 
 
 func job(before, after, was: String) -> String:
@@ -140,3 +140,15 @@ func _spot(_now: Job) -> Vector3:
 
 func tool_at(_what: String) -> Vector3:
 	return to_global(Vector3(0, RIM + 0.15, -0.1))
+
+
+func door_time() -> float:
+	return DOOR_TIME
+
+
+func is_poured(thing: String) -> bool:
+	return thing != "rubbish"
+
+
+func lands(now: Job, item: HandView) -> Vector3:
+	return _above(now, item, Vector3(0, RIM + 0.03, -0.16)) if now.had != null and is_poured(item.what()) else _spot(now)

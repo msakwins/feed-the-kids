@@ -36,4 +36,4 @@ func _process(_delta: float) -> void:
 			var clothes: Dictionary = cook.clothes.duplicate()
 			clothes.witch = peer in wearers
 			cook.wear(clothes)
-			cook.hand_view.show_hand(game.hands.of(peer))
+			cook.show_held(game.hands.of(peer))

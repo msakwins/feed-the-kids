@@ -140,4 +140,4 @@ func _set_solid(machine: Node3D, on: bool) -> void:
 
 ## The flaps go to both sides.
 func work(now: Job) -> Array:
-	return now.both(to_global(Vector3(0, top, 0)), 0.08 + 0.35 * smoothstep(0.15, 0.5, now.t)) if now.t < 0.6 else []
+	return now.both(to_global(Vector3(0, top, 0)), 0.08 + 0.35 * smoothstep(0.3, 0.85, now.t)) if now.t < 1.0 else []

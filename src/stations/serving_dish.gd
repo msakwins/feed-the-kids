@@ -98,9 +98,13 @@ func _use(peer: int, hand) -> void:
 		count -= 1
 
 
-## Food goes on a plate with a tool, see hand_view.gd.
+## Food goes on a plate with a tool, see job.gd.
+func serves_from(cook: Vector3) -> Vector3:
+	return to_global(Vector3(0, FLOOR + 0.05, signf(to_local(cook).z) * size.z * 0.2))
+
+
 func job(before, after, was: String) -> String:
-	return "" if Items.is_type(after, "plate") else super(before, after, was)
+	return "serve" if Items.is_type(after, "plate") else super(before, after, was)
 
 
 ## On any plate with room for it, even if no kid asked for it.
@@ -212,3 +216,12 @@ func _unit(all: Node3D, what: String, at: Vector3, i: int) -> Node3D:
 		"steak":
 			return Food.patty(all, at + Vector3(0, 0.02, 0), Food.STEAK_DONE, 0.075)
 	return Dishes.in_dish(all, at, what, i)
+
+
+## Whole dishes go in as they are.
+func is_poured(thing: String) -> bool:
+	return not thing in ["lasagna", "hachis", "dauphinois"]
+
+
+func lands(now: Job, item: HandView) -> Vector3:
+	return _above(now, item, Vector3(0, top + 0.02, -size.z / 2.0 + 0.06)) if is_poured(item.what()) else super(now, item)

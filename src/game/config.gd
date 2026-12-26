@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-26.35"
+const VERSION := "2026-12-26.36"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -195,7 +195,7 @@ const FOUNTAIN_MAX := 12  # drinks in a full water jug
 const PUDDLES_MAX := 3
 const SPILL_CHANCE := 0.55  # a kid who fills a carafe leaves a puddle
 const FIRE_AFTER := 8.0  # seconds after food burned in a machine, it catches fire…
-const FIRE_SPRAYS := 5.0  # …and takes this many sprays to put out,
+const FIRE_SPRAYS := 9.0  # …and takes this many fifths of a second to put out,
 const FIRE_GROWS := 0.3  # but wins this much back each second
 const CARAFE := 6  # glasses in a full one
 const CARAFES := 6  # how many the canteen has
@@ -295,6 +295,8 @@ const LEVERS := 3  # to push back up in the electrical room
 const ENTRANCE := Vector3(-6.0, 0.0, -11.5)
 const DOORSTEP := Vector3(-6.0, 0.0, -13.7)  # straight out of the doors
 const PLAYGROUND := Vector3(-8.7, 0.0, -15.5)  # out of the school, across the playground: they come from there
+const GIVE_TIME := 0.65  # seconds for a plate to get from a cook's hands to the kid…
+const GET_TIME := 0.3  # …who then pulls it on their tray
 const TAKE_TIME := 0.75  # for a kid to take a tray, cutlery or a glass by the line
 const FOUNTAIN := Vector3(-6.1, 0.0, -6.2)
 const CARAFE_RACK := Vector3(-6.1, 0.0, -6.92)  # where kids stand too

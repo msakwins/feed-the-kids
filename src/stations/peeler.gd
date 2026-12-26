@@ -114,3 +114,11 @@ func _process(delta: float) -> void:
 
 func _spot(_now: Job) -> Vector3:
 	return to_global(Vector3(0, top + 0.4, -0.08))
+
+
+func is_poured(_thing: String) -> bool:
+	return true
+
+
+func lands(now: Job, item: HandView) -> Vector3:
+	return _above(now, item, Vector3(0, top + 0.4, -0.12)) if now.had != null else _spot(now)

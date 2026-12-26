@@ -165,6 +165,17 @@ func work(now: Job) -> Array:
 	return super(now)
 
 
+func is_poured(thing: String) -> bool:
+	return not thing in Items.POTS
+
+
+## Over the rim; the pot itself, on its ring.
+func lands(now: Job, item: HandView) -> Vector3:
+	if item.what() in Items.POTS:
+		return to_global(Vector3(0, top + 0.06 + item.low() * item.scale.y, 0))
+	return _above(now, item, Vector3(0, top + OVER_RIM + 0.02, -0.16)) if now.had != null else _spot(now)
+
+
 func _spot(_now: Job) -> Vector3:
 	return to_global(Vector3(0, top + 0.5, -0.12))
 

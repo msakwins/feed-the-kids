@@ -8,7 +8,7 @@ const Messes = preload("res://src/game/messes.gd")
 const HandView = preload("res://src/actors/hand_view.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const FloatCard = preload("res://src/stations/float_card.gd")
-const Puff = preload("res://src/art/puff.gd")
+const Jet = preload("res://src/art/jet.gd")
 
 const DROP_FAR := 0.75  # how far in front of a cook who falls
 const DROP_ROOM := 0.3  # between it and a wall or furniture
@@ -27,6 +27,8 @@ var held := {}  # peer id -> hand (see items.gd), absent = empty hands
 var spots := {}  # where cooks can put things down -> which way they lie, see work_counter.gd
 var drops := {}  # id -> {"h": hand, "p": Vector3}, and "robot" when the tray robot carries it
 var drop_nodes := {}  # id -> what shows it, in every game
+const JET := 3.0  # metres at most, from the extinguisher to what it blows on
+var _jets := {}  # cook -> what comes out of their extinguisher
 var jobs := {}  # peer id -> what they did last, for their hands: [number, what, station or "", place], see job.gd
 var _next_drop := 1
 var _card: FloatCard
@@ -245,15 +247,38 @@ func can_lay(hand) -> bool:
 func _spray(from: Vector3, way: Vector3) -> void:
 	var peer := _sender()
 	if Items.is_type(of(peer), "extinguisher") and from.is_finite() and way.is_finite() and not way.is_zero_approx():
-		_show_puff.rpc(from, way.normalized())
+		var cook: Node3D = game.network.players[peer]
+		_show_jet.rpc(peer, cook.to_local(from), cook.global_basis.inverse() * way.limit_length(JET))
 
 
 @rpc("authority", "call_local", "unreliable")
-func _show_puff(from: Vector3, way: Vector3) -> void:
-	var puff := Puff.new(way)
-	puff.position = from
-	add_child(puff)
-	game.sounds.spray(from)
+func _show_jet(peer: int, from: Vector3, way: Vector3) -> void:
+	if not game.network.players.has(peer):
+		return
+	if not _jets.has(peer):
+		_jets[peer] = Jet.new()
+		add_child(_jets[peer])
+	_jets[peer].set_meta("way", [from, way])
+	_jets[peer].press()
+	_follow_jets()
+	game.sounds.spray(_jets[peer].global_position)
+
+
+## They go with the cooks.
+func _follow_jets() -> void:
+	for peer: int in game.network.players:
+		game.network.players[peer].hand_view.aims = _jets.has(peer) and _jets[peer].is_pressed()
+	for peer: int in _jets.keys():
+		if _jets[peer].is_over() or not game.network.players.has(peer):
+			_jets[peer].queue_free()
+			_jets.erase(peer)
+			continue
+		var cook: Node3D = game.network.players[peer]
+		var way: Array = _jets[peer].get_meta("way")
+		var to: Vector3 = cook.to_global(way[0] + way[1])
+		_jets[peer].global_position = cook.hand_view.nozzle(cook.to_global(way[0]))
+		cook.hand_view.aims_at = to
+		_jets[peer].blow_to(to)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -409,10 +434,11 @@ func on_cook_left(peer: int) -> void:
 # --- Showing it (every game) ---
 
 func show_all() -> void:
+	_follow_jets()
 	for peer in game.network.players:
-		game.network.players[peer].hand_view.show_hand(of(peer))
+		game.network.players[peer].show_held(of(peer))
 	for id in drop_nodes.keys():
-		if not drops.has(id):
+		if not drops.has(id) and not _is_busy_at(drop_nodes[id].position):  # until a hand has it
 			drop_nodes[id].queue_free()
 			drop_nodes.erase(id)
 	for id in drops:
@@ -420,11 +446,16 @@ func show_all() -> void:
 			drop_nodes[id] = _new_drop_node(id)
 		drop_nodes[id].position = game.layout.carried(drops[id].p)
 		drop_nodes[id].rotation.y = drops[id].get("yaw", _yaw_at(drops[id].p))
+		drop_nodes[id].visible = not _is_busy_at(drops[id].p)
 		if drops[id].has("robot"):
 			drop_nodes[id].global_transform = game.robots.carrier().rack.global_transform
 		if not drop_nodes[id].get_meta("view").shows(drops[id].h):
 			_lay_flat(drop_nodes[id], drops[id].h)
 	_show_needs()
+
+
+func _is_busy_at(point: Vector3) -> bool:
+	return game.network.players.values().any(func(cook): return cook.is_busy_at(point))
 
 
 ## It rests on what is under it, and the crosshair finds all of it.

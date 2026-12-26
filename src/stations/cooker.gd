@@ -397,7 +397,7 @@ func work(now: Job) -> Array:
 
 
 func _start_hands(now: Job) -> Array:
-	if now.t > 0.55:
+	if now.t > 0.75:
 		return []
 	var near := to_local(now.ahead() + now.aside() * 0.2).x
 	var knob: Node3D = _knobs[0]
@@ -408,4 +408,4 @@ func _start_hands(now: Job) -> Array:
 
 
 func tool_at(what_for: String) -> Vector3:
-	return to_global(_loose_knob().position + Vector3(0, 0, -0.1)) if what_for == "fix" else super(what_for)
+	return to_global(_loose_knob().position + Vector3(0, 0, -0.05)) if what_for == "fix" else super(what_for)

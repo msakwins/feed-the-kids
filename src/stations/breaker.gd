@@ -87,7 +87,7 @@ func _on_used() -> void:
 
 
 func work(now: Job) -> Array:
-	if now.t >= 0.5:
+	if now.t >= 0.8:
 		return []
 	var lever: Node3D = _levers[clampi(count - 1, 0, _levers.size() - 1)]
 	var grip := lever.to_global(Vector3(0, 0, -0.14))

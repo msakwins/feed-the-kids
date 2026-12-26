@@ -211,3 +211,7 @@ func _update_look() -> void:
 
 func _spot(now: Job) -> Vector3:
 	return now.ahead()
+
+
+func lands(now: Job, _item: HandView) -> Vector3:
+	return _spot(now)

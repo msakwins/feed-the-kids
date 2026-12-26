@@ -76,11 +76,8 @@ func can_burn() -> bool:
 
 ## Baskets go down, and come up again, with a hand on each.
 func work(now: Job) -> Array:
-	if now.what == "press" or now.what == "take" and can_burn():
-		if now.t < 0.6:
-			return _basket_hands(now)
-		if now.what == "press":
-			return []
+	if now.what == "press":
+		return _basket_hands(now) if now.t < 1.25 else []
 	return super(now)
 
 
@@ -105,6 +102,8 @@ func _move_arm() -> void:
 
 
 func _is_down(i: int) -> bool:
+	if state == "cooking" and _awaited > 0:  # not before a hand is on it
+		return false
 	return state in ["cooking", "burnt", "fire"] or state == "ready" and (not _arm.visible or timer < (i + 0.45) * LIFT_TIME)
 
 
@@ -210,3 +209,12 @@ func _build_hooks() -> void:
 			Shapes.rbox(self, Vector3(0.025, 0.05, 0.05), Vector3(x + side, top + 0.33, -front - 0.115), Palette.STEEL, 0.008)
 	var at := Vector3(0, top + 0.2, -front - 0.06)
 	Fittings.gauge(self, at, 0.066, Palette.ORANGE, 0.5)
+
+
+func is_poured(_thing: String) -> bool:
+	return true
+
+
+## Over the basket that is being filled.
+func lands(now: Job, item: HandView) -> Vector3:
+	return _above(now, item, Vector3(TANKS[1 if count > Config.BATCH else 0], top + BASKET_UP + 0.1, -0.12)) if now.had != null else _spot(now)

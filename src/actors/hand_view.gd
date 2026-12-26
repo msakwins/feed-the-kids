@@ -11,9 +11,6 @@ const Food = preload("res://src/art/food.gd")
 const Extinguisher = preload("res://src/art/extinguisher.gd")
 const Wrench = preload("res://src/art/wrench.gd")
 const Rubbish = preload("res://src/art/rubbish.gd")
-const CookLook = preload("res://src/game/cook_look.gd")
-const CookArm = preload("res://src/actors/cook_arm.gd")
-const CookClothes = preload("res://src/actors/cook_clothes.gd")
 const Crate = preload("res://src/art/crate.gd")
 const Items = preload("res://src/game/items.gd")
 const Menu = preload("res://src/game/menu.gd")
@@ -26,9 +23,24 @@ const Burger = preload("res://src/art/burger.gd")
 const Stockpot = preload("res://src/art/stockpot.gd")
 const Liquid = preload("res://src/art/liquid.gd")
 const Steam = preload("res://src/stations/steam.gd")
+const Bits = preload("res://src/stations/bits.gd")
 
 const REACH_TIME := 0.5
-const SERVE_TIME := 0.7
+const GRATIN := Vector2(0.44, 0.3)
+const ROUND := 0.19  # a pizza, a galette
+const UPSIDE := 1.95  # …and a bag, which is open at the top
+const LEANS := 0.95  # how far something leans to be poured
+## The colour of what falls out of each thing.
+const POURS := {
+	"raw_pasta": Food.PASTA_RAW, "raw_lentils": Dishes.LENTILS_RAW, "semolina": Dishes.SEMOLINA_RAW, "red_beans": Dishes.KIDNEY_RAW, "raw_rice": Dishes.RICE_RAW,
+	"raw_beans": Food.BEANS_RAW, "raw_peas": Food.PEAS_RAW, "raw_broccoli": Food.BROCCOLI_RAW, "raw_fries": Food.FRIES_RAW, "ragu": Food.RAGU, "sauce": Food.TOMATO,
+	"carbo": Food.PASTA_CREAM, "cream": Food.PASTA_CREAM, "curry_sauce": Dishes.CURRY, "prawns": Color(0.96, 0.6, 0.5), "frangipane": Dishes.FRANGIPANE, "flour": Color(0.98, 0.96, 0.9),
+	"bolognese": Food.PASTA_SAUCED, "napolitana": Food.PASTA_TOMATO, "carbonara": Food.PASTA_CREAM, "grated_carrots": Food.CARROT_PEELED, "cucumbers": Food.CUCUMBER, "cooked_broccoli": Food.BROCCOLI_DONE,
+	"cooked_peas": Food.PEAS_DONE, "cooked_carrots": Food.CARROT_DONE, "cooked_beans": Food.BEANS_DONE, "fries": Food.FRIES_DONE, "bread": Dishes.CRUMB, "grated_cheese": Food.CHEESE,
+}
+const LIFTED := 0.06  # the extinguisher goes this much higher when it blows
+const HEAD_AT := Vector3(0, 0.01, -0.24)  # the end of a tool, where food is
+const HANDLE_AT := Vector3(0, 0.02, 0.0)  # where a hand holds the tool that serves
 const CLOSE_TIME := 0.7  # for the tops of the burgers to come down
 const BROOM_FOOT := Vector3(-0.52, 0.03, -0.72)  # from the feet of the cook
 const BROOM_TOP := Vector3(0.22, 0.875, -0.17)
@@ -60,9 +72,13 @@ var reach := 0.0  # 0 at rest, 1 stretched out
 var _shown := {}
 var _items: Node3D
 var _dish_parts := 0  # how many of them are the sheet or the tray, before the food
-var is_serving := false  # one hand holds the plate, the other has a tool
-var with_arms := true  # false: they are those of the body it goes with
-var _arm: Node3D  # the free hand that comes in, with its tool
+var is_near := true  # in one's own eyes: drawn over what is behind
+var aims := false  # the extinguisher blows…
+var aims_at := Vector3.ZERO  # …there, in the world
+var _aimed := 0.0
+var _hoses := []  # hanging, then held ahead
+var _horn: Node3D
+var _tool: Node3D  # what serves, in the right hand
 var _tools := {}
 var _time_left := 0.0
 var _grips := []  # where hands hold it; one = with the right hand
@@ -71,6 +87,11 @@ var _handles := Vector3.ZERO  # where the right one is, if it has two
 var deep := 0.0  # how far what both hands hold comes toward the cook
 var _lids: Array[Node3D] = []  # of burgers being closed
 var _closing := 0.0
+var _full := AABB()  # the room it took before
+var _tipped := 0.0  # how far it leans to pour what is in it
+var _lifted := Vector3.ZERO  # …and how far it moves for that
+var _slides := []  # each piece of what is in it: [node, where it lies]
+var _falls: Bits  # small bits, under its edge
 var _straining := 0.0  # seconds left with the pot over the sink
 var _cover: Node3D  # its lid, which keeps the pasta in
 var _stream: MeshInstance3D  # the water that pours out…
@@ -80,7 +101,7 @@ var pours_to := 0.0  # …down to this height in the world
 func _ready() -> void:
 	_items = Shapes.pivot(self)
 	if animated:
-		_build_arm()
+		_build_tools()
 
 
 ## `null` = empty hands.
@@ -89,44 +110,64 @@ func show_hand(hand) -> void:
 	if now == _shown:
 		return
 	if animated and not now.get("t") in Items.CARTS and not _shown.get("t") in Items.CARTS:  # a bar has its own gesture
-		_start_gesture(_tool_for(_shown, now))
+		_time_left = REACH_TIME
 	_straining = Config.STRAIN_TIME if animated and _shown.get("t") == "boiled_pasta" and now.get("t") == "drained_pasta" else 0.0
 	_closing = CLOSE_TIME if _shown.get("t") == "burger_tray" and now.get("t") == "burgers" else 0.0
 	_shown = now.duplicate(true)
 	_lids.clear()
+	_dish_parts = 0
+	_slides.clear()
+	_lifted = Vector3.ZERO
+	_tipped = 0.0
 	for item in _items.get_children():
 		item.queue_free()
 	_grips = []
+	_hoses = []
 	_handles = Vector3.ZERO
 	if hand != null and not now.t in Items.CARTS:
 		_build(hand)
 		if animated:
 			_grips = _find_grips(now.t)
 			deep = _bounds(_items, Transform3D.IDENTITY).end.z if with_both() and now.t != "broom" else NOT_NEAR
-		if with_arms and animated:
+		if is_near and animated:
 			Materials.hold_near(_items)
 	if _straining > 0.0:
 		_time_left = 0.0
 		_cover = Shapes.pivot(_items, POT_AT)
 		_cover.scale = Vector3.ONE * POT_SIZE
 		Stockpot.cover(_cover)
+	_falls = null
 	if _stream != null:
 		_stream.visible = false
 
 
 ## The hands do something of their own (job.gd): no gesture on top.
 func be_still() -> void:
-	if not is_serving:
-		_time_left = 0.0
+	_time_left = 0.0
 
 
 func shows(hand: Dictionary) -> bool:
 	return hand == _shown
 
 
+## A copy of what is held, or null.
+func shown() -> Variant:
+	return null if _shown.is_empty() or _shown.t in Items.CARTS else _shown.duplicate(true)
+
+
+## What it is ("" = nothing).
+func what() -> String:
+	return _shown.get("t", "")
+
+
+## How far its underside is below its middle.
+func low() -> float:
+	return maxf(0.0, -bounds().position.y)
+
+
 ## The room it takes. Loose food does not count: what it lies in does.
 func bounds() -> AABB:
-	return _bounds(_items, Transform3D.IDENTITY)
+	return _full if not _slides.is_empty() else _bounds(_items, Transform3D.IDENTITY)  # not what is falling out of it
 
 
 # --- Where it is held ---
@@ -148,13 +189,56 @@ func grips() -> Array:
 			return []
 		1:
 			return [null, _items.to_global(_grips[0])]
-	return [_items.to_global(_grips[0]), null if is_serving else _items.to_global(_grips[1])]
+	var right := _items.to_global(_grips[1])
+	return [_items.to_global(_grips[0]), right if _aimed == 0.0 else right.lerp(_horn.to_global(Vector3(0, 0.1, 0)), smoothstep(0.0, 1.0, _aimed))]
 
 
 ## Which way the thumbs point there, in the world: like the grips.
 func thumbs() -> Array:
-	var way := _items.global_basis.orthonormalized()
-	return [way * _thumbs[0], way * _thumbs[-1]] if not _grips.is_empty() else []
+	var way := (_items if _tipped <= LEANS else self).global_basis.orthonormalized()  # wrists don't turn over with a bag
+	if _grips.is_empty():
+		return []
+	return [way * _thumbs[0], way * _thumbs[-1] if _aimed < 0.5 else -_horn.global_basis.y.normalized()]
+
+
+## Where the extinguisher blows from.
+func nozzle(otherwise: Vector3) -> Vector3:
+	return _horn.global_position if not _hoses.is_empty() else otherwise
+
+
+# --- Serving ---
+
+## The tool in the right hand: its end in the world, and which way its handle goes from there. No food = put away.
+func serve_with(food: String, head := Vector3.ZERO, handle := Vector3.BACK, is_full := false) -> void:
+	_tool.visible = food != ""
+	if food == "":
+		return
+	for each: String in _tools:
+		_tools[each].visible = each == food
+	_tools[food].get_child(-1).visible = is_full
+	var along := handle.normalized()
+	var across := Vector3.UP.cross(along).normalized()
+	_tool.global_transform = Transform3D(Basis(across, along.cross(across), along), head)
+	_tool.global_position -= _tool.global_basis * HEAD_AT
+
+
+## [where the hand is on it, which way its thumb points]
+func tool_grip() -> Array:
+	return [_tool.to_global(HANDLE_AT), -_tool.global_basis.z.normalized()]
+
+
+## The jaw of the wrench around `point`; `out`: away from the machine. `turn`: its handle goes that much to the right. `share`: 0 = still as it is held.
+func wrench_on(point: Vector3, out: Vector3, turn: float, share: float) -> void:
+	var one: Node3D = _items.get_child(-1)
+	var way := (Vector3.UP * cos(turn) - Vector3.UP.cross(out) * sin(turn) - out * 0.3).normalized()
+	var across := way.cross(out).normalized()
+	var on := Transform3D(Basis(across, way, across.cross(way)) * scale.x, point)
+	on.origin -= on.basis * Vector3(Wrench.HEAD.x, Wrench.HEAD.y, 0)
+	global_transform = global_transform.interpolate_with(on * (global_transform.affine_inverse() * one.global_transform).affine_inverse(), share)
+
+
+func shift_tool(by: Vector3) -> void:
+	_tool.global_position += by
 
 
 func _find_grips(what: String) -> Array:
@@ -209,13 +293,77 @@ func _process(delta: float) -> void:
 	if not animated:
 		return
 	_time_left = maxf(0.0, _time_left - delta)
-	is_serving = is_serving and _time_left > 0.0
-	reach = sin(_time_left / (SERVE_TIME if is_serving else REACH_TIME) * PI)
-	_arm.visible = is_serving
-	_arm.position = Vector3(0.2, 0.05 + 0.12 * reach, 0.25 - 0.5 * reach)
-	_arm.rotation = Vector3(-0.2 - 0.3 * reach, 0.35, 0.0)
-	_items.position = Vector3(0, -0.05, -0.12) * reach * (0.25 if is_serving else 1.0)
+	reach = sin(_time_left / REACH_TIME * PI)
+	_items.position = Vector3(0, -0.05, -0.12) * reach + _lifted
+	_aimed = move_toward(_aimed, 1.0 if aims and not _hoses.is_empty() else 0.0, delta * 6.0) if not _hoses.is_empty() else 0.0
+	for i in _hoses.size():
+		_hoses[i].visible = (_aimed > 0.4) == (i == 1)
+	if _aimed > 0.0:
+		_items.position += Vector3(0, LIFTED, 0) * smoothstep(0.0, 1.0, _aimed)
+		var turns: Node3D = _horn.get_parent()
+		if turns.global_position.distance_to(aims_at) > 0.2:
+			turns.look_at(aims_at)
 	_strain(delta)
+
+
+# --- Pouring what is in it ---
+
+## It leans forward, all that lies in it slides over the front edge, then it comes level again, empty. `share`: 0 to 1.
+func tip(share: float) -> void:
+	var box := bounds() if _slides.is_empty() else _full
+	if _slides.is_empty():
+		_full = box
+		for i in range(_dish_parts, _items.get_child_count() if _dish_parts > 0 else 0):
+			_slides.append([_items.get_child(i), _items.get_child(i).position])
+		_slides.sort_custom(func(a, b): return a[1].z < b[1].z)  # what is in front goes first
+		if _slides.is_empty():
+			_slides.append([null, Vector3.ZERO])
+	_tipped = LEANS * smoothstep(0.0, 0.3, share) * (1.0 - smoothstep(0.84, 1.0, share))
+	_lifted = Vector3(0, -box.position.z * sin(_tipped) * 0.8, 0)  # its edge stays where it is
+	_items.rotation.x = -_tipped
+	_items.position = _lifted
+	if box.size.y > box.size.z * 1.15 and _slides[0][0] == null:  # a bag turns over, and its opening comes over the edge
+		var way := _tipped / LEANS
+		var mouth := Vector3(0, box.end.y, box.position.z)
+		_tipped = UPSIDE * way
+		_items.rotation.x = -_tipped
+		_lifted = mouth.lerp(Vector3(0, box.position.y + 0.07, box.position.z), way) - _items.basis * mouth
+		_items.position = _lifted
+	var n := _slides.size()
+	for i in n:
+		var piece: Node3D = _slides[i][0]
+		if piece == null:
+			continue
+		var from: Vector3 = _slides[i][1]
+		if n == 1:  # one heap: it gets shorter toward the edge
+			var gone := smoothstep(0.22, 0.85, share)
+			piece.scale.z = maxf(0.02, 1.0 - gone)
+			piece.position.z = lerpf(from.z, box.position.z * 0.9, gone)
+			piece.visible = gone < 0.98
+			continue
+		var slid := clampf((share - 0.2 - 0.4 * i / n) / 0.26, 0.0, 1.0)
+		piece.position = from + Vector3(0, 0, (box.position.z - 0.03 - from.z) * minf(1.0, slid * 1.6))
+		piece.global_position.y -= 0.22 * pow(maxf(0.0, slid - 0.55) / 0.45, 2.0)
+		piece.visible = slid < 1.0
+	if n == 1 and POURS.has(what()):
+		if _falls == null:
+			_falls = Bits.new(Bits.ball(0.011), POURS[what()], Vector2(0.09, 0.02), 40, 0.26, 0.05, 7.0)
+			_items.add_child(_falls)
+			_falls.position = Vector3(0, box.end.y if _slides[0][0] == null else 0.0, box.position.z)
+		_falls.emitting = share > 0.25 and share < 0.82
+
+
+## A tray that leans while it goes from left to right, and loses what lies on it from the left. `gone`: 0 to 1.
+func lean_out(share: float, starts: float, gone: float) -> void:
+	_tipped = 0.5 * smoothstep(0.0, starts, share) * (1.0 - smoothstep(0.88, 1.0, share))
+	_items.rotation.x = -_tipped
+	for piece: Node3D in _items.get_children().slice(_dish_parts):
+		piece.visible = piece.position.x > lerpf(-0.17, 0.17, gone)
+
+
+## The middle of its front edge, in the world.
+func edge() -> Vector3:
+	return _items.to_global(Vector3(0, 0.02, -PAN.y / 2.0 - 0.015))
 
 
 # --- Straining pasta ---
@@ -233,7 +381,7 @@ func over_sink() -> float:
 ## The lid goes on, a little back; the pot leans, water pours out at the front, and a few shakes get the last drops.
 func _strain(delta: float) -> void:
 	if not strains():
-		_items.rotation.x = 0.0
+		_items.rotation.x = -_tipped
 		return
 	_straining = maxf(0.0, _straining - delta)
 	var t := Config.STRAIN_TIME - _straining
@@ -266,54 +414,20 @@ func _pour(flow: float, t: float) -> void:
 	_stream.global_transform = Transform3D(turned.scaled_local(Vector3(2.0 * wide, maxf(0.02, lip.y - pours_to), wide)), lip)
 
 
-func _start_gesture(tool_name: String) -> void:
-	_time_left = SERVE_TIME if tool_name != "" else REACH_TIME
-	is_serving = tool_name != ""
-	for key in _tools:
-		_tools[key].visible = key == tool_name
-
-
-## The food just put on a plate: each has its tool.
-static func _tool_for(before: Dictionary, now: Dictionary) -> String:
-	if before.get("t") == "plate" and now.get("t") == "plate":
-		if now.on.size() > before.on.size():
-			return now.on.back()
-	return ""
-
-
-## The right one, reaching toward -z with a tool.
-func _build_arm() -> void:
-	_arm = Shapes.pivot(self)
-	if with_arms:
-		_forearm()
+## For the right hand, one for each food.
+func _build_tools() -> void:
+	_tool = Shapes.pivot(self)
+	_tool.top_level = true
 	for food: String in SERVED:
 		_tools[food] = _build_tool(food)
-	if with_arms:
-		Materials.hold_near(_arm)
-	_arm.visible = false
-
-
-func _forearm() -> void:
-	var wears := CookClothes.of(look)
-	var sleeve: Color = wears.get("sleeve", Palette.COTTON)
-	var it := Shapes.pivot(_arm, Vector3(0, 0, 0.2))
-	it.rotation.x = PI / 2.0  # arms hang toward -y, this one points to -z
-	Shapes.cylinder(it, 0.066, 0.6, Vector3(0, 0.28, 0), sleeve, wears.get("weave", "fabric"))
-	var wrist := CookArm.lower(it, 1.0, sleeve, wears.get("cuff", CookLook.color(look)), CookLook.skin(look), wears)
-	wrist.quaternion = CookArm.grasp(it.basis, Vector3.FORWARD, Vector3.ZERO, 1.0)
-	CookArm.close(wrist, true)
-	it.position -= it.basis * CookArm.inside(wrist.quaternion, 1.0) + Vector3(0, 0, 0.2)
-
-
-## In the hand of the body it goes with.
-func hold_tool_at(hand: Vector3) -> void:
-	_arm.global_position = hand
-	_arm.rotation = Vector3(-0.7 + 0.35 * reach, 0.12, 0.0)
+	if is_near:
+		Materials.hold_near(_tool)
+	_tool.visible = false
 
 
 ## A spatula for the main dishes, tongs for fries, a big spoon for vegetables.
 func _build_tool(food: String) -> Node3D:
-	var tool := Shapes.pivot(_arm)
+	var tool := Shapes.pivot(_tool)
 	match food:
 		"steak", "fish", "chicken", "pizza", "lasagna", "hachis", "dauphinois", "omelette", "burger":
 			Shapes.rbox(tool, Vector3(0.03, 0.03, 0.18), Vector3(0, 0.02, -0.08), Palette.RED, 0.012)
@@ -371,7 +485,7 @@ func _build(hand: Dictionary) -> void:
 		"cooked_peas":
 			_in_pan("peas", Food.PEAS_DONE, 200, hand.n)
 		"raw_lasagna", "lasagna", "raw_hachis", "hachis", "raw_dauphinois", "dauphinois":
-			Food.gratin(_items, Vector3(0, -0.03, 0), hand.t.trim_prefix("raw_"), Vector2(0.44, 0.3), 3, 0.0 if hand.t.begins_with("raw_") else 1.0)
+			Food.gratin(_items, Vector3(0, -0.03, 0), hand.t.trim_prefix("raw_"), GRATIN, 3, 0.0 if hand.t.begins_with("raw_") else 1.0)
 			_handles = GRATIN_HANDLES
 		"sheets":
 			Food.sample(_items, Vector3.ZERO, "sheets").scale *= 1.7
@@ -382,12 +496,13 @@ func _build(hand: Dictionary) -> void:
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Food.pizza_slice(on, at + Vector3(0, -0.005, -0.06), 0.125))
 		"raw_pizza", "baked_pizza":
 			Shapes.cylinder(_items, 0.21, 0.015, Vector3.ZERO, Palette.WOOD)
-			Food.pizza(_items, Vector3(0, 0.01, 0), 0.19, 3, 0.0 if hand.t == "raw_pizza" else 1.0)
+			Food.pizza(_items, Vector3(0, 0.01, 0), ROUND, 3, 0.0 if hand.t == "raw_pizza" else 1.0)
 		"cheese":
 			Food.sample(_items, Vector3(0, 0.02, 0.03), "cheese").scale *= 1.7
 			_handles = Vector3(0.162, 0.045, 0.165)
 		"grated_cheese":
 			Packs.bowl(_items, 0.17, 0.1, Palette.CHINA)
+			_dish_parts = _items.get_child_count()
 			_handles = Vector3(0.155, 0.04, 0.06)
 			Food.heap(_items, Vector3(0, -0.01, 0), "grated", Food.CHEESE, 260, Vector2(0.3, 0.3), true)
 		"cooked_carrots":
@@ -397,6 +512,7 @@ func _build(hand: Dictionary) -> void:
 		"raw_fries":
 			if hand.get("fresh", false):
 				Packs.bowl(_items, 0.17, 0.1, Palette.STEEL)
+				_dish_parts = _items.get_child_count()
 				_handles = Vector3(0.155, 0.04, 0.06)
 				Food.heap(_items, Vector3(0, -0.02, 0), "fries", Food.FRIES_RAW, 46, Vector2(0.26, 0.26), true)
 			else:
@@ -407,6 +523,7 @@ func _build(hand: Dictionary) -> void:
 			Shapes.frame(_items, Vector2(BASKET.x + 0.014, BASKET.z + 0.014), BASKET.y / 2.0 - 0.006, 0.014, 0.014, Palette.STEEL)
 			Shapes.rbox(_items, Vector3(0.02, 0.016, 0.1), Vector3(0, 0.055, 0.15), Palette.STEEL, 0.006)
 			Shapes.rbox(_items, Vector3(0.036, 0.036, 0.13), Vector3(0, 0.057, 0.25), Palette.TERRACOTTA, 0.016)
+			_dish_parts = _items.get_child_count()
 			Food.heap(_items, Vector3(0, -0.052, 0), "fries", Food.FRIES_DONE, 60, Vector2(0.26, 0.2))
 		"raw_potatoes":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.potato(on, 0.043, at, Food.POTATO_SKIN))
@@ -441,6 +558,9 @@ func _build(hand: Dictionary) -> void:
 				one.position = Vector3(0, -0.3, 0)
 				one.rotation.y = 0.3
 				_handles = Vector3(0.088, -0.04, 0.01)
+				_hoses = [one.get_child(-1), Shapes.pivot(one)]
+				_horn = Extinguisher.aimed(_hoses[1])
+				_hoses[1].visible = false
 				one.scale = Vector3.ONE * 0.8
 			else:
 				one.position = Vector3(0.24, 0.06, 0)
@@ -493,7 +613,7 @@ func _build(hand: Dictionary) -> void:
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Dishes.log_slice(on, at + Vector3(0, -0.008, 0), 0.044))
 		"raw_galette", "baked_galette":
 			Shapes.cylinder(_items, 0.21, 0.015, Vector3.ZERO, Palette.WOOD)
-			Dishes.galette(_items, Vector3(0, 0.01, 0), 0.19, 3, 0.0 if hand.t == "raw_galette" else 1.0)
+			Dishes.galette(_items, Vector3(0, 0.01, 0), ROUND, 3, 0.0 if hand.t == "raw_galette" else 1.0)
 		"raw_log":
 			Shapes.rbox(_items, Vector3(0.46, 0.02, 0.2), Vector3.ZERO, Palette.WOOD, 0.008, "wood")
 			Dishes.log_cake(_items, Vector3(0, 0.01, 0), 0.4)
@@ -540,7 +660,7 @@ func _build_burnt(what: String, n: int) -> void:
 			Food.burn(Food.pizza(_items, Vector3(0, 0.01, 0), 0.19))
 		"baked_galette":
 			Shapes.cylinder(_items, 0.21, 0.015, Vector3.ZERO, Palette.WOOD)
-			Dishes.galette(_items, Vector3(0, 0.01, 0), 0.19, 3, 2.0)
+			Dishes.galette(_items, Vector3(0, 0.01, 0), ROUND, 3, 2.0)
 		_:
 			_build({"t": what, "n": n})
 			for food: Node3D in _items.get_children().slice(_dish_parts):
@@ -563,6 +683,7 @@ func _in_crate(n: int, put: Callable) -> void:
 	if not Settle.again(wood, "held|crate"):
 		Crate.wood(wood, Vector3(0.38, 0.13, 0.28), 0.085)
 		Settle.whole(wood, "held|crate")
+	_dish_parts = _items.get_child_count()
 	for i in mini(n, 8):
 		_one_of_many(put, Vector3(-0.12 + (i % 4) * 0.08, 0.07, -0.05 + int(i / 4.0) * 0.1))
 

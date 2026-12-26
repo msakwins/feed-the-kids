@@ -1,6 +1,7 @@
 extends "res://src/stations/stock_station.gd"
 ## A tall fridge. Its big door opens on shelves with today's fresh food.
 
+const ROOM := 0.15  # around the door, for who stands there
 const DOOR_BOTTOM := -0.72
 const DOOR_TOP := 0.96
 const WALL := 0.06
@@ -93,6 +94,18 @@ func _box_shelves() -> BoxShelves:
 func _show_door(share: float) -> void:
 	_shelves.visible = share > 0.0
 	_hinge.rotation.y = 1.9 * share
+
+
+## Does a cook stand where the door swings? Then it waits, open.
+func _is_in_the_way() -> bool:
+	return _opened > 0.0 and game.network.players.values().any(func(cook: Node3D):
+		var at := to_local(cook.global_position)
+		return absf(at.x) < size.x / 2.0 + ROOM and at.z < front and at.z > front - size.x - ROOM)
+
+
+## As far as its shelves.
+func lets_heads_in() -> float:
+	return 0.13 if _opened > 0.9 else 0.0
 
 
 func sticks_out(x: float) -> float:

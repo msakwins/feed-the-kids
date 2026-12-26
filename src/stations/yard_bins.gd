@@ -35,3 +35,11 @@ func _door_hands(now: Job) -> Array:
 
 func _spot(_now: Job) -> Vector3:
 	return to_global(Vector3(0.42, top, front + 0.2))
+
+
+func lands(now: Job, _item: HandView) -> Vector3:
+	return _spot(now)
+
+
+func door_time() -> float:
+	return DOOR_TIME

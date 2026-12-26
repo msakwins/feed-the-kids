@@ -24,7 +24,10 @@ const SEAM := Fittings.SEAM
 const READS := 3.2  # how close a cook reads a card over it
 const OPEN_TIME := 1.1  # seconds a door stays open
 const HAND_TIME := 0.16  # seconds before it moves: a hand is on it first
-const DOOR_TIME := 0.42  # a hand opens it for so long
+const DOOR_TIME := 0.55  # a hand opens it for so long
+const KNOB_TIME := 0.28  # seconds for a hand to get on a knob
+const SLIDES_IN := 0.35
+const POUR_TIME := 0.9
 
 signal used  # a cook just did something here, in every game
 
@@ -43,6 +46,11 @@ var units: Array[Node3D] = []  # one piece of food or tableware per unit of `cou
 
 var _uses := 0  # goes up each time something happened here
 var _uses_seen := 0
+var _jobs_seen := {}  # cook -> the last thing they did here
+var _awaited := 0  # hands on their way here: until then, nothing changes to the eye
+var _came_from = null
+var _came_for := 0.0
+var _round := 0  # goes up at each reset
 var _shown := []
 var _swings := {}  # hinge -> its movement
 
@@ -72,6 +80,8 @@ func reset() -> void:
 	state = "idle"
 	timer = 0.0
 	count = 0
+	_awaited = 0
+	_round += 1
 	refresh()
 
 
@@ -95,14 +105,73 @@ func refresh() -> void:
 	visible = used_today()
 	collision_layer = 1 if visible else 0
 	collision_mask = collision_layer
+	if _uses != _uses_seen:
+		_uses_seen = _uses
+		var late := _hands_take()
+		if late <= 0.0:
+			_show_look()
+			_on_used()
+			used.emit()
+			return
+		var opens := door_time() > 0.0
+		if opens:
+			_on_used()
+			used.emit()
+		_awaited += 1
+		get_tree().create_timer(late, false).timeout.connect(_hands_are_there.bind(_round, opens))
+	if _awaited == 0:
+		_show_look()
+
+
+## Where what was put here last left the hands of a cook, or null.
+func _came() -> Variant:
+	for peer: int in _jobs_seen:
+		var cook: Node3D = game.network.players.get(peer)
+		if cook != null and _jobs_seen[peer] == game.hands.jobs.get(peer, [0])[0] and game.hands.jobs[peer][1].begins_with("put"):
+			return cook.let_go_at
+	return null
+
+
+## What was just put here slides from the hands to its place. `home`: its middle, here.
+func _slide_in(piece: Node3D, home: Vector3, delta: float) -> void:
+	_came_for += delta
+	if _came_from == null:
+		return
+	var share := smoothstep(0.0, 1.0, minf(1.0, _came_for / SLIDES_IN))
+	piece.position = to_local(_came_from).lerp(home, share)
+	if share >= 1.0:
+		_came_from = null
+
+
+func _show_look() -> void:
 	var now := _look()
 	if now != _shown:
 		_shown = now
 		_update_look()
-	if _uses != _uses_seen:
-		_uses_seen = _uses
+
+
+## What was brought is there, or what was taken is gone.
+func _hands_are_there(since: int, was_opened: bool) -> void:
+	if since != _round:
+		return
+	_awaited -= 1
+	_came_from = _came()
+	_came_for = 0.0
+	if _awaited == 0:
+		_show_look()
+	if not was_opened:
 		_on_used()
 		used.emit()
+
+
+## Seconds before the hands of who just used it are there.
+func _hands_take() -> float:
+	for peer: int in game.hands.jobs:
+		var news: Array = game.hands.jobs[peer]
+		if news[2] == kind and news[0] != _jobs_seen.get(peer, 0):
+			_jobs_seen[peer] = news[0]
+			return lands_after(news[1])
+	return 0.0
 
 
 func snapshot() -> Array:
@@ -190,6 +259,84 @@ func work(now: Job) -> Array:
 	return now.right(at) if now.is_one_handed() or now.what == "press" else now.both(at)
 
 
+## Seconds to open it first; 0 = nothing to open.
+func door_time() -> float:
+	return 0.0
+
+
+## Seconds from E until what they carry shows here, or is gone.
+func lands_after(what: String) -> float:
+	if what.begins_with("take"):
+		return door_time() + Job.GOES
+	if what.begins_with("put"):
+		return door_time() + Job.GOES + lets_go("") * (0.7 if is_poured("") else 1.0)
+	return KNOB_TIME if what == "press" else 0.0
+
+
+## How far to the right a friend's cook stands to work with a tool; less than 0: to the left.
+func stands_aside(_now: Job) -> float:
+	return 0.0
+
+
+## Which way the right forearm lies, in the world; zero = as it likes.
+func arm_along(_now: Job) -> Vector3:
+	return Vector3.ZERO
+
+
+## How far eyes bend over it at work, at most.
+func leans_most() -> float:
+	return 0.45
+
+
+## How far a friend's cook bends over it. Not towards something tall: their head would go in.
+func bends_most() -> float:
+	return 0.0 if top + position.y > 1.3 else 0.16
+
+
+## How high its sides are, for who takes something out of it.
+func rim() -> float:
+	return -INF
+
+
+## How much closer a friend's cook comes, at most: their chin must stay out of it.
+func steps_most() -> float:
+	return 0.4
+
+
+## Is it poured in, or put down?
+func is_poured(_thing: String) -> bool:
+	return false
+
+
+## Seconds to put it down.
+func lets_go(thing: String) -> float:
+	return POUR_TIME if is_poured(thing) else Job.LETS
+
+
+## Where the middle of what they carry goes, in the world. `item`: a hand_view.gd.
+func lands(now: Job, item: HandView) -> Vector3:
+	var at := to_local(_spot(now))
+	return to_global(Vector3(at.x, top + item.low() * item.scale.y, at.z))
+
+
+## How big it is here, compared with what hands hold; 0 = as it looks in their hands.
+func grows(_thing: String) -> float:
+	return 0.0
+
+
+## The same, for what is poured: its front edge over `rim`.
+func _above(now: Job, item: HandView, rim: Vector3) -> Vector3:
+	var ahead := now.aside().cross(Vector3.DOWN)
+	return to_global(rim) + Vector3(0, (item.low() + 0.03) * item.scale.y, 0) - ahead * maxf(0.0, -item.bounds().position.z * item.scale.z - 0.04)
+
+
+## What they do with it once it is there, `share` from 0 to 1. Returns where each hand is, if not on it: [place, thumb, is it open?] or null.
+func gesture(_now: Job, item: HandView, share: float) -> Array:
+	if is_poured(item.what()):
+		item.tip(share)
+	return [null, null]
+
+
 ## Hands on its door or its lid; none = nothing to open.
 func _door_hands(_now: Job) -> Array:
 	return []
@@ -264,14 +411,14 @@ func _door_handle(at: Vector2, door: Vector2, length: float, side := 0.0) -> voi
 
 
 ## Opens a door or a lid (a node on its hinge), then closes it, or leaves it at `after`.
-func _swing_open(hinge: Node3D, axis: String, angle: float, after := 0.0) -> Tween:
+func _swing_open(hinge: Node3D, axis: String, angle: float, after := 0.0, stays := OPEN_TIME) -> Tween:
 	if _swings.has(hinge):
 		_swings[hinge].kill()
 	var tween := create_tween()
 	_swings[hinge] = tween
 	tween.tween_interval(HAND_TIME)
 	tween.tween_property(hinge, "rotation:" + axis, angle, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_interval(OPEN_TIME)
+	tween.tween_interval(stays)
 	tween.tween_property(hinge, "rotation:" + axis, after, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	return tween
 

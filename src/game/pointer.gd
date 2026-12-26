@@ -28,9 +28,9 @@ func _ready() -> void:
 	var line := ShaderMaterial.new()
 	line.shader = LineShader
 	line.set_shader_parameter("color", COLOR)
-	line.render_priority = 11
+	line.render_priority = -2  # under flames, smoke and bubbles
 	_shape.shader = LineShapeShader
-	_shape.render_priority = 10
+	_shape.render_priority = -3
 	_shape.next_pass = line
 	_none.shader = LineNoneShader
 	_spot = Shapes.pivot(self)
