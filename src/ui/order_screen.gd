@@ -1,7 +1,6 @@
 extends CanvasLayer
 ## Shopping: one card for each of today's ingredients, with what is left and
-## how much to add. Another page has those of the other recipes, to keep for later. Everything chosen comes in one delivery. The service goes on
-## behind it.
+## how much to add. Everything chosen comes in one delivery. The service goes on behind it.
 
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
@@ -12,15 +11,12 @@ const Icon = preload("res://src/ui/icon.gd")
 const CARD_WIDTH := 292.0
 const REPEAT_AFTER := 0.35  # seconds a + or - is held before it goes on by itself…
 const REPEAT_EVERY := 0.1  # …this quickly
-const PAGE := 424.0  # the height of the cards, when they have to be scrolled
 const NARROW := 262.0  # with more than six of them
 
 var game: Node
 var _boxes := {}  # good -> how many trays' worth to order
 var _cards := {}  # good -> {"stock", "truck", "coming", "less", "more", "count"}
 var _grid: GridContainer
-var _scroll: ScrollContainer
-var _tabs: Array[Button] = []  # today, the other recipes
 var _pressed: Button  # the + or - that is held down
 var _repeat_in := 0.0
 var _send: Button
@@ -34,17 +30,11 @@ func _ready() -> void:
 	var head := Kit.row(parts[1], 12)
 	head.add_child(Icon.new("truck", 48))
 	Kit.on_color(Kit.title(head, "Commander", 34))
-	var tabs := Kit.row(card, 14)
-	for page in 2:
-		_tabs.append(_plain(Kit.button(tabs, ["Aujourd'hui", "Autres recettes"][page], Kit.PLAIN, _turn.bind(page), 260)))
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	card.add_child(_scroll)
 	_grid = GridContainer.new()
 	_grid.columns = 3
 	_grid.add_theme_constant_override("h_separation", 14)
 	_grid.add_theme_constant_override("v_separation", 14)
-	_scroll.add_child(_grid)
+	card.add_child(_grid)
 	var foot := Kit.row(card, 14)
 	_plain(Kit.button(foot, "Fermer", Kit.PLAIN, close, 190, "return"))
 	_send = _plain(Kit.button(foot, "Commander", Kit.MAIN, _order, 360))
@@ -52,19 +42,9 @@ func _ready() -> void:
 
 func open() -> void:
 	_boxes.clear()
-	_turn(0)
+	_fill(game.service.goods())
 	visible = true
 	Controls.free_mouse()
-
-
-func _turn(page: int) -> void:
-	var today: Array = game.service.goods()
-	_fill(today if page == 0 else game.service.to_order().slice(today.size()))
-	_scroll.custom_minimum_size.y = 0.0 if page == 0 else PAGE
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if page == 0 else ScrollContainer.SCROLL_MODE_AUTO
-	_scroll.scroll_vertical = 0
-	for i in 2:
-		_tabs[i].modulate.a = 1.0 if i == page else 0.55
 
 
 func close() -> void:

@@ -17,8 +17,8 @@ const CEILING := 2.98
 const LEFT := -6.92
 const HALL_BACK := -11.82
 const HALL_FRONT := -3.4
-const KITCHEN_BACK := 5.85
 const TREE := Vector3(5.7, 0.0, -10.9)
+const SMALL_HALL := 4.9  # x of its right wall, for these places
 const TREE_IN_SMALL_HALL := Vector3(4.12, 0.0, -11.12)
 const GIFTS_IN_SMALL_HALL := [Vector3(3.2, 0, -11.35), Vector3(3.3, 0, -10.85), Vector3(4.4, 0, -10.05), Vector3(4.1, 0, -10.2)]
 const TREE_HIGH := 2.3
@@ -74,7 +74,7 @@ func refresh() -> void:
 			_walls = [right]
 			_show("hall", _seasonal_hall.bind(right))
 		return
-	var walls := [game.layout.hall_right(), game.layout.kitchen_right()]
+	var walls := [game.layout.hall_right(), Vector2(game.layout.kitchen_right(), game.layout.kitchen_back())]
 	if walls == _walls:
 		return
 	if _walls.is_empty() or walls[0] != _walls[0]:
@@ -107,7 +107,12 @@ func _show(room: String, build: Callable) -> void:
 
 
 func _tree_at() -> Vector3:
-	return TREE_IN_SMALL_HALL if game.layout.school == 0 else TREE
+	return _in_small_hall(TREE_IN_SMALL_HALL) if game.layout.school == 0 else TREE
+
+
+## Its right wall moves too.
+func _in_small_hall(at: Vector3) -> Vector3:
+	return at + Vector3(game.layout.hall_right() - SMALL_HALL, 0, 0)
 
 
 func _hall(to: Node3D, right: float) -> void:
@@ -118,18 +123,24 @@ func _hall(to: Node3D, right: float) -> void:
 	_tree(to, _tree_at(), TREE_HIGH)
 	for i in GIFTS.size():
 		var gift: Array = GIFTS[i]
-		var it := Shapes.pivot(to, GIFTS_IN_SMALL_HALL[i] if game.layout.school == 0 else gift[0])
+		var it := Shapes.pivot(to, _in_small_hall(GIFTS_IN_SMALL_HALL[i]) if game.layout.school == 0 else gift[0])
 		it.rotation.y = gift[4]
 		Christmas.gift(it, gift[1], gift[2], gift[3])
-	for x: float in [-4.5, -1.0, 2.5]:
+	for x: float in [-4.5, -1.0, 2.5].filter(func(at): return at < right - 1.0):
 		for flake: Vector3 in FLAKES:
 			Christmas.snowflake(to, Vector3(x + flake.x, 2.95 - flake.y, -8.3 + flake.x), flake.z, CEILING)
 
 
-func _kitchen(to: Node3D, right: float) -> void:
-	Christmas.garland(to, Vector3(LEFT, HIGH, KITCHEN_BACK), Vector3(right - 0.1, HIGH, KITCHEN_BACK), Vector3.FORWARD)
-	Christmas.garland(to, Vector3(LEFT, HIGH, KITCHEN_BACK), Vector3(LEFT, HIGH, -2.7), Vector3.RIGHT)
-	Christmas.garland(to, Vector3(right - 0.08, HIGH, KITCHEN_BACK), Vector3(right - 0.08, HIGH, -0.9), Vector3.LEFT)
+## `walls`: x of the right one and z of the back one. A small kitchen only gets a garland.
+func _kitchen(to: Node3D, walls: Vector2) -> void:
+	var right := walls.x
+	var back := walls.y - 0.1
+	if back < 4.0:  # up to the sign over the door of the electrical room
+		Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(right - 1.6, HIGH, back), Vector3.FORWARD)
+		return
+	Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(right - 0.1, HIGH, back), Vector3.FORWARD)
+	Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(LEFT, HIGH, -2.7), Vector3.RIGHT)
+	Christmas.garland(to, Vector3(right - 0.08, HIGH, back), Vector3(right - 0.08, HIGH, -0.9), Vector3.LEFT)
 	Christmas.garland(to, Vector3(-3.9, 2.2, 4.86), Vector3(1.8, 2.2, 4.86), Vector3.FORWARD, 0.12)  # under the hood
 	_wreath(to, Vector3(right - 0.06, 1.95, 4.15), -PI / 2.0, 0.2)
 
@@ -153,11 +164,11 @@ func _seasonal_hall(to: Node3D, right: float) -> void:
 	_string(to, Vector3(LEFT, HIGH, HALL_BACK), Vector3(LEFT, HIGH, HALL_FRONT), Vector3.RIGHT)
 	_string(to, Vector3(right - 0.08, HIGH, HALL_BACK), Vector3(right - 0.08, HIGH, HALL_FRONT), Vector3.LEFT)
 	var i := 0
-	for x: float in [-4.5, -1.0, 2.5]:
+	for x: float in [-4.5, -1.0, 2.5].filter(func(at): return at < right - 1.0):
 		for one: Vector3 in FLAKES:
 			_hanging(to, Vector3(x + one.x, 2.95 - one.y, -8.3 + one.x), i)
 			i += 1
-	_cupboard(Shapes.pivot(to, CUPBOARD_IN_SMALL_HALL if game.layout.school == 0 else CUPBOARD))
+	_cupboard(Shapes.pivot(to, _in_small_hall(CUPBOARD_IN_SMALL_HALL) if game.layout.school == 0 else CUPBOARD))
 
 
 ## From one point to the other, sagging between its nails.

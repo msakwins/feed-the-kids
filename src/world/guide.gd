@@ -1,6 +1,6 @@
 extends Node3D
 ## A bouncing arrow over where to take the dishes in the hands: the bin for
-## leftovers, then the dishwasher, then the plates' stand. Carafes: the sink, then their rack.
+## leftovers, then the dishwasher or the sink, then the plates' stand. Carafes: the sink, then their rack.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
@@ -35,11 +35,11 @@ func _process(delta: float) -> void:
 func _goal(hand) -> String:
 	if hand != null and hand.t in Items.TRAY_CARTS:
 		var trays: Node3D = game.stations[hand.t]
-		return "bin" if trays.to_scrape() > 0 else "dishwasher" if trays.count > 0 else ""
+		return "bin" if trays.to_scrape() > 0 else game.layout.washer() if trays.count > 0 else ""
 	if Items.is_unscraped(hand):
 		return "bin"
 	if Items.is_type(hand, "dirty"):
-		return "dishwasher"
+		return game.layout.washer()
 	if hand != null and hand.t in Items.CARAFES:
 		return "sink" if hand.t == "used_carafe" else "carafes"
 	if Items.is_type(hand, "rubbish"):

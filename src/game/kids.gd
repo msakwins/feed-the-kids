@@ -131,7 +131,7 @@ func _go_on_taking(kid: Node3D, delta: float) -> void:
 
 ## Clean ones, by the line: all but those that kids have, and those somewhere to be washed or put away.
 func trays_left() -> int:
-	var used: int = game.stations.dishwasher.count + Items.TRAY_CARTS.reduce(func(sum, kind): return sum + game.stations[kind].count, 0)
+	var used: int = game.stations.dishwasher.count + game.stations.sink.plates + game.stations.drainer.count + Items.TRAY_CARTS.reduce(func(sum, kind): return sum + game.stations[kind].count, 0)
 	for hand in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):
 		if Items.is_type(hand, "dirty") or Items.is_type(hand, "clean"):
 			used += hand.n
@@ -214,7 +214,7 @@ func _go_wild(kid: Node3D) -> void:
 	wild.append(kid)
 	kid.has_tray = false
 	kid.mood = Kid.HAPPY
-	_walk(kid, "wild", LAP)
+	_walk(kid, "wild", _lap())
 	_line_up()
 
 
@@ -314,6 +314,11 @@ func _line_up() -> void:
 			queue[i].go("queue", [place])
 		else:
 			_walk(queue[i], "queue", [place])
+
+
+## Not into the right wall of a small hall.
+func _lap() -> Array:
+	return LAP.map(func(at): return Vector3(minf(at.x, game.layout.hall_right() - 1.0), 0, at.z))
 
 
 ## Sends a kid from place to place, around the tables. `last`: a seat, where furniture stands.
@@ -420,7 +425,7 @@ func go_eat(kid: Node3D, happy := true) -> void:
 
 ## To the starters, then to the desserts, when there are any left.
 func _go_and_choose(kid: Node3D, first: int) -> void:
-	var buffet := Config.buffet(game.layout.school)
+	var buffet := Config.buffet(game.layout.school, game.layout.hall_right())
 	for shelf in range(first, 2):
 		if game.stations["cold_%d" % shelf].count > 0:
 			var aside := randf_range(-0.2, 0.2)
@@ -560,7 +565,7 @@ func _next_step(kid: Node3D) -> void:
 		"wild":
 			if randf() < Config.WILD_MESS:
 				game.messes.add(kid.position)
-			_walk(kid, "wild", LAP)
+			_walk(kid, "wild", _lap())
 		"fight":
 			if kid in fight:
 				game.messes.add((fight[0].position + fight[1].position) / 2.0)

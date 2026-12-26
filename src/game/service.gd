@@ -357,6 +357,7 @@ func finish() -> void:
 	stars = rules().stars.filter(func(need): return served >= need).size()
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
+	game.progress.shelves = game.stations.pantry.layout_of()
 	game.progress.record(level, stars, earned, tier, Steps.dishes(level, tier, recipes), _left())
 	var gift := Gifts.next(game.progress, level, next_tier()) if is_first else []
 	if not gift.is_empty():
@@ -468,7 +469,9 @@ func cut_power() -> void:
 func _tick_breaks() -> void:
 	if _breaks.is_empty() or elapsed < _breaks[0] or not powered or striking:
 		return
-	var machines := Steps.used_on(level, tier, recipes).filter(func(kind): return kind in Config.BREAKABLE) + ["dishwasher"]
+	var machines := Steps.used_on(level, tier, recipes).filter(func(kind): return kind in Config.BREAKABLE)
+	if game.layout.washer() == "dishwasher":
+		machines.append("dishwasher")
 	if machines.any(func(kind): return game.stations[kind].broken > 0):
 		return
 	machines = machines.filter(func(kind): return not game.stations[kind].is_burnt())
@@ -505,7 +508,7 @@ func _tick_strike() -> void:
 
 
 func _dishes() -> Array:
-	return range(Config.DISHES_MAX).map(func(i): return game.stations["dish_%d" % i])
+	return range(Config.dishes_max(tier)).map(func(i): return game.stations["dish_%d" % i])
 
 
 ## How many helpings of a food are on the counter, in one dish or several.
@@ -579,11 +582,6 @@ func happens(what: String) -> bool:
 	return surprises and level >= Config.FROM_DAY[what]
 
 
-## What can be ordered: for today first, then for the other recipes of the kitchen.
-func to_order() -> Array:
-	return goods() + Calendar.all_goods(tier, recipes).filter(func(good): return not good in goods())
-
-
 ## How many trays' worth of `good` can still be ordered: the truck takes only so many at once, and the kitchen keeps only so many.
 func room_in_truck(good: String) -> int:
 	var n := 0
@@ -617,7 +615,7 @@ func _order(boxes: Dictionary) -> void:
 ## Host only. `boxes` may come from a friend's game: only what can be bought counts.
 func order(boxes: Dictionary) -> void:
 	var wanted := {}
-	for good: String in to_order():
+	for good: String in goods():
 		var n := clampi(int(boxes.get(good, 0)), 0, room_in_truck(good))
 		if n > 0:
 			wanted[good] = n

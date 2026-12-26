@@ -64,31 +64,6 @@ static func flat(parent: Node, key: String, outline: Array, thick: float, bevel:
 
 # --- Trees and plants ---
 
-## A round tree. Bare under the snow in winter. `n`: no two look the same.
-static func leafy(parent: Node, at: Vector3, h: float, season: int, n := 0) -> void:
-	var tree := Shapes.pivot(parent, at)
-	tree.rotation.y = n * 1.3
-	Shapes.cylinder(tree, h * 0.045, h * 0.5, Vector3(0, h * 0.24, 0), BARK, "wood")
-	for branch: Vector2 in [Vector2(0.2, 0.24), Vector2(2.3, 0.21), Vector2(4.3, 0.22)]:
-		Shapes.rod(tree, Vector3(0, h * 0.38, 0), Vector3(cos(branch.x) * branch.y, 0.66, sin(branch.x) * branch.y) * h, h * 0.02, BARK)
-	for i in 8:
-		var a := i * 2.4
-		var on_top := i == 7
-		var r := h * (0.0 if on_top else 0.2 + 0.03 * (i % 2))
-		var big := h * (0.42 if on_top else 0.38 - 0.02 * (i % 3))
-		var there := Vector3(cos(a) * r, h * (0.88 if on_top else 0.58 + 0.085 * (i % 3) + 0.06 * (i % 2)), sin(a) * r)
-		if season == WINTER:
-			if i % 2 == 0:
-				ball(tree, big * 0.3, big * 0.4, there, SNOW)
-			continue
-		var color: Color = LEAVES[(i + n) % 3]
-		if season == SPRING:
-			color = (PINK if n % 2 == 0 else Color(0.62, 0.8, 0.42)).lightened(0.05 * (i % 3))
-		elif season == SUMMER:
-			color = Color(0.33, 0.57, 0.33).lightened(0.05 * (i % 3))
-		ball(tree, big / 2.0, big * 0.94, there, color, "fabric")
-
-
 static func fir(parent: Node, at: Vector3, h: float, season: int) -> void:
 	var tree := Shapes.pivot(parent, at)
 	Shapes.cylinder(tree, h * 0.05, h * 0.25, Vector3(0, h * 0.1, 0), BARK, "wood")

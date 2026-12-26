@@ -12,7 +12,7 @@ const Lighting = preload("res://src/world/lighting.gd")
 const LEFT := 7.0  # x of the kitchen's wall
 const RIGHT := 11.1
 const DEEP := 5.7  # along z, the room is centred on z = 0
-const DOORWAY := Vector2(-1.85, 1.5)  # middle and width, along z
+const DOORWAY := Vector2(-1.65, 1.9)  # middle and width, along z
 const DOOR_HEIGHT := 2.3
 const AT_WALL := Vector3(8.75, 0, -2.58)  # the empty crates, with room for the shelves (canteen.gd) beside them
 

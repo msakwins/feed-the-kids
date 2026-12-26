@@ -18,14 +18,15 @@ const SLAT := 0.085  # about how high a slat is, with its gap
 const THIN := 0.014
 
 
-## A full crate. `pos`: the middle of its underside.
-static func build(parent: Node, pos: Vector3, good: String, turn := 0.0) -> Node3D:
+## `pos`: the middle of its underside. `share`: how much of the food is left in it.
+static func build(parent: Node, pos: Vector3, good: String, turn := 0.0, share := 1.0) -> Node3D:
 	var it := Shapes.pivot(parent, pos)
 	it.rotation.y = turn
 	var body := Shapes.pivot(it)
-	if not Settle.again(body, "crate|" + good):
-		_fill(body, good)
-		Settle.whole(body, "crate|" + good)
+	var look := "crate|%s|%.2f" % [good, share]
+	if not Settle.again(body, look):
+		_fill(body, good, share)
+		Settle.whole(body, look)
 	for side: float in [0.0, PI]:
 		var label := Shapes.pivot(it)
 		label.rotation.y = side
@@ -50,16 +51,18 @@ static func pile(parent: Node3D, goods: Array, place: Callable) -> void:
 		parent.move_child(it, i)
 
 
-static func _fill(body: Node3D, good: String) -> void:
+static func _fill(body: Node3D, good: String, share: float) -> void:
 	wood(body, SIZE, FULL - 0.02)
 	for side: float in [-1.0, 1.0]:
 		Shapes.rbox(body, Vector3(0.17, 0.155, 0.008), Vector3(0, SIZE.y / 2.0, side * (SIZE.z / 2.0 + 0.004)), Palette.PAPER, 0.003, "smooth")
 	var room := Vector2(SIZE.x - 0.06, SIZE.z - 0.06)
 	if good in VEGETABLES:
-		vegetables(body, good, room, FULL + 0.03, 1)
+		var some := vegetables(body, good, room, FULL + 0.03, 1)
+		for it in some.slice(ceili(some.size() * share)):
+			it.free()
 		return
 	var rows: Array = FoodBox.ROWS.get(good, FoodBox.USUAL)
-	for i: int in rows[0] * rows[1]:
+	for i: int in ceili(rows[0] * rows[1] * share):
 		var at := Vector3(((i % int(rows[0]) + 0.5) / rows[0] - 0.5) * room.x, FULL + 0.035, ((int(i / float(rows[0])) + 0.5) / rows[1] - 0.5) * room.y)
 		FoodBox.piece(body, at, good).scale *= rows[3] * 0.9
 

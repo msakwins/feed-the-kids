@@ -314,11 +314,11 @@ func _let_go() -> void:
 
 func prompt(target: Node) -> String:
 	if not is_holding():
-		return "E : déplacer " + Config.DECOR[all[at(target)].kind].the
+		return "E : déplacer : " + Config.DECOR[all[at(target)].kind].name
 	var it: Dictionary = Config.DECOR[all[_held].kind]
 	if not fits():
-		return it.the
-	return "E : poser %s" % it.the + ("" if _is_paid else " · %d %s" % [it.price, Config.COIN])
+		return it.name
+	return "E : poser : %s" % it.name + ("" if _is_paid else " · %d %s" % [it.price, Config.COIN])
 
 
 ## Keeps the held piece where the cook looks from `eye`.
@@ -391,7 +391,7 @@ func _fits_floor() -> bool:
 	if not _stands(kind):
 		return true
 	var in_hall := area.get_center().y < HALL_FRONT
-	if area.intersects(PLANT) or area.intersects(Config.buffet(game.layout.school).robots):
+	if area.intersects(PLANT) or area.intersects(Config.buffet(game.layout.school, game.layout.hall_right()).robots):
 		return false
 	return game.layout.is_free(area, in_hall, Config.DECOR[kind].size.y) and (not in_hall or game.layout.kids_can_walk([_held, all[_held].place.duplicate()]))
 
@@ -432,7 +432,7 @@ func _feel(from: Vector3, to: Vector3) -> Dictionary:
 ## Where each wall is: x or z, on the side where things hang.
 func _wall_places() -> Dictionary:
 	return {"hall_far": -11.99, "hall_side_left": -6.99, "hall_side_right": game.layout.hall_right() - 0.01, "hall_front": -3.165,
-		"back": 5.99, "left": -6.99, "right": game.layout.kitchen_right() - 0.01, "front": -2.845}
+		"back": game.layout.kitchen_back() + (0.04 if game.layout.kitchen_back() > 4.0 else -0.01), "left": -6.99, "right": game.layout.kitchen_right() - 0.01, "front": -2.845}
 
 
 func _wall_at(hit: Dictionary) -> String:
@@ -504,6 +504,26 @@ func fit(right: float, in_hall: bool) -> void:
 			_put(i, [right, place[1], place[2], 3])
 		else:
 			_put(i, [])
+
+
+## The back wall of the kitchen moved, with what hangs on it.
+func move_back(from: float, to: float) -> void:
+	for i in all.size():
+		var place: Array = all[i].place
+		if _is_in_kitchen(place) and is_for_walls(all[i].kind) and place[3] == 2 and absf(place[2] - from) < TOUCH * 2.0:
+			_put(i, [place[0], place[1], _wall_places().back, 2])
+
+
+## The kitchen was deeper when this was saved: what is behind its back wall goes back to the shop.
+func fit_back(back: float) -> void:
+	for i in all.size():
+		var place: Array = all[i].place
+		if _is_in_kitchen(place) and (_area(i).end.y if _stands(all[i].kind) else place[2]) > back + TOUCH * 1.5:
+			_put(i, [])
+
+
+func _is_in_kitchen(place: Array) -> bool:
+	return not place.is_empty() and place[2] > HALL_FRONT
 
 
 ## Pieces that stand where furniture now is go back to the shop.

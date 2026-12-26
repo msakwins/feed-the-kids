@@ -21,6 +21,7 @@ var won := []  # the clothes and the furniture the days brought, see gifts.gd
 var recipes := {}  # dish -> the day that brought it
 var given := []  # the decor of those that was put in the shop
 var stock := {}  # good -> helpings left from the last day
+var shelves := []  # which food was on each place of the stock room's shelves, "" = none (pantry.gd)
 
 
 func _init(of_slot := 1) -> void:
@@ -30,6 +31,7 @@ func _init(of_slot := 1) -> void:
 		return
 	savings = cfg.get_value("money", "savings", 0)
 	stock = cfg.get_value("kitchen", "stock", {})
+	shelves = cfg.get_value("kitchen", "shelves", [])
 	won = cfg.get_value("kitchen", "won", [])
 	recipes = cfg.get_value("kitchen", "recipes", {})
 	given = cfg.get_value("kitchen", "given", [])
@@ -152,6 +154,7 @@ func _save() -> void:
 	cfg.set_value("kitchen", "unlocked", unlocked)
 	cfg.set_value("kitchen", "known", known)
 	cfg.set_value("kitchen", "stock", stock)
+	cfg.set_value("kitchen", "shelves", shelves)
 	cfg.set_value("kitchen", "won", won)
 	cfg.set_value("kitchen", "recipes", recipes)
 	cfg.set_value("kitchen", "given", given)

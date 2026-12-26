@@ -31,6 +31,11 @@ func _init() -> void:
 	takes = Items.TRAY_CARTS
 
 
+## It comes from the shop.
+func used_today() -> bool:
+	return game.layout.washer() == kind
+
+
 func _accepts(hand) -> bool:
 	if hand != null and hand.t in takes:
 		return game.stations[hand.t].count > 0 and game.stations[hand.t].to_scrape() == 0

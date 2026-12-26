@@ -2,7 +2,7 @@ extends RefCounted
 ## The rhythm of someone's steps, from how fast they really move. It works the
 ## same for kids, for cooks and for those seen over the network.
 
-const RUNNING := 6.6  # faster than this, steps become a run
+const RUNNING := 5.0  # faster than this, steps become a run
 const FAST := 8.4  # m/s
 const GROUND := Vector2(0.4, 0.16)  # the share of the time a foot is down, very slow and at FAST
 

@@ -4,6 +4,7 @@ extends Node3D
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Seasons = preload("res://src/art/seasons.gd")
+const Trees = preload("res://src/art/trees.gd")
 const Particles = preload("res://src/stations/particles.gd")
 
 const SIZE := Vector2(1.6, 1.1)
@@ -56,7 +57,7 @@ func _build_view(to: Node3D, season: int) -> void:
 			continue
 		var tree := Shapes.pivot(ground, Vector3(it.x, it.y, 0.03))
 		tree.scale.z = 0.05
-		Seasons.leafy(tree, Vector3.ZERO, it.z * 1.25, season, 4)
+		Trees.tree(tree, Vector3.ZERO, it.z * 1.25, season, 4)
 	match season:
 		Seasons.SPRING:
 			for i in 7:

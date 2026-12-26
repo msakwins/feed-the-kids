@@ -14,6 +14,7 @@ const LOW_ELBOW := Vector3(0.33, 0.78, -0.3)  # what they carry: under the hands
 const LONE_ELBOW := Vector3(0.4, 0.78, -0.3)  # when one hand is enough
 const REST := Vector3(0.3, 0.85, -0.12)  # where a hand comes from and goes back to
 const TIME := 0.22
+const FAR := 1.4  # from their feet, or from their eyes
 const EYES := 1.48
 
 var look := {}  # the cook's, see cook_look.gd
@@ -48,6 +49,8 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		_bar = bar
 		_thumbs = thumbs
 	_grip = move_toward(_grip, 1.0 if not bar.is_empty() else 0.0, delta / TIME)
+	if bar.is_empty() and _grip > 0.0 and _bar.any(func(at): return at != null and to_local(at).length() > FAR):
+		_grip = 0.0  # already too far to let go of it slowly
 	visible = _grip > 0.0
 	if not visible:
 		return

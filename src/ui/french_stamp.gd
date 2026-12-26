@@ -5,7 +5,7 @@ const Kit = preload("res://src/ui/kit.gd")
 const Letters := preload("res://assets/pictures/title_french.png")
 const Wiped := preload("res://assets/pictures/title_wiped.png")  # where the chalk goes away around it
 
-const WAIT := 0.55  # seconds
+const WAIT := 0.12  # seconds
 const FALL := 0.26
 const FROM := 2.6  # how big it starts
 const LEAN := 0.22  # radians

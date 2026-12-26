@@ -1,45 +1,203 @@
 extends "res://src/stations/stock_station.gd"
-## The wooden shelves of the stock room, for what keeps without a fridge.
-## Potatoes and carrots stay in wooden crates (open_crate.gd). Desserts leave on the trolley, never in hands.
+## The wooden shelves of the stock room, for what keeps without a fridge. Food stays in the crates it came in: a cook
+## puts each one on the place they look at, and takes from it. A crate goes away once it is empty.
+## Desserts leave on the trolley, never in hands.
+##
+## A second one can be bought ("pantry_2"). The first one knows what is on both (`boxes`); how much there is of each food in
+## all is in service.stock, as for the fridges: `settle` makes the crates agree with it.
 
 const Woodwork = preload("res://src/art/woodwork.gd")
 const STYLES := Woodwork.STYLES
 const Crate = preload("res://src/art/crate.gd")
 
+const GOODS := ["flour", "sauce", "raw_pasta", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "raw_potatoes", "raw_carrots"]
 const DESSERTS := ["yogurt", "apples"]
-const ROWS := 3
+const LEVELS := 4  # the last one is the top
 const IN_A_ROW := 4
-const BOX := Vector3(0.48, 0.21, 0.42)
+const PLACES := LEVELS * IN_A_ROW
+const TAG := Vector2(0.115, 0.075)
+const LOOKS := 3  # from nearly empty to full
 
+var boxes := []  # the first shelves only: one for each place of both, [] or [good, how many]
 var _wood: Node3D
-var _boxes: BoxShelves
-var _filled_with: Array = []
+var _crates := {}  # place here -> {"look", "node", "count", "out"}
+var _spot_mark: Node3D  # where the crate would go
 
 
 func _init() -> void:
 	takes = ["cart"]
-	holds = ["flour", "sauce", "raw_pasta", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "raw_potatoes", "raw_carrots"]  # vegetables last: on the lowest shelves, seen from above
+	holds = GOODS
+	boxes.resize(PLACES * 2)
+	boxes.fill([])
 
+
+func used_today() -> bool:
+	return game.layout.how_many(kind) > 1 if kind == "pantry_2" else super()
+
+
+func reset() -> void:
+	if _store_of() == self:
+		boxes = []
+		for good in game.progress.shelves if not game.service.all_machines else []:
+			boxes.append([good, 0] if good in holds else [])
+		boxes.resize(PLACES * 2)
+		for i in boxes.size():
+			if boxes[i] == null:
+				boxes[i] = []
+	super()
+
+
+## Which food is on each place, for the next day.
+func layout_of() -> Array:
+	return boxes.map(func(box): return "" if box.is_empty() else box[0])
+
+
+func _store_of() -> Node3D:
+	return self if kind == "pantry" else game.stations.pantry
+
+
+## The number of the first place here.
+func _first() -> int:
+	return 0 if kind == "pantry" else PLACES
+
+
+func _box(place: int) -> Array:
+	return _store_of().boxes[place + _first()]
+
+
+static func _fits(good: String) -> int:
+	return Menu.in_a_crate(good)
+
+
+# --- What is where (host) ---
+
+## More or less of a food than the crates hold: some fill up, come, or go. `near`: the place where it happened.
+func settle(near := -1) -> void:
+	if not game.network.is_host():
+		return
+	for good: String in holds:
+		var here := range(boxes.size()).filter(func(i): return not boxes[i].is_empty() and boxes[i][0] == good)
+		if near in here:
+			here.erase(near)
+			here.push_front(near)
+		var more: int = stock(good) - here.reduce(func(sum, i): return sum + boxes[i][1], 0)
+		for i: int in here:
+			var n := clampi(more, -boxes[i][1], maxi(0, _fits(good) - boxes[i][1]))
+			boxes[i] = [good, boxes[i][1] + n]
+			more -= n
+		while more > 0:
+			var free := _free_place(near)
+			if free < 0:
+				var first: int = boxes.find_custom(func(box): return box[0] == good)
+				if first >= 0:  # as many places as foods: always
+					boxes[first] = [good, boxes[first][1] + more]
+				break
+			boxes[free] = [good, mini(more, _fits(good))]
+			more -= boxes[free][1]
+	for i in boxes.size():
+		if not boxes[i].is_empty() and boxes[i][1] <= 0:
+			boxes[i] = []
+
+
+## A place with nothing on it, the closest to `near`; two crates of the same food become one when there is none. -1 = none.
+func _free_place(near: int) -> int:
+	var many := PLACES * (2 if game.stations.has("pantry_2") and game.layout.how_many("pantry_2") > 1 else 1)
+	var free := range(many).filter(func(i): return boxes[i].is_empty())
+	if free.is_empty():
+		for i in many:
+			for k in i:
+				if boxes[i][0] == boxes[k][0]:
+					boxes[k] = [boxes[k][0], boxes[k][1] + boxes[i][1]]
+					boxes[i] = []
+					return i
+		return -1
+	if near >= 0:
+		free.sort_custom(func(a, b): return _steps(a, near) < _steps(b, near))
+	return free[0]
+
+
+## How far apart two places are.
+static func _steps(a: int, b: int) -> float:
+	return absi(a % IN_A_ROW - b % IN_A_ROW) + absi(int(a / float(IN_A_ROW)) - int(b / float(IN_A_ROW))) * 1.5
+
+
+## Puts a crate on a place, or on the closest free one.
+func _put_crate(good: String, n: int, place: int) -> void:
+	var here: int = place if place >= 0 and boxes[place].is_empty() else _free_place(place)
+	game.service.stock[good] += n
+	if here >= 0:
+		boxes[here] = [good, n]
+	settle(here)
+
+
+# --- What a cook does ---
 
 func prompt(hand) -> String:
 	if Items.is_type(hand, "cart"):
 		var n := _to_load()
 		return "E : charger " + Menu.words(_dessert(), n) if n > 0 else ""
-	if aimed in DESSERTS and can_browse(hand):
-		return Menu.GOODS[aimed].name + " · x%d" % stock(aimed)
-	return super(hand)
+	var coming := _incoming(hand)
+	if not coming.is_empty():
+		return "E : ranger la caisse · " + Menu.GOODS[coming[0]].name
+	if not can_browse(hand):
+		return ""
+	var good := _good_at(aimed)
+	if hand != null:
+		return "E : remettre" if not _swaps(hand, good) else "E : échanger contre " + Menu.words(good, mini(Config.BATCH, stock(good)))
+	if good == "":
+		return ""
+	return Menu.GOODS[good].name + " · x%d" % Menu.units(good, stock(good)) if good in DESSERTS else "E : prendre " + Menu.words(good, mini(Config.BATCH, stock(good)))
 
 
 func _use(peer: int, hand) -> void:
-	if not Items.is_type(hand, "cart"):
-		super(peer, hand)
-	elif _to_load() > 0:
-		game.service.stock[_dessert()] -= game.stations.cart.add(_dessert(), _to_load())
+	var store := _store_of()
+	var place := _place_of(asked)
+	if Items.is_type(hand, "cart"):
+		if _to_load() > 0:
+			game.service.stock[_dessert()] -= game.stations.cart.add(_dessert(), _to_load())
+			store.settle()
+		_show_both()
+		return
+	var coming := _incoming(hand)
+	if not coming.is_empty():
+		if hand.t == "crate":
+			game.hands.empty(peer)
+		else:
+			game.stations.dolly.take_off(coming)
+		store._put_crate(coming[0], coming[1], place)
+	elif can_browse(hand):
+		var good := _good_at(asked)
+		if good == "" and hand == null:
+			var some := today().filter(func(each): return stock(each) > 0 and not each in DESSERTS)
+			good = "" if some.is_empty() else some[0]
+		var takes_some: bool = good != "" and not good in DESSERTS and (hand == null or _swaps(hand, good))
+		if hand != null:
+			game.service.stock[hand.t] += hand.n
+			game.hands.empty(peer)
+		if takes_some:
+			var n := mini(Config.BATCH, stock(good))
+			game.service.stock[good] -= n
+			game.hands.give(peer, {"t": good, "n": n})
+		store.settle(place)
+	_show_both()
 
 
-func _choice(hand, good: String) -> String:
-	var next := super(hand, good)
-	return "" if next in DESSERTS else next
+func can_browse(hand) -> bool:
+	return hand == null and not game.service.preparing or hand != null and hand.t in holds and not _is_fresh(hand)
+
+
+func _swaps(hand, good: String) -> bool:
+	return good != "" and good != hand.t and not good in DESSERTS
+
+
+## The crate a cook brings, in their hands or on the flat trolley: [good, how many], or [].
+func _incoming(hand) -> Array:
+	if Items.is_type(hand, "crate"):
+		return [hand.good, hand.n] if hand.good in holds else []
+	if Items.is_type(hand, "dolly"):
+		var some: Array = game.stations.dolly.crates.filter(func(crate): return crate[0] in holds)
+		return [] if some.is_empty() else some.back()
+	return []
 
 
 ## Today's, when it is not made in the kitchen.
@@ -52,20 +210,77 @@ func _to_load() -> int:
 	return 0 if _dessert() == "" else mini(stock(_dessert()), Config.DISH_MAX - game.stations.cart.carried.get(_dessert(), 0))
 
 
+# --- Looking at them ---
+
+## What a cook is after is the number of a place; the name of a food means the first crate of it. -1 = nothing.
+func _place_of(what: String) -> int:
+	if what.is_valid_int():
+		return clampi(int(what), 0, PLACES * 2 - 1)
+	return _store_of().boxes.find_custom(func(box): return not box.is_empty() and box[0] == what)
+
+
+func _good_at(what: String) -> String:
+	var place := _place_of(what)
+	return "" if place < 0 or _store_of().boxes[place].is_empty() else _store_of().boxes[place][0]
+
+
+## Returns the place the crosshair is on: a crate to take from, or a free place for the one that is brought.
+func look_in(eye: Vector3, way: Vector3, hand) -> String:
+	aimed = ""
+	var brings := not _incoming(hand).is_empty()
+	if not brings and not can_browse(hand):
+		return ""
+	_looked = true
+	var near := INF
+	for i in PLACES:
+		if _box(i).is_empty() != brings:
+			continue
+		var away := (to_global(_at(i) + Vector3(0, Crate.SIZE.y / 2.0, 0)) - eye).cross(way.normalized()).length()
+		if away < near:
+			near = away
+			aimed = str(i + _first())
+	return aimed
+
+
+func outlined() -> Array:
+	if aimed == "":
+		return super()
+	var here := int(aimed) - _first()
+	return [_crates[here].node] if _crates.has(here) else [_spot_mark] if _spot_mark.visible else super()
+
+
+func _process(delta: float) -> void:
+	var here := int(aimed) - _first() if _looked and aimed != "" else -1
+	for i: int in _crates:
+		var crate: Dictionary = _crates[i]
+		var out := move_toward(crate.out, 1.0 if i == here else 0.0, delta * 8.0)
+		if out != crate.out:
+			crate.out = out
+			crate.node.position.z = _at(i).z - PULL * smoothstep(0.0, 1.0, out)
+	_spot_mark.visible = here >= 0 and _box(here).is_empty()
+	if _spot_mark.visible:
+		_spot_mark.position = _at(here)
+	_looked = false
+
+
+## The middle of the crate of what was taken or put.
+func job_at() -> Vector3:
+	var place := _place_of(asked) - _first()
+	return to_global(_at(place) + Vector3(0, Crate.SIZE.y / 2.0, -Crate.SIZE.z / 2.0)) if place >= 0 and place < PLACES else Vector3.ZERO
+
+
+## The middle of the underside of a crate on that place: from the top left, as a cook sees them.
+func _at(place: int) -> Vector3:
+	return Vector3(0.765 - (place % IN_A_ROW) * 0.51, _shelf_y(LEVELS - 1 - int(place / float(IN_A_ROW))) + 0.02, -0.02)
+
+
+# --- Its look ---
+
 func _build() -> void:
 	set_style(0)
-	for i in 3:  # empty crates on the top
-		var crate := Shapes.pivot(self, Vector3(-0.62 + i * 0.6, _shelf_y(ROWS) + 0.02, 0.02))
-		crate.rotation.y = (i - 1) * 0.08
-		Crate.wood(crate, Vector3(0.44, 0.2, 0.34))
-		Shapes.merge(crate)
-	var spots := []
-	for row in ROWS:
-		for i in IN_A_ROW:
-			spots.append(Vector3(0.765 - i * 0.51, _shelf_y(ROWS - 1 - row) + 0.02, -0.01))
-	_boxes = BoxShelves.new(spots, BOX)
-	places = spots.size()
-	add_child(_boxes)
+	_spot_mark = Shapes.pivot(self)
+	Shapes.rbox(_spot_mark, Vector3(Crate.SIZE.x, 0.01, Crate.SIZE.z), Vector3(0, 0.008, 0), Palette.PAPER, 0.004, "smooth")
+	_spot_mark.visible = false
 
 
 ## One of those in woodwork.gd.
@@ -73,20 +288,50 @@ func set_style(style: int) -> void:
 	if _wood != null:
 		_wood.free()
 	_wood = Shapes.pivot(self)
-	Woodwork.shelves(_wood, style, size, range(ROWS + 1).map(_shelf_y))
+	Woodwork.shelves(_wood, style, size, range(LEVELS).map(_shelf_y))
 
 
 func _shelf_y(row: int) -> float:
 	return -0.72 + row * 0.47
 
 
+func refresh() -> void:
+	if kind == "pantry":
+		settle()
+	super()
+
+
+func _show_both() -> void:
+	for each: String in ["pantry", "pantry_2"]:
+		if game.stations.has(each):
+			game.stations[each].refresh()
+
+
+func snapshot() -> Array:
+	return super() + ([boxes] if kind == "pantry" else [])
+
+
+func apply_snapshot(data: Array) -> void:
+	super(data)
+	if kind == "pantry":
+		boxes = data[4]
+
+
+func _look() -> Array:
+	return range(PLACES).map(_box) if game.stations.has("pantry") else []
+
+
 func _update_look() -> void:
-	if _filled_with != on_shelves():
-		_filled_with = on_shelves()
-		_boxes.fill(_filled_with)
-	for good: String in _filled_with:
-		_boxes.show_left(good, Menu.units(good, stock(good)))
-
-
-func _box_shelves() -> BoxShelves:
-	return _boxes
+	for i in PLACES:
+		var box: Array = _box(i) if game.stations.has("pantry") else []
+		var look := [] if box.is_empty() else [box[0], clampi(ceili(box[1] * LOOKS / float(_fits(box[0]))), 1, LOOKS)]
+		if _crates.has(i) and _crates[i].look != look:
+			_crates[i].node.queue_free()
+			_crates.erase(i)
+		if look.is_empty():
+			continue
+		if not _crates.has(i):
+			var node := Crate.build(self, _at(i), box[0], 0.02 * sin(i * 2.3), look[1] / float(LOOKS))
+			var count := Fittings.count_card(node, Vector3(Crate.SIZE.x / 2.0 - TAG.x / 2.0 - 0.012, 0.055, -Crate.SIZE.z / 2.0 - 0.012), TAG)
+			_crates[i] = {"look": look, "node": node, "count": count, "out": 0.0}
+		_crates[i].count.text = "x%d" % Menu.units(box[0], box[1])

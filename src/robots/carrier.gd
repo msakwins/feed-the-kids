@@ -65,7 +65,7 @@ func _think(delta: float) -> void:
 ## Leftovers first, one tray at a time, then all the trays once the dishwasher has room.
 func _unload(delta: float) -> void:
 	var pile: Dictionary = game.hands.drops[_pile].h
-	var it: Node3D = game.stations.bin if pile.w > 0 else game.stations.dishwasher
+	var it: Node3D = game.stations.bin if pile.w > 0 else game.stations[game.layout.washer()]
 	var place := _next_to(it)
 	if Vector2(position.x - place.x, position.z - place.z).length() > 0.3:
 		_busy = TAKES

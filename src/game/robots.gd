@@ -36,9 +36,9 @@ func _ready() -> void:
 
 
 ## Where they wait: along the wall while the school is small.
-func settle_in(school: int) -> void:
+func settle_in(school: int, hall_right: float) -> void:
 	for kind: String in _moving:
-		_moving[kind].home = Config.ROBOTS[kind].small if school == 0 else Config.ROBOTS[kind].home
+		_moving[kind].home = Config.ROBOTS[kind].small + Vector3(hall_right - Config.SCHOOLS[0].right, 0, 0) if school == 0 else Config.ROBOTS[kind].home
 	if not game.service.started:
 		reset()
 
@@ -71,7 +71,7 @@ func ways() -> Ways:
 			query.exclude += [game.stations[kind].get_rid()]
 		var space := get_world_3d().direct_space_state
 		_ways.block(func(at: Vector3) -> bool:
-			if at.x > (game.layout.kitchen_right() if at.z > KITCHEN_FRONT else game.layout.hall_right()):
+			if at.z > game.layout.kitchen_back() or at.x > (game.layout.kitchen_right() if at.z > KITCHEN_FRONT else game.layout.hall_right()):
 				return true
 			query.transform.origin = at + Vector3(0, PROBE, 0)
 			return not space.intersect_shape(query, 1).is_empty())

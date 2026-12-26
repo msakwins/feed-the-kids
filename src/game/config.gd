@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-26.34"
+const VERSION := "2026-12-26.35"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -29,51 +29,54 @@ const CHRISTMAS := [Color(0.82, 0.3, 0.3), Color(0.3, 0.56, 0.38), Color(0.97, 0
 ## (price_of: for it alone). The next day, the truck brings the
 ## `shown` ones in a big box (big_box.gd). `kinds`: all that comes then, with what keeps their food.
 const MACHINES := [
-	{"stars": 0, "kinds": ["grill", "fridge", "pantry"], "shown": ["grill"], "name": "Plaque"},
-	{"stars": 4, "kinds": ["pot", "freezer"], "shown": ["pot"], "name": "Marmite"},
-	{"stars": 9, "kinds": ["fryer"], "shown": ["fryer"], "name": "Friteuse"},
-	{"stars": 15, "kinds": ["peeler", "cutter"], "shown": ["peeler", "cutter"], "name": "Deux machines", "title": "Éplucheuse et découpeuse"},
+	{"stars": 0, "kinds": ["grill", "fridge", "pantry", "pot", "freezer"], "shown": ["grill"], "name": "Plaque"},
+	{"stars": 4, "kinds": ["fryer"], "shown": ["fryer"], "name": "Friteuse"},
+	{"stars": 9, "kinds": ["cutter"], "shown": ["cutter"], "name": "Découpeuse"},
+	{"stars": 15, "kinds": ["peeler"], "shown": ["peeler"], "name": "Éplucheuse"},
 	{"stars": 22, "kinds": ["oven"], "shown": ["oven"], "name": "Four"},
 ]
 const ALL_MACHINES := 4  # the last of them
-## The kitchen starts small. Its right wall moves back when machines come. `tier`: from which of the MACHINES on;
-## `right`: x of the wall; `recipes`: where the board hangs; `homes`: what has another place, x.
+## The kitchen starts small. Its walls move back when machines come. `tier`: from which of the MACHINES on;
+## `right`, `back`: x and z of these walls; `recipes`: where the board hangs; `homes`: what has another place, x, z and quarter turns,
+## or x alone; `without`: the counters that are not there yet. `hall`, `tables`: the right wall and the tables of the small school's dining hall.
 const KITCHENS := [
-	{"tier": 0, "right": 1.4, "recipes": Vector3(-0.35, 1.5, 5.92), "homes": {"table": -1.2, "counter_middle": -1.2, "freezer": -0.35}},
-	{"tier": 1, "right": 2.8, "recipes": Vector3(1.4, 1.5, 5.92), "homes": {"freezer": -0.3}},
-	{"tier": 2, "right": 4.9, "recipes": Vector3(3.92, 1.6, 5.92), "homes": {}},
-	{"tier": 3, "right": 7.0, "recipes": Vector3(5.55, 1.72, 5.92), "homes": {}},
+	{"tier": 0, "right": 2.25, "back": 3.6, "hall": 2.6, "tables": 2, "recipes": Vector3(-0.42, 1.52, 3.57), "without": ["counter_left", "counter_right"],
+		"homes": {"table": [-2.3, 0.45, 0], "counter_middle": [1.92, 1.25, 1], "freezer": [-0.3]}},
+	{"tier": 1, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(0.45, 1.52, 3.57), "without": ["counter_left", "counter_right"],
+		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0]}},
+	{"tier": 2, "right": 4.9, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(3.92, 1.6, 5.92), "without": [], "homes": {"cutter": [3.4]}},
+	{"tier": 3, "right": 7.0, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(5.55, 1.72, 5.92), "without": [], "homes": {}},
 ]
-const CUTTING := 3  # the one that peels and cuts: potatoes, cheese, bread
+const CUTTING := 3  # from here on, they peel and cut: potatoes, cheese, bread
 
 ## The menus of a week for each of the first MACHINES, when there are not all of them yet.
 const EARLY_MENUS := [
-	[  # grill
-		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": [], "starter": "", "dessert": "yogurt"},
-		{"title": "Jour des crêpes", "mains": ["steak", "omelette"], "sides": [], "starter": "", "dessert": "crepes", "flags": SWEET},
-		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": [], "starter": "", "dessert": "yogurt", "flags": AMERICA},
-		{"title": "Burger ou steak", "mains": ["burger", "steak", "omelette"], "sides": [], "starter": "", "dessert": "fruit"},
-		{"title": "Jour du poisson", "mains": ["fish", "omelette"], "sides": [], "starter": "", "dessert": "yogurt"},
-	],
-	[  # and pot
-		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans", "peas"], "starter": "", "dessert": "fruit"},
-		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": [], "starter": "", "dessert": "yogurt"},
-		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": [], "starter": "", "dessert": "yogurt", "flags": ITALY},
-		{"title": "Burger ou pâtes", "mains": ["burger", "tomato_pasta"], "sides": [], "starter": "", "dessert": "fruit"},
+	[  # grill and pot: always a vegetable
+		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans"], "starter": "", "dessert": "yogurt"},
+		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
+		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "", "dessert": "yogurt", "flags": ITALY},
+		{"title": "Burger ou pâtes", "mains": ["burger", "tomato_pasta"], "sides": ["peas"], "starter": "", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "fruit"},
 	],
 	[  # and fryer
 		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt"},
-		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries"], "starter": "", "dessert": "donuts", "flags": CARNIVAL},
+		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries", "peas"], "starter": "", "dessert": "donuts", "flags": CARNIVAL},
 		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "", "dessert": "yogurt", "flags": AMERICA},
 		{"title": "Steak frites", "mains": ["steak", "tomato_pasta"], "sides": ["fries", "peas"], "starter": "", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt"},
+	],
+	[  # and the one that cuts
+		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries", "peas"], "starter": "cucumbers", "dessert": "donuts", "flags": CARNIVAL},
+		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "cucumbers", "dessert": "yogurt", "flags": AMERICA},
+		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "cucumbers", "dessert": "fruit", "flags": ITALY},
+		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "broccoli"], "starter": "cucumbers", "dessert": "yogurt"},
 	],
 	[  # and those that peel and cut
 		{"title": "Frites maison", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit"},
 		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "carrots"], "starter": "grated_carrots", "dessert": "yogurt"},
 		{"title": "Couscous du Maroc", "mains": ["couscous", "omelette"], "sides": [], "starter": "grated_carrots", "dessert": "fruit", "flags": MOROCCO},
-		{"title": "Pâtes au choix", "mains": ["carbonara", "tomato_pasta"], "sides": [], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Pâtes au choix", "mains": ["carbonara", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "yogurt"},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["mash", "broccoli"], "starter": "grated_carrots", "dessert": "fruit"},
 	],
 ]
@@ -156,6 +159,8 @@ const DISH_FAST := 4  # dishes start empty, except with the `fast` start-up opti
 const ON_PLATE := 2  # foods on one plate, besides bread
 ## What the canteen owns at first, always less than there are kids, and what the shop adds each time (`more`): for how much, from how many stars on.
 const WARES := {
+	"counters": {"name": "Plan de travail", "count": 0, "more": 1, "levels": [{"price": 30, "stars": 0}, {"price": 50, "stars": 0}]},
+	"pantry_2": {"name": "Étagères de réserve", "count": 1, "more": 1, "levels": [{"price": 50, "stars": 0}]},
 	"trolley_2": {"name": "Chariot à plateaux", "count": 1, "more": 1, "levels": [{"price": 60, "stars": 4}]},
 	"plates": {"name": "Assiettes", "count": 8, "more": 2, "levels": [{"price": 20, "stars": 0}, {"price": 30, "stars": 9}, {"price": 40, "stars": 22}, {"price": 50, "stars": 30}]},
 	"glasses": {"name": "Verres", "count": 10, "more": 5, "levels": [{"price": 25, "stars": 0}, {"price": 40, "stars": 15}]},
@@ -164,6 +169,8 @@ const WARES := {
 const WARES_BEFORE := {"trolley_2": 1, "plates": 1, "glasses": 1, "trays": 1}  # for the canteens that opened when all this was there from the start
 ## What the shop does to a machine, twice. `holds`: how much it takes at once, `time`: seconds it needs, `was` and `now`: the change, in words.
 const UPGRADES := {
+	"dishwasher": {"name": "Lave-vaisselle", "to_buy": true, "levels": [
+		{"price": 100, "text": "8 assiettes d'un coup", "was": "Évier", "now": "Lave-vaisselle"}]},
 	"grill": {"name": "Plaque", "levels": [
 		{"price": 80, "holds": 12, "text": "Plus de steaks à la fois", "was": "8 steaks", "now": "12 steaks"},
 		{"price": 160, "holds": 16, "text": "Plus de steaks à la fois", "was": "12 steaks", "now": "16 steaks"}]},
@@ -177,6 +184,8 @@ const UPGRADES := {
 		{"price": 120, "holds": 16, "text": "Deux plats en même temps", "was": "1 plat", "now": "2 plats"},
 		{"price": 200, "holds": 16, "time": 8.0, "text": "Cuisson plus rapide", "was": "12 s", "now": "8 s"}]},
 }
+const SINK_MAX := 8  # plates in the sink, and as many that dry beside it
+const PLATE_WASH := 1.2  # seconds to wash one
 const STRAIN_TIME := 2.3  # seconds with the pot tipped over the sink
 const TABLEWARE_LOW := 2  # shown in red from here
 const PAPER := 5  # plates or glasses made of paper, when none is left…
@@ -230,25 +239,25 @@ const ROBOT_CARRIES := 6  # trays at once
 const ROBOT_FROM_TROLLEY := 1  # it leaves a trolley alone with fewer trays
 ## What makes the school nicer, bought with the savings and placed anywhere (decor.gd): the front is along x.
 const DECOR := {
-	"ficus": {"name": "Ficus", "the": "le ficus", "price": 30, "size": Vector3(0.7, 1.42, 0.7)},
-	"palm": {"name": "Plante verte", "the": "la plante", "price": 25, "size": Vector3(0.8, 1.0, 0.8)},
-	"cactus": {"name": "Cactus", "the": "le cactus", "price": 15, "size": Vector3(0.52, 0.95, 0.36)},
-	"rug": {"name": "Tapis", "the": "le tapis", "price": 40, "size": Vector3(2.0, 0.012, 2.0)},
-	"coats": {"name": "Porte-manteau", "the": "le porte-manteau", "price": 50, "size": Vector3(1.36, 1.2, 0.36)},
-	"books": {"name": "Bibliothèque", "the": "la bibliothèque", "price": 60, "size": Vector3(0.96, 1.1, 0.32)},
-	"hedge": {"name": "Jardinière", "the": "la jardinière", "price": 70, "size": Vector3(1.42, 1.1, 0.5)},
-	"games": {"name": "Étagère à jeux", "the": "l'étagère à jeux", "price": 60, "size": Vector3(1.1, 0.96, 0.36)},
-	"lamp": {"name": "Lampadaire", "the": "le lampadaire", "price": 45, "size": Vector3(0.5, 1.63, 0.5)},
-	"lamps_enamel": {"name": "Lampes émaillées", "the": "les lampes", "price": 60, "size": Vector3(1.5, 0.84, 0.4), "ceiling": true},
-	"lamps_woven": {"name": "Lampes en rotin", "the": "les lampes", "price": 70, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
-	"lamps_glass": {"name": "Lampes en verre", "the": "les lampes", "price": 80, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
-	"aquarium": {"name": "Aquarium", "the": "l'aquarium", "price": 120, "size": Vector3(1.0, 1.12, 0.46)},
-	"drawings": {"name": "Dessins", "the": "les dessins", "price": 15, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
-	"frame": {"name": "Tableau", "the": "le tableau", "price": 30, "size": Vector3(0.8, 0.62, 0.03), "wall": true},
-	"map": {"name": "Carte de France", "the": "la carte", "price": 35, "size": Vector3(0.9, 0.9, 0.03), "wall": true},
-	"poster": {"name": "Affiche", "the": "l'affiche", "price": 20, "size": Vector3(0.62, 0.86, 0.03), "wall": true},
-	"planter": {"name": "Petites plantes", "the": "les petites plantes", "price": 30, "size": Vector3(1.0, 0.44, 0.22), "wall": true},
-	"bunting": {"name": "Guirlande", "the": "la guirlande", "price": 25, "size": Vector3(1.96, 0.42, 0.13), "wall": true},
+	"ficus": {"name": "Ficus", "price": 30, "size": Vector3(0.7, 1.42, 0.7)},
+	"palm": {"name": "Plante verte", "price": 25, "size": Vector3(0.8, 1.0, 0.8)},
+	"cactus": {"name": "Cactus", "price": 15, "size": Vector3(0.52, 0.95, 0.36)},
+	"rug": {"name": "Tapis", "price": 40, "size": Vector3(2.0, 0.012, 2.0)},
+	"coats": {"name": "Porte-manteau", "price": 50, "size": Vector3(1.36, 1.2, 0.36)},
+	"books": {"name": "Bibliothèque", "price": 60, "size": Vector3(0.96, 1.1, 0.32)},
+	"hedge": {"name": "Jardinière", "price": 70, "size": Vector3(1.42, 1.1, 0.5)},
+	"games": {"name": "Étagère à jeux", "price": 60, "size": Vector3(1.1, 0.96, 0.36)},
+	"lamp": {"name": "Lampadaire", "price": 45, "size": Vector3(0.5, 1.63, 0.5)},
+	"lamps_enamel": {"name": "Lampes émaillées", "price": 60, "size": Vector3(1.5, 0.84, 0.4), "ceiling": true},
+	"lamps_woven": {"name": "Lampes en rotin", "price": 70, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
+	"lamps_glass": {"name": "Lampes en verre", "price": 80, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
+	"aquarium": {"name": "Aquarium", "price": 120, "size": Vector3(1.0, 1.12, 0.46)},
+	"drawings": {"name": "Dessins", "price": 15, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
+	"frame": {"name": "Tableau", "price": 30, "size": Vector3(0.8, 0.62, 0.03), "wall": true},
+	"map": {"name": "Carte de France", "price": 35, "size": Vector3(0.9, 0.9, 0.03), "wall": true},
+	"poster": {"name": "Affiche", "price": 20, "size": Vector3(0.62, 0.86, 0.03), "wall": true},
+	"planter": {"name": "Petites plantes", "price": 30, "size": Vector3(1.0, 0.44, 0.22), "wall": true},
+	"bunting": {"name": "Guirlande", "price": 25, "size": Vector3(1.96, 0.42, 0.13), "wall": true},
 }
 const DECOR_MAX := 40
 ## Some days, the line goes on strike: no more vegetables, and nobody takes a plate until what they ask for is ready.
@@ -299,8 +308,8 @@ const BUFFET := [
 const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
 const TROLLEYS := [Vector3(-4.3, 0.0, -10.9), Vector3(-3.1, 0.0, -10.9)]
 const TROLLEY_AREA := Vector2(0.8, 0.6)
-## Where tables stand at first. Those after TABLES_OWNED have to be bought.
-const TABLES := [Vector3(2.4, 0.0, -6.8), Vector3(-0.6, 0.0, -6.9), Vector3(2.4, 0.0, -9.6), Vector3(-0.6, 0.0, -9.6),
+## Where tables stand at first. The first ones are there with the small school (KITCHENS); those after TABLES_OWNED have to be bought.
+const TABLES := [Vector3(-0.6, 0.0, -6.9), Vector3(-0.6, 0.0, -9.6), Vector3(2.4, 0.0, -6.8), Vector3(2.4, 0.0, -9.6),
 	Vector3(5.2, 0.0, -6.8), Vector3(5.2, 0.0, -9.6), Vector3(8.0, 0.0, -6.8),
 	Vector3(8.0, 0.0, -9.6), Vector3(10.8, 0.0, -6.8), Vector3(10.8, 0.0, -9.6)]
 const TABLES_OWNED := 4
@@ -315,8 +324,21 @@ const BENCH_Z := 0.75  # benches, on both sides of a table
 const TABLE_TOP := 0.75
 
 
-static func buffet(school: int) -> Dictionary:
-	return BUFFET[mini(school, BUFFET.size() - 1)]
+## `right`: x of the hall's right wall, which those of the small school follow.
+static func buffet(school: int, right: float) -> Dictionary:
+	var out: Dictionary = BUFFET[mini(school, BUFFET.size() - 1)].duplicate()
+	if school == 0:
+		var by := right - SCHOOLS[0].right
+		out.at = out.at.map(func(at): return at + Vector2(by, 0))
+		out.stops = out.stops.map(func(at): return at + Vector3(by, 0, 0))
+		out.room = Rect2(out.room.position + Vector2(by, 0), out.room.size)
+		out.robots = Rect2(out.robots.position + Vector2(by, 0), out.robots.size)
+	return out
+
+
+## How many foods there can be in a day: the counter of the first kitchen is short.
+static func dishes_max(tier: int) -> int:
+	return 3 if tier == 0 else DISHES_MAX
 
 
 static func kitchen_at(tier: int) -> int:

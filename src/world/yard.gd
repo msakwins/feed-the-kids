@@ -5,6 +5,7 @@ extends Node3D
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Seasons = preload("res://src/art/seasons.gd")
+const Trees = preload("res://src/art/trees.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
 const Settle = preload("res://src/art/settle.gd")
@@ -136,9 +137,9 @@ func _plants(season: int) -> void:
 		if i % 3 == 1 or season == Seasons.WINTER and i % 2 == 0:
 			Seasons.fir(_around, at, TREES[i][1] - 0.2, season)
 		else:
-			Seasons.leafy(_around, at, TREES[i][1], season, i)
+			Trees.tree(_around, at, TREES[i][1], season, i)
 	for i in 4:
-		Seasons.leafy(_around, Vector3(-8.5 - 2.6 * (i % 2), -0.05, 3.2 + i * 2.0 if i > 0 else -3.4), 3.0, season, i + 1)
+		Trees.tree(_around, Vector3(-8.5 - 2.6 * (i % 2), -0.05, 3.2 + i * 2.0 if i > 0 else -3.4), 3.0, season, i + 1)
 	for i in 3:  # a bench
 		_box(Vector3(1.5, 0.05, 0.13), Vector3(-2.0, 0.48, 2.45 + i * 0.15), Palette.WOOD, 0.016, "wood")
 	for x: float in [-0.6, 0.6]:
@@ -147,7 +148,7 @@ func _plants(season: int) -> void:
 	if season == Seasons.WINTER:
 		Seasons.fir(_around, Vector3(-3.75, 0, 2.45), 1.7, season)
 	else:
-		Seasons.leafy(_around, Vector3(-3.75, 0, 2.45), 2.1, season, 2)
+		Trees.tree(_around, Vector3(-3.75, 0, 2.45), 2.1, season, 2)
 	Seasons.fallen(_around, Rect2(-4.0, 1.1, 5.6, 1.9), 40, season, 0.036)
 	Seasons.fallen(_around, Rect2(-4.4, -2.4, 7.0, 0.9), 16, season, 0.03)
 	Blocks.barrier(_around, Vector3(1.5, 0.5, 0.45), Vector3(-2.0, 0.25, 2.6))

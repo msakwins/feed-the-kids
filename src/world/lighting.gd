@@ -23,6 +23,7 @@ const GLOWS := "glows"
 
 var game: Node
 var _environment: Environment
+var _by_the_back: Node3D  # the last row of lamps of the kitchen
 var _sun: DirectionalLight3D
 var _power := 1.0  # 0 = dark
 var _flicker := 0.0  # seconds left
@@ -138,10 +139,17 @@ func _add_sun() -> void:
 	_sun = sun
 
 
+## `back`: z of the back wall of the kitchen.
+func fit(back: float) -> void:
+	_by_the_back.position.z = 0.0 if back > 4.0 else -1.1
+
+
 func _add_ceiling_lamps() -> void:
+	_by_the_back = Shapes.pivot(self)
 	for x: float in [-4.0, 0.0, 4.0]:
-		for z: float in [3.5, 0.0, -6.0, -10.0]:
+		for z: float in [0.0, -6.0, -10.0]:
 			ceiling_panel(self, Vector3(x, 2.97, z))
+		ceiling_panel(_by_the_back, Vector3(x, 2.97, 3.5))
 
 
 ## A flat lamp on the ceiling. Only its look: `lamp` gives the light.

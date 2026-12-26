@@ -79,6 +79,13 @@ func unload(goods: Array) -> Array:
 	return out
 
 
+## Takes away one of its crates.
+func take_off(crate: Array) -> void:
+	crates.remove_at(crates.rfind(crate))
+	_uses += 1
+	refresh()
+
+
 ## Is it where the driver can load it?
 func is_parked() -> bool:
 	return pusher() == null and riders.is_empty() and position.distance_to(_home) < 1.0

@@ -46,7 +46,7 @@ func refresh() -> void:
 func prompt(hand) -> String:
 	if not _is_in_kitchen():
 		return game.stations.dolly.prompt(null) if hand == null else ""
-	return "E : déballer " + _names() if hand == null or Items.is_type(hand, "dolly") else ""
+	return "E : déballer · " + _names().capitalize() if hand == null or Items.is_type(hand, "dolly") else ""
 
 
 func _use(peer: int, hand) -> void:

@@ -54,8 +54,6 @@ func stock(good: String) -> int:
 func prompt(hand) -> String:
 	if Items.is_type(hand, "crate") or Items.is_type(hand, "dolly"):
 		return _prompt_to_store(hand)
-	if hand == null and game.service.preparing:
-		return "Pas encore"
 	if not can_browse(hand):
 		return ""
 	var next := _choice(hand, aimed)
@@ -97,8 +95,8 @@ func _choice(hand, good: String) -> String:
 ## A cook looks here, from `eye`: returns what the crosshair is on.
 func look_in(eye: Vector3, way: Vector3, hand) -> String:
 	aimed = ""
+	_looked = hand == null or can_browse(hand)  # empty or not, it opens
 	if can_browse(hand):
-		_looked = true
 		var near := INF
 		for good: String in on_shelves():
 			for at: Vector3 in _places_of(good):

@@ -34,6 +34,7 @@ var playground: Playground
 var _side: HallSide
 var _day := {}
 var _menu: Label3D
+var _notices: Node3D
 var _garlands: Node3D
 
 
@@ -72,6 +73,7 @@ func grow(right: float) -> void:
 	_side.ground = game.canteen.floor_look
 	add_child(_side)
 	_side.build(right)
+	_notices.visible = right > BOARD + 0.65
 	_windows_on(_side, right - 0.02, [-4.9, -10.4] if right >= HallSide.FIRST else [-10.4])  # in a small one, desserts stand there
 	_drawings_on(_side, right - 0.03, 1.0, [-6.4, -9.15])
 	Settle.still(_side)
@@ -155,12 +157,13 @@ static func _pennant() -> ArrayMesh:
 
 
 func _notice_board() -> void:
-	Shapes.wall_shadow(self, Vector2(1.2, 0.8), Vector3(BOARD, 1.57, FAR_WALL - 0.035), 0.1, 0.4)
-	Shapes.rbox(self, Vector3(1.2, 0.8, 0.03), Vector3(BOARD, 1.6, FAR_WALL), Color(0.75, 0.58, 0.4), 0.01)
+	_notices = Shapes.pivot(self)
+	Shapes.wall_shadow(_notices, Vector2(1.2, 0.8), Vector3(BOARD, 1.57, FAR_WALL - 0.035), 0.1, 0.4)
+	Shapes.rbox(_notices, Vector3(1.2, 0.8, 0.03), Vector3(BOARD, 1.6, FAR_WALL), Color(0.75, 0.58, 0.4), 0.01)
 	for i in 5:
 		var at := Vector3(BOARD - 0.4 + (i % 3) * 0.38, 1.75 - int(i / 3.0) * 0.35, FAR_WALL + 0.02)
-		Shapes.rbox(self, Vector3(0.22, 0.28, 0.01), at, PAPERS[i % 3], 0.003)
-		Shapes.sphere(self, 0.015, 0.015, at + Vector3(0, 0.12, 0.01), INKS[i % 4])
+		Shapes.rbox(_notices, Vector3(0.22, 0.28, 0.01), at, PAPERS[i % 3], 0.003)
+		Shapes.sphere(_notices, 0.015, 0.015, at + Vector3(0, 0.12, 0.01), INKS[i % 4])
 
 
 ## Taped to a side wall, a little crooked: a sun, a house, the grass.

@@ -18,8 +18,8 @@ const WalkCycle = preload("res://src/actors/walk_cycle.gd")
 const Throws = preload("res://src/game/throws.gd")
 const Job = preload("res://src/actors/job.gd")
 
-const SPEED := 4.8
-const SPRINT := 7.0
+const SPEED := 3.8
+const SPRINT := 5.5
 const JUMP := 6.4  # a little over a metre: enough for tables and countertops, not for a fridge
 const LOW := 0.3  # lower than this, they are on the floor
 const FIRM := 0.15  # seconds on their feet before a place counts as safe
@@ -33,7 +33,7 @@ const SPRAY_AGAIN := 0.25  # seconds between two clouds of the extinguisher, as 
 const NOZZLE := Vector3(0.14, -0.22, -0.5)  # from the eyes
 const ON_SPILL := 7.0  # the same on food or water on the floor: hard to turn, hard to stop
 const IN_SPILL := 0.55  # and slower, in what was spilled in the kitchen
-const BIG_FALL := 2.0  # in a big one, even a walk faster than this ends on the floor
+const BIG_FALL := 1.6  # in a big one, even a walk faster than this ends on the floor
 const DOWN_TIME := 1.3  # seconds on the floor after slipping in a run
 const STEADY_TIME := 1.6  # then no slipping again for a moment
 const LYING := 0.42  # height of the eyes on the floor
@@ -544,7 +544,8 @@ func _process(delta: float) -> void:
 		if hand_view.strains():
 			_hold_over_sink()
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
-		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if _toy != null else [], _toy.thumbs() if pushed == null and _toy != null else [])
+		var rolling: bool = pushed == null and _toy != null and _toy.rolls  # on what swings or turns, their own arms would only be in the way
+		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if rolling else [], _toy.thumbs() if rolling else [])
 		_hands = _work(delta, _camera.global_position, NEAR_EYES)
 		_own_hands.open = _hands[2]
 		_own_hands.follow(delta, _hands[0], _hands[1])

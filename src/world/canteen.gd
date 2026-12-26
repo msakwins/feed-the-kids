@@ -57,6 +57,7 @@ const CarafeRack = preload("res://src/stations/carafe_rack.gd")
 const Breaker = preload("res://src/stations/breaker.gd")
 const Hook = preload("res://src/stations/hook.gd")
 const WitchHats = preload("res://src/stations/witch_hats.gd")
+const Drainer = preload("res://src/stations/drainer.gd")
 const Mirror = preload("res://src/stations/mirror.gd")
 const TruckStation = preload("res://src/stations/truck.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
@@ -90,6 +91,7 @@ const STATIONS := [
 	["bin", Bin, Vector3(0.7, 0.9, 0.7), Vector3(-6.6, 0.45, -1.3), Color.TRANSPARENT, FROM_LEFT],
 	["dishwasher", Dishwasher, Vector3(0.9, 1.6, 0.8), Vector3(-6.55, 0.8, -0.4), Color.TRANSPARENT, FROM_LEFT],
 	["sink", SinkStation, Vector3(0.6, 0.34, 0.46), Vector3(-6.45, 0.97, 1.21), Color.TRANSPARENT, FROM_LEFT],
+	["drainer", Drainer, Vector3(0.6, 0.3, 0.62), Vector3(-6.48, 1.055, 0.53), Color.TRANSPARENT, FROM_LEFT],
 	# Right wall: orders, close to where goods are kept.
 	["order", OrderPanel, Vector3(1.45, 1.0, 0.1), Vector3(6.94, 1.62, 1.8), Color.TRANSPARENT, FROM_RIGHT],
 	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(6.87, 1.45, 3.2), Color.TRANSPARENT, FROM_RIGHT],
@@ -105,6 +107,7 @@ const STATIONS := [
 	["dish_3", ServingDish, DISH_SIZE, Vector3(2.66, 0.88, -3), Color.TRANSPARENT],
 	# In the stock room.
 	["pantry", Pantry, Vector3(2.2, 1.9, 0.5), Vector3(8.9, 0.95, 2.58), Color.TRANSPARENT],
+	["pantry_2", Pantry, Vector3(2.2, 1.9, 0.5), Vector3(10.8, 0.95, 0.35), Color.TRANSPARENT, FROM_RIGHT],
 	["cart", Cart, Vector3(0.6, 0.95, 0.85), Vector3(7.85, 0.5, 0.4), Color.TRANSPARENT],
 	# In the delivery bay.
 	["dolly", Dolly, Vector3(Dolly.WIDE, 0.48, Dolly.LONG), Vector3(-9.3, 0.24, 2.65), Color.TRANSPARENT],
@@ -146,12 +149,15 @@ const COUNTERS := [
 	["counter_middle", Vector3(2.3, 0.9, 0.62), Vector3(0, 0.45, 0.0), 3],  # behind the serving line
 	["counter_right", Vector3(0.6, 0.9, 4.8), Vector3(6.68, 0.45, 1.8), 5],  # under the order screen
 	["counter_left", Vector3(0.6, 0.9, 2.4), Vector3(-6.68, 0.45, 4.72), 3],  # between the delivery bay and the fridge
+	["extra_1", Vector3(1.4, 0.9, 0.62), Vector3(0, 0.45, 1.05), 2],  # these two come from the shop
+	["extra_2", Vector3(1.4, 0.9, 0.62), Vector3(-4.6, 0.45, 1.2), 2],
 	["table", Vector3(1.0, 0.02, 0.7), Vector3(-0.68, 0.934, 2.2), 1],  # the left of the middle table
 ]
-## What goes with the right wall of the kitchen, besides the electrical room.
-const ON_THE_SIDE := ["order", "extinguisher", "breaker", "broom", "medikit", "wrench"]
+## What goes with the right wall of the kitchen, then with the electrical room.
+const ON_THE_SIDE := ["order", "extinguisher"]
+const IN_POWER := ["breaker", "broom", "medikit", "wrench"]
 ## What goes with the stock room.
-const IN_STOCK := ["pantry", "cart"]
+const IN_STOCK := ["pantry", "pantry_2", "cart"]
 ## The same on shelves, by the doorway of the stock room: size, place, spots on each level.
 const READY := [Vector3(1.75, 1.7, 0.46), Vector3(5.0, 0.86, -2.6), 3]
 const READY_IN_STOCK := 10.1  # their x while the kitchen is not full, before the stock room moves
@@ -165,6 +171,9 @@ var hall: DiningHall
 var floor_look := FloorLook.new(FloorLook.HALL)  # the floor of the dining hall
 var _kitchen: Kitchen
 var _side: KitchenSide
+var _line: ServingLine
+var _lighting: Lighting
+var _power_homes := {}  # what is in the electrical room -> where, in the full kitchen
 var _stock_room: StockRoom
 var _ready_shelves: ReadyShelves
 var _power_room: ElectricalRoom
@@ -177,7 +186,7 @@ var _counters: Array[WorkCounter] = []
 func build(report: Callable) -> void:
 	var steps: Array[Callable] = [
 		_light, _build_floors_and_ceiling, _build_walls, _shade_corners,
-		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, func(): add_child(ServingLine.new()), _add_trays, func(): add_child(SecretRoom.new()), _build_hall,
+		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, _add_line.bind(KitchenSide.FULL), _add_trays, func(): add_child(SecretRoom.new()), _build_hall,
 	]
 	for c: Array in COUNTERS:
 		steps.append(_add_counter.bind(c))
@@ -199,9 +208,9 @@ func build(report: Callable) -> void:
 
 
 func _light() -> void:
-	var lighting := Lighting.new()
-	lighting.game = game
-	add_child(lighting)
+	_lighting = Lighting.new()
+	_lighting.game = game
+	add_child(_lighting)
 
 
 ## Its lamps light what stays there. Scooters and the ball may come inside: they are lit like cooks.
@@ -235,39 +244,55 @@ func _add_stock_room() -> void:
 func _add_side() -> void:
 	_power_room = ElectricalRoom.new()
 	add_child(_power_room)
-	_build_side(KitchenSide.FULL)
+	_build_side(KitchenSide.FULL, KitchenSide.DEEP)
 
 
-func _build_side(right: float) -> void:
+func _add_line(right: float) -> void:
+	if _line != null:
+		_line.free()
+	_line = ServingLine.new()
+	add_child(_line)
+	_line.build(right)
+
+
+func _build_side(right: float, back: float) -> void:
 	if _side != null:
 		remove_child(_side)
 		_side.queue_free()
 	_side = KitchenSide.new()
 	add_child(_side)
-	_side.build(right)
+	_side.build(right, back)
 
 
-## The right wall goes where layout.gd wants it, with the electrical room and the stock room behind it.
+## The walls go where layout.gd wants them, with the electrical room and the stock room behind them.
 func resize_kitchen() -> void:
 	var before := _side.right
-	var stock_before := _side.stock
 	var right: float = game.layout.kitchen_right()
-	_build_side(right)
-	_power_room.position = Vector3(right - KitchenSide.FULL, 0.0 if right >= KitchenSide.FULL else 0.003, 0)  # just over the floor that is under it
+	var back: float = game.layout.kitchen_back()
+	_build_side(right, back)
+	_add_line(right)
+	for part: Node3D in [_side, _line]:
+		Settle.still(part)
+		Lighting.sort_rooms(part)
+	_power_room.transform = _side.power_room()
+	for kind: String in IN_POWER:
+		var station: Node3D = game.stations[kind]
+		station.transform = _power_room.transform * _power_homes.get_or_add(kind, station.transform)
 	for kind: String in ON_THE_SIDE:
 		game.stations[kind].position.x += right - before
-	var moved := _side.stock - KitchenSide.FULL
-	_stock_room.position = Vector3(moved, 0.003, 0.003) if moved < 0.0 else Vector3.ZERO  # the same, and just in front of the wall it stands against
+	var moved := right - KitchenSide.FULL
+	_stock_room.position = Vector3(moved, 0.003, 0.003) if moved < 0.0 else Vector3.ZERO  # just over the floor, and in front of the wall it stands against
 	for kind: String in IN_STOCK:
-		game.stations[kind].move_home(_side.stock - stock_before)
+		game.stations[kind].move_home(right - before)
 	_ready_shelves.position.x = READY_IN_STOCK + moved if moved < 0.0 else READY[1].x
 	_recipes.position = Config.KITCHENS[game.layout.kitchen].recipes
-	_kitchen.fit(right)
+	_kitchen.fit(right, back)
+	_lighting.fit(back)
 
 
 ## Starters and desserts, where there is room for them in a school of this size.
 func place_buffet() -> void:
-	var it := Config.buffet(game.layout.school)
+	var it := Config.buffet(game.layout.school, game.layout.hall_right())
 	for i in 2:
 		var shelves: Node3D = game.stations["cold_%d" % i]
 		shelves.position = Vector3(it.at[i].x, shelves.position.y, it.at[i].y)
@@ -296,7 +321,7 @@ func _add_ready_shelves() -> void:
 ## Tells `hands` where things can be put down, after counters have moved.
 func list_spots() -> void:
 	game.hands.spots.clear()
-	for counter: WorkCounter in _counters:
+	for counter: WorkCounter in _counters.filter(func(counter): return counter.visible):
 		game.hands.spots.merge(counter.spots())
 
 
@@ -351,7 +376,7 @@ func _add_station(s: Array) -> void:
 	var shadows := []
 	if s[0] in BACK_WALL:
 		shadows.append(Shapes.wall_shadow(self, Vector2(s[2].x, s[2].y), Vector3(s[3].x, s[3].y, 5.95), 0.22, 0.35))
-	if s[0] == "pantry":
+	if s[0] in ["pantry", "pantry_2"]:
 		game.layout.add_styled(s[0], station)
 	if s[0] in MOVABLE:
 		game.layout.add(s[0], s[2], s[3], station.rotation.y, [station], shadows)
@@ -367,17 +392,14 @@ func _build_floors_and_ceiling() -> void:
 	(under.get_child(0) as MeshInstance3D).material_override = floor_look.material
 	var tiles := Blocks.solid(self, Vector3(14, 0.02, 9), Vector3(0, 0.01, 1.5), Color.WHITE)
 	(tiles.get_child(0) as MeshInstance3D).material_override = Materials.tiles("floor", 1.4)
-	var splash := Blocks.look(self, Vector3(13.6, 1.8, 0.05), Vector3(0, 0.9, 5.98), Color.WHITE)
-	splash.material_override = Materials.tiles("wall", 3.0)
 
 
 func _build_walls() -> void:
-	Blocks.solid(self, Vector3(14, 3, 0.3), Vector3(0, 1.5, 6.15), Palette.KITCHEN_WALL)
-	# The far wall of the hall is in playground_door.gd, its right one in hall_side.gd. Its left one has a secret.
+	# The back and right walls of the kitchen are in kitchen_side.gd. The far wall of the hall is in playground_door.gd, its right one in hall_side.gd. Its left one has a secret.
 	Blocks.look(self, Vector3(0.3, 3, 9.3), Vector3(-7.15, 1.5, -7.65), Palette.HALL_WALL)
 	for part: Array in [[-12.3, SecretRoom.WAY_IN.x], [SecretRoom.WAY_IN.y, -3.0]]:
 		Blocks.barrier(self, Vector3(0.3, 3, part[1] - part[0]), Vector3(-7.15, 1.5, (part[0] + part[1]) / 2.0))
-	# The doorway to the delivery bay. The right wall is in kitchen_side.gd.
+	# The doorway to the delivery bay.
 	var bay := Vector2(DeliveryBay.DOORWAY.x - DeliveryBay.DOORWAY.y / 2.0, DeliveryBay.DOORWAY.x + DeliveryBay.DOORWAY.y / 2.0)
 	for part: Array in [[-3.0, bay.x, 0.0], [bay.y, 6.3, 0.0], [bay.x, bay.y, DeliveryBay.DOOR_HEIGHT]]:  # along z, and from which height
 		Blocks.solid(self, Vector3(0.3, 3.0 - part[2], part[1] - part[0]), Vector3(-7.15, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.KITCHEN_WALL)
@@ -393,9 +415,8 @@ func _build_walls() -> void:
 
 ## Soft shade where the walls meet the floor and the ceiling.
 func _shade_corners() -> void:
-	for z: float in [5.95, -11.95]:
-		Shapes.shadow(self, Vector2(14, 0.1), Vector3(0, Blocks.KITCHEN_FLOOR if z > 0 else Blocks.HALL_FLOOR, z), 0.5, 0.3)
-		Shapes.wall_shadow(self, Vector2(14, 0.1), Vector3(0, 2.98, z + signf(z) * 0.04), 0.45, 0.22)
+	Shapes.shadow(self, Vector2(14, 0.1), Vector3(0, Blocks.HALL_FLOOR, -11.95), 0.5, 0.3)
+	Shapes.wall_shadow(self, Vector2(14, 0.1), Vector3(0, 2.98, -11.99), 0.45, 0.22)
 	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(-6.95, Blocks.KITCHEN_FLOOR, 1.5), 0.5, 0.3)
 	Shapes.shadow(self, Vector2(0.1, 9.0), Vector3(-6.99, 2.98, 1.5), 0.45, 0.22).rotation.z = PI / 2.0
 	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(-6.95, Blocks.HALL_FLOOR, -7.5), 0.5, 0.3)

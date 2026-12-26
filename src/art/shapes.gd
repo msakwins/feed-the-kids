@@ -24,6 +24,13 @@ static func is_drawn() -> bool:
 	return baking or DisplayServer.get_name() != "headless"
 
 
+## A shape made elsewhere, once.
+static func kept(key: String, make: Callable) -> Mesh:
+	if not _meshes.has(key):
+		_meshes[key] = make.call()
+	return _meshes[key]
+
+
 ## `baked`: what `keep_meshes` saved. `together`: see settle.gd.
 static func use_meshes(baked: Resource) -> void:
 	_meshes.merge(baked.get_meta("meshes"))

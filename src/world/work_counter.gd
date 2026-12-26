@@ -6,7 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 
-const MAT := Color(0.5, 0.71, 0.66)
+const MAT := 0.05  # how much darker than the top: they hardly show
 const MAT_SIZE := Vector2(0.52, 0.38)
 
 var _spots: Array[Vector3] = []  # from the middle of the counter
@@ -19,11 +19,11 @@ func setup(size: Vector3, pos: Vector3, n: int, furniture := true) -> void:
 	if furniture:
 		_build_cupboards(size)
 	var sideways := size.x < size.z
+	var mat := (Palette.WORKTOP if furniture else Palette.CREAM).darkened(MAT)
 	for i in n:
 		var along := (maxf(size.x, size.z) - 0.1) * ((i + 0.5) / n - 0.5)
 		var at := Vector3(0, size.y / 2.0, along) if sideways else Vector3(along, size.y / 2.0, 0)
-		Shapes.rbox(self, Vector3(MAT_SIZE.x, 0.008, MAT_SIZE.y), at + Vector3(0, 0.002, 0), MAT, 0.004)
-		Shapes.rbox(self, Vector3(MAT_SIZE.x - 0.05, 0.002, MAT_SIZE.y - 0.05), at + Vector3(0, 0.0065, 0), MAT.lightened(0.18), 0.001)
+		Shapes.rbox(self, Vector3(MAT_SIZE.x, 0.008, MAT_SIZE.y), at + Vector3(0, 0.002, 0), mat, 0.004, "enamel")
 		_spots.append(at + Vector3(0, 0.007, 0))
 
 

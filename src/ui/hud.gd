@@ -21,7 +21,7 @@ const Menu = preload("res://src/game/menu.gd")
 const ENTER := "Entrée"  # the key drawn with its arrow
 const HURRY_TIME := 30  # seconds left when the clock turns red
 const FEW := 4  # left when a tile turns orange, or a single bag
-const PROMPT_BELOW := 140  # from the middle of the screen: clear of what the cook looks at
+const PROMPT_BELOW := 290  # from the middle of the screen: clear of what the cook looks at
 const TILE := Vector2(54, 72)
 const BLUE_CARD := Color(0.87, 0.93, 0.96)  # what gets washed
 
@@ -77,7 +77,7 @@ func _ready() -> void:
 	_build_aim()
 	_build_keys()
 	_build_bottom()
-	_center = _pill(_anchored(self, Control.PRESET_CENTER_TOP, 150), 26)
+	_center = _pill(_anchored(self, Control.PRESET_CENTER_TOP, 26), 24)
 	_colors = Kit.chunky(_anchored(self, Control.PRESET_CENTER_TOP, 150), Kit.CREAM, 20, Vector2(12, 0))
 	_swatches = Swatches.new()
 	_swatches.game = game

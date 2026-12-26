@@ -153,7 +153,7 @@ func _show_page(page: String) -> void:
 
 ## Only those that are there: the others are a surprise.
 func _machines() -> void:
-	var there := Config.UPGRADES.keys().filter(func(kind): return kind in Config.machines_at(game.service.tier))
+	var there := Config.UPGRADES.keys().filter(func(kind): return Config.UPGRADES[kind].has("to_buy") or kind in Config.machines_at(game.service.tier))
 	if not _machine in there:
 		_machine = there[0]
 	var both := Kit.row(_things, 22)
@@ -178,12 +178,13 @@ func _machine_card(parent: Node, kind: String) -> void:
 	var text := Kit.label(words, next.get("text", machine.levels[-1].text), 15, Kit.SOFT_INK, true)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var pips := Kit.row(row, 5)
-	for i in machine.levels.size() + 1:
+	var had := 0 if machine.has("to_buy") else 1  # it is there from the start
+	for i in machine.levels.size() + had:
 		var pip := Panel.new()
 		pip.custom_minimum_size = PIP
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip.add_theme_stylebox_override("panel", Kit.flat(Kit.MAIN if i <= game.layout.upgrades.get(kind, 0) else Kit.TRACK, 6))
+		pip.add_theme_stylebox_override("panel", Kit.flat(Kit.MAIN if i < game.layout.upgrades.get(kind, 0) + had else Kit.TRACK, 6))
 		pips.add_child(pip)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

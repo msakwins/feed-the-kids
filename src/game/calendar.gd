@@ -39,16 +39,6 @@ static func is_christmas(date := Time.get_date_dict_from_system()) -> bool:
 	return date.month == 12 or date.month == 1 and date.day <= 6
 
 
-## Everything the menus of a kitchen with these machines are made from, whatever the day.
-static func all_goods(tier: int, recipes: Variant = null) -> Array:
-	var out := []
-	for level in Config.MENUS.size() * Config.DAYS.size():
-		for good: String in Menu.goods(day(level, 0, tier, recipes)):
-			if not good in out:
-				out.append(good)
-	return out
-
-
 ## What kids can go on strike for: they had it before, and it fits on the counter and on the order screen.
 static func strike_options(level: int, tier := Config.ALL_MACHINES, recipes: Variant = null) -> Array:
 	var had := []
@@ -56,7 +46,7 @@ static func strike_options(level: int, tier := Config.ALL_MACHINES, recipes: Var
 		had.append_array(Menu.foods(day(before, 0, tier, recipes)))
 	return Config.STRIKE_FOR.filter(func(food):
 		var then := on_strike(day(level, 0, tier, recipes), food)
-		return food in had and (food != "fries" or then.mains.any(func(main): return not main in Menu.STARCHY)) and Menu.foods(then).size() <= Config.DISHES_MAX and Menu.goods(then).size() <= Config.GOODS_MAX)
+		return food in had and (food != "fries" or then.mains.any(func(main): return not main in Menu.STARCHY)) and Menu.foods(then).size() <= Config.dishes_max(tier) and Menu.goods(then).size() <= Config.GOODS_MAX)
 
 
 ## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
@@ -101,7 +91,7 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, tier: int) 
 	elif fresh in Menu.MEATLESS:
 		other = fresh
 	elif fresh != "" and not fresh in mains:
-		mains = mains + [fresh] if level % Config.DAYS.size() == FRIDAY else [fresh]
+		mains = mains + [fresh] if level % Config.DAYS.size() == FRIDAY and mains.size() + 2 <= Config.dishes_max(tier) else [fresh]
 	out.mains = mains + [other]
 	if out.mains == menu.mains and out.dessert == menu.dessert:
 		return menu
@@ -118,11 +108,11 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, tier: int) 
 ## What goes with other main dishes than those of the menu.
 static func _choose_sides(day: Dictionary, tier: int) -> void:
 	if day.sides.is_empty() and day.mains.any(func(main): return main in ["steak", "chicken", "burger"]):
-		day.sides = [[], ["beans", "peas"], ["fries", "beans"]][mini(tier, 2)]
+		day.sides = [["beans"], ["fries", "beans"]][mini(tier, 1)]
 		day.without = ["raw_potatoes"]
 	if not day.mains.any(func(main): return not main in Menu.STARCHY):
 		day.sides = []
-	day.sides = day.sides.slice(0, Config.DISHES_MAX - day.mains.size())
+	day.sides = day.sides.slice(0, Config.dishes_max(tier) - day.mains.size())
 	while Menu.goods(day).size() > Config.GOODS_MAX and day.sides.size() > 1:
 		day.sides = day.sides.slice(0, -1)
 	if Menu.goods(day).size() > Config.GOODS_MAX:

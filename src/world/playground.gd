@@ -6,11 +6,13 @@ extends Node3D
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Seasons = preload("res://src/art/seasons.gd")
+const Trees = preload("res://src/art/trees.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
 const Settle = preload("res://src/art/settle.gd")
 const Config = preload("res://src/game/config.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
+const SchoolDoor = preload("res://src/world/school_door.gd")
 
 const WALL := -12.3  # z of the canteen, seen from outside
 const AREA := Rect2(-7.6, -30.4, 22.4, 18.1)  # where cooks can go: x and z
@@ -41,6 +43,7 @@ var ground := FloorLook.new(FloorLook.PLAYGROUND)
 var _season := -1
 var _far: Node3D  # always there
 var _near: Node3D  # only when it can be seen
+var _door: SchoolDoor
 var _lamps: Array[OmniLight3D] = []
 var _squares := {}  # number -> its coloured part
 var _step := 0  # rows done, one after the other
@@ -54,6 +57,11 @@ func _ready() -> void:
 	for x: float in [-3.2, 10.2]:
 		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
 	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, 1))  # for the cooks and the kids
+	_door = SchoolDoor.new()
+	_door.game = game
+	_door.position = Vector3(AREA.position.x, 0, (SCHOOL_DOOR.x + SCHOOL_DOOR.y) / 2.0)
+	add_child(_door)
+	_door.build(SCHOOL_DOOR.y - SCHOOL_DOOR.x)
 	add_to_group(Seasons.SHOWS_SEASONS)
 	show_season(Seasons.now)
 
@@ -179,9 +187,9 @@ func _landscape(season: int) -> void:
 		if snowy and i % 2 == 1:
 			Seasons.fir(_far, at, 3.8, season)
 		else:
-			Seasons.leafy(_far, at, 4.2 + 0.5 * (i % 2), season, i)
+			Trees.tree(_far, at, 4.2 + 0.5 * (i % 2), season, i)
 	for i in 4:
-		Seasons.leafy(_far, Vector3(AREA.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.8), 4.0 + 0.4 * (i % 2), season, i + 2)
+		Trees.tree(_far, Vector3(AREA.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.8), 4.0 + 0.4 * (i % 2), season, i + 2)
 	for round: Array in [[Vector3(NET.x, 0, NET.z), 2.3], [TOWER + Vector3(0, 0, 1.3), 1.9]]:
 		if not snowy:
 			Shapes.cylinder(_near, round[1], 0.03, round[0] + Vector3(0, 0.004, 0), SAND, "smooth")
@@ -218,6 +226,8 @@ func _buildings(season: int) -> void:
 	var door := SCHOOL_DOOR.y - SCHOOL_DOOR.x
 	var middle := (SCHOOL_DOOR.x + SCHOOL_DOOR.y) / 2.0
 	_slab(_near, Vector3(0.05, 2.4, door + 1.0), Vector3(left - 1.7, 1.2, middle), Palette.HALL_BAND.darkened(0.45))  # a dark corridor
+	_slab(_near, Vector3(1.8, 0.05, door + 0.1), Vector3(left - 0.95, 2.41, middle), Palette.HALL_BAND.darkened(0.45))
+	_slab(_near, Vector3(1.75, 0.02, door), Vector3(left - 0.88, 0.0, middle), Palette.HALL_BAND.darkened(0.3))
 	for z: float in [SCHOOL_DOOR.x, SCHOOL_DOOR.y]:
 		_slab(_near, Vector3(1.6, 2.4, 0.05), Vector3(left - 0.9, 1.2, z), Palette.HALL_BAND.darkened(0.35))
 		Shapes.rbox(_near, Vector3(0.14, 2.35, 0.12), Vector3(left + 0.02, 1.175, z), Palette.WOOD, 0.02, "wood")
@@ -258,7 +268,7 @@ func _big_tree(season: int) -> void:
 	var it := Shapes.pivot(_near, TREE)
 	Shapes.shadow(it, Vector2(2.6, 2.6), Vector3(0, 0.02, 0), 0.5, 0.4, true)
 	Shapes.cylinder(it, 0.95, 0.05, Vector3.ZERO, Color(0.45, 0.34, 0.26), "smooth")
-	Seasons.leafy(it, Vector3.ZERO, 5.4, season, 2)
+	Trees.tree(it, Vector3.ZERO, 5.4, season, 2, true)
 	for i in 8:
 		var a := (i + 0.5) * TAU / 8.0
 		var seat := Shapes.pivot(it, Vector3(cos(a) * 1.2, 0, sin(a) * 1.2))
@@ -369,6 +379,7 @@ func _process(delta: float) -> void:
 	var seen := camera != null and camera.global_position.z < DRAWN_FROM
 	if _near.visible != seen:
 		_near.visible = seen
+		_door.visible = seen
 		for toy: Node in get_tree().get_nodes_in_group("toys"):
 			toy.look.visible = seen or toy.global_position.z > WALL
 	for number: int in _lit.keys():

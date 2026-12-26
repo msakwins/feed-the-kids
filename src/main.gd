@@ -154,6 +154,7 @@ func _ready() -> void:
 	level_screen.menu_requested.connect(back_to_menu)
 	network.entered.connect(_on_entered)
 	await _warm_up()
+	loading.stamp.landed.connect(sounds.play.bind("stamp"))
 	await loading.finish()
 	Controls.free_mouse()
 	is_loaded = true

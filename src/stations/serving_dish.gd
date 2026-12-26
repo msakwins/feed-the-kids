@@ -29,6 +29,11 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 	_index = int(kind.trim_prefix("dish_"))
 
 
+## The counter of the first kitchen has room for fewer.
+func used_today() -> bool:
+	return _index < Config.dishes_max(game.service.tier)
+
+
 ## "" = empty.
 func food() -> String:
 	return _holds if count > 0 else ""
@@ -60,7 +65,7 @@ func _brought(hand) -> String:
 
 ## An empty one takes a food that is in another already only if every other food of the day still finds its place.
 func _is_free_for(what: String) -> bool:
-	var dishes: Array = game.stations.values().filter(func(station): return station.has_method("_brought"))
+	var dishes: Array = game.stations.values().filter(func(station): return station.has_method("_brought") and station.used_today())
 	var out: Array = dishes.map(func(dish): return dish.food())
 	return not what in out or out.count("") > game.service.foods().filter(func(each): return not each in out).size()
 

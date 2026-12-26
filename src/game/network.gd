@@ -6,6 +6,7 @@ signal entered  # this game is now in a kitchen
 signal status_changed(text: String)  # shown on the start menu
 signal code_ready(code: String)  # what to give to friends; "" = not known yet
 
+const START := Vector3(-4.6, 0.1, -1.3)  # where the first cook comes in, the others beside them
 const Config = preload("res://src/game/config.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
 const Settings = preload("res://src/game/settings.gd")
@@ -275,7 +276,7 @@ func _spawn_player(id: int) -> void:
 	p.name = "Cook%d" % id
 	# Host on the left, friends spread to the right by their id (same on every game).
 	var slot := 0 if id == 1 else 1 + id % 3
-	p.position = Vector3(-1.5 + slot * 1.0, 0.1, 1.0)
+	p.position = START + Vector3(slot * 0.8, 0, 0)
 	add_child(p)
 	players[id] = p
 	if p.is_local:

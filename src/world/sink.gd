@@ -1,11 +1,10 @@
 extends Node3D
 ## The sink: a deep white basin set in a wooden top, with a brass tap that drips,
-## where pasta is strained (src/stations/sink.gd), and plates drying on the board. Along the wall is x, and z = 0 is the wall.
+## where pasta is strained (src/stations/sink.gd), and a board where plates dry (src/stations/drainer.gd). Along the wall is x, and z = 0 is the wall.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Blocks = preload("res://src/world/blocks.gd")
-const Tableware = preload("res://src/art/tableware.gd")
 
 const WIDE := 1.4
 const DEEP := 0.8
@@ -31,7 +30,6 @@ func _ready() -> void:
 	_build_top()
 	_build_basin()
 	_build_tap()
-	_build_drying_plates()
 	_build_soap()
 
 
@@ -92,21 +90,6 @@ func _build_tap() -> void:
 	_ring = Shapes.ring(self, 0.024, 0.03, Vector3(_spout.x, FLOOR + 0.004, _spout.z), Color(0.95, 0.99, 1.0))
 	for piece: MeshInstance3D in [_drop, _ring]:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## Plates standing in a wooden rack, and two glasses upside down.
-func _build_drying_plates() -> void:
-	var at := Vector3(-0.42, TOP + 0.03, -0.42)
-	for z: float in [-0.09, 0.09]:
-		Shapes.rbox(self, Vector3(0.42, 0.022, 0.022), at + Vector3(0, 0.015, z), Palette.WOOD, 0.008)
-	for i in 7:
-		for z: float in [-0.09, 0.09]:
-			Shapes.cylinder(self, 0.008, 0.1, at + Vector3(-0.19 + i * 0.063, 0.06, z), Palette.WOOD)
-	for i in 5:
-		var plate := Tableware.plate(self, at + Vector3(-0.15 + i * 0.063, 0.14, 0), 0.12)
-		plate.rotation.z = -1.35
-	for i in 2:
-		Tableware.glass(self, Vector3(-0.55 + i * 0.12, TOP + 0.065, -0.76), true)
 
 
 func _build_soap() -> void:
