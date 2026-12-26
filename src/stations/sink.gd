@@ -84,3 +84,21 @@ func _build() -> void:
 	_foam = Bits.new(Bits.ball(0.018), Color(0.97, 0.99, 1.0), Vector2(0.42, 0.34), 40, 0.8, 0.14)
 	_foam.position.y = 0.02
 	add_child(_foam)
+
+
+## Straining has its own movement, with the pot (hand_view.gd); carafes are scrubbed.
+func job(before, after, was: String) -> String:
+	return "" if state == "straining" else "wash" if state == "washing" else super(before, after, was)
+
+
+func work(now: Job) -> Array:
+	if now.what != "wash":
+		return super(now)
+	if state != "washing" and now.t > 0.3:
+		return []
+	var round := Vector3(cos(now.t * 9.0) * 0.07, 0.03 * sin(now.t * 18.0), sin(now.t * 9.0) * 0.05)
+	return [[to_global(Vector3(0.1, 0.05, -0.06)), Vector3.UP, false], [to_global(Vector3(-0.09, 0.09, -0.06) + round), Vector3.UP, false]]
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, 0.08, -0.04))

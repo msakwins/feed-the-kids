@@ -10,6 +10,7 @@ const LEVER_DOWN := -0.25
 const BLADES := 0.13  # their height above the worktop
 
 var _lever: Node3D
+var _low := 0.0
 var _pusher: Node3D
 var _whole := {}  # what goes in -> the one under the pusher
 
@@ -91,7 +92,9 @@ func _process(delta: float) -> void:
 	# A stroke: down fast through the potato, back up more slowly.
 	var stroke := fmod(progress() * STROKES, 1.0) if state == "cooking" else 1.0
 	var down := smoothstep(0.1, 0.4, stroke) * (1.0 - smoothstep(0.55, 0.9, stroke))
-	_lever.rotation.x = lerpf(LEVER_UP, LEVER_DOWN, down)
+	# Between two strokes it stays low enough for a small cook's hand.
+	_low = move_toward(_low, 1.0 if state == "cooking" else 0.0, delta * 5.0)
+	_lever.rotation.x = lerpf(lerpf(LEVER_UP, LEVER_DOWN, 0.5 * _low), LEVER_DOWN, down)
 	_pusher.position.y = top + lerpf(0.34, BLADES + 0.055, down)
 	for put: String in _whole:
 		_whole[put].visible = put == what and (state == "loaded" or state == "cooking" and stroke < 0.42)
@@ -102,3 +105,14 @@ func _process(delta: float) -> void:
 		units[0].show_part((floorf(progress() * STROKES) + smoothstep(0.25, 0.5, stroke)) / STROKES)
 	elif state in ["ready", "loaded"]:
 		units[0].show_part(1.0 if state == "ready" else 0.0)
+
+
+## One hand works the lever until it is all cut, the other holds the tray.
+func _start_hands(now: Job) -> Array:
+	if state != "cooking" and now.t > 0.3:
+		return []
+	return [[to_global(Vector3(0.2, top + 0.07, front + 0.1)), -global_basis.z, true], [_lever.to_global(Vector3(-0.04, 0, -0.46)), global_basis.x, false]]
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, top + 0.12, front + 0.12))

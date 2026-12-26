@@ -3,7 +3,7 @@ extends Node
 ## The host's copy is the true one; friends get it in snapshots 15 times a second.
 
 signal began  # a service starts, in every game
-signal opened  # the kids are coming, in every game
+signal opened  # the first kid comes, in every game
 signal power_changed(on: bool)  # in every game
 signal strike_changed  # the same: it starts, or it ends
 signal unboxed  # the same: the new machine is out of its box
@@ -55,17 +55,18 @@ var boxed := false:
 				unboxed.emit()
 var runs := 0  # goes up each time a service starts, even in the middle of another one
 var started := false
-## Before the canteen opens: no clock and no kids, cooks shop and cook. The host opens it.
-var preparing := false:
-	set(value):
-		if value != preparing:
-			preparing = value
-			if not value and started:
-				opened.emit()
+## Before the day starts: no clock, no kids and nothing to cook, cooks build and shop. They start it together.
+var preparing := false
 var closing := false  # nobody is left to serve: the clock is stopped, cooks stay until the host goes on
 var over := false
 var elapsed := 0.0
-var first_kid_in := 0.0  # seconds before the first kid, shown on everyone's HUD
+## Seconds left to cook before the first kid, shown on everyone's HUD. The clock of the day only runs after that.
+var first_kid_in := 0.0:
+	set(value):
+		var comes := first_kid_in > 0.0 and value <= 0.0 and started and not preparing
+		first_kid_in = value
+		if comes:
+			opened.emit()
 var served := 0
 var missed := 0
 var mistakes := 0  # kids sent off with a wrong or empty plate
@@ -196,7 +197,7 @@ func start(index: int) -> void:
 	powered = true
 	_cuts = _plan("power")
 	_breaks = _plan("breaks")
-	_strike_at = Config.FIRST_KID + rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and randf() < Config.STRIKE_CHANCE else INF
+	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and randf() < Config.STRIKE_CHANCE else INF
 	over = false
 	started = true
 	preparing = not fast
@@ -217,11 +218,12 @@ func stop() -> void:
 	game.hands.reset()
 
 
-## The kids can come.
+## The day starts: time to cook, then the kids come.
 func open_doors() -> void:
 	if boxed:
 		open_box()
 	preparing = false
+	first_kid_in = _spawn_in
 
 
 func tick(delta: float) -> void:
@@ -230,7 +232,8 @@ func tick(delta: float) -> void:
 		if not preparing and not closing:
 			if striking:
 				delta *= Config.STRIKE_CLOCK
-			elapsed += delta
+			if first_kid_in <= 0.0:
+				elapsed += delta
 			_tick_kids(delta)
 			_tick_power()
 			_tick_breaks()
@@ -392,7 +395,7 @@ func _tick_deliveries(delta: float) -> void:
 
 func _tick_kids(delta: float) -> void:
 	_spawn_in -= delta
-	first_kid_in = _spawn_in if spawned == 0 else 0.0
+	first_kid_in = maxf(0.0, _spawn_in) if spawned == 0 else 0.0
 	if spawned < rules().kids and _spawn_in <= 0.0:
 		_spawn_in = _next_gap()
 		spawned += 1
@@ -446,7 +449,7 @@ func _plan(what: String) -> Array:
 	if not happens(what):
 		return []
 	var n: int = how_many(what)
-	return range(n).map(func(i): return Config.FIRST_KID + rules().kids * rules().every * (i + randf_range(0.2, 0.8)) / n)
+	return range(n).map(func(i): return rules().kids * rules().every * (i + randf_range(0.2, 0.8)) / n)
 
 
 func _tick_power() -> void:
@@ -634,7 +637,7 @@ func _make_snapshot() -> Dictionary:
 	for kind in game.stations:
 		stations[kind] = game.stations[kind].snapshot()
 	return {"service": shared, "stations": stations, "kids": game.kids.snapshot(),
-		"held": game.hands.held, "drops": game.hands.drops,
+		"held": game.hands.held, "jobs": game.hands.jobs, "drops": game.hands.drops,
 		"messes": game.messes.all, "spills": game.messes.spills, "flying": game.throws.flying, "carafes": game.kids.carafes, "robots": game.robots.snapshot()}
 
 
@@ -684,6 +687,7 @@ func _snapshot(packed: PackedByteArray) -> void:
 	if not s.has("service"):
 		return
 	game.hands.held = s.held
+	game.hands.jobs = s.jobs
 	game.hands.drops = s.drops
 	game.messes.all = s.messes
 	game.messes.spills = s.spills

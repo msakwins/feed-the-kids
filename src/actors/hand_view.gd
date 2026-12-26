@@ -114,6 +114,12 @@ func show_hand(hand) -> void:
 		_stream.visible = false
 
 
+## The hands do something of their own (job.gd): no gesture on top.
+func be_still() -> void:
+	if not is_serving:
+		_time_left = 0.0
+
+
 func shows(hand: Dictionary) -> bool:
 	return hand == _shown
 

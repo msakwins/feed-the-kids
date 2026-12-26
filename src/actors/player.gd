@@ -16,6 +16,7 @@ const Dolly = preload("res://src/stations/dolly.gd")
 const Scooter = preload("res://src/playground/scooter.gd")
 const WalkCycle = preload("res://src/actors/walk_cycle.gd")
 const Throws = preload("res://src/game/throws.gd")
+const Job = preload("res://src/actors/job.gd")
 
 const SPEED := 4.8
 const SPRINT := 7.0
@@ -51,6 +52,7 @@ const HOP_UP := 2.9
 const TO_SINK := 3.2  # how fast they step in front of it
 const LOOKS_IN := -0.6  # and look down
 const STRAINS_AT := Vector3(0, 1.02, -0.63)  # friends' cooks, who are small: the pot clears their belly as it leans
+const BENDS := 0.16  # at most
 const BELLY := 0.27  # a friend's cook, from the middle to the front…
 const HEAD := 0.38  # …and up there
 const CLEAR := 0.1  # left for the handles and knobs of what is in front
@@ -77,6 +79,11 @@ const SEES_KID := 3.4  # …to the first kid in line
 const NEAR_KID := 0.4  # from the middle of them, a cook aims at them
 const SEES_OVER := 2.9  # …and over a trolley
 const HAND_IN_VIEW := Vector3(0.25, -0.27, -0.68)  # with one hand…
+const NOSE := 0.4  # eyes stay this far from a machine
+const NEAR_EYES := 0.7  # hands at work are no farther than that from the eyes…
+const LET_GO := 0.3  # seconds: from there on they start from below
+const NEAR_BODY := 0.62  # …or from a friend's chest
+const SHOULDERS := 0.78
 const BOTH_IN_VIEW := Vector3(0, -0.4, -0.72)  # …and with both
 
 var peer_id := 1
@@ -102,7 +109,14 @@ var _ray: RayCast3D
 var _body: Node3D
 var _walk: WalkCycle
 var _cart_hands: OwnHands  # only for the local cook, like…
+var _leaning := 0.0  # over what they work on, in m
 var _own_hands: OwnHands  # …those on what they carry
+var _job: Job  # what their hands are doing
+var _job_seen := 0  # number of the last one
+var _hands := [[], [], [false, false]]  # where they are now, see `_work`…
+var _held := []  # …and where they last held something
+var _held_for := 0.0  # seconds since then
+var _tilted := 0.0  # a broom held upright, where there is no room
 var _lever_pressed := false  # of the extinguisher
 var _sprayed := 0.0  # when the extinguisher was last used
 var _jump_asked := 0.0  # seconds left to obey a press on the jump key
@@ -171,6 +185,7 @@ func _add_camera() -> void:
 
 ## Dressed like this from now on.
 func wear(new_look: Dictionary) -> void:
+	_job = null
 	clothes = new_look
 	for old: Node3D in [hand_view, _cart_hands, _own_hands, _body]:
 		if old != null:
@@ -514,6 +529,9 @@ func _process(delta: float) -> void:
 		var fallen := smoothstep(0.0, 1.0, _lying)
 		_camera.position.y = lerpf(_camera.position.y, LYING, fallen)
 		_camera.position += behind
+		_leaning = lerpf(_leaning, _room_ahead(_job.leans_in()) if _job != null and not is_down else 0.0, 1.0 - exp(-7.0 * delta))
+		_camera.position.z -= _leaning
+		_ray.position = _camera.basis.inverse() * Vector3(0, 0, _leaning)  # what they aim at stays the same
 		_cart_hands.position = behind
 		_camera.rotation.z = STEP_ROLL * side + 0.32 * fallen
 		_camera.fov = lerpf(_camera.fov, Settings.field_of_view() + SPRINT_WIDER * _walk.run, minf(1.0, 8.0 * delta))
@@ -527,7 +545,9 @@ func _process(delta: float) -> void:
 			_hold_over_sink()
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
 		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if _toy != null else [], _toy.thumbs() if pushed == null and _toy != null else [])
-		_own_hands.follow(delta, hand_view.grips(), hand_view.thumbs())
+		_hands = _work(delta, _camera.global_position, NEAR_EYES)
+		_own_hands.open = _hands[2]
+		_own_hands.follow(delta, _hands[0], _hands[1])
 	else:
 		_heard += delta
 		position = position.lerp(net_pos + net_speed * minf(_heard, GUESS), 1.0 - exp(-FOLLOW * delta))
@@ -559,7 +579,11 @@ func _process(delta: float) -> void:
 		var pushing := pushed != null
 		var grips: Array = pushed.grips() if pushing else _toy.grips(self) if _toy != null else []
 		_body.hold_bar(delta, not grips.is_empty(), grips, _toy.thumbs() if not pushing and _toy != null else [])
-		_body.hold(hand_view.grips(), hand_view.thumbs())
+		_body.hold(_hands[0], _hands[1], _hands[2])
+		_body.stretch = _job.lean if _job != null and not _job.moves_tool() else 0.0
+		_body.taller = _job.on_toes(delta) if _body.stretch > 0.0 else 0.0
+		# Where a machine keeps them from coming closer, they bend over it.
+		_body.bend = lerpf(_body.bend, clampf((_job.steps_in() + _back) / 0.5, 0.0, BENDS) if _body.stretch > 0.0 else 0.0, 1.0 - exp(-FOLLOW * delta))
 		_body.animate(delta, _walk, hand_view.reach, height(), hand_view.is_serving)
 		hand_view.hold_tool_at(_body.hand_at(1))
 		var high := _on_cart * Dolly.RIDE_HEIGHT
@@ -569,11 +593,13 @@ func _process(delta: float) -> void:
 			hand_view.position = hand_view.position.lerp(STRAINS_AT, hand_view.over_sink())
 		var soon := 1.0 - exp(-FOLLOW * delta)
 		var sweeps: bool = Items.is_type(game.hands.of(peer_id), "broom")
-		var back := 0.0 if pushing or rides() or _toy != null or is_down or hand_view.strains() else _in_the_way()
-		hand_view.rotation.x = lerpf(hand_view.rotation.x, UPRIGHT if sweeps and back > 0.1 else 0.0, soon)
+		var back := 0.0 if pushing or rides() or _toy != null or is_down or hand_view.strains() else _in_the_way(_job.steps_in() if _job != null else 0.0)
+		_tilted = lerpf(_tilted, UPRIGHT if sweeps and back > 0.1 else 0.0, soon)
+		hand_view.rotation = Vector3(_tilted, 0, 0)
 		_back = lerpf(_back, minf(back, BROOM_BACK) if sweeps else back, soon)
 		_body.position.z = _back
 		hand_view.position.z += _back
+		_hands = _work(delta, global_transform * Vector3(0, SHOULDERS + high, _back), 0.8 if _job != null and _job.has_hands() else NEAR_BODY)  # at work, their arms say how far
 		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (5.0 if is_down else 2.4))
 		if turned == null:
 			_body.rotation.x = 1.45 * smoothstep(0.0, 1.0, _lying)  # flat on their back
@@ -588,8 +614,8 @@ func _held_at() -> Vector3:
 
 
 ## How far back a friend's cook has to be for them, and what they carry, not to go into a counter, a
-## machine or its open door.
-func _in_the_way() -> float:
+## machine or its open door. Less than 0: `closer` to it, as far as there is room, to work there.
+func _in_the_way(closer: float) -> float:
 	var from_feet := {0.35: BELLY, 1.35: HEAD}  # height -> how far they come forward there
 	var held: AABB = hand_view.bounds()
 	var wide := 0.2
@@ -600,16 +626,16 @@ func _in_the_way() -> float:
 		wide = clampf(held.size.x / 2.0, 0.2, 0.3)
 	var space := get_world_3d().direct_space_state
 	var ahead := -global_basis.z
-	var most := 0.0
+	var most := -closer
 	for high: float in from_feet:
 		for aside: float in [-wide, 0.0, wide]:
 			var from := global_position + Vector3(0, high, 0) + global_basis.x * aside
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * 1.6, 1, [get_rid()]))
 			if hit:
 				var out: float = hit.collider.sticks_out(hit.collider.to_local(global_position).x) if hit.collider.has_method("sticks_out") else 0.0
-				most = maxf(most, from_feet[high] + CLEAR + out - from.distance_to(hit.position))
+				most = maxf(most, from_feet[high] + (CLEAR if closer <= 0.0 else 0.02) + out - from.distance_to(hit.position))
 	if most <= 0.0:
-		return 0.0
+		return most
 	var behind := global_position + Vector3(0, 0.5, 0)  # but not into what is behind
 	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(behind, behind - ahead * (STEPS_BACK + BELLY), 1, [get_rid()]))
 	return minf(most, maxf(0.0, behind.distance_to(wall.position) - BELLY) if wall else STEPS_BACK)
@@ -667,6 +693,56 @@ func step_out() -> void:
 		if station.visible and absf(at.x) < station.size.x / 2.0 + 0.3 and absf(at.z) < station.size.z / 2.0 + 0.3:
 			position = Vector3(-1.5, 0.1, 1.0)
 			return
+
+
+# --- Hands at work ---
+
+## What they just did, from the host or here (a door that opens).
+func begin_job(what: String, kind: String) -> void:
+	if game.hands.of(peer_id) == null and _job == null and not is_down and not rides() and _toy == null:
+		_start_job([_job_seen, what, kind, Vector3.ZERO])
+
+
+## How far eyes can go forward, up to `wanted`, and stay out of what is in front.
+func _room_ahead(wanted: float) -> float:
+	if wanted <= 0.0:
+		return 0.0
+	var from := global_position + Vector3(0, EYES, 0)
+	for low: float in [0.0, 0.12]:
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from - Vector3(0, low, 0), from - Vector3(0, low, 0) - global_basis.z * (wanted + NOSE), 1, [get_rid()]))
+		if hit:
+			wanted = minf(wanted, maxf(0.0, from.distance_to(hit.position) - NOSE))
+	return wanted
+
+
+func _start_job(news: Array) -> void:
+	var fresh := _held_for < LET_GO and not _held.is_empty()
+	_job = Job.new(self, news, _held[0] if fresh else [], _held[1] if fresh else [])
+	_job.view = _camera
+
+
+## Where both hands are now: [places, thumbs, open], and what they hold with them. No farther than `far` from `eye`.
+func _work(delta: float, eye: Vector3, far: float) -> Array:
+	_held_for += delta
+	var news: Array = game.hands.jobs.get(peer_id, [0])
+	if news[0] != _job_seen:
+		_job_seen = news[0]
+		if news[0] > 0 and not is_down and not rides() and _toy == null and game.hands.pushed_by(peer_id) == null:
+			_start_job(news)
+	hand_view.visible = true
+	if _job != null and (is_down or hand_view.is_serving or not _job.step(delta)):
+		_job = null
+	var out := []
+	if _job == null:
+		out = [hand_view.grips(), hand_view.thumbs(), [false, false]]
+	else:
+		hand_view.be_still()
+		_job.move_item(hand_view, eye, far)
+		out = [_job.places(eye, far, hand_view.grips()), _job.thumbs() if _job.has_hands() else hand_view.thumbs(), _job.open if _job.has_hands() else [false, false]]
+	if not out[0].is_empty():
+		_held = out
+		_held_for = 0.0
+	return out
 
 
 # --- For the sounds ---

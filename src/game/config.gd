@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-26.33"
+const VERSION := "2026-12-26.34"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -133,7 +133,7 @@ const BREAD_CHANCE := 0.45  # a kid asks for some with the meal
 const CROWN_EVERY := 8  # slices of galette, one of them with the charm
 const MORE_KIDS := 6  # each week: the more there are, the more trays pile up and block seats
 const STAR_SHARES := [0.5, 0.75, 0.92]  # of the kids to serve, for each star
-const FIRST_KID := 5.0  # seconds from the opening of the canteen to the first kid; before it, cooks prepare as long as they like
+const FIRST_KID := 90.0  # seconds to cook, once the day has started, before the first kid; before that, cooks build and shop as long as they like
 const BASE_TIME := 150.0  # a service lasts this, plus a little for each kid
 const TIME_PER_KID := 9.0
 const EAT_TIME := 15.0

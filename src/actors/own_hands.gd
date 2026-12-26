@@ -21,6 +21,7 @@ var _arms: Array[Node3D] = []
 var _wrists: Array[Node3D] = []
 var _bar := []  # held last
 var _thumbs := []  # which way the thumbs point there
+var open := [false, false]  # hands that lie flat instead
 var from_eyes := false  # they go with the view, and not with the feet
 var _grip := 0.0  # 0 = arms down, 1 = on the bar
 
@@ -73,6 +74,6 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 			if again < 7:
 				turned = turned.slerp(CookArm.grasp(forearm, thumb, inward, side), 0.8)
 		_wrists[i].quaternion = Quaternion(Vector3.UP, side * CookArm.TURNED).slerp(turned, share)
-		CookArm.close(_wrists[i], share > 0.6)
+		CookArm.close(_wrists[i], share > 0.6 and not open[i])
 		_arms[i].basis = forearm * Basis(Vector3.RIGHT, -PI / 2.0)
 		_arms[i].position = hand - forearm * CookArm.inside(_wrists[i].quaternion, side)

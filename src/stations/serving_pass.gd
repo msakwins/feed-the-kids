@@ -24,6 +24,11 @@ func concerns(hand) -> bool:
 	return kid != null and (kid.keeps_plate if hand == null else Items.is_type(hand, "plate"))
 
 
+## Toward the kid.
+func _spot(now: Job) -> Vector3:
+	return now.ahead() + Vector3(0, 0.1, 0) - now.aside().cross(Vector3.UP) * 0.2
+
+
 func _use(peer: int, hand) -> void:
 	var kid = game.kids.front()
 	if kid == null:

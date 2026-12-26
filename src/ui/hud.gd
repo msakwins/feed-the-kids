@@ -104,7 +104,7 @@ func update(delta: float) -> void:
 	_savings.text = str(game.layout.savings())
 	_colors.visible = game.layout.editing and _swatches.has_choice() and not game.decor.is_holding()
 	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "waiting")
-	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else game.arranging_leads_to() if game.layout.editing else ("Ouvrir la cantine" if service.preparing else "Continuer") + game.everyone.words()
+	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else game.arranging_leads_to() if game.layout.editing else ("Commencer la journée" if service.preparing else "Continuer") + game.everyone.words()
 	_next.visible = _next_text.text != ""
 	_message_left -= delta
 	if _message_left <= 0.0:
@@ -132,12 +132,13 @@ func update(delta: float) -> void:
 
 func _center_text(service: Node) -> String:
 	if service.started:
-		return "Premier enfant · %d s" % ceili(service.first_kid_in) if service.first_kid_in > 0.0 and not service.preparing else ""
+		var left := ceili(service.first_kid_in)
+		return "Premier enfant · %d:%02d" % [int(left / 60.0), left % 60] if left > 0 and not service.preparing else ""
 	return "" if game.network.is_host() or game.layout.editing else "En attente de l'hôte"
 
 
 func _show_service(service: Node) -> void:
-	_clock.visible = not service.preparing and not service.closing
+	_clock.visible = not service.preparing and service.first_kid_in <= 0.0 and not service.closing
 	var left := int(service.time_left())
 	_time.text = "%d:%02d" % [int(left / 60.0), left % 60]
 	_warn(_time, left <= HURRY_TIME)

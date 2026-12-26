@@ -17,10 +17,14 @@ const Tableware = preload("res://src/art/tableware.gd")
 const Steps = preload("res://src/game/steps.gd")
 const Fittings = preload("res://src/art/fittings.gd")
 const Settle = preload("res://src/art/settle.gd")
+const Job = preload("res://src/actors/job.gd")
+const HandView = preload("res://src/actors/hand_view.gd")
 
 const SEAM := Fittings.SEAM
 const READS := 3.2  # how close a cook reads a card over it
 const OPEN_TIME := 1.1  # seconds a door stays open
+const HAND_TIME := 0.16  # seconds before it moves: a hand is on it first
+const DOOR_TIME := 0.42  # a hand opens it for so long
 
 signal used  # a cook just did something here, in every game
 
@@ -82,6 +86,7 @@ func use(peer: int) -> void:
 	_use(peer, game.hands.of(peer))
 	if before != [game.hands.of(peer), snapshot()]:
 		_uses += 1
+		game.hands.did(peer, job(before[0], game.hands.of(peer), before[1][0]), kind, job_at())
 	refresh()
 
 
@@ -156,6 +161,51 @@ func is_cook_near() -> bool:
 	return cook != null and cook.global_position.distance_to(global_position) < READS
 
 
+## What the hands of who used it do (job.gd), from what they held before and after: put, take, press…
+## or "" = nothing. `was`: its state before.
+func job(before, after, _was: String) -> String:
+	for hand in [before, after]:
+		if hand != null and hand.t in Items.CARTS:
+			return ""  # they stay on the bar
+	if before == null and after == null:
+		return "press"
+	if after == null or before != null and before.t == after.t:
+		return "nudge" if after != null else "put_one" if HandView.ONE_HAND.has(before.t) else "put"
+	return "take_one" if HandView.ONE_HAND.has(after.t) else "take"
+
+
+## Host: where in the world that is, when only the cook who did it knows.
+func job_at() -> Vector3:
+	return Vector3.ZERO
+
+
+## In every game: where the hands of who works here are now, see `_hands` in job.gd. [] = done.
+func work(now: Job) -> Array:
+	var door := _door_hands(now) if now.what != "press" else []
+	if not door.is_empty() and now.t < DOOR_TIME:
+		return door
+	if now.after(0.0 if door.is_empty() else DOOR_TIME) >= Job.REACH:
+		return []
+	var at := _spot(now)
+	return now.right(at) if now.is_one_handed() or now.what == "press" else now.both(at)
+
+
+## Hands on its door or its lid; none = nothing to open.
+func _door_hands(_now: Job) -> Array:
+	return []
+
+
+## Where they put things and take them: on top, in front of them.
+func _spot(now: Job) -> Vector3:
+	var at := to_local(now.ahead())
+	return to_global(Vector3(clampf(at.x, minf(0.0, 0.2 - size.x / 2.0), maxf(0.0, size.x / 2.0 - 0.2)), top + 0.1, front + minf(0.25, size.z / 2.0)))
+
+
+## Where the tool goes that is used on it.
+func tool_at(_what: String) -> Vector3:
+	return to_global(Vector3(0, top + 0.05, front + 0.1))
+
+
 ## What the look depends on.
 func _look() -> Array:
 	return [state, count]
@@ -219,6 +269,7 @@ func _swing_open(hinge: Node3D, axis: String, angle: float, after := 0.0) -> Twe
 		_swings[hinge].kill()
 	var tween := create_tween()
 	_swings[hinge] = tween
+	tween.tween_interval(HAND_TIME)
 	tween.tween_property(hinge, "rotation:" + axis, angle, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(OPEN_TIME)
 	tween.tween_property(hinge, "rotation:" + axis, after, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

@@ -9,7 +9,6 @@ const GREEN := Color(0.36, 0.71, 0.46)
 const RED := Color(0.89, 0.36, 0.35)
 const ORANGE := Color(0.97, 0.6, 0.34)
 const BLUE := Color(0.36, 0.59, 0.89)
-const VIOLET := Color(0.6, 0.49, 0.82)
 const TRACK := Color(0.88, 0.81, 0.71)
 const DIM := Color(0.13, 0.17, 0.36, 0.5)
 const PALE := Color(0.95, 0.91, 0.82)  # behind a picture, or a group of settings

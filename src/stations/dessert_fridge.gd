@@ -71,3 +71,14 @@ func _on_used() -> void:
 
 func sticks_out(x: float) -> float:
 	return swept(DOOR.x, _doors[0].rotation.y, DOOR.x - absf(x))
+
+
+## Both doors at once.
+func _door_hands(_now: Job) -> Array:
+	return [1, 0].map(func(i):
+		var side := -1.0 if i == 0 else 1.0
+		return [_doors[i].to_global(Vector3(-side * (DOOR.x - 0.03), 0.05, -0.074)), Vector3.UP, false])
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, _shelf_y(2) + 0.1, front + 0.12))

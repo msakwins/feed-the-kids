@@ -93,6 +93,11 @@ func _use(peer: int, hand) -> void:
 		count -= 1
 
 
+## Food goes on a plate with a tool, see hand_view.gd.
+func job(before, after, was: String) -> String:
+	return "" if Items.is_type(after, "plate") else super(before, after, was)
+
+
 ## On any plate with room for it, even if no kid asked for it.
 func _can_serve(hand) -> bool:
 	return count > 0 and Items.is_type(hand, "plate") and Items.has_room_for(hand, food())

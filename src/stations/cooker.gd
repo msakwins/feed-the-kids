@@ -24,7 +24,7 @@ var start_text := ""  # …to start
 var take_text := "tout prendre"  # …and to take the food out
 var fire_at := Vector3.ZERO  # where flames come out…
 var fire_size := 1.0  # …and how big they are
-var sign_above := 0.0  # more room under the sign of a broken machine, for what stands on it
+var sign_above := 0.0  # more room under what floats over it, for what stands on it: nothing of the machine is behind it
 
 var what := ""  # what went in
 var broken := 0  # turns of the wrench it still needs; 0 = it works
@@ -33,6 +33,7 @@ var _lamp: MeshInstance3D
 var _pips: Array[MeshInstance3D] = []  # around the lamp: one more lights up as it cooks
 var _knobs: Array[Node3D] = []
 var _pulse := 0.0
+var _on_for := 0.0  # seconds since it was switched on
 var _usual_time := 0.0  # to cook, before any improvement
 var _steam: CPUParticles3D  # only on hot machines
 var _fire: Node3D  # only where food can burn…
@@ -146,7 +147,8 @@ func progress() -> float:
 func _process(delta: float) -> void:
 	_pulse += delta
 	_lamp.scale = Vector3.ONE * (1.0 + 0.16 * maxf(0.0, sin(_pulse * 6.0)) if state in ["ready", "burnt", "fire"] and works() else 1.0)
-	var turned := -PI / 2.0 if is_on() else 0.0
+	_on_for = _on_for + delta if is_on() else 0.0
+	var turned := -PI / 2.0 if _on_for > HAND_TIME else 0.0
 	for knob in _knobs:
 		knob.rotation.z = lerp_angle(knob.rotation.z, turned, minf(1.0, 9.0 * delta))
 	_show_fire()
@@ -379,3 +381,31 @@ static func _pip_material(of_state: String) -> StandardMaterial3D:
 		var color: Color = LAMP_COLORS[of_state]
 		_pip_materials[of_state] = Materials.glowing(color, Color.BLACK if of_state == "idle" else color, 1.2)
 	return _pip_materials[of_state]
+
+
+# --- Hands at work ---
+
+func job(before, after, was: String) -> String:
+	if "fire" in [was, state]:
+		return ""  # the extinguisher has its own way
+	return "fix" if Items.is_type(before, "wrench") and Items.is_type(after, "wrench") else super(before, after, was)
+
+
+## A hand turns a knob to switch it on.
+func work(now: Job) -> Array:
+	return _start_hands(now) if now.what == "press" else super(now)
+
+
+func _start_hands(now: Job) -> Array:
+	if now.t > 0.55:
+		return []
+	var near := to_local(now.ahead() + now.aside() * 0.2).x
+	var knob: Node3D = _knobs[0]
+	for each in _knobs:
+		if absf(each.position.x - near) < absf(knob.position.x - near):
+			knob = each
+	return now.right(knob.to_global(Vector3(0, 0, -0.045)), knob.global_basis.y.normalized())
+
+
+func tool_at(what_for: String) -> Vector3:
+	return to_global(_loose_knob().position + Vector3(0, 0, -0.1)) if what_for == "fix" else super(what_for)

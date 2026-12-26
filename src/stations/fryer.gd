@@ -41,6 +41,7 @@ func _init() -> void:
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.44, 0)
 	fire_size = 0.9
+	sign_above = 0.38
 	load_text = "remplir les paniers"
 	start_text = "plonger les paniers"
 	take_text = "remonter les paniers"
@@ -71,6 +72,25 @@ func _build() -> void:
 
 func can_burn() -> bool:
 	return not game.robots.has("fry_arm")
+
+
+## Baskets go down, and come up again, with a hand on each.
+func work(now: Job) -> Array:
+	if now.what == "press" or now.what == "take" and can_burn():
+		if now.t < 0.6:
+			return _basket_hands(now)
+		if now.what == "press":
+			return []
+	return super(now)
+
+
+func _basket_hands(now: Job) -> Array:
+	var on := range(_baskets_used()).map(func(i): return [_baskets[i].to_global(Vector3(0, 0.085, -0.47)), -global_basis.z, false])
+	return [on[1] if on.size() > 1 else null, on[0]]
+
+
+func _spot(now: Job) -> Vector3:
+	return super(now) if _baskets_used() > 1 else to_global(Vector3(TANKS[0], top + 0.3, front + 0.2))
 
 
 func _baskets_used() -> int:

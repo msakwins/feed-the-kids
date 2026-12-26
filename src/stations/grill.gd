@@ -16,10 +16,18 @@ const FLIP_EVERY := 0.32
 const FLIP_TIME := 0.5
 const FLIPS := 0.5  # of the cooking time, at most
 const MOST := 16
+const LAY_EVERY := 0.15
+const LAY_TIME := 0.24
+const PRESSES := 0.3  # seconds for each, with the spatula
+const ASIDE := 0.7  # its handle goes to the right of the cook: held from above, fingers around it
 
 var _spits: Bits
 var _heat: StandardMaterial3D  # of the ridges
 var _spatula: Node3D
+var _had := 0  # how many lay on it just before
+var _from := 0  # the first of those being laid now
+var _laid := -1.0  # seconds since then; less than 0 = none is
+var _cook_at := 0.0  # where who does it stands, along it
 
 
 func _init() -> void:
@@ -27,6 +35,7 @@ func _init() -> void:
 	cook_time = 8.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.48, 0)
+	sign_above = 0.38
 	load_text = "mettre sur la plaque"
 	start_text = "allumer la plaque"
 
@@ -100,14 +109,86 @@ func _update_look() -> void:
 		Food.paint(piece, color)
 
 
+func _on_used() -> void:
+	if state == "loaded" and count > _had:
+		_from = _had
+		_laid = 0.0
+	super()
+
+
+## Cooks lay them down one after the other: each goes from a hand to its place.
+func _lay(delta: float) -> void:
+	_had = count
+	if _laid < 0.0:
+		return
+	_laid += delta
+	var done := _laid > _laying() or state != "loaded"  # switched on already: all are down
+	for i in range(_from, mini(count, units.size())):
+		var share := 1.0 if done else clampf((_laid - 0.12 - (i - _from) * LAY_EVERY) / LAY_TIME, 0.0, 1.0)
+		units[i].visible = share > 0.0 or i == _next()  # the next one waits in the hand
+		units[i].position = (_hand() + Vector3(-0.03, -0.04, 0.06)).lerp(_place(i), share) + Vector3(0, 0.04 * sin(share * PI), 0)
+	if done:
+		_laid = -1.0
+
+
+func _laying() -> float:
+	return _lands(count) + 2.0 * PRESSES
+
+
+## The first one still in the hand.
+func _next() -> int:
+	return _from + maxi(0, ceili((_laid - 0.12) / LAY_EVERY))
+
+
+## The left one, that lays them down, over the front of the plate.
+func _hand() -> Vector3:
+	return Vector3(_cook_at + 0.24, top + 0.22 + 0.03 * sin(maxf(0.0, _laid - 0.12) * TAU / LAY_EVERY), -0.3)
+
+
+## The right one has the spatula. It waits above while food goes by under it, then presses those
+## in front of the cook, on its side, one after the other.
+func _press_down(delta: float) -> void:
+	var at := Vector3(_cook_at - 0.2, top + 0.27, -0.08)
+	var under := range(_from, mini(count, MOST)).filter(func(i): return _place(i).x < _cook_at - 0.05)
+	var since := _laid - _lands(under[-1]) if not under.is_empty() else -1.0
+	under = under.filter(func(i): return _place(i).x > _cook_at - 0.4 and _place(i).z < 0.0)  # within reach
+	if since > 0.0 and not under.is_empty():
+		at = _place(under[mini(int(since / PRESSES), under.size() - 1)])
+		at.z = maxf(at.z, -0.12)
+		at.y += 0.07 + 0.08 * (1.0 - sin(fmod(since / PRESSES, 1.0) * PI))
+	var soon := 1.0 - exp(-20.0 * delta)
+	_spatula.position = _spatula.position.lerp(at, soon)
+	_spatula.rotation = Vector3(0, ASIDE, 0)
+	_spatula.visible = true
+
+
+## When one is in its place.
+func _lands(i: int) -> float:
+	return 0.12 + (i - _from) * LAY_EVERY + LAY_TIME
+
+
+func work(now: Job) -> Array:
+	if not now.what.begins_with("put"):
+		return super(now)
+	_cook_at = clampf(to_local(now.ahead()).x, -0.45, 0.45)
+	if _laid < 0.0 and now.t > 0.2 or now.t > 4.0:
+		return []
+	return [[to_global(_hand()), -global_basis.x, true], [_spatula.to_global(Vector3(0, 0.085, -0.34)), _spatula.global_basis.z, false]]
+
+
 func _process(delta: float) -> void:
 	super(delta)
+	_lay(delta)
 	_spits.emitting = is_running()
 	var glow := 0.35 if is_on() and works() else 0.0
 	_heat.emission_energy_multiplier = lerpf(_heat.emission_energy_multiplier, glow, minf(1.0, 3.0 * delta))
 	var since := timer - cook_time * FLIP_START
 	var every := minf(FLIP_EVERY, cook_time * FLIPS / maxi(1, count))
 	_spatula.visible = state == "cooking" and since > -0.25 and since < count * every + 0.35
+	if _laid >= 0.0:
+		_press_down(delta)
+	else:
+		_spatula.rotation.y = 0.0
 	if not is_running():
 		return
 	for i in mini(count, units.size()):

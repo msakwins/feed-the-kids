@@ -21,6 +21,7 @@ var _clock := 0.0
 func _init() -> void:
 	recipes = {"raw_pizza": "baked_pizza", "raw_chicken": "roast_chicken", "raw_lasagna": "lasagna", "raw_hachis": "hachis", "raw_dauphinois": "dauphinois", "raw_galette": "baked_galette"}
 	cook_time = 12.0
+	sign_above = -0.1
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.76, -0.1)
 	fire_size = 0.75
@@ -146,8 +147,19 @@ func _process(delta: float) -> void:
 
 
 func _on_used() -> void:
-	_swing_open(_hinge, "x", OPEN)
+	if state != "cooking" or timer > 0.5:  # its door stays shut when it is only switched on
+		_swing_open(_hinge, "x", OPEN)
 
 
 func sticks_out(_x: float) -> float:
 	return (CEILING - FLOOR + 0.07) * sin(-_hinge.rotation.x)
+
+
+## The bar of its door.
+func _door_hands(now: Job) -> Array:
+	return now.right(_hinge.to_global(Vector3(-0.1, CEILING - FLOOR - 0.03, -0.078)), global_basis.x)
+
+
+## In it, over the open door.
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, SHELVES[0] + 0.08, front + 0.12))

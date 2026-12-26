@@ -13,6 +13,13 @@ const Menu = preload("res://src/game/menu.gd")
 const STIR := 0.7  # seconds of cooking won each time a cook stirs…
 const STIR_AGAIN := 1.2  # …which takes this long
 const CARD_ABOVE := 0.34  # over the ring
+const SPOON := Color(0.5, 0.29, 0.16)  # wood, darker than hands
+const SPOON_LONG := 0.58
+const GRIP := 0.48  # where it is held: its end comes out behind the hand
+const STICK := 0.015  # how thick, from its middle
+const OVER_RIM := 0.401  # where the handle lies on it, above the top of the stove
+const RIGHT := 0.75  # how much on the right of the cook
+const STIRS := 1.2  # seconds a cook does
 const WATER := 0.27  # above the top of the stove
 const DRAINED := 0.2  # where pasta lies once the water is gone
 const STRAINED := "drained_pasta"
@@ -57,7 +64,7 @@ func _init() -> void:
 	recipes = {"raw_beans": "cooked_beans", "peeled_carrots": "cooked_carrots", "peeled": "mash", "raw_broccoli": "cooked_broccoli", "raw_peas": "cooked_peas", "raw_pasta": "boiled_pasta", STRAINED: "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": ""}
 	cook_time = 7.0
 	burn_time = 18.0
-	sign_above = 0.36
+	sign_above = 0.4
 	fire_at = Vector3(0, 0.7, 0)
 	fire_size = 0.55
 	load_text = "mettre dans la marmite"
@@ -145,6 +152,21 @@ func _use(peer: int, hand) -> void:
 		count = mini(count, hand.n)
 		game.hands.empty(peer)
 		timer = 0.0
+
+
+func job(before, after, was: String) -> String:
+	return "stir" if before == null and after == null and was == "cooking" else super(before, after, was)
+
+
+## A hand on the spoon.
+func work(now: Job) -> Array:
+	if now.what == "stir":
+		return now.right(_spoon.to_global(Vector3(0, GRIP, 0)), -_spoon.global_basis.y.normalized()) if now.t < STIRS else []
+	return super(now)
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, top + 0.5, -0.12))
 
 
 func _on_used() -> void:
@@ -269,9 +291,9 @@ func _build_pot() -> void:
 	_bubbles.position.y = top + WATER
 	add_child(_bubbles)
 	_spoon = Shapes.pivot(self, Vector3(0, top + WATER, 0))
-	var handle := Shapes.cylinder(_spoon, 0.014, 0.42, Vector3(0.17, 0.12, 0), Palette.WOOD)
-	handle.rotation.z = -0.5
-	Shapes.sphere(_spoon, 0.02, 0.04, Vector3(0.27, 0.304, 0), Palette.WOOD)
+	Shapes.cylinder(_spoon, STICK, SPOON_LONG, Vector3(0, SPOON_LONG / 2.0, 0), SPOON)
+	Shapes.sphere(_spoon, 0.019, 0.038, Vector3(0, SPOON_LONG, 0), SPOON)
+	Shapes.sphere(_spoon, 0.5, 1.0, Vector3.ZERO, SPOON).scale = Vector3(0.036, 0.19, 0.135)
 	_build_lid()
 
 
@@ -330,10 +352,39 @@ func _process(delta: float) -> void:
 		_flames[i].scale.y = 0.9 + 0.12 * sin(_clock * 8.0 + i * 2.3)
 	_bubbles.emitting = is_running()
 	_water.boiling = is_running()
+	if is_running():
+		_turn += delta * (0.45 + 2.6 * maxf(0.0, 1.0 - _stirred / 0.9))
+	_move_spoon(delta)
 	if not is_running():
 		return
-	_turn += delta * (0.45 + 2.6 * maxf(0.0, 1.0 - _stirred / 0.9))
-	_spoon.rotation.y = -_turn * 2.2
 	for i in units.size():
 		units[i].position = _floating(i).rotated(Vector3.UP, _turn) + Vector3(0, sin(_clock * 2.5 + i * 1.9) * 0.005, 0)
 		units[i].rotation = Vector3(0.05 * sin(_clock * 2.0 + i), _turn * 1.5, 0.05 * cos(_clock * 1.7 + i))
+
+
+## Its bowl is at the origin, its handle goes up. Alone, it stands in the pot and turns with the food. A cook
+## holds its end: it lies on the rim, on their right, and only its bowl goes around.
+func _move_spoon(delta: float) -> void:
+	var a := -_turn * 2.2
+	var bowl := Vector3(-0.02 * cos(a), 0.19, 0.02 * sin(a))
+	var to := bowl + Vector3(cos(a) * 0.48, 0.88, -sin(a) * 0.48)
+	if _stirred < STIRS:
+		var out := Vector3(-sin(RIGHT), 0, -cos(RIGHT))
+		var aside := out.cross(Vector3.UP)
+		bowl = out * (-0.06 + 0.025 * cos(_stirred * 9.0)) + aside * 0.11 * sin(_stirred * 9.0) + Vector3(0, WATER, 0)
+		to = out * Stockpot.RIM.x + Vector3(0, OVER_RIM, 0)
+	var up := (to - bowl).normalized()
+	var across := Vector3(up.x, 0, up.z).cross(Vector3.UP).normalized()
+	var soon := 1.0 - exp(-14.0 * delta)
+	_spoon.quaternion = _spoon.quaternion.slerp(Basis(up.cross(across), up, across).get_rotation_quaternion(), soon)
+	_spoon.position = _spoon.position.lerp(bowl + Vector3(0, top, 0), soon)
+	# On its way from one to the other, over the rim too.
+	up = _spoon.quaternion * Vector3.UP
+	var flat := Vector2(up.x, up.z)
+	var from := Vector2(_spoon.position.x, _spoon.position.z)
+	if flat.length() < 0.01:
+		return
+	var half := from.dot(flat) / flat.length_squared()
+	var far := -half + sqrt(maxf(0.0, half * half - (from.length_squared() - Stockpot.RIM.x * Stockpot.RIM.x) / flat.length_squared()))
+	if far < SPOON_LONG + 0.04:
+		_spoon.position.y = maxf(_spoon.position.y, top + 0.377 + (STICK + 0.025 * up.y) / flat.length() - up.y * far)  # the steeper, the higher

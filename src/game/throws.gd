@@ -47,6 +47,7 @@ func _throw(from: Vector3, way: Vector3) -> void:
 	if from.distance_to(game.network.players[peer].position) > 3.0:
 		return
 	game.hands.empty(peer)
+	game.hands.did(peer, "throw")
 	flying[_next] = {"h": hand, "p": from}
 	_moves[_next] = [way.limit_length(1.0) * SPEED + Vector3.UP * UP, peer]
 	_next += 1

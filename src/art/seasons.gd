@@ -10,7 +10,6 @@ enum { SPRING, SUMMER, AUTUMN, WINTER }
 const SKIES := [Color(0.7, 0.86, 0.94), Color(0.5, 0.76, 0.94), Color(0.92, 0.84, 0.7), Color(0.68, 0.82, 0.92)]
 const GRASS := [Color(0.46, 0.62, 0.38), Color(0.4, 0.55, 0.32), Color(0.58, 0.53, 0.34), Color(0.8, 0.84, 0.9)]
 const FAR := [Color(0.62, 0.78, 0.5), Color(0.46, 0.64, 0.38), Color(0.8, 0.58, 0.34), Color(0.78, 0.82, 0.88)]
-const HEDGES := [Color(0.5, 0.72, 0.4), Color(0.32, 0.55, 0.36), Color(0.62, 0.55, 0.32), Color(0.3, 0.52, 0.38)]
 const SNOW := GRASS[WINTER]
 const PINK := Color(0.95, 0.72, 0.78)
 const YELLOW := Color(0.95, 0.74, 0.3)

@@ -27,6 +27,7 @@ var held := {}  # peer id -> hand (see items.gd), absent = empty hands
 var spots := {}  # where cooks can put things down -> which way they lie, see work_counter.gd
 var drops := {}  # id -> {"h": hand, "p": Vector3}, and "robot" when the tray robot carries it
 var drop_nodes := {}  # id -> what shows it, in every game
+var jobs := {}  # peer id -> what they did last, for their hands: [number, what, station or "", place], see job.gd
 var _next_drop := 1
 var _card: FloatCard
 
@@ -105,6 +106,12 @@ func land_on_tray(hand: Dictionary, at: Vector3) -> bool:
 			drops[id].h = joined(id, hand)
 			return true
 	return false
+
+
+## Host: a cook did something, and every game shows their hands do it.
+func did(peer: int, what: String, kind := "", at := Vector3.ZERO) -> void:
+	if what != "" and game.network.players.has(peer):
+		jobs[peer] = [jobs[peer][0] + 1 if jobs.has(peer) else 1, what, kind, at]
 
 
 func reset() -> void:
@@ -216,6 +223,7 @@ func _put(point: Vector3) -> void:
 	var peer := _sender()
 	var spot = free_spot(point)  # asked again here: a friend may just have taken it
 	if held.has(peer) and spot != null and not pushes_cart(peer):
+		did(peer, _word("put", held[peer]), "", spot)
 		put_down(held[peer], spot)
 		empty(peer)
 
@@ -266,6 +274,7 @@ func _lay_down(peer: int, at: Vector3) -> void:
 		yaw = looks + best * PI / 2.0
 		# Away from the closest wall, just enough.
 		at += Basis(Vector3.UP, yaw).x * (maxf(0.0, BROOM / 2.0 - free[best].x) - maxf(0.0, BROOM / 2.0 - free[best].y))
+	did(peer, _word("put", held[peer]), "", at)
 	var id := put_down(held[peer], at)
 	drops[id].yaw = yaw
 	empty(peer)
@@ -306,15 +315,19 @@ func _pick(id: int) -> void:
 	var hand = of(peer)
 	var tray := joined(id, hand)
 	if not tray.is_empty():
+		did(peer, "put", "", drops[id].p)
 		drops[id].h = tray
 		empty(peer)
 		return
 	if hand == null and BurgerTray.is_full(drops[id].h):
+		did(peer, "put", "", drops[id].p)
 		drops[id].h = {"t": "burgers", "n": drops[id].h.n}
 		return
 	if hand == null:
+		did(peer, _word("take", drops[id].h), "", drops[id].p)
 		give(peer, drops[id].h)
 	elif Items.can_pile(hand, drops[id].h):
+		did(peer, "nudge", "", drops[id].p)
 		Items.pile(hand, drops[id].h)
 	else:
 		return
@@ -328,6 +341,8 @@ func _exchange(other: int) -> void:
 		return
 	var mine = of(peer)
 	var theirs = of(other)
+	for each: Array in [[peer, other, theirs], [other, peer, mine]]:
+		did(each[0], _word("take", each[2]) if each[2] != null else "give", "", game.network.players[each[1]].position + Vector3(0, 0.9, 0) * (0.0 if each[2] == null else 1.0))
 	if Items.can_pile(theirs, mine if mine != null else {"t": ""}):
 		Items.pile(theirs, mine)
 		empty(peer)
@@ -349,7 +364,15 @@ func can_exchange(peer: int, other: int) -> bool:
 @rpc("any_peer", "call_local", "reliable")
 func _heal(kid_id: int) -> void:
 	if Items.is_type(of(_sender()), "medikit"):
+		for kid: Node3D in game.kids.get_children():
+			if kid.kid_id == kid_id:
+				did(_sender(), "heal", "", kid.position + Vector3(0, 0.8, 0))
 		game.kids.heal(kid_id)
+
+
+## Done with one hand, or both.
+static func _word(what: String, hand: Dictionary) -> String:
+	return what + "_one" if HandView.ONE_HAND.has(hand.t) else what
 
 
 ## Who sent the current request (0 means this very game, solo or host).
@@ -378,6 +401,7 @@ func on_cook_left(peer: int) -> void:
 	elif Items.is_type(hand, "crate"):
 		game.stations.drop_off.leave([hand.good, hand.n])
 	empty(peer)
+	jobs.erase(peer)
 	game.stations.dolly.ride(peer, false)
 	_off_toys(peer)
 

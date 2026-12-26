@@ -118,7 +118,9 @@ func request_sweep(id: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _sweep(id: int) -> void:
 	var peer := multiplayer.get_remote_sender_id()
-	if Items.is_type(game.hands.of(peer if peer != 0 else multiplayer.get_unique_id()), "broom"):
+	peer = peer if peer != 0 else multiplayer.get_unique_id()
+	if Items.is_type(game.hands.of(peer), "broom"):
+		game.hands.did(peer, "sweep")
 		wipe(id)
 
 

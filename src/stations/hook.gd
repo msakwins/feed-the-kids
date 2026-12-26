@@ -2,7 +2,6 @@ extends "res://src/stations/station.gd"
 ## A place on the wall for something there is only one of: the broom, the
 ## medikit, the wrench or the fire extinguisher. The station has the name of what it holds.
 
-const HandView = preload("res://src/actors/hand_view.gd")
 const Extinguisher = preload("res://src/art/extinguisher.gd")
 const Wrench = preload("res://src/art/wrench.gd")
 
@@ -67,3 +66,7 @@ func outlined() -> Array:
 
 func _update_look() -> void:
 	_thing.visible = count > 0
+
+
+func _spot(_now: Job) -> Vector3:
+	return _thing.to_global(Vector3(0, 0.3 if kind == "extinguisher" else 0.0, 0))

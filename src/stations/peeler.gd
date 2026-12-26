@@ -22,7 +22,7 @@ func _init() -> void:
 	cook_time = 5.0
 	load_text = "mettre dans l'éplucheuse"
 	start_text = "éplucher"
-	sign_above = 0.12
+	sign_above = 0.36
 
 
 func _build() -> void:
@@ -110,3 +110,7 @@ func _process(delta: float) -> void:
 		var hop := absf(sin(_clock * (6.5 + i % 3) + i * 1.7))
 		units[i].position = _resting(i).rotated(Vector3.UP, _clock * 5.0) * Vector3(1.0 - 0.15 * hop, 1, 1.0 - 0.15 * hop) + Vector3(0, hop * 0.13, 0)
 		units[i].rotation += Vector3(7.0, 3.0, 5.0 if i % 2 == 0 else -5.0) * delta
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, top + 0.4, -0.08))

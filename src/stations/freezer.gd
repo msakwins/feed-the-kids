@@ -85,3 +85,8 @@ func _show_door(share: float) -> void:
 		_cold.restart()
 	_boxes.visible = share > 0.0
 	_hinge.rotation.x = 1.2 * share
+
+
+## The bar of its lid.
+func _door_hands(now: Job) -> Array:
+	return now.right(_hinge.to_global(Vector3(-0.1, 0.02, front * 2.0 - 0.066)), global_basis.x)

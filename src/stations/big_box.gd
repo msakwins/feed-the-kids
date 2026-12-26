@@ -136,3 +136,8 @@ func _hop(machine: Node3D, from: Vector3, wait: float) -> void:
 func _set_solid(machine: Node3D, on: bool) -> void:
 	for shape in machine.find_children("*", "CollisionShape3D", true, false):
 		shape.disabled = not on
+
+
+## The flaps go to both sides.
+func work(now: Job) -> Array:
+	return now.both(to_global(Vector3(0, top, 0)), 0.08 + 0.35 * smoothstep(0.15, 0.5, now.t)) if now.t < 0.6 else []

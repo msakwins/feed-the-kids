@@ -97,3 +97,12 @@ func _show_door(share: float) -> void:
 
 func sticks_out(x: float) -> float:
 	return swept(size.x, _hinge.rotation.y, x + size.x / 2.0)
+
+
+## The left hand, on the side that opens.
+func _door_hands(_now: Job) -> Array:
+	return [[_hinge.to_global(Vector3(size.x - 0.11, 0.55, -0.152)), Vector3.UP, false], null]
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, 0.3, front + 0.1))

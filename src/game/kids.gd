@@ -234,6 +234,10 @@ func request_calm(kid_id: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _ask_calm(kid_id: int) -> void:
+	var asks := multiplayer.get_remote_sender_id()
+	for kid: Node3D in wild + fight:
+		if kid.kid_id == kid_id:
+			game.hands.did(asks if asks != 0 else multiplayer.get_unique_id(), "calm", "", kid.position)
 	for kid in wild.duplicate():
 		if kid.kid_id == kid_id:
 			_calm(kid)

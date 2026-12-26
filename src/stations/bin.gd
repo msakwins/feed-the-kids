@@ -123,3 +123,20 @@ func _update_look() -> void:
 
 func _on_used() -> void:
 	_swing_open(_lid, "x", 1.2, AJAR if is_full() else 0.0)
+
+
+func job(before, after, was: String) -> String:
+	return "tip" if before != null and after != null else super(before, after, was)
+
+
+## The edge of its lid.
+func _door_hands(now: Job) -> Array:
+	return now.right(_lid.to_global(Vector3(-0.1, 0.03, -0.62)), global_basis.x)
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0, RIM + 0.1, -0.1))
+
+
+func tool_at(_what: String) -> Vector3:
+	return to_global(Vector3(0, RIM + 0.15, -0.1))

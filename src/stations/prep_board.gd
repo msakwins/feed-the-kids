@@ -7,6 +7,7 @@ const Dishes = preload("res://src/art/dishes.gd")
 const Burger = preload("res://src/art/burger.gd")
 const Menu = preload("res://src/game/menu.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
+const Bits = preload("res://src/stations/bits.gd")
 const FloatCard = preload("res://src/stations/float_card.gd")
 
 const CARD_ABOVE := 0.5
@@ -29,6 +30,12 @@ const CUTS := {"baked_pizza": ["pizza", "slices"], "baked_galette": ["galette", 
 
 const NO_OVEN := {"burger": "burgers"}  # the dish, what it becomes
 
+## How each thing goes on: rolled with the pin, spread with the ladle, sprinkled; the others are laid one by one.
+const WAYS := {"flour": "roll", "pastry": "roll", "sauce": "spread", "ragu": "spread", "mash": "spread", "cream": "spread", "frangipane": "spread", "grated_cheese": "sprinkle", "steaks": "sprinkle"}
+const WORKS := 1.15  # seconds at it
+const LEANS := 0.85  # handles, toward the cook
+const PIN := Vector3(0.56, 0.03, 0)  # where it lies, on the board
+
 const CUT_WORDS := {"baked_pizza": "couper la pizza", "baked_galette": "couper la galette", "raw_log": "couper la bûche"}
 
 var _dish := ""  # what is being made
@@ -38,6 +45,13 @@ var _made: Node3D
 var _tops: Array[Node3D] = []  # of the burgers
 var _cutter: Node3D
 var _card: FloatCard  # what the dish needs
+var _pin: Node3D
+var _ladle: Node3D
+var _handle: Node3D  # of the wheel: always toward the cook
+var _topping: Array[Node3D] = []  # what is sprinkled on it
+var _falls: Bits  # out of a hand, on the dish
+var _way := ""  # what is done with the last thing put here
+var _since := 9.0  # seconds since then
 var _press := 0.0  # squash of the dish when something is put on it
 
 
@@ -197,17 +211,26 @@ func _build() -> void:
 	for i in 9:  # a dusting of flour
 		var a := i * 2.4
 		Shapes.sphere(self, 0.03 + 0.01 * (i % 3), 0.003, Vector3(cos(a) * 0.37, top + 0.011, sin(a) * 0.27), Color(1, 1, 0.98))
-	var pin := Shapes.cylinder(self, 0.03, 0.34, Vector3(0.56, top + 0.03, 0), Palette.WOOD.lightened(0.1))  # rolling pin
-	pin.rotation.x = PI / 2.0
+	_pin = Shapes.pivot(self, PIN + Vector3(0, top, 0))
+	Shapes.cylinder(_pin, 0.03, 0.34, Vector3.ZERO, Palette.WOOD.lightened(0.1)).rotation.x = PI / 2.0
 	for z: float in [-0.21, 0.21]:
-		Shapes.cylinder(self, 0.013, 0.1, Vector3(0.56, top + 0.03, z), Palette.RED).rotation.x = PI / 2.0
+		Shapes.cylinder(_pin, 0.013, 0.1, Vector3(0, 0, z), Palette.RED).rotation.x = PI / 2.0
+	_ladle = Shapes.pivot(self)
+	Shapes.sphere(_ladle, 0.05, 0.05, Vector3.ZERO, Palette.STEEL.lightened(0.2))
+	var stick := Shapes.pivot(_ladle)
+	stick.rotation = Vector3(-LEANS, 0, 0.3)
+	Shapes.cylinder(stick, 0.012, 0.32, Vector3(0, 0.16, 0), Palette.STEEL)
+	_ladle.visible = false
+	_falls = Bits.new(Bits.flake(Vector3(0.008, 0.008, 0.04)), Food.CHEESE_DONE, Vector2(0.09, 0.07), 44, 0.24, 0.05, 1.0, 9.0)
+	add_child(_falls)
 	_made = Shapes.pivot(self, Vector3(0, top + 0.012, 0))
 	_card = FloatCard.new()
 	_card.position = Vector3(0, top + CARD_ABOVE, 0)
 	add_child(_card)
 	_cutter = Shapes.pivot(self, Vector3(0, top + 0.09, 0))
 	Shapes.cylinder(_cutter, 0.07, 0.008, Vector3.ZERO, Palette.STEEL.lightened(0.2)).rotation.z = PI / 2.0
-	Shapes.rbox(_cutter, Vector3(0.028, 0.2, 0.028), Vector3(0, 0.12, 0), Palette.RED, 0.01)
+	_handle = Shapes.pivot(_cutter)
+	Shapes.rbox(_handle, Vector3(0.028, 0.32, 0.028), Vector3(0, 0.18, 0), Palette.RED, 0.01)
 
 
 func _look() -> Array:
@@ -216,8 +239,9 @@ func _look() -> Array:
 
 func _update_look() -> void:
 	for piece in _made.get_children():
-		piece.queue_free()
+		piece.free()
 	_tops.clear()
+	_topping.clear()
 	if _dish == "burger":
 		_lay_burgers()
 	elif Food.GRATINS.has(_dish):
@@ -231,6 +255,9 @@ func _update_look() -> void:
 		if state == "sliced":
 			for slice in whole.get_children():  # pulled apart a little
 				slice.translate_object_local(Vector3(0, 0, 0.022))
+	for piece in _made.find_children("*", "Node3D", true, false):
+		if [Food.GRATIN_TOP, Food.GRATIN_SPOT, Food.PIZZA_CHEESE].any(piece.is_in_group):
+			_topping.append(piece)
 
 
 func _lay_burgers() -> void:
@@ -253,6 +280,8 @@ func _close_burgers() -> void:
 
 func _on_used() -> void:
 	_press = 1.0
+	_since = 0.0
+	_way = WAYS.get(RECIPES[_dish][_step - 1][0], "lay") if RECIPES.has(_dish) and _step > 0 and state in ["making", "raw"] else ""
 
 
 func _process(delta: float) -> void:
@@ -266,10 +295,72 @@ func _process(delta: float) -> void:
 		if game.network.is_host() and timer >= CLOSE_TIME:
 			state = "sliced"
 	_close_burgers()
+	_since += delta
+	_move_tools()
 	_press = move_toward(_press, 0.0, delta * 2.5)
 	_made.scale = Vector3(1.0 - 0.12 * _press, 1.0 + 0.8 * _press * absf(sin(_press * 9.0)), 1.0 - 0.12 * _press)
 	# The wheel rolls across four times, turning a little each time.
 	_cutter.visible = state == "cutting"
 	var cuts := clampf(timer / CUT_TIME, 0.0, 0.999) * 4.0
 	_cutter.rotation.y = floorf(cuts) * PI / 4.0
+	_handle.basis = _cutter.basis.inverse() * Basis.from_euler(Vector3(-LEANS, 0, 0.55))
 	_cutter.position = Vector3(0, top + 0.09, 0) + Basis(Vector3.UP, _cutter.rotation.y) * Vector3(0, 0, lerpf(-RADIUS, RADIUS, fmod(cuts, 1.0)))
+
+
+# --- Hands at work ---
+
+## A hand full of cheese, shaken all over the dish.
+func _over_dish() -> Vector3:
+	return Vector3(0.17 * cos(_since * 5.5) - 0.03, top + 0.25 + 0.02 * sin(_since * 30.0), -0.06 + 0.08 * sin(_since * 5.5))
+
+
+## What is sprinkled covers the dish little by little.
+func _grow_top() -> void:
+	var wide := lerpf(0.3, 1.0, smoothstep(0.1, WORKS - 0.05, _since))
+	_falls.material_override = Materials.of(Food.STEAK_DONE if _step == 1 else Food.CHEESE_DONE, "grain")
+	for piece in _topping:
+		piece.scale = Vector3(wide, 1, wide)
+
+
+## The pin comes from its place, rolls three times over the dough and goes back; the ladle turns wider and wider.
+func _move_tools() -> void:
+	var on := smoothstep(0.1, 0.3, _since) * (1.0 - smoothstep(WORKS - 0.1, WORKS + 0.15, _since)) if _way == "roll" else 0.0
+	var turned := _since * TAU / 0.42
+	_pin.position = (PIN + Vector3(0, top, 0)).lerp(Vector3(0, top + 0.13, -0.11 + 0.1 * sin(turned)), on) + Vector3(0, 0.12 * sin(on * PI), 0)
+	_pin.rotation.y = PI / 2.0 * on
+	_falls.emitting = _way == "sprinkle" and _since > 0.15 and _since < WORKS - 0.1
+	_falls.position = _over_dish() + Vector3(0.08, -0.03, -0.03)
+	if _way == "sprinkle" and _since < WORKS + 0.1:
+		_grow_top()
+	_ladle.visible = _way == "spread" and _since < WORKS
+	var far := lerpf(0.04, 0.17, _since / WORKS)
+	_ladle.position = Vector3(cos(turned) * far, top + 0.065, sin(turned) * far)
+
+
+func job(before, after, was: String) -> String:
+	return "cut" if state == "cutting" else "close" if state == "closing" else "make" if state in ["making", "raw"] and after == null and _dish != "burger" else super(before, after, was)
+
+
+func work(now: Job) -> Array:
+	match now.what:
+		"cut":  # the wheel in one hand, the other keeps the dish still
+			if state != "cutting" and now.t > 0.3:
+				return []
+			return [[to_global(Vector3(0.33, top + 0.05, -0.12)), -global_basis.z, true], [_handle.to_global(Vector3(0, 0.29, 0)), Vector3.UP, false]]
+		"close":
+			return now.both(to_global(Vector3(0, top + 0.34 - 0.16 * smoothstep(0.1, 0.45, now.t), -0.05)), 0.2) if now.t < 0.6 else []
+		"make":
+			return _making_hands(now) if now.t < WORKS else []
+	return super(now)
+
+
+func _making_hands(now: Job) -> Array:
+	match _way:
+		"roll":
+			return [[_pin.to_global(Vector3(0, 0, 0.21)), -global_basis.x, false], [_pin.to_global(Vector3(0, 0, -0.21)), global_basis.x, false]]
+		"spread":
+			return [[to_global(Vector3(0.36, top + 0.04, -0.15)), -global_basis.z, true], [_ladle.to_global(Basis.from_euler(Vector3(-LEANS, 0, 0.3)) * Vector3(0, 0.27, 0)), Vector3.UP, false]]
+		"sprinkle":  # all over the dish
+			return [[to_global(Vector3(GRATIN.x / 2.0 + 0.03, top + 0.07, -0.08)), -global_basis.z, false], [to_global(_over_dish()), global_basis.x, false]]
+	var along := fmod(now.t / (WORKS / 3.0), 1.0)  # three times, from left to right
+	return now.both(to_global(Vector3(0.16 - 0.16 * floorf(now.t / (WORKS / 3.0)), top + 0.08 + 0.13 * sin(along * PI), -0.03)), 0.12)

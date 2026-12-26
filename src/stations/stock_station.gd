@@ -54,6 +54,8 @@ func stock(good: String) -> int:
 func prompt(hand) -> String:
 	if Items.is_type(hand, "crate") or Items.is_type(hand, "dolly"):
 		return _prompt_to_store(hand)
+	if hand == null and game.service.preparing:
+		return "Pas encore"
 	if not can_browse(hand):
 		return ""
 	var next := _choice(hand, aimed)
@@ -75,9 +77,9 @@ func _use(peer: int, hand) -> void:
 		game.hands.give(peer, {"t": next, "n": n})
 
 
-## With empty hands, or something that comes from here.
+## With empty hands, or something that comes from here. Nothing is cooked before the day starts.
 func can_browse(hand) -> bool:
-	return not on_shelves().is_empty() and (hand == null or hand.t in holds and not _is_fresh(hand))
+	return not on_shelves().is_empty() and (hand == null and not game.service.preparing or hand != null and hand.t in holds and not _is_fresh(hand))
 
 
 ## What E gives to a cook who points at `good` ("" = nothing). Without pointing, the first thing left.
@@ -135,6 +137,8 @@ func _process(delta: float) -> void:
 	var before := _opened
 	_opened = move_toward(_opened, 1.0 if _door_left > 0.0 else 0.0, DOOR_SPEED * delta)
 	if _opened != before:
+		if before == 0.0 and _stared > STARE and game.network.local_player != null:
+			game.network.local_player.begin_job("open", kind)
 		if before == 0.0 or _opened == 0.0:
 			door_moved.emit(before == 0.0)
 		_show_door(smoothstep(0.0, 1.0, _opened))
@@ -199,3 +203,28 @@ func _is_fresh(hand) -> bool:
 func _look() -> Array:
 	var goods := on_shelves()
 	return [goods, goods.map(stock)]
+
+
+# --- Hands at work ---
+
+## The box of what was taken, or put back.
+func job_at() -> Vector3:
+	var good := asked
+	for peer: int in game.network.players if good == "" else []:
+		var hand = game.hands.of(peer)
+		if hand != null and hand.t in holds and hand.t in on_shelves():
+			good = hand.t
+	var here := _places_of(good) if good != "" else []
+	return here[0] if not here.is_empty() else Vector3.ZERO
+
+
+## The door is opened by who looks at it: then the hand goes straight in.
+func work(now: Job) -> Array:
+	if now.what == "open":
+		return _door_hands(now) if _opened < 0.95 and now.t < 0.7 else []
+	var place := now.place() if now.place() != Vector3.ZERO else _spot(now)
+	if has_door and _opened < 0.6 and now.t < DOOR_TIME:
+		return _door_hands(now)
+	if now.t > (Job.REACH if _opened > 0.0 and now.t < DOOR_TIME else Job.REACH + (0.2 if has_door else 0.0)):
+		return []
+	return now.right(place) if now.is_one_handed() else now.both(place, 0.2)

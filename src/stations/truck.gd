@@ -207,3 +207,7 @@ func _update_look() -> void:
 	Crate.pile(_load, crates.slice(0, HOLDS).map(func(crate): return crate[0]), func(i: int) -> Array:
 		var in_row := i % (ACROSS * HIGH)
 		return [Vector3((in_row % ACROSS - 1) * 0.47, Truck.FLOOR + int(in_row / float(ACROSS)) * Crate.SIZE.y, ROWS[int(i / float(ACROSS * HIGH))]), 0.03 * sin(i * 2.0)])
+
+
+func _spot(now: Job) -> Vector3:
+	return now.ahead()

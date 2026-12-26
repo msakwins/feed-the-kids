@@ -211,7 +211,7 @@ func _on_power_changed(on: bool) -> void:
 
 func _tune() -> String:
 	var service: Node = game.service
-	if not service.started or service.preparing or service.closing:
+	if not service.started or service.preparing or service.first_kid_in > 0.0 or service.closing:
 		return "music_calm"
 	return "music_rush" if service.time_left() < RUSH else "music_service"
 

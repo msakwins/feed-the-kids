@@ -27,3 +27,11 @@ func _build() -> void:
 
 func _on_used() -> void:
 	_swing_open(_lid, "x", -1.5)
+
+
+func _door_hands(now: Job) -> Array:
+	return now.right(_lid.to_global(Vector3(0, 0.03, 0.55)), global_basis.x)
+
+
+func _spot(_now: Job) -> Vector3:
+	return to_global(Vector3(0.42, top, front + 0.2))
