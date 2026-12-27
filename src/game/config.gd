@@ -8,11 +8,11 @@ const SNAPSHOT_EVERY := 1.0 / 15.0
 
 ## One service a day, Monday to Friday (calendar.gd makes the next weeks harder).
 const DAYS := [
-	{"day": "Lundi", "kids": 12, "every": 6.0, "patience": 90.0},
-	{"day": "Mardi", "kids": 16, "every": 5.5, "patience": 80.0},
-	{"day": "Mercredi", "kids": 20, "every": 5.5, "patience": 80.0},
-	{"day": "Jeudi", "kids": 24, "every": 5.0, "patience": 75.0},
-	{"day": "Vendredi", "kids": 28, "every": 5.0, "patience": 75.0},
+	{"day": "Lundi", "kids": 10, "every": 12.0, "patience": 90.0},
+	{"day": "Mardi", "kids": 12, "every": 11.5, "patience": 80.0},
+	{"day": "Mercredi", "kids": 14, "every": 11.0, "patience": 80.0},
+	{"day": "Jeudi", "kids": 16, "every": 10.5, "patience": 75.0},
+	{"day": "Vendredi", "kids": 18, "every": 10.0, "patience": 75.0},
 ]
 ## Garlands.
 const ITALY := "italy"
@@ -36,16 +36,14 @@ const MACHINES := [
 	{"stars": 22, "kinds": ["oven"], "shown": ["oven"], "name": "Four"},
 ]
 const ALL_MACHINES := 4  # the last of them
-## The kitchen starts small. Its walls move back when machines come. `tier`: from which of the MACHINES on;
-## `right`, `back`: x and z of these walls; `recipes`: where the board hangs; `homes`: what has another place, x, z and quarter turns,
+## The kitchen starts small. Its walls move back on the first three Mondays. `tier`: with that many of the MACHINES, it is at least that big;
+## `right`, `back`: x and z of these walls; `recipes`: where the board hangs, on the back wall or on the left one; `homes`: what has another place, x, z and quarter turns,
 ## or x alone; `without`: the counters that are not there yet. `hall`, `tables`: the right wall and the tables of the small school's dining hall.
 const KITCHENS := [
-	{"tier": 0, "right": 2.25, "back": 3.6, "hall": 2.6, "tables": 2, "recipes": Vector3(-0.42, 1.52, 3.57), "without": ["counter_left", "counter_right"],
-		"homes": {"table": [-2.3, 0.45, 0], "counter_middle": [1.92, 1.25, 1], "freezer": [-0.3]}},
-	{"tier": 1, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(0.45, 1.52, 3.57), "without": ["counter_left", "counter_right"],
-		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0]}},
-	{"tier": 2, "right": 4.9, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(3.92, 1.6, 5.92), "without": [], "homes": {"cutter": [3.4]}},
-	{"tier": 3, "right": 7.0, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(5.55, 1.72, 5.92), "without": [], "homes": {}},
+	{"tier": 0, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(-6.97, 1.6, -1.7), "without": ["counter_left", "counter_right"],
+		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0], "cutter": [-5.6]}},
+	{"tier": 3, "right": 4.9, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(3.92, 1.6, 5.92), "without": [], "homes": {"cutter": [3.4], "peeler": [-5.6]}},
+	{"tier": 9, "right": 7.0, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(5.55, 1.72, 5.92), "without": [], "homes": {}},
 ]
 const CUTTING := 3  # from here on, they peel and cut: potatoes, cheese, bread
 
@@ -55,7 +53,7 @@ const EARLY_MENUS := [
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans"], "starter": "", "dessert": "yogurt"},
 		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
 		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "", "dessert": "yogurt", "flags": ITALY},
-		{"title": "Burger ou pâtes", "mains": ["burger", "tomato_pasta"], "sides": ["peas"], "starter": "", "dessert": "fruit"},
+		{"title": "Steak ou pâtes", "mains": ["steak", "tomato_pasta"], "sides": ["peas"], "starter": "", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "fruit"},
 	],
 	[  # and fryer
@@ -134,7 +132,7 @@ const GOODS_MAX := 8  # what fits on the order screen and in the corner of the s
 const DISHES_MAX := 4  # on the counter
 const BREAD_CHANCE := 0.45  # a kid asks for some with the meal
 const CROWN_EVERY := 8  # slices of galette, one of them with the charm
-const MORE_KIDS := 6  # each week: the more there are, the more trays pile up and block seats
+const MORE_KIDS := 4  # each week: the more there are, the more trays pile up and block seats
 const STAR_SHARES := [0.5, 0.75, 0.92]  # of the kids to serve, for each star
 const FIRST_KID := 90.0  # seconds to cook, once the day has started, before the first kid; before that, cooks build and shop as long as they like
 const BASE_TIME := 150.0  # a service lasts this, plus a little for each kid
@@ -186,7 +184,7 @@ const UPGRADES := {
 }
 const SINK_MAX := 8  # plates in the sink, and as many that dry beside it
 const PLATE_WASH := 1.2  # seconds to wash one
-const STRAIN_TIME := 2.3  # seconds with the pot tipped over the sink
+const STRAIN_TIME := 1.5  # seconds with the pot tipped over the sink
 const TABLEWARE_LOW := 2  # shown in red from here
 const PAPER := 5  # plates or glasses made of paper, when none is left…
 const PAPER_PRICE := 2  # …for all of them
@@ -295,8 +293,7 @@ const LEVERS := 3  # to push back up in the electrical room
 const ENTRANCE := Vector3(-6.0, 0.0, -11.5)
 const DOORSTEP := Vector3(-6.0, 0.0, -13.7)  # straight out of the doors
 const PLAYGROUND := Vector3(-8.7, 0.0, -15.5)  # out of the school, across the playground: they come from there
-const GIVE_TIME := 0.65  # seconds for a plate to get from a cook's hands to the kid…
-const GET_TIME := 0.3  # …who then pulls it on their tray
+const GET_TIME := 0.25  # seconds for a kid to pull their plate on their tray
 const TAKE_TIME := 0.75  # for a kid to take a tray, cutlery or a glass by the line
 const FOUNTAIN := Vector3(-6.1, 0.0, -6.2)
 const CARAFE_RACK := Vector3(-6.1, 0.0, -6.92)  # where kids stand too
@@ -343,8 +340,8 @@ static func dishes_max(tier: int) -> int:
 	return 3 if tier == 0 else DISHES_MAX
 
 
-static func kitchen_at(tier: int) -> int:
-	return KITCHENS.rfind_custom(func(size): return size.tier <= tier)
+static func kitchen_at(tier: int, week: int) -> int:
+	return clampi(maxi(week, KITCHENS.rfind_custom(func(size): return size.tier <= tier)), 0, KITCHENS.size() - 1)
 
 
 ## Stars spent to unlock that one of the MACHINES.

@@ -14,6 +14,7 @@ static var _meshes := {}
 static var _merged := {}  # see merge()
 static var _shadows := {}
 static var _soft: ShaderMaterial
+static var _drawn := DisplayServer.get_name() != "headless"
 
 
 const TINY := 0.06  # screws, marks: too small for their shadow to be seen
@@ -21,7 +22,7 @@ const TINY := 0.06  # screws, marks: too small for their shadow to be seen
 
 ## False on a server without a screen: putting pieces together would only take time.
 static func is_drawn() -> bool:
-	return baking or DisplayServer.get_name() != "headless"
+	return baking or _drawn
 
 
 ## A shape made elsewhere, once.

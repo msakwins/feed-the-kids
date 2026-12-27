@@ -46,7 +46,7 @@ const Dolly = preload("res://src/stations/dolly.gd")
 const DropOff = preload("res://src/stations/drop_off.gd")
 const Peeler = preload("res://src/stations/peeler.gd")
 const Cutter = preload("res://src/stations/cutter.gd")
-const TRAYS := Vector3(-3.5, 0.843, -3.15)
+const TRAYS := Vector3(-3.5, 0.773, -3.15)
 const ServingPass = preload("res://src/stations/serving_pass.gd")
 const ServingDish = preload("res://src/stations/serving_dish.gd")
 const StarterShelves = preload("res://src/stations/starter_shelves.gd")
@@ -79,35 +79,35 @@ const FROM_RIGHT := PI / 2.0
 const STATIONS := [
 	# Along the back, from left to right: meat and fish, vegetables, pizza, then fries
 	# (fridge next to the grill, freezer next to the fryer), and what vegetables are peeled and cut with.
-	["fridge", Fridge, Vector3(1.2, 2.0, 0.85), Vector3(-4.6, 1.0, 5.4), Color.TRANSPARENT],
-	["grill", Grill, Vector3(2.0, 0.9, 0.9), Vector3(-2.85, 0.45, 5.4), Palette.CREAM],
-	["pot", Pot, Vector3(0.8, 0.9, 0.9), Vector3(-1.35, 0.45, 5.4), Palette.CREAM],
-	["oven", Oven, Vector3(1.1, 1.5, 0.9), Vector3(-0.3, 0.75, 5.4), Color.TRANSPARENT],
-	["fryer", Fryer, Vector3(1.4, 0.9, 0.9), Vector3(1.05, 0.45, 5.4), Color.TRANSPARENT],
-	["freezer", Freezer, Vector3(1.2, 0.95, 0.85), Vector3(2.45, 0.475, 5.4), Color.TRANSPARENT],
-	["cutter", Cutter, Vector3(0.65, 0.9, 0.75), Vector3(3.5, 0.45, 5.45), Palette.CREAM],
-	["peeler", Peeler, Vector3(0.72, 0.9, 0.75), Vector3(4.3, 0.45, 5.45), Palette.CREAM],
+	["fridge", Fridge, Vector3(1.2, 1.68, 0.85), Vector3(-4.6, 0.84, 5.4), Color.TRANSPARENT],
+	["grill", Grill, Vector3(2.0, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
+	["pot", Pot, Vector3(0.8, 0.72, 0.9), Vector3(-1.35, 0.36, 5.4), Palette.CREAM],
+	["oven", Oven, Vector3(1.1, 1.24, 0.9), Vector3(-0.3, 0.62, 5.4), Color.TRANSPARENT],
+	["fryer", Fryer, Vector3(1.4, 0.72, 0.9), Vector3(1.05, 0.36, 5.4), Color.TRANSPARENT],
+	["freezer", Freezer, Vector3(1.2, 0.76, 0.85), Vector3(2.45, 0.38, 5.4), Color.TRANSPARENT],
+	["cutter", Cutter, Vector3(0.65, 0.72, 0.75), Vector3(3.5, 0.36, 5.45), Palette.CREAM],
+	["peeler", Peeler, Vector3(0.72, 0.72, 0.75), Vector3(4.3, 0.36, 5.45), Palette.CREAM],
 	# Left wall, by the doorway to the hall: dirty trays come in here.
-	["bin", Bin, Vector3(0.7, 0.9, 0.7), Vector3(-6.6, 0.45, -1.3), Color.TRANSPARENT, FROM_LEFT],
-	["dishwasher", Dishwasher, Vector3(0.9, 1.6, 0.8), Vector3(-6.55, 0.8, -0.4), Color.TRANSPARENT, FROM_LEFT],
-	["sink", SinkStation, Vector3(0.6, 0.34, 0.46), Vector3(-6.45, 0.97, 1.21), Color.TRANSPARENT, FROM_LEFT],
-	["drainer", Drainer, Vector3(0.6, 0.3, 0.62), Vector3(-6.48, 1.055, 0.53), Color.TRANSPARENT, FROM_LEFT],
+	["bin", Bin, Vector3(0.7, 0.8, 0.7), Vector3(-6.6, 0.4, -1.3), Color.TRANSPARENT, FROM_LEFT],
+	["dishwasher", Dishwasher, Vector3(0.9, 1.5, 0.8), Vector3(-6.55, 0.75, -0.4), Color.TRANSPARENT, FROM_LEFT],
+	["sink", SinkStation, Vector3(0.6, 0.34, 0.46), Vector3(-6.45, 0.79, 1.21), Color.TRANSPARENT, FROM_LEFT],
+	["drainer", Drainer, Vector3(0.6, 0.3, 0.62), Vector3(-6.48, 0.875, 0.53), Color.TRANSPARENT, FROM_LEFT],
 	# Right wall: orders, close to where goods are kept.
-	["order", OrderPanel, Vector3(1.45, 1.0, 0.1), Vector3(6.94, 1.62, 1.8), Color.TRANSPARENT, FROM_RIGHT],
-	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(6.87, 1.45, 3.2), Color.TRANSPARENT, FROM_RIGHT],
+	["order", OrderPanel, Vector3(1.45, 1.0, 0.1), Vector3(6.94, 1.45, 1.8), Color.TRANSPARENT, FROM_RIGHT],
+	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(6.87, 1.3, 3.2), Color.TRANSPARENT, FROM_RIGHT],
 	# On the table in the middle.
-	["prep_board", PrepBoard, Vector3(1.3, 0.04, 0.7), Vector3(0.45, 0.945, 2.2), Color.TRANSPARENT],
+	["prep_board", PrepBoard, Vector3(1.3, 0.04, 0.7), Vector3(0.45, 0.765, 2.2), Color.TRANSPARENT],
 	# On the counter.
-	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-2.4, 0.86, -2.72), Color.TRANSPARENT],
-	["plates", TablewareRack, Vector3(0.36, 0.4, 0.36), Vector3(-1.75, 1.03, -2.72), Color.TRANSPARENT],
-	["pass", ServingPass, Vector3(0.8, 0.02, 0.6), Vector3(Config.PASS_X, 0.84, -3), Palette.STEEL],
-	["dish_0", ServingDish, DISH_SIZE, Vector3(0.05, 0.88, -3), Color.TRANSPARENT],
-	["dish_1", ServingDish, DISH_SIZE, Vector3(0.92, 0.88, -3), Color.TRANSPARENT],
-	["dish_2", ServingDish, DISH_SIZE, Vector3(1.79, 0.88, -3), Color.TRANSPARENT],
-	["dish_3", ServingDish, DISH_SIZE, Vector3(2.66, 0.88, -3), Color.TRANSPARENT],
+	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-2.4, 0.79, -2.72), Color.TRANSPARENT],
+	["plates", TablewareRack, Vector3(0.36, 0.4, 0.36), Vector3(-1.75, 0.96, -2.72), Color.TRANSPARENT],
+	["pass", ServingPass, Vector3(0.8, 0.02, 0.6), Vector3(Config.PASS_X, 0.77, -3), Palette.STEEL],
+	["dish_0", ServingDish, DISH_SIZE, Vector3(0.05, 0.81, -3), Color.TRANSPARENT],
+	["dish_1", ServingDish, DISH_SIZE, Vector3(0.92, 0.81, -3), Color.TRANSPARENT],
+	["dish_2", ServingDish, DISH_SIZE, Vector3(1.79, 0.81, -3), Color.TRANSPARENT],
+	["dish_3", ServingDish, DISH_SIZE, Vector3(2.66, 0.81, -3), Color.TRANSPARENT],
 	# In the stock room.
-	["pantry", Pantry, Vector3(2.2, 1.9, 0.5), Vector3(8.9, 0.95, 2.58), Color.TRANSPARENT],
-	["pantry_2", Pantry, Vector3(2.2, 1.9, 0.5), Vector3(10.8, 0.95, 0.35), Color.TRANSPARENT, FROM_RIGHT],
+	["pantry", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(8.9, 0.83, 2.58), Color.TRANSPARENT],
+	["pantry_2", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(10.8, 0.83, 0.35), Color.TRANSPARENT, FROM_RIGHT],
 	["cart", Cart, Vector3(0.6, 0.95, 0.85), Vector3(7.85, 0.5, 0.4), Color.TRANSPARENT],
 	# In the delivery bay.
 	["dolly", Dolly, Vector3(Dolly.WIDE, 0.48, Dolly.LONG), Vector3(-9.3, 0.24, 2.65), Color.TRANSPARENT],
@@ -121,13 +121,13 @@ const STATIONS := [
 	# Behind the painting.
 	["hats", WitchHats, Vector3(0.6, 1.3, 0.6), SecretRoom.CHAIR + Vector3(0, 0.65, 0), Color.TRANSPARENT, FROM_LEFT],
 	# In the electrical room.
-	["breaker", Breaker, Vector3(0.78, 0.86, 0.16), Vector3(9.91, 1.45, 4.85), Color.TRANSPARENT, FROM_RIGHT],
+	["breaker", Breaker, Vector3(0.78, 0.86, 0.16), Vector3(9.91, 1.3, 4.85), Color.TRANSPARENT, FROM_RIGHT],
 	["broom", Hook, Vector3(0.4, 1.7, 0.2), Vector3(9.0, 0.87, 5.9), Color.TRANSPARENT],
-	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(8.1, 1.4, 5.88), Color.TRANSPARENT],
-	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(9.55, 1.42, 5.88), Color.TRANSPARENT],
+	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(8.1, 1.25, 5.88), Color.TRANSPARENT],
+	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(9.55, 1.27, 5.88), Color.TRANSPARENT],
 	# In the dining hall. The first two are where Config.BUFFET says.
 	["cold_0", StarterShelves, Vector3(1.0, 1.1, 0.6), Vector3(0, 0.55, 0), Color.TRANSPARENT],
-	["cold_1", DessertFridge, Vector3(1.5, 2.0, 0.75), Vector3(0, 1.0, 0), Color.TRANSPARENT],
+	["cold_1", DessertFridge, Vector3(1.5, 1.75, 0.75), Vector3(0, 0.875, 0), Color.TRANSPARENT],
 	["trolley_1", Trolley, TROLLEY_SIZE, Config.TROLLEYS[0] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["trolley_2", Trolley, TROLLEY_SIZE, Config.TROLLEYS[1] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.FOUNTAIN + Vector3(-0.6, 0.425, 0), Color.TRANSPARENT, FROM_LEFT],
@@ -146,12 +146,12 @@ const STATIONS := [
 ## Where cooks can put things down: name, size, place, number of spots.
 ## The last one lies on the middle table.
 const COUNTERS := [
-	["counter_middle", Vector3(2.3, 0.9, 0.62), Vector3(0, 0.45, 0.0), 3],  # behind the serving line
-	["counter_right", Vector3(0.6, 0.9, 4.8), Vector3(6.68, 0.45, 1.8), 5],  # under the order screen
-	["counter_left", Vector3(0.6, 0.9, 2.4), Vector3(-6.68, 0.45, 4.72), 3],  # between the delivery bay and the fridge
-	["extra_1", Vector3(1.4, 0.9, 0.62), Vector3(0, 0.45, 1.05), 2],  # these two come from the shop
-	["extra_2", Vector3(1.4, 0.9, 0.62), Vector3(-4.6, 0.45, 1.2), 2],
-	["table", Vector3(1.0, 0.02, 0.7), Vector3(-0.68, 0.934, 2.2), 1],  # the left of the middle table
+	["counter_middle", Vector3(2.3, 0.72, 0.62), Vector3(0, 0.36, 0.0), 3],  # behind the serving line
+	["counter_right", Vector3(0.6, 0.72, 4.8), Vector3(6.68, 0.36, 1.8), 5],  # under the order screen
+	["counter_left", Vector3(0.6, 0.72, 2.4), Vector3(-6.68, 0.36, 4.72), 3],  # between the delivery bay and the fridge
+	["extra_1", Vector3(1.4, 0.72, 0.62), Vector3(0, 0.36, 1.05), 2],  # these two come from the shop
+	["extra_2", Vector3(1.4, 0.72, 0.62), Vector3(-4.6, 0.36, 1.2), 2],
+	["table", Vector3(1.14, 0.02, 0.86), Vector3(-0.62, 0.754, 2.2), 4],  # the left of the middle table
 ]
 ## What goes with the right wall of the kitchen, then with the electrical room.
 const ON_THE_SIDE := ["order", "extinguisher"]
@@ -159,11 +159,12 @@ const IN_POWER := ["breaker", "broom", "medikit", "wrench"]
 ## What goes with the stock room.
 const IN_STOCK := ["pantry", "pantry_2", "cart"]
 ## The same on shelves, by the doorway of the stock room: size, place, spots on each level.
-const READY := [Vector3(1.75, 1.7, 0.46), Vector3(5.0, 0.86, -2.6), 3]
+const READY := [Vector3(1.75, 1.46, 0.46), Vector3(5.0, 0.74, -2.6), 3]
 const READY_IN_STOCK := 10.1  # their x while the kitchen is not full, before the stock room moves
 const BACK_WALL := ["fridge", "grill", "fryer", "pot", "freezer", "oven", "cutter", "peeler"]
 ## Cooks can move these, the counters and the middle table (layout.gd).
 const MOVABLE := BACK_WALL + ["bin", "dishwasher"]
+const LEFT_WALL := -6.9  # x: what hangs farther left is on it
 const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 
 var game: Node
@@ -286,6 +287,7 @@ func resize_kitchen() -> void:
 		game.stations[kind].move_home(right - before)
 	_ready_shelves.position.x = READY_IN_STOCK + moved if moved < 0.0 else READY[1].x
 	_recipes.position = Config.KITCHENS[game.layout.kitchen].recipes
+	_recipes.rotation.y = -PI / 2.0 if _recipes.position.x < LEFT_WALL else 0.0
 	_kitchen.fit(right, back)
 	_lighting.fit(back)
 

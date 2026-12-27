@@ -84,8 +84,8 @@ static func wood(parent: Node, size: Vector3, floor_y := 0.012) -> void:
 	Shapes.rbox(parent, Vector3(size.x - THIN * 2.0, 0.012, size.z - THIN * 2.0), Vector3(0, floor_y, 0), COLOR.darkened(0.16), 0.003, "wood")
 
 
-## Potatoes or carrots in tidy layers, from the bottom up. `y`: the middle of the first one.
-static func vegetables(parent: Node, good: String, room: Vector2, y: float, layers: int) -> Array[Node3D]:
+## Potatoes or carrots in tidy layers, from the bottom up. `y`: the middle of the first one. `put` makes one at a place.
+static func vegetables(parent: Node, good: String, room: Vector2, y: float, layers: int, put := FoodBox.piece) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	var potatoes := good == "raw_potatoes"
 	var across := roundi(room.x / (0.105 if potatoes else 0.06))
@@ -95,7 +95,7 @@ static func vegetables(parent: Node, good: String, room: Vector2, y: float, laye
 		var part := Vector2(n.x / float(across), n.y / float(deep))
 		for i in n.x * n.y:
 			var at := Vector3(((i % n.x + 0.5) / n.x - 0.5) * room.x * part.x, y + layer * (0.07 if potatoes else 0.04), ((int(i / float(n.x)) + 0.5) / n.y - 0.5) * room.y * part.y)
-			var it := Food.sample(parent, at, good)
+			var it: Node3D = put.call(parent, at, good)
 			it.rotation = Vector3(0.3 * sin(i * 1.7), i * 2.1, 0.2) if potatoes else Vector3(0, -PI / 2.0 + 0.05 * sin(i * 3.1 + layer), 0)
 			it.scale *= 0.8 if potatoes else minf(1.0, room.y / deep / 0.2)
 			out.append(it)

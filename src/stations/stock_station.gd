@@ -1,12 +1,13 @@
 extends "res://src/stations/station.gd"
 ## Where food is kept. Deliveries are put away here. Cooks aim at what they
-## want: E takes a batch of it, or puts it back. A door opens by itself for who looks at it.
+## want: E takes a batch of it, or puts it back. E first opens the door, if there is one; it shuts once nobody is there.
 
 const Menu = preload("res://src/game/menu.gd")
 const BoxShelves = preload("res://src/art/box_shelves.gd")
 const SIGN_TILE := 0.32
-const STARE := 0.12  # seconds of looking before the door opens
-const LINGER := 0.4  # and how long it stays open after
+const LINGER := 0.7  # seconds the door stays open once nobody is in front of it
+const NEAR := 1.6  # metres in front of it…
+const FACES := 0.2  # …and turned toward it
 const DOOR_SPEED := 3.4
 const PULL := 0.06  # how far the boxes aimed at come out
 
@@ -18,10 +19,11 @@ var extras: Array = []  # what is left here for other days, once seen today
 var places := 0  # how many boxes fit
 var aimed := ""  # what this game's cook looks at
 var _looked := false  # since the last frame
-var _stared := 0.0
-var _door_left := 0.0  # seconds before it closes
+var _alone := 0.0  # seconds since a cook was in front of its open door
 var _opened := 0.0  # 0 = shut, 1 = open
 var _sign: Node3D  # only where the door hides what is inside
+var _signed := []  # what is on it…
+var _cards := []  # …and for each, its card and its number
 
 
 func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
@@ -54,6 +56,8 @@ func stock(good: String) -> int:
 func prompt(hand) -> String:
 	if Items.is_type(hand, "crate") or Items.is_type(hand, "dolly"):
 		return _prompt_to_store(hand)
+	if _is_shut() and hand == null:
+		return "E : ouvrir"
 	if not can_browse(hand):
 		return ""
 	var next := _choice(hand, aimed)
@@ -63,6 +67,12 @@ func prompt(hand) -> String:
 
 
 func _use(peer: int, hand) -> void:
+	var was_shut := _is_shut() and asked == ""  # who points at something saw it open
+	if has_door and (hand == null or can_browse(hand) or _prompt_to_store(hand) != ""):
+		state = "open"
+		_alone = 0.0
+	if was_shut and hand == null:
+		return
 	if _store(peer, hand) or not can_browse(hand):
 		return
 	var next := _choice(hand, asked)
@@ -90,13 +100,24 @@ func _choice(hand, good: String) -> String:
 	return ""
 
 
+func _is_shut() -> bool:
+	return has_door and state != "open"
+
+
+## Host: does a cook stand in front of it?
+func _has_someone() -> bool:
+	return game.network.players.values().any(func(cook: Node3D):
+		var way := (global_position - cook.global_position) * Vector3(1, 0, 1)
+		return way.length() < NEAR + size.z / 2.0 and -cook.global_basis.z.dot(way.normalized()) > FACES)
+
+
 # --- Looking inside (in each game) ---
 
 ## A cook looks here, from `eye`: returns what the crosshair is on.
 func look_in(eye: Vector3, way: Vector3, hand) -> String:
 	aimed = ""
-	_looked = hand == null or can_browse(hand)  # empty or not, it opens
-	if can_browse(hand):
+	_looked = can_browse(hand) and not _is_shut()
+	if _looked:
 		var near := INF
 		for good: String in on_shelves():
 			for at: Vector3 in _places_of(good):
@@ -123,27 +144,24 @@ func _box_shelves() -> BoxShelves:
 
 
 func _process(delta: float) -> void:
-	_stared = _stared + delta if _looked else 0.0
 	if _box_shelves() != null:
 		_box_shelves().pull(aimed if _looked else "", PULL, delta)
 	_looked = false
 	if not has_door:
 		return
-	_door_left -= delta
-	if _stared > STARE:
-		_door_left = maxf(_door_left, LINGER)
+	if state == "open" and game.network.is_host():
+		_alone = 0.0 if _has_someone() else _alone + delta
+		if _alone > LINGER and not _is_in_the_way():
+			state = "idle"
 	var before := _opened
-	if _door_left > 0.0 or not _is_in_the_way():
-		_opened = move_toward(_opened, 1.0 if _door_left > 0.0 else 0.0, DOOR_SPEED * delta)
+	_opened = move_toward(_opened, 1.0 if state == "open" else 0.0, DOOR_SPEED * delta)
 	if _opened != before:
-		if before == 0.0 and _stared > STARE and game.network.local_player != null:
-			game.network.local_player.begin_job("open", kind)
 		if before == 0.0 or _opened == 0.0:
 			door_moved.emit(before == 0.0)
 		_show_door(smoothstep(0.0, 1.0, _opened))
 
 
-## Does its door have to wait, open?
+## Host: does its door have to wait, open?
 func _is_in_the_way() -> bool:
 	return false
 
@@ -151,10 +169,6 @@ func _is_in_the_way() -> bool:
 ## `share`: 0 = shut, 1 = wide open.
 func _show_door(_share: float) -> void:
 	pass
-
-
-func _on_used() -> void:
-	_door_left = OPEN_TIME
 
 
 ## What came in crates goes here, from the flat trolley or carried.
@@ -179,10 +193,16 @@ func _prompt_to_store(hand) -> String:
 
 ## Pictures of what is inside today, on two posts; red when there is none left.
 func _show_sign(at: Vector3) -> void:
+	var goods := today()
+	if _sign != null and goods == _signed:  # only the numbers changed
+		for i in goods.size():
+			_write_left(goods[i], i)
+		return
 	if _sign != null:
 		_sign.queue_free()
+	_signed = goods.duplicate()
 	_sign = Shapes.pivot(self, at)
-	var goods := today()
+	_cards.clear()
 	if goods.is_empty():
 		return
 	var tile := minf(SIGN_TILE, (size.x - 0.04) / goods.size())
@@ -191,12 +211,18 @@ func _show_sign(at: Vector3) -> void:
 		Shapes.cylinder(_sign, 0.012, 0.2, Vector3(side * tile * goods.size() * 0.35, -tile / 2.0 - 0.06, 0.01), Palette.STEEL, "steel")
 	for i in goods.size():
 		var x := ((goods.size() - 1) / 2.0 - i) * tile
-		Shapes.rbox(_sign, Vector3(tile - 0.03, tile - 0.03, 0.012), Vector3(x, 0, -0.016), Palette.PAPER if stock(goods[i]) > 0 else Palette.RED.lightened(0.35), 0.02)
+		var card := Shapes.rbox(_sign, Vector3(tile - 0.03, tile - 0.03, 0.012), Vector3(x, 0, -0.016), Palette.PAPER, 0.02)
 		Fittings.picture(_sign, goods[i], Vector3(x, tile * 0.13, -0.026), tile * 0.6)
 		var number := Fittings.count_text(tile * 0.27)
-		number.text = "x%d" % Menu.units(goods[i], stock(goods[i]))
 		number.position = Vector3(x, -tile * 0.29, -0.026)
 		_sign.add_child(number)
+		_cards.append([card, number])
+		_write_left(goods[i], i)
+
+
+func _write_left(good: String, i: int) -> void:
+	_cards[i][0].material_override = Materials.of(Palette.PAPER if stock(good) > 0 else Palette.RED.lightened(0.35))
+	_cards[i][1].text = "x%d" % Menu.units(good, stock(good))
 
 
 ## Home-cut fries don't go in the freezer with the frozen ones.
@@ -220,18 +246,3 @@ func job_at() -> Vector3:
 			good = hand.t
 	var here := _places_of(good) if good != "" else []
 	return here[0] if not here.is_empty() else Vector3.ZERO
-
-
-## The door is opened by who looks at it: then the hand goes straight in.
-func work(now: Job) -> Array:
-	if now.what == "open":
-		return _door_hands(now) if _opened < 0.95 and now.t < 0.7 else []
-	return super(now)
-
-
-func door_time() -> float:
-	return DOOR_TIME if has_door and _opened < 0.5 else 0.0
-
-
-func lands(now: Job, _item: HandView) -> Vector3:
-	return now.place() if now.place() != Vector3.ZERO else _spot(now)

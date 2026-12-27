@@ -20,7 +20,7 @@ const Job = preload("res://src/actors/job.gd")
 
 const SPEED := 3.8
 const SPRINT := 5.5
-const JUMP := 6.4  # a little over a metre: enough for tables and countertops, not for a fridge
+const JUMP := 6.1  # just under a metre: enough for tables and countertops, not for an oven
 const LOW := 0.3  # lower than this, they are on the floor
 const FIRM := 0.15  # seconds on their feet before a place counts as safe
 const FREE := 0.2  # the room above them that this takes
@@ -35,14 +35,15 @@ const NOZZLE := Vector3(0.14, -0.22, -0.5)  # from the eyes
 const ON_SPILL := 7.0  # the same on food or water on the floor: hard to turn, hard to stop
 const IN_SPILL := 0.55  # and slower, in what was spilled in the kitchen
 const BIG_FALL := 1.6  # in a big one, even a walk faster than this ends on the floor
-const DOWN_TIME := 1.5  # seconds on the floor after slipping in a run
+const DOWN_TIME := 1.1  # seconds on the floor after slipping in a run
 const SLIDES := 0.38  # seconds until they stop, on what they slipped on
-const FALLS := 2.5  # how fast they are on their back…
-const RISES := 1.4  # …and up again
+const FALLS := 3.2  # how fast they are on their back…
+const RISES := 2.6  # …and up again
 const STEADY_TIME := 1.6  # then no slipping again for a moment
 const LYING := 0.42  # height of the eyes on the floor
 const GRAVITY := 19.0  # stronger than real: a short, lively jump
 const FALLING := 1.35  # …that comes down quicker than it goes up
+const BENDS_MORE := 0.32
 const JUMP_EARLY := 0.12  # seconds: a jump asked just before landing still counts
 const SEND_EVERY := 0.05
 const GUESS := 0.12  # seconds a friend is thought to go on the same way, until there is news of them
@@ -55,7 +56,7 @@ const HOP_UP := 2.9
 # Straining pasta.
 const TO_SINK := 3.2  # how fast they step in front of it
 const LOOKS_IN := -0.6  # and look down
-const STRAINS_AT := Vector3(0, 1.02, -0.63)  # friends' cooks, who are small: the pot clears their belly as it leans
+const STRAINS_AT := Vector3(0, 0.92, -0.63)  # friends' cooks, who are small: the pot clears their belly as it leans
 const BELLY := 0.27  # a friend's cook, from the middle to the front…
 const HEAD := 0.6  # …and up there: the peak of the cap
 const CLEAR := 0.1  # left for the handles and knobs of what is in front
@@ -81,6 +82,7 @@ const SEES := 2.2  # how far they reach…
 const SEES_KID := 3.4  # …to the first kid in line
 const NEAR_KID := 0.4  # from the middle of them, a cook aims at them
 const SEES_OVER := 2.9  # …and over a trolley
+const NEAR_TRAYS := Vector2(2.3, 0.8)  # with trays on a trolley: how far from the sink or the dishwasher is close enough, and how much they face it
 const HAND_IN_VIEW := Vector3(0.25, -0.27, -0.68)  # with one hand…
 const IN_VIEW := 0.75  # what they hold looks smaller, so close
 const OWN_STEP := 0.8  # one's own eyes go aside a little less than a friend's cook
@@ -125,6 +127,7 @@ var _tilted := 0.0  # a broom held upright, where there is no room
 var _lever_pressed := false  # of the extinguisher
 var _sprayed := 0.0  # when the extinguisher was last used
 var _jump_asked := 0.0  # seconds left to obey a press on the jump key
+var _bends_more := 0.0
 var _mount_asked := false  # the key to get on the trolley, or off it
 var _trolley: CollisionShape3D  # the one they push is as solid as they are: they step back when it has no room
 var _on_cart := 0.0  # 0 on the floor, 1 on the trolley
@@ -140,7 +143,6 @@ var _fall := 0.0  # speed of the current fall
 var _down_left := 0.0
 var _steady_left := 0.0
 var _stops := 0.0  # how fast they stop once they fell
-var let_go_at := Vector3.ZERO  # where what they put down last left their hands
 var _aside := 0.0
 var _lying := 0.0  # 0 standing, 1 on the floor
 var _back := 0.0  # how far a friend's cook is seen behind their place, to keep clear of what is in front
@@ -421,6 +423,18 @@ func can_mount() -> bool:
 	return _can_hop_on(pushed) and (pushed != null or -basis.z.dot(Vector3(away.x, 0, away.z).normalized()) > 0.6)
 
 
+## What the second key does with what they look at, "" = nothing special.
+func second_prompt() -> String:
+	return "Monter" if can_mount() else "Prendre les plateaux" if _can_unload() else ""
+
+
+func _can_unload() -> bool:
+	if not game.is_loaded or is_down or _toy != null or not game.service.started or game.layout.editing or rides():
+		return false
+	var l := look()
+	return l.has("station") and game.hands.can_unload(peer_id, l.station.kind)
+
+
 ## A trolley never pushes back the cook who holds it, rides it, or just left it.
 func _meet_carts(pushed: Node3D, riding: bool) -> void:
 	var reach: float = pushed.reach() if pushed != null else 0.0
@@ -573,7 +587,6 @@ func _process(delta: float) -> void:
 		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if rolling else [], _toy.thumbs() if rolling else [])
 		_hands = _work(delta, _camera.global_position, NEAR_EYES)
 		_own_hands.open = _hands[2]
-		_own_hands.line = _job.along() if _job != null else Vector3.ZERO
 		_own_hands.follow(delta, _hands[0], _hands[1])
 	else:
 		_heard += delta
@@ -609,10 +622,8 @@ func _process(delta: float) -> void:
 		_body.hold_bar(delta, not grips.is_empty(), grips, _toy.thumbs() if not pushing and _toy != null else [])
 		_body.hold(_hands[0], _hands[1], _hands[2])
 		_body.stretch = _job.lean if _job != null and not _job.moves_tool() else 0.0
-		_body.looks_up = lerpf(_body.looks_up, _job.looks_up() if _body.stretch > 0.0 else 0.0, 1.0 - exp(-12.0 * delta))
-		_body.taller = _job.on_toes(delta) if _body.stretch > 0.0 else 0.0
 		# Where a machine keeps them from coming closer, they bend over it.
-		_body.bend = lerpf(_body.bend, clampf((_job.steps_in() + _back) / 0.5, 0.0, _job.bends_most()) if _body.stretch > 0.0 else 0.0, 1.0 - exp(-FOLLOW * delta))
+		_body.bend = lerpf(_body.bend, clampf((_job.steps_in() + _back) / 0.5, 0.0, _job.bends_most()) + _bends_more if _body.stretch > 0.0 else 0.0, 1.0 - exp(-FOLLOW * delta))
 		_body.animate(delta, _walk, hand_view.reach, height())
 		var high := _on_cart * Dolly.RIDE_HEIGHT
 		hand_view.position = _held_at() + Vector3(0, _body.lift() + high, 0)
@@ -636,11 +647,19 @@ func _process(delta: float) -> void:
 		_body.fall = _lying
 		_body.is_falling = is_down
 		_body.regrip(_hands[0], _hands[1])
-		if _job != null and _job.serves != "":
-			hand_view.shift_tool(_body.misses([null, _hands[0][1]]))
+		_reach_more(delta)
 		if _job != null and _job.keeps_hold() or _job == null and not grips.size() and hand_view.with_both() and not hand_view.strains():
 			_keep_in_hands()
 		_body.position.y = high + (_toy.lifts if _toy != null else 0.0)
+
+
+## Arms are only so long: a friend's cook bends until their hands are on what they work with.
+func _reach_more(delta: float) -> void:
+	if _job == null or not _job.has_hands() or _job.lean < 0.5:
+		_bends_more = move_toward(_bends_more, 0.0, delta)
+		return
+	var short: float = (global_basis.inverse() * _body.misses(_hands[0])).z
+	_bends_more = clampf(_bends_more + short * 14.0 * delta, 0.0, BENDS_MORE)
 
 
 ## Arms are only so long: what they hold stays in their hands, and never floats past them.
@@ -730,6 +749,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("throw"):
 		if rides() or can_mount():
 			_mount_asked = true
+		elif _can_unload():
+			game.hands.request_unload(look().station.kind)
 		else:
 			_throw_ahead()
 
@@ -746,11 +767,6 @@ func step_out() -> void:
 
 
 # --- Hands at work ---
-
-## What they just did, from the host or here (a door that opens).
-func begin_job(what: String, kind: String) -> void:
-	if game.hands.of(peer_id) == null and _job == null and not is_down and not rides() and _toy == null:
-		_start_job([_job_seen, what, kind, Vector3.ZERO])
 
 
 ## How far eyes can go forward, up to `wanted`, and stay out of what is in front.
@@ -773,22 +789,14 @@ func _start_job(news: Array, puts = null) -> void:
 
 ## `hand`: what they hold, null = nothing. What they put down stays in their hands until it is there.
 func show_held(hand) -> void:
-	var news: Array = game.hands.jobs.get(peer_id, [0])
+	var news: Array = game.hands.jobs.get(peer_id, [0, ""])
 	if news[0] != _job_seen:
 		_job_seen = news[0]
-		if news[0] > 0 and not is_down and not rides() and _toy == null and game.hands.pushed_by(peer_id) == null:
+		if news[1] in Job.SHOWN and not is_down and not rides() and _toy == null and game.hands.pushed_by(peer_id) == null:
 			_start_job(news, hand_view.shown() if hand == null else null)
-			if news[1] == "serve" and Items.is_type(hand, "plate") and not hand.on.is_empty():
-				_job.serves = hand.on.back()
-				_job.plate = hand.merged({"on": hand.on.slice(0, -1)}, true)
-	if _job != null and (_job.what == "serve" and _job.serves == "" or Job.NEEDS.has(_job.what) and not Items.is_type(hand, Job.NEEDS[_job.what])):  # put away meanwhile
+	if _job != null and Job.NEEDS.has(_job.what) and not Items.is_type(hand, Job.NEEDS[_job.what]):  # put away meanwhile
 		_job = null
-	hand_view.show_hand(hand if _job == null or is_down else _job.had if _job.holds_on() else _job.plate if _job.is_on_its_way() else hand)
-
-
-## Are their hands on their way to put something there, or to take it?
-func is_busy_at(point: Vector3) -> bool:
-	return _job != null and (_job.holds_on() or _job.reaches_for_it()) and _job.is_at(point)
+	hand_view.show_hand(hand if _job == null or is_down else _job.had if _job.holds_on() else hand)
 
 
 ## Where both hands are now: [places, thumbs, open], and what they hold with them. No farther than `far` from `eye`.
@@ -799,8 +807,6 @@ func _work(delta: float, eye: Vector3, far: float) -> Array:
 	if _job != null and (is_down or not _job.step(delta)):
 		_job = null
 	var out := []
-	if _job == null or _job.serves == "":
-		hand_view.serve_with("")
 	if _job == null:
 		out = [hand_view.grips(), hand_view.thumbs(), [false, false]]
 	else:
@@ -852,6 +858,9 @@ func look() -> Dictionary:
 	var hit = target()
 	if _aims_at_front_kid(hit):
 		return {"station": game.stations.pass, "good": ""}
+	var washer := _faces_washer(hit)
+	if washer != null:
+		return {"station": washer, "good": ""}
 	if hit == null:
 		return {}
 	if hit.has_method("use"):
@@ -872,6 +881,17 @@ func look() -> Dictionary:
 	if _ray.get_collision_point().y < FLOOR_BELOW and _ray.get_collision_normal().y > 0.9:
 		return {"floor": _ray.get_collision_point()}
 	return {}
+
+
+## Behind a trolley with trays, whatever they look at: facing the place where they are washed is enough.
+func _faces_washer(hit: Node) -> Node:
+	var cart: Node3D = game.hands.pushed_by(peer_id)
+	if cart == null or not cart.kind in Items.TRAY_CARTS or hit != null and hit.has_method("use") and hit != cart and hit.prompt(game.hands.of(peer_id)) != "":
+		return null
+	var washer: Node3D = game.stations[game.layout.washer()]
+	var way := (washer.global_position - global_position) * Vector3(1, 0, 1)
+	var is_there := way.length() < NEAR_TRAYS.x and -global_basis.z.dot(way.normalized()) > NEAR_TRAYS.y
+	return washer if is_there and washer.prompt(game.hands.of(peer_id)).begins_with("E : ") else null
 
 
 ## The first kid in line, a little farther than arms reach, is as good as the counter in front of them.
@@ -910,6 +930,8 @@ func _act() -> void:
 	var l := look()
 	if _sprays() and (_faces_fire() or not prompt().begins_with("E : ")):
 		_press_lever()
+	elif _loads_trays(l):
+		game.hands.request_pick(l.drop)
 	elif game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):
 		game.hands.request_let_go()
 	elif l.has("station") and l.station.has_method("open_screen"):
@@ -976,6 +998,12 @@ func _cart_goes_to(l: Dictionary) -> bool:
 	return l.has("station") and hand.t in l.station.takes and l.station.prompt(hand) != ""
 
 
+## Do the dirty trays they look at go on the trolley they push?
+func _loads_trays(l: Dictionary) -> bool:
+	var cart: Node3D = game.hands.pushed_by(peer_id)
+	return cart != null and cart.kind in Items.TRAY_CARTS and l.has("drop") and game.hands.drops.has(l.drop) and game.hands.drops[l.drop].h.t == "dirty" and cart.count < Config.TROLLEY_MAX
+
+
 ## The text under the crosshair.
 func prompt() -> String:
 	if game.layout.editing:
@@ -984,6 +1012,8 @@ func prompt() -> String:
 		return ""
 	var hand = game.hands.of(peer_id)
 	var l := look()
+	if _loads_trays(l):
+		return "E : charger les plateaux"
 	if game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):
 		return "E : lâcher le chariot"
 	if l.has("station"):
@@ -996,6 +1026,8 @@ func prompt() -> String:
 			return "E : fermer les burgers"
 		if Items.is_type(hand, "cheese") and Items.is_type(thing, "burger_tray") and not "grated_cheese" in thing.in:
 			return "Fromage à couper"
+		if hand == null and thing.t == "dirty" and game.hands.trays_around(l.drop).size() > 1:
+			return "E : prendre les plateaux"
 		return "E : prendre " + Items.describe(thing) if hand == null or Items.can_pile(hand, thing) else ""
 	if l.has("mess"):
 		return game.messes.prompt(hand, l.mess)

@@ -1,7 +1,6 @@
 extends "res://src/playground/toy.gd"
 ## A swing: it goes higher and higher under a cook, in the same way in every game.
 
-const LOG := Color(0.72, 0.52, 0.34)
 const HANGS := 2.28  # height of the bar
 const LONG := 1.93
 const HIGHEST := 0.85  # radians

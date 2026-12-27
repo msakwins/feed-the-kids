@@ -15,11 +15,7 @@ const STIR_AGAIN := 1.2  # …which takes this long
 const CARD_ABOVE := 0.34  # over the ring
 const SPOON := Color(0.5, 0.29, 0.16)  # wood, darker than hands
 const SPOON_LONG := 0.58
-const GRIP := 0.48  # where it is held: its end comes out behind the hand
 const STICK := 0.015  # how thick, from its middle
-const OVER_RIM := 0.401  # where the handle lies on it, above the top of the stove
-const RIGHT := 0.75  # how much on the right of the cook
-const STIRS := 1.2  # seconds a cook does
 const WATER := 0.27  # above the top of the stove
 const DRAINED := 0.2  # where pasta lies once the water is gone
 const STRAINED := "drained_pasta"
@@ -152,32 +148,6 @@ func _use(peer: int, hand) -> void:
 		count = mini(count, hand.n)
 		game.hands.empty(peer)
 		timer = 0.0
-
-
-func job(before, after, was: String) -> String:
-	return "stir" if before == null and after == null and was == "cooking" else super(before, after, was)
-
-
-## A hand on the spoon.
-func work(now: Job) -> Array:
-	if now.what == "stir":
-		return now.right(_spoon.to_global(Vector3(0, GRIP, 0)), -_spoon.global_basis.y.normalized()) if now.t < STIRS else []
-	return super(now)
-
-
-func is_poured(thing: String) -> bool:
-	return not thing in Items.POTS
-
-
-## Over the rim; the pot itself, on its ring.
-func lands(now: Job, item: HandView) -> Vector3:
-	if item.what() in Items.POTS:
-		return to_global(Vector3(0, top + 0.06 + item.low() * item.scale.y, 0))
-	return _above(now, item, Vector3(0, top + OVER_RIM + 0.02, -0.16)) if now.had != null else _spot(now)
-
-
-func _spot(_now: Job) -> Vector3:
-	return to_global(Vector3(0, top + 0.5, -0.12))
 
 
 func _on_used() -> void:
@@ -373,17 +343,12 @@ func _process(delta: float) -> void:
 		units[i].rotation = Vector3(0.05 * sin(_clock * 2.0 + i), _turn * 1.5, 0.05 * cos(_clock * 1.7 + i))
 
 
-## Its bowl is at the origin, its handle goes up. Alone, it stands in the pot and turns with the food. A cook
-## holds its end: it lies on the rim, on their right, and only its bowl goes around.
+## Its bowl is at the origin, its handle goes up. Alone, it stands in the pot and turns with the food. Who
+## stirs makes it go faster.
 func _move_spoon(delta: float) -> void:
 	var a := -_turn * 2.2
 	var bowl := Vector3(-0.02 * cos(a), 0.19, 0.02 * sin(a))
 	var to := bowl + Vector3(cos(a) * 0.48, 0.88, -sin(a) * 0.48)
-	if _stirred < STIRS:
-		var out := Vector3(-sin(RIGHT), 0, -cos(RIGHT))
-		var aside := out.cross(Vector3.UP)
-		bowl = out * (-0.06 + 0.025 * cos(_stirred * 9.0)) + aside * 0.11 * sin(_stirred * 9.0) + Vector3(0, WATER, 0)
-		to = out * Stockpot.RIM.x + Vector3(0, OVER_RIM, 0)
 	var up := (to - bowl).normalized()
 	var across := Vector3(up.x, 0, up.z).cross(Vector3.UP).normalized()
 	var soon := 1.0 - exp(-14.0 * delta)

@@ -9,8 +9,13 @@ const KidBody = preload("res://src/actors/kid_body.gd")
 const WaitBubble = preload("res://src/actors/wait_bubble.gd")
 const Fire = preload("res://src/art/fire.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
+const OwnHands = preload("res://src/actors/own_hands.gd")
+const Jet = preload("res://src/art/jet.gd")
+const Bits = preload("res://src/stations/bits.gd")
+const Steam = preload("res://src/stations/steam.gd")
+const Pointer = preload("res://src/game/pointer.gd")
 
-const ICONS := "res://assets/icons/"
+const PICTURES := ["res://assets/icons/", "res://assets/pictures/"]
 const AT := Vector3(0, 1.0, -1.5)  # in front of its camera
 const A_FRAME := 30  # ms of work between two pictures of the loading screen
 const KIDS := 6
@@ -26,13 +31,15 @@ func run() -> void:
 	_seen_from.position = Vector3(0, 1.6, 1.0)
 	add_child(_seen_from)
 	_seen_from.make_current()
-	for file in ResourceLoader.list_directory(ICONS):
-		_kept.append(load(ICONS + file))
+	for folder: String in PICTURES.slice(0, 1 if OS.has_feature("web") else 2):  # a browser has little memory
+		for file in ResourceLoader.list_directory(folder):
+			_kept.append(load(folder + file))
 	_frame_began = Time.get_ticks_msec()
 	var fire := Fire.new()
 	fire.position = AT
 	fire.strength = 1.0
 	add_child(fire)
+	_show_what_moves()
 	for floors: Array in [FloorLook.HALL, FloorLook.PLAYGROUND]:  # cooks change them while they build
 		for i in floors.size():
 			_lay(floors, i)
@@ -72,12 +79,32 @@ func _lay(floors: Array, style: int) -> void:
 	look.add_child(it)
 
 
+## Put down, then in the hands of this game's cook: it is not drawn the same way.
 func _hold(hand: Dictionary) -> void:
-	var view := HandView.new()
-	add_child(view)
-	view.position = AT
-	view.show_hand(hand)
+	for is_held: bool in [false, true]:
+		var view := HandView.new()
+		view.animated = is_held
+		add_child(view)
+		view.position = AT
+		view.show_hand(hand)
 	await _breathe()
+
+
+## The cook's arms, what flies out of things, and the line around what they look at.
+func _show_what_moves() -> void:
+	var arms := OwnHands.new()
+	arms.look = {"color": 0, "skin": 0}
+	arms.from_eyes = true
+	add_child(arms)
+	arms.position = AT + Vector3(0, 0, 0.4)
+	arms.follow(1.0, [AT + Vector3(-0.2, 0, 0), AT + Vector3(0.2, 0, 0)])
+	var bits := Bits.new(Bits.ball(0.02), Color.WHITE, Vector2(0.2, 0.2), 8, 0.5, 0.2)
+	var steam := Steam.new(Vector2(0.3, 0.3))
+	for it: CPUParticles3D in [bits, steam, Jet.new()]:
+		add_child(it)
+		it.position = AT
+		it.emitting = true
+	Pointer.show_line(self, AT)
 
 
 ## Shows what was made so far, now and then.

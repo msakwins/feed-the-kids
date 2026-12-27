@@ -8,6 +8,7 @@ const Menu = preload("res://src/game/menu.gd")
 const Gifts = preload("res://src/game/gifts.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 
+const WEDNESDAY := 2
 const FRIDAY := 4  # always fish
 
 
@@ -64,7 +65,7 @@ static func day(level: int, school := 0, tier := Config.ALL_MACHINES, recipes: V
 	var size: Dictionary = Config.SCHOOLS[school]
 	var usual: int = out.kids + week * Config.MORE_KIDS
 	out.kids = mini(usual + size.more_kids, size.max_kids)
-	out.every = maxf(2.5, out.every * pow(0.92, week))
+	out.every = maxf(4.5, out.every * pow(0.92, week))
 	out.patience = maxf(45.0, out.patience * pow(0.95, week))
 	out.time = Config.BASE_TIME + out.kids * Config.TIME_PER_KID
 	out.stars = Config.STAR_SHARES.map(func(share): return ceili(out.kids * share))
@@ -73,8 +74,11 @@ static func day(level: int, school := 0, tier := Config.ALL_MACHINES, recipes: V
 
 ## A menu with only the `recipes` that were won, dish -> day. The one of the day before is on it.
 static func _with(recipes: Dictionary, menu: Dictionary, level: int, tier: int) -> Dictionary:
-	var is_known := func(dish): return not dish in Gifts.RECIPES or dish in recipes
+	var is_abroad := level % Config.DAYS.size() == WEDNESDAY  # the day of the dishes from elsewhere: burgers wait for it
+	var is_known := func(dish): return not dish in Gifts.RECIPES or dish in recipes and (dish != "burger" or is_abroad)
 	var fresh: String = "" if recipes.find_key(level - 1) == null else recipes.find_key(level - 1)
+	if not is_known.call(fresh):
+		fresh = ""
 	var out := menu.duplicate()
 	if not is_known.call(menu.dessert):
 		out.dessert = "yogurt"
@@ -84,7 +88,7 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, tier: int) 
 	var mains: Array = menu.mains.slice(0, -1).filter(is_known)
 	if mains.is_empty():
 		var some := ["steak", "chicken"] if tier >= Config.ALL_MACHINES else ["steak"]
-		some.append_array(recipes.keys().filter(func(dish): return Gifts.RECIPES[dish] <= tier and not dish in Menu.DESSERTS + Menu.MEATLESS))
+		some.append_array(recipes.keys().filter(func(dish): return is_known.call(dish) and Gifts.RECIPES[dish] <= tier and not dish in Menu.DESSERTS + Menu.MEATLESS))
 		mains = [some[level % some.size()]]
 	if fresh in Menu.DESSERTS:
 		out.dessert = fresh

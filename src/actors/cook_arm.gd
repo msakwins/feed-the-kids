@@ -22,8 +22,12 @@ const CAP := [Vector2(0, 0.07), Vector2(0.028, 0.063), Vector2(0.053, 0.043), Ve
 
 ## The sleeve from the shoulder to the elbow: full at the top, like a jacket's.
 ## `wears`: what an outfit says about its sleeves (cook_clothes.gd).
-static func upper(parent: Node3D, sleeve: Color, wears := {}) -> void:
+## `more`: how far it goes on past the shoulder, to where eyes do not see it any more.
+static func upper(parent: Node3D, sleeve: Color, wears := {}, more := 0.0) -> void:
 	_rings(parent, wears, [[0.0, 0.0745], [-0.052, 0.0805], [-0.104, 0.0785], [-0.156, 0.0725]])
+	if more > 0.0:
+		_rings(parent, wears, range(1, int(more / 0.052)).map(func(i): return [i * 0.052, 0.0805]))
+		Shapes.cylinder(parent, 0.079, more + 0.03, Vector3(0, (more - 0.03) / 2.0, 0), sleeve, wears.get("weave", "fabric"))
 	if wears.has("side"):  # two lines down the side
 		for z: float in [-0.017, 0.017]:
 			for x: float in [-1.0, 1.0]:

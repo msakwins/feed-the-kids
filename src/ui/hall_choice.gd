@@ -81,15 +81,12 @@ func _press() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or game.pause_menu.visible:
 		return
 	if event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
 		_show(_style - 1)
 	elif event.is_action_pressed("ui_right") or event.is_action_pressed("move_right"):
 		_show(_style + 1)
-	elif event.is_action_pressed("ui_cancel"):
-		close()
-		back.emit()
 	else:
 		return
 	get_viewport().set_input_as_handled()

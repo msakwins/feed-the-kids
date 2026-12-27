@@ -6,7 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 
 const KITCHEN_FLOOR := 0.024  # the tiles lie a little above the hall's floor
 const HALL_FLOOR := 0.004
-const COUNTER := 0.832
+const COUNTER := 0.762
 
 
 ## Something solid: cooks bump into it.

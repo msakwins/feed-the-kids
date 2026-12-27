@@ -39,6 +39,17 @@ func add_tray() -> void:
 	refresh()
 
 
+## Those of a table, from who pushes it. False: no room.
+func load_trays(trays: Dictionary) -> bool:
+	if count + trays.n > Config.TROLLEY_MAX:
+		return false
+	count += trays.n
+	scraped += trays.n - trays.w
+	_uses += 1
+	refresh()
+	return true
+
+
 ## One more tray without its leftovers.
 func scrape() -> void:
 	scraped += 1

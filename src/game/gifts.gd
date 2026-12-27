@@ -8,7 +8,7 @@ const Menu = preload("res://src/game/menu.gd")
 
 ## The dishes that are not known at first, and from which of the MACHINES on they can be made.
 const RECIPES := {
-	"burger": 0, "crepes": 0, "pasta": 0, "lentils": 0, "couscous": 0, "carbonara": 0, "chili": 0, "donuts": 1,
+	"lentils": 0, "crepes": 0, "burger": 0, "pasta": 0, "couscous": 0, "carbonara": 0, "chili": 0, "donuts": 1,
 	"pizza": 4, "lasagna": 4, "hachis": 4, "galette": 4, "curry": 4, "dauphinois": 4, "paella": 4, "log": 4,
 }
 ## [what, which one], in the order they come.

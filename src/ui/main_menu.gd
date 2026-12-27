@@ -25,6 +25,8 @@ func _ready() -> void:
 	var last := Kit.row(card)
 	Kit.button(last, "Cuisinier", Kit.PLAIN, func(): game.cook_screen.open(), 185.0, "cook")
 	Kit.button(last, "Options", Kit.PLAIN, func(): game.options_screen.open(), 175.0, "settings")
+	if not OS.has_feature("web"):
+		Kit.button(card, "Quitter le jeu", Kit.PLAIN, func(): get_tree().quit(), 370.0, "leave")
 	var status := Kit.label(column, Network.last_words, 18)
 	Network.last_words = ""
 	game.network.status_changed.connect(func(text: String): status.text = text)

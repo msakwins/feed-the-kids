@@ -6,6 +6,7 @@ const TILE := 0.4
 const GAP := 0.05
 const COLUMNS := 3
 const TILES := 6
+const PICTURE := 0.3  # how wide
 
 var _tiles: Array[MeshInstance3D] = []
 var _pictures: Array[Sprite3D] = []
@@ -13,18 +14,18 @@ var _trucks: Array[Sprite3D] = []
 
 
 func prompt(_hand) -> String:
-	return "E : commander des ingrédients" if _is_on() else ""
+	return "E : commander des ingrédients" if _can_order() else ""
 
 
 ## Called in the game of the cook who presses E, instead of `use`.
 func open_screen() -> void:
-	if _is_on():
+	if _can_order():
 		game.order_screen.open()
 
 
-## The screen is dark during a power cut.
-func _is_on() -> bool:
-	return game.service.is_serving() and game.service.has_power(kind)
+## Once the day has started, and not during a power cut: the screen is dark then.
+func _can_order() -> bool:
+	return game.service.is_serving() and not game.service.preparing and game.service.has_power(kind)
 
 
 func _build() -> void:
@@ -38,16 +39,20 @@ func _build() -> void:
 	for i in TILES:
 		var at := Vector3((1 - i % COLUMNS) * (TILE + GAP), (0.5 - int(i / float(COLUMNS))) * (TILE + GAP), front - 0.018)
 		_tiles.append(Shapes.rbox(self, Vector3(TILE, TILE, 0.02), at, Palette.PAPER, 0.03))
-		_pictures.append(_sprite(at + Vector3(0, 0, -0.016), 0.3))
-		_trucks.append(_sprite(at + Vector3(-0.12, -0.13, -0.02), 0.15))
-		_trucks[i].texture = load("res://assets/icons/truck.svg")
+		_pictures.append(_sprite(at + Vector3(0, 0, -0.016)))
+		_trucks.append(_sprite(at + Vector3(-0.12, -0.13, -0.02)))
+		_show(_trucks[i], "truck", 0.15)
 
 
-func _sprite(at: Vector3, wide: float) -> Sprite3D:
+func _show(sprite: Sprite3D, icon: String, wide: float) -> void:
+	sprite.texture = load("res://assets/icons/%s.svg" % icon)
+	sprite.pixel_size = wide / sprite.texture.get_width()
+
+
+func _sprite(at: Vector3) -> Sprite3D:
 	var sprite := Sprite3D.new()
 	sprite.position = at
 	sprite.rotation.y = PI  # stations face -z
-	sprite.pixel_size = wide / 128.0
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	add_child(sprite)
 	return sprite
@@ -65,5 +70,5 @@ func _update_look() -> void:
 		_pictures[i].visible = used
 		_trucks[i].visible = used and goods[i][2]
 		if used:
-			_pictures[i].texture = load("res://assets/icons/%s.svg" % goods[i][0])
+			_show(_pictures[i], goods[i][0], PICTURE)
 			_tiles[i].material_override = Materials.of(Palette.RED.lightened(0.35) if goods[i][1] else Palette.PAPER)

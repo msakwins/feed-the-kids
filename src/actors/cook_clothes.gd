@@ -3,7 +3,6 @@ extends RefCounted
 ## front in the middle), wrapped around the body, with what stands out of it: collars, buttons, fur, a belt.
 
 const Shapes = preload("res://src/art/shapes.gd")
-const Palette = preload("res://src/art/palette.gd")
 const Textures = preload("res://src/art/textures.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
 

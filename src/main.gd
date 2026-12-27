@@ -55,7 +55,7 @@ const STATION_REFRESH := 0.1
 
 var is_loaded := false
 var in_game := false
-var _next_level := 0  # the day that follows, while the kitchen is being arranged
+var _next_level := 0  # the day that follows, while the tables are being chosen
 var options := LaunchOptions.new()
 var progress := Progress.new()
 var stations := {}  # kind -> station
@@ -117,6 +117,7 @@ func _ready() -> void:
 	Seasons.now = Calendar.season()
 	canteen = _part(Canteen, "Canteen")
 	await canteen.build(func(share: float): loading.show_progress(lerpf(0.45, 0.95, share)))
+	service.weeks = service.weeks_done()
 	service.tier = progress.tier
 	layout.restore()
 	season_decor = _part(SeasonDecor, "SeasonDecor")
@@ -192,7 +193,7 @@ func _process(delta: float) -> void:
 		_refresh_in = STATION_REFRESH
 		for station in stations.values():
 			station.refresh()
-	if service.over and not level_screen.visible and not day_intro.is_open and not layout.editing and not level_screen.summary_seen:
+	if service.over and not level_screen.visible and not day_intro.visible and not layout.editing and not level_screen.summary_seen:
 		level_screen.show_summary(service, network.is_host())
 		_offer_what_is_new(AFTER_THE_STARS)
 	hud.update(delta)
@@ -212,8 +213,10 @@ func _screens_open() -> Array:
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).
 func _keys() -> void:
 	if layout.editing:
-		if not on_a_screen() and (layout.keys(network.local_player.target()) or _from_shop and not layout.is_carrying()):
-			_leave_arranging()
+		if on_a_screen():
+			return
+		if layout.keys(network.local_player.target()) or _from_shop and not layout.is_carrying():  # what was bought is in its place
+			layout.end()
 		return
 	if service.started:
 		if service.preparing and shop_screen.visible and Input.is_action_just_pressed("shop"):
@@ -226,22 +229,9 @@ func _keys() -> void:
 		elif service.preparing and Input.is_action_just_pressed("shop"):
 			_open_shop()
 		elif service.preparing and Input.is_action_just_pressed("arrange"):
-			_arrange_kitchen(service.level)
+			_arrange_kitchen()
 		return
-	if day_intro.visible:
-		if shop_screen.visible and Input.is_action_just_pressed("shop"):
-			shop_screen.close()
-		elif _screens_open() != [day_intro]:
-			return
-		elif Input.is_action_just_pressed("shop"):
-			_open_shop()
-		elif Input.is_action_just_pressed("arrange"):
-			_arrange_kitchen(day_intro.chosen_day())
-		return
-	if not network.is_host():
-		_keys_while_waiting()
-		return
-	if level_screen.visible:
+	if not network.is_host() or level_screen.visible or day_intro.visible:
 		return
 	if options.autostart and network.online and not service.over:
 		if network.players.size() > 1:
@@ -252,18 +242,6 @@ func _keys() -> void:
 		service.start(service.level)
 
 
-## The host chooses the next day: friends can already build and buy.
-func _keys_while_waiting() -> void:
-	if shop_screen.visible and Input.is_action_just_pressed("shop"):
-		shop_screen.close()
-	elif not _screens_open() in [[], [level_screen]]:  # the summary of the day
-		return
-	elif Input.is_action_just_pressed("shop"):
-		_open_shop()
-	elif Input.is_action_just_pressed("arrange"):
-		_arrange_kitchen(service.level)
-
-
 ## Does the day wait for the cooks: to open the canteen, or to end?
 func is_waiting_for_all() -> bool:
 	return service.started and (service.preparing or service.closing)
@@ -271,7 +249,7 @@ func is_waiting_for_all() -> bool:
 
 ## Host: every cook is ready.
 func _go_on() -> void:
-	if day_intro.is_open:
+	if day_intro.visible:
 		service.start(day_intro.chosen_day())
 	elif service.started and service.preparing:
 		service.open_doors()
@@ -332,14 +310,11 @@ func _open_shop() -> void:
 	Controls.free_mouse()
 
 
-## Just before a day, or before it opens: this cook moves the machines and the counters. The others do too, or wait on the day's page.
-func _arrange_kitchen(level: int) -> void:
+## Before the canteen opens: this cook moves the machines and the counters. The others do too, or get ready.
+func _arrange_kitchen() -> void:
 	_from_shop = false
-	_next_level = level
-	if service.started:
-		_free_hands()
-	day_intro.step_out()
-	level_screen.visible = false
+	everyone.say(false)
+	_free_hands()
 	shop_screen.close()
 	Controls.capture_mouse()
 	layout.begin()
@@ -356,27 +331,9 @@ func _free_hands() -> void:
 		hands.request_let_go()
 
 
-## Where Enter goes, for who arranges the kitchen.
-func arranging_leads_to() -> String:
-	return "Retour à la boutique" if _from_shop else "Retour en cuisine" if not day_intro.is_open and (service.started or not network.is_host()) else "Retour au menu"
-
-
-func _leave_arranging() -> void:
-	layout.end()
-	if day_intro.is_open:
-		day_intro.step_in()
-		if _from_shop:
-			shop_screen.open()
-	elif service.started or not network.is_host():
-		if _from_shop:
-			_open_shop()
-	else:
-		_introduce_day(_next_level)
-
-
-## From the shop: the cook carries what `take` puts in their hands to its place, then the shop is back.
+## From the shop: the cook carries what `take` puts in their hands to its place.
 func arrange_with(take: Callable) -> void:
-	_arrange_kitchen(service.level if service.started else day_intro.chosen_day())
+	_arrange_kitchen()
 	_from_shop = true
 	take.call()
 
@@ -384,6 +341,7 @@ func arrange_with(take: Callable) -> void:
 ## The canteen of that save: its days, its money, its kitchen.
 func load_save(slot: int) -> void:
 	progress = Progress.new(slot)
+	service.weeks = service.weeks_done()
 	service.tier = progress.tier
 	layout.restore()
 
@@ -395,6 +353,7 @@ func back_to_menu() -> void:
 	is_loaded = false
 	network.leave()
 	get_tree().paused = false
+	Controls.free_mouse()
 	get_tree().reload_current_scene()
 
 

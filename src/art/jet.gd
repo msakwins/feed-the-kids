@@ -45,10 +45,6 @@ func press() -> void:
 	_left = BLOWS
 
 
-func is_pressed() -> bool:
-	return _left > 0.0
-
-
 func is_over() -> bool:
 	return _left < -lifetime
 

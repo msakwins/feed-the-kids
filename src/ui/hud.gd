@@ -50,6 +50,7 @@ var _key: Control
 var _key_name: Label
 var _mount: Control
 var _mount_name: Label
+var _mount_does: Label
 var _prompt: RichLine
 var _prompt_place: Control
 var _bottom: Control
@@ -104,7 +105,7 @@ func update(delta: float) -> void:
 	_savings.text = str(game.layout.savings())
 	_colors.visible = game.layout.editing and _swatches.has_choice() and not game.decor.is_holding()
 	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "waiting")
-	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else game.arranging_leads_to() if game.layout.editing else ("Commencer la journée" if service.preparing else "Continuer") + game.everyone.words()
+	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else "Retour en cuisine" if game.layout.editing else ("Commencer la journée" if service.preparing else "Continuer") + game.everyone.words()
 	_next.visible = _next_text.text != ""
 	_message_left -= delta
 	if _message_left <= 0.0:
@@ -119,7 +120,8 @@ func update(delta: float) -> void:
 	_held.show_hand(null if menu_open else hand)
 	var cook: Node3D = game.network.local_player
 	_show_prompt(cook.prompt() if cook != null else "")
-	_mount.visible = cook != null and cook.can_mount()
+	_mount_does.text = cook.second_prompt() if cook != null else ""
+	_mount.visible = _mount_does.text != ""
 	for line: Control in _cards:
 		_cards[line].visible = line.text != "" or line == _prompt and _mount.visible
 	# always above the cards at the bottom
@@ -390,7 +392,7 @@ func _keys_to_show() -> Array:
 		"before":
 			return [[act, "Agir"], [Controls.name_of("arrange"), "Aménager la cuisine"], [Controls.name_of("shop"), "Boutique"], ["Échap", "Pause"]]
 		"waiting":
-			return [[Controls.name_of("arrange"), "Aménager la cuisine"], [Controls.name_of("shop"), "Boutique"], ["Échap", "Pause"]]
+			return [["Échap", "Pause"]]
 		"choice":
 			return [[ENTER, "Choisir un jour"], ["Échap", "Pause"]]
 	return [[Controls.walking_keys(), "Bouger"], [Controls.name_of("sprint"), "Courir"], [Controls.name_of("jump"), "Sauter"],
@@ -429,7 +431,7 @@ func _build_aim() -> void:
 	var second := _cap()
 	_mount.add_child(second)
 	_mount_name = Kit.title(second, "", 17, Color.WHITE)
-	Kit.label(_mount, "Monter", 17)
+	_mount_does = Kit.label(_mount, "", 17)
 
 
 func _cap() -> PanelContainer:

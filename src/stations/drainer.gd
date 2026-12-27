@@ -9,6 +9,10 @@ const BACK := 0.1  # the rack is behind the glasses
 var _glasses: Array[Node3D] = []
 
 
+func _init() -> void:
+	takes = Items.TRAY_CARTS
+
+
 func has_room() -> bool:
 	return count < Config.SINK_MAX
 
@@ -19,12 +23,17 @@ func add_plate() -> void:
 	refresh()
 
 
+## Next to the sink: what goes in it can be aimed here too.
 func prompt(hand) -> String:
+	if game.stations.sink.takes_plates(hand):
+		return game.stations.sink.prompt(hand)
 	return "E : prendre les assiettes" if hand == null and count > 0 else ""
 
 
 func _use(peer: int, hand) -> void:
-	if hand == null and count > 0:
+	if game.stations.sink.takes_plates(hand):
+		game.stations.sink.use(peer)
+	elif hand == null and count > 0:
 		game.hands.give(peer, {"t": "clean", "n": count})
 		count = 0
 

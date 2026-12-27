@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Escape menu during a service: resume, restart, pick another service, options, the first screen, quit.
+## Escape menu, on every page once in a kitchen: resume, restart, pick another service, options, the first screen, quit.
 ## Solo pauses the game; online the others keep playing, so it only covers this screen.
 
 const Kit = preload("res://src/ui/kit.gd")
@@ -26,6 +26,7 @@ func _ready() -> void:
 		game.service.start(game.service.level), WIDTH, "again")
 	_levels = Kit.button(card, "Changer de jour", Kit.PLAIN, func():
 		close()
+		game.hall_choice.close()
 		game.show_level_screen(), WIDTH, "calendar")
 	_invite = Kit.button(card, "Inviter un ami", Kit.PLAIN, func():
 		close()
@@ -36,12 +37,17 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("ui_cancel") or game.shop_screen.visible:
+	if not event.is_action_pressed("ui_cancel"):
 		return
 	if visible:
 		close()
-	elif game.in_game and not game.friends_screen.visible and not game.level_screen.visible and not game.day_intro.visible:
+	elif game.friends_screen.visible and not game.in_game:
+		game.friends_screen.leave()
+	elif game.in_game:
+		game.friends_screen.visible = false
 		open()
+	else:
+		return
 	get_viewport().set_input_as_handled()
 
 
@@ -49,13 +55,17 @@ func open() -> void:
 	visible = true
 	# Only the host (or solo) chooses the next service.
 	_restart.visible = game.network.is_host() and game.service.started
-	_levels.visible = game.network.is_host()
+	_levels.visible = game.network.is_host() and not game.level_screen.visible
 	_invite.visible = game.network.is_host() and game.network.online
 	get_tree().paused = not game.network.online
+	get_viewport().gui_release_focus()  # Enter must not press a button of the page behind
 	Controls.free_mouse()
 
 
 func close() -> void:
 	visible = false
 	get_tree().paused = false
-	Controls.capture_mouse()
+	if game.day_intro.visible:
+		game.day_intro.focus()
+	if not game.on_a_screen():
+		Controls.capture_mouse()

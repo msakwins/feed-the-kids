@@ -244,20 +244,19 @@ func _faces() -> float:
 
 ## Is their plate on its way? They stay at the counter, their tray on its rails.
 func _is_served() -> bool:
-	return has_food and _fed_for < Config.GIVE_TIME + Config.GET_TIME + 0.1
+	return has_food and _fed_for < Config.GET_TIME + 0.1
 
 
 func _show_tray(delta: float) -> void:
 	_fed_for = 0.0 if has_food and not _had[0] else _fed_for + delta
 	_gave_for = 0.0 if _had[1] and not keeps_plate and not has_food else _gave_for + delta
 	_had = [has_food, keeps_plate]
-	var gets_it := _fed_for < Config.GIVE_TIME and state != "eating"  # still in the hands of a cook
-	body.gets = clampf((_fed_for - Config.GIVE_TIME) / Config.GET_TIME, 0.0, 1.0)
+	body.gets = clampf(_fed_for / Config.GET_TIME, 0.0, 1.0)
 	body.meal.tray.visible = has_tray
-	body.meal.plate.visible = has_food and not gets_it or keeps_plate or _gave_for < Config.TAKE_TIME / 2.0
+	body.meal.plate.visible = has_food or keeps_plate or _gave_for < Config.TAKE_TIME / 2.0
 	body.meal.glass.visible = glass_no > 0
 	body.meal.cutlery.visible = has_cutlery
-	body.meal.food.visible = has_food and not has_eaten and not gets_it
+	body.meal.food.visible = has_food and not has_eaten
 	body.show_meal(meal)
 	body.show_extras([] if has_eaten else extras)
 

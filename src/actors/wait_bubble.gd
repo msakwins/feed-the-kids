@@ -113,7 +113,7 @@ func _box_of(node: Node3D, at: Transform3D) -> AABB:
 func _sticker(icon: String, at: Vector3, wide: float) -> Sprite3D:
 	var sprite := Sprite3D.new()
 	sprite.texture = load("res://assets/icons/%s.svg" % icon)
-	sprite.pixel_size = wide * UNIT / 128.0
+	sprite.pixel_size = wide * UNIT / sprite.texture.get_width()
 	sprite.position = at * UNIT
 	sprite.render_priority = 2
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

@@ -4,8 +4,8 @@ extends "res://src/stations/cold_shelf.gd"
 const ROWS := 4
 const IN_A_ROW := 8
 const FIRST := 0.42
-const APART := 0.35
-const DOOR := Vector2(0.675, 1.39)
+const APART := 0.285
+const DOOR := Vector2(0.675, 1.14)
 
 var _doors: Array[Node3D] = []
 
@@ -26,7 +26,7 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		Shapes.rbox(self, Vector3(0.08, size.y - 0.25, size.z), Vector3(side * (size.x / 2.0 - 0.04), 0.0, 0), yellow, 0.03, "enamel")
 	Shapes.rbox(self, Vector3(size.x + 0.04, 0.27, size.z + 0.03), Vector3(0, top - 0.135, 0), yellow, 0.045, "enamel")
-	_lit_back(Vector2(size.x - 0.16, 1.4), Vector3(0, 0.08, back - 0.066))
+	_lit_back(Vector2(size.x - 0.16, 1.15), Vector3(0, 0.08, back - 0.066))
 	for row in ROWS:
 		Shapes.rbox(self, Vector3(size.x - 0.16, 0.018, size.z - 0.14), Vector3(0, _shelf_y(row) - 0.009, 0.02), Palette.CREAM.lightened(0.35), 0.006, "enamel")
 		Shapes.rbox(self, Vector3(size.x - 0.16, 0.03, 0.014), Vector3(0, _shelf_y(row) - 0.005, front + 0.09), Palette.STEEL.lightened(0.2), 0.006, "steel")
@@ -71,22 +71,3 @@ func _on_used() -> void:
 
 func sticks_out(x: float) -> float:
 	return swept(DOOR.x, _doors[0].rotation.y, DOOR.x - absf(x))
-
-
-## Both doors at once.
-func _door_hands(_now: Job) -> Array:
-	return [1, 0].map(func(i):
-		var side := -1.0 if i == 0 else 1.0
-		return [_doors[i].to_global(Vector3(-side * (DOOR.x - 0.03), 0.05, -0.074)), Vector3.UP, false])
-
-
-func _spot(_now: Job) -> Vector3:
-	return to_global(Vector3(0, _shelf_y(2) + 0.1, front + 0.12))
-
-
-func lands(now: Job, _item: HandView) -> Vector3:
-	return _spot(now)
-
-
-func door_time() -> float:
-	return DOOR_TIME

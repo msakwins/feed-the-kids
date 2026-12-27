@@ -38,7 +38,7 @@ func _ready() -> void:
 	Kit.button(row, "Valider", Kit.MAIN, _let_in, 140.0)
 	_cooks = Kit.label(card, "", 18)
 	_news = Kit.label(card, "", 18)
-	_leave = Kit.button(card, "", Kit.PLAIN, _on_leave, WIDTH)
+	_leave = Kit.button(card, "", Kit.PLAIN, leave, WIDTH)
 	game.network.status_changed.connect(func(text: String): _news.text = text)
 	game.network.code_ready.connect(func(code: String):
 		_code.text = code if code != "" else "…"
@@ -90,7 +90,7 @@ func _let_in() -> void:
 
 
 ## The host goes on with the game, a friend gives up.
-func _on_leave() -> void:
+func leave() -> void:
 	visible = false
 	if game.network.is_knocking():
 		game.network.give_up()

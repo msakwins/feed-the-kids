@@ -101,8 +101,7 @@ func _update_look() -> void:
 			_pieces[shelf] = []
 			for i in Config.DISH_MAX if foods[shelf] != "" else 0:
 				var at := Vector3(-0.21 + (i % 4) * 0.14, SHELVES[shelf] + 0.014, -0.26 + int(i / 4.0) * 0.17)
-				_pieces[shelf].append(Food.helping(_on_shelves, at, foods[shelf]))
-				Settle.whole(_pieces[shelf][-1])
+				_pieces[shelf].append(Settle.copy(_on_shelves, at, "helping|" + foods[shelf], Food.helping.bind(Vector3.ZERO, foods[shelf])))
 	for shelf in 2:
 		for i in _pieces[shelf].size():
 			_pieces[shelf][i].visible = i < carried.get(_today()[shelf], 0)

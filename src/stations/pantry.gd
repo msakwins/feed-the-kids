@@ -292,7 +292,7 @@ func set_style(style: int) -> void:
 
 
 func _shelf_y(row: int) -> float:
-	return -0.72 + row * 0.47
+	return -0.6 + row * 0.39
 
 
 func refresh() -> void:

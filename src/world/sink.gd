@@ -8,9 +8,9 @@ const Blocks = preload("res://src/world/blocks.gd")
 
 const WIDE := 1.4
 const DEEP := 0.8
-const TOP := 0.9
+const TOP := 0.72
 const BASIN := Rect2(-0.07, -0.93, 0.66, 0.6)  # x and z; its front sticks out a little
-const HIGH := 0.905  # its rim
+const HIGH := TOP + 0.005  # its rim
 const CLAY := Color(0.97, 0.95, 0.9)
 const BRASS := Color(0.86, 0.66, 0.3)
 const FLOOR := TOP - 0.203
@@ -34,13 +34,13 @@ func _ready() -> void:
 
 
 func _build_cabinet() -> void:
-	const LOW := 0.5
+	const LOW := 0.34
 	var blue := Palette.COUNTER_BLUE
 	Shapes.rbox(self, Vector3(WIDE - 0.012, LOW, DEEP - 0.072), Vector3(0, 0.1 + LOW / 2.0, -0.49), blue, 0.02, "enamel")
 	Shapes.rbox(self, Vector3(WIDE / 2.0 - 0.09, TOP - 0.13, DEEP - 0.06), Vector3(-WIDE / 4.0 - 0.045, 0.1 + (TOP - 0.13) / 2.0, -0.49), blue, 0.02, "enamel")  # beside the basin
 	Shapes.rbox(self, Vector3(0.1, TOP - 0.13, DEEP - 0.06), Vector3(WIDE / 2.0 - 0.05, 0.1 + (TOP - 0.13) / 2.0, -0.49), blue, 0.02, "enamel")
 	Shapes.rbox(self, Vector3(WIDE - 0.06, 0.1, DEEP - 0.12), Vector3(0, 0.05, -0.47), Palette.DARK, 0.01)
-	for door: Array in [[-0.39, 0.56, 0.68, 0.22], [0.09, 0.32, 0.46, 0.11], [0.43, 0.32, 0.46, -0.11]]:  # where, how wide, how high, where its knob is
+	for door: Array in [[-0.39, 0.56, 0.5, 0.22], [0.09, 0.32, 0.3, 0.11], [0.43, 0.32, 0.3, -0.11]]:  # where, how wide, how high, where its knob is
 		Shapes.rbox(self, Vector3(door[1], door[2], 0.025), Vector3(door[0], 0.13 + door[2] / 2.0, -0.868), blue.lightened(0.2), 0.012, "enamel")
 		Shapes.sphere(self, 0.02, 0.04, Vector3(door[0] + door[3], 0.1 + door[2] * 0.86, -0.895), Palette.WOOD, "smooth")
 
@@ -97,9 +97,6 @@ func _build_soap() -> void:
 	Shapes.rbox(self, Vector3(0.075, 0.15, 0.055), at + Vector3(-0.02, 0.08, 0), Palette.GREEN, 0.024)
 	Shapes.cylinder(self, 0.015, 0.04, at + Vector3(-0.02, 0.17, 0), Palette.PAPER)
 	Shapes.rbox(self, Vector3(0.05, 0.016, 0.02), at + Vector3(-0.02, 0.195, -0.012), Palette.PAPER, 0.007)
-	var sponge := Vector3(0.0, TOP + 0.045, -0.2)
-	Shapes.rbox(self, Vector3(0.13, 0.03, 0.08), sponge, Palette.YELLOW, 0.012)
-	Shapes.rbox(self, Vector3(0.13, 0.012, 0.08), sponge + Vector3(0, 0.02, 0), Palette.GREEN.darkened(0.15), 0.005)
 
 
 ## A drop swells under the tap, falls, and makes a ring at the bottom.

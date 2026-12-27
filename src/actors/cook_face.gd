@@ -2,7 +2,6 @@ extends RefCounted
 ## What a cook has on the face: glasses, freckles, a moustache or a plaster. The skull is a ball that looks at +z.
 
 const Shapes = preload("res://src/art/shapes.gd")
-const Palette = preload("res://src/art/palette.gd")
 
 const SKULL := 0.33
 const EYE := 0.115  # how far from the middle

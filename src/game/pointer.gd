@@ -3,7 +3,6 @@ extends Node3D
 ## where what they hold goes.
 
 const Shapes = preload("res://src/art/shapes.gd")
-const Palette = preload("res://src/art/palette.gd")
 const LineShader = preload("res://src/art/line.gdshader")
 const LineShapeShader = preload("res://src/art/line_shape.gdshader")
 const LineNoneShader = preload("res://src/art/line_none.gdshader")
@@ -16,23 +15,45 @@ const SPOT := Vector2(0.46, 0.34)
 const NOT_THERE := ["E : remettre", "E : jeter", "E : échanger"]
 
 var game: Node
-var _shape := ShaderMaterial.new()
-var _none := ShaderMaterial.new()
+var _shape: ShaderMaterial
+var _none: ShaderMaterial
 var _lines := {}  # what has a line -> the pieces that draw it
 var _goals: Array = []
 var _next_look := 0.0
 var _spot: Node3D  # the free place on a counter
 
 
-func _ready() -> void:
+## Draws one once, see warm_up.gd.
+static func show_line(parent: Node3D, at: Vector3) -> void:
+	for look: Material in _looks():
+		var piece := MeshInstance3D.new()
+		piece.mesh = BoxMesh.new()
+		piece.mesh.size = Vector3.ONE * 0.1
+		piece.material_override = look
+		parent.add_child(piece)
+		piece.position = at
+
+
+## [around a piece, for a shadow]
+static func _looks() -> Array:
 	var line := ShaderMaterial.new()
 	line.shader = LineShader
 	line.set_shader_parameter("color", COLOR)
 	line.render_priority = -2  # under flames, smoke and bubbles
-	_shape.shader = LineShapeShader
-	_shape.render_priority = -3
-	_shape.next_pass = line
-	_none.shader = LineNoneShader
+	var shape := ShaderMaterial.new()
+	shape.shader = LineShapeShader
+	shape.render_priority = -3
+	shape.next_pass = line
+	var none := ShaderMaterial.new()
+	none.shader = LineNoneShader
+	return [shape, none]
+
+
+func _ready() -> void:
+	var looks := _looks()
+	_shape = looks[0]
+	_none = looks[1]
+	var line: ShaderMaterial = _shape.next_pass
 	_spot = Shapes.pivot(self)
 	Shapes.frame(_spot, SPOT, 0.0, 0.007, 0.004, COLOR)
 	_spot.visible = false

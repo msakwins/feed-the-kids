@@ -38,6 +38,9 @@ const TRUCK := {"coming": "truck", "leaving": "truck_go"}
 ## When a batch starts, and while it cooks.
 const STARTS := {"grill": "sizzle_in", "fryer": "sizzle_in", "pot": "splash"}
 const WORKING := {"grill": "sizzle", "fryer": "fry", "pot": "boil", "oven": "oven", "dishwasher": "wash", "peeler": "peel"}
+const LEAVES := 1.5  # metres a second upward: a jump, not a step
+const STANDS := 0.3
+const LANDED := 0.03  # seconds without rising or falling
 
 var game: Node
 var volumes := START_VOLUMES.duplicate()
@@ -56,7 +59,7 @@ var _steps := {}  # cook -> how many steps they had made
 var _last_step := 0
 var _down := {}  # cook -> true once they slipped
 var _blowing := {}  # cook -> [the player of their extinguisher, seconds it still blows]
-var _in_air := {}  # cook -> true while jumping
+var _in_air := {}  # cook -> [true while jumping, how high they were, seconds since they stopped rising or falling]
 var _score := {}  # what the service counts, last time
 
 
@@ -342,6 +345,24 @@ func _watch_blade(cutter: Node3D) -> void:
 	_steps[cutter] = stroke
 
 
+## One sound when they leave the ground, one when they are back on something: what they fly over does not count.
+func _is_jumping(cook: Node3D, delta: float) -> bool:
+	var was: Array = _in_air.get(cook, [false, cook.position.y, 0.0])
+	var rises: float = (cook.position.y - was[1]) / maxf(delta, 0.001)
+	var up: bool = was[0]
+	var still: float = was[2] + delta if absf(rises) < STANDS else 0.0
+	if cook.toy() != null or cook.rides():
+		up = false
+	elif not up and rises > LEAVES and cook.height() > 0.08:
+		up = true
+		play_at(cook, "jump", 0.7)
+	elif up and still > LANDED and cook.height() < 0.08:
+		up = false
+		play_at(cook, "land", 0.7)
+	_in_air[cook] = [up, cook.position.y, still]
+	return up
+
+
 func _watch_cook(cook: Node3D, delta: float) -> void:
 	if _blowing.has(cook):
 		_watch_extinguisher(cook, delta)
@@ -349,10 +370,7 @@ func _watch_cook(cook: Node3D, delta: float) -> void:
 		_down[cook] = cook.is_down
 		if cook.is_down:
 			play_at(cook, "slip")
-	var up: bool = cook.height() > 0.08 and cook.toy() == null
-	if up != _in_air.get(cook, false):
-		_in_air[cook] = up
-		play_at(cook, "jump" if up else "land", 0.7)
+	var up := _is_jumping(cook, delta)
 	var steps: int = cook.steps()
 	if steps != _steps.get(cook, steps) and not up:
 		_last_step = (_last_step + randi_range(1, STEPS - 1)) % STEPS  # never the same twice in a row

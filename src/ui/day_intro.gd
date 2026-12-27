@@ -30,7 +30,6 @@ var _tier := 0  # the machines of that day
 var _new := []  # what this kitchen never made, and "machine" when one is coming
 var _dishes := []  # what there is to cook
 var _start: Button  # "start" alone, "ready" with friends
-var is_open := false  # for the cooks, even while this one is arranging the kitchen
 
 var _tabs := {}  # what -> its line in the list
 var _selected := ""
@@ -42,7 +41,7 @@ func _ready() -> void:
 	layer = 6
 	visible = false
 	multiplayer.peer_connected.connect(func(id: int):
-		if is_open and game.network.is_host():
+		if visible and game.network.is_host():
 			_show.rpc_id(id, _level, _tier, _new, _dishes))
 
 
@@ -53,7 +52,7 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or game.shop_screen.visible:
+	if not visible or game.pause_menu.visible:
 		return
 	var order := _tabs.keys()
 	var at := order.find(_selected)
@@ -70,6 +69,8 @@ func open(level: int) -> void:
 	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
 	if game.service.has_new_machine():
 		fresh.append("machine")
+	if game.service.grows(level):
+		fresh.append("bigger")
 	_show(level, tier, fresh, dishes)
 	if game.network.online:
 		_show.rpc(level, tier, fresh, dishes)
@@ -87,19 +88,8 @@ func focus() -> void:
 
 func close() -> void:
 	visible = false
-	is_open = false
 	if game.network.online and game.network.is_host():
 		_hide.rpc()
-
-
-## This cook goes to the kitchen, and the day waits for them.
-func step_out() -> void:
-	game.everyone.say(false)
-	visible = false
-
-
-func step_in() -> void:
-	_build(_level)
 
 
 func _press_start() -> void:
@@ -109,7 +99,6 @@ func _press_start() -> void:
 @rpc("authority", "reliable")
 func _hide() -> void:
 	visible = false
-	is_open = false
 	if not game.on_a_screen():
 		Controls.capture_mouse()
 
@@ -117,7 +106,6 @@ func _hide() -> void:
 @rpc("authority", "reliable")
 func _show(level: int, tier: int, fresh: Array, dishes: Array) -> void:
 	_selected = ""
-	is_open = true
 	_tier = tier
 	_new = fresh
 	_dishes = dishes
@@ -147,7 +135,7 @@ func _build(level: int) -> void:
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var topics := Steps.topics(level)
 	var shop := topics.filter(func(what): return what == "shop")  # nothing to cook without it
-	var todo := _new.filter(func(what): return what == "machine") + shop + _dishes + topics.filter(func(what): return what != "shop")
+	var todo := _new.filter(func(what): return what in ["machine", "bigger"]) + shop + _dishes + topics.filter(func(what): return what != "shop")
 	for what: String in todo:
 		_tabs[what] = _tab(list, what, level > 0 and what in _new)
 		_tabs[what].custom_minimum_size.y = minf(TAB.y, (CARD.y - EDGE * 2.0) / todo.size() - 4.0)
@@ -167,6 +155,8 @@ func _build(level: int) -> void:
 func _name_of(what: String) -> Array:
 	if what == "machine":
 		return [Config.MACHINES[_tier].name, "at_" + Config.MACHINES[_tier].shown[0]]
+	if what == "bigger":
+		return ["Cuisine agrandie", "arrange"]
 	if Steps.TOPICS.has(what):
 		return Steps.TOPICS[what]
 	if what == "fresh_fries":
@@ -207,7 +197,7 @@ func _select(what: String) -> void:
 	for c in _page.get_children():
 		_page.remove_child(c)
 		c.queue_free()
-	var steps: Array = Steps.delivery(_tier) if what == "machine" else Steps.HOW[what]
+	var steps: Array = Steps.delivery(_tier) if what == "machine" else Steps.BIGGER if what == "bigger" else Steps.HOW[what]
 	var rows: Array = Steps.ROWS.get(steps.size(), [steps.size()])
 	_page.add_theme_constant_override("separation", 20)
 	var sizes: Array = TWO if rows == [2, 2] else THREE

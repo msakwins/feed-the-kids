@@ -10,7 +10,6 @@ const OFF := Color(1.0, 0.25, 0.2)
 var _panel: Node3D
 var _levers: Array[Node3D] = []
 var _lamps: Array[MeshInstance3D] = []
-var _pushed := 0.0  # seconds since a cook pushed one
 
 
 func reset() -> void:
@@ -74,23 +73,6 @@ func _update_look() -> void:
 		_lamps[i].material_override.emission = color
 
 
-## The lever goes up once a hand is on it.
 func _process(delta: float) -> void:
-	_pushed += delta
-	var up := count if _pushed > HAND_TIME else count - 1
 	for i in _levers.size():
-		_levers[i].rotation.x = lerp_angle(_levers[i].rotation.x, -UP if i < up else -DOWN, minf(1.0, 16.0 * delta))
-
-
-func _on_used() -> void:
-	_pushed = 0.0
-
-
-func work(now: Job) -> Array:
-	if now.t >= 0.8:
-		return []
-	var lever: Node3D = _levers[clampi(count - 1, 0, _levers.size() - 1)]
-	var grip := lever.to_global(Vector3(0, 0, -0.14))
-	if to_local(grip).x > 0.05:  # on their left: with the left hand, or their arm goes across their face
-		return [[grip, -global_basis.x, false], null]
-	return now.right(grip, global_basis.x)
+		_levers[i].rotation.x = lerp_angle(_levers[i].rotation.x, -UP if i < count else -DOWN, minf(1.0, 16.0 * delta))

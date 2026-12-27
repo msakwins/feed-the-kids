@@ -26,11 +26,9 @@ const FLAT := 0.86
 const SHOULDER := Vector2(0.196, 0.91)
 const SPLAY := 0.27  # arms go around the belly
 const ELBOWS_OUT := 0.8  # when they hold something: hands come from the sides
-const TIPTOE := 0.05
 const LIES := 0.2  # height of the hips of who is on the floor
 const ON_BACK := 1.42
 const SHRUG := Vector3(0, 0.03, -0.04)
-const SLIDES := 0.08  # how much longer a sleeve gets, at most, for a hand to get there
 const LEANS := 0.18  # over what they carry with both hands
 const SITTING := 0.13  # height of the hips
 const FAST_RIDE := 1.8  # m/s: then who sits throws their arms up
@@ -65,9 +63,7 @@ var _grips := []  # where their hands are on what they carry, in the world…
 var _held := [null, null]  # …and where they were last
 var _thumbs := []  # which way their thumbs point there
 var _bar_thumbs := []
-var stretch := 0.0  # 0 to 1, to reach what they work on: on tiptoe, shoulders up and forward
-var looks_up := 0.0  # at something high, right in front of them: the peak of the cap goes up too
-var taller := 0.0  # higher still on their toes, for what is high up
+var stretch := 0.0  # 0 to 1, to reach what they work on: shoulders up and forward
 var _leaning := 0.0  # forward, with what both hands hold
 var bend := 0.0  # over what they work on
 var _open := [false, false]  # hands that lie flat on it
@@ -252,7 +248,6 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 	var rise := 0.5 - 0.5 * cos(2.0 * (beat - PI * down))
 	var crouch := 0.09 * sin(_landing * PI)
 	_hips.position = Vector3(-0.022 * sin(beat) * on, HIP + lerpf(0.0, lerpf(-0.05, -0.07, walk.run) + rise * lerpf(0.085, 0.15, walk.run), on) - crouch, 0)
-	_hips.position.y += TIPTOE * stretch + taller
 	_hips.rotation.y = -0.22 * cos(beat) * on * _way.y
 	for i in 2:
 		_step(i, walk, on, down)
@@ -266,7 +261,7 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 	var squash := 0.05 * (rise - 0.5) * on - 0.06 * sin(_landing * PI) + 0.045 * _air + 0.008 * sin(_time * 2.2) * (1.0 - on)
 	_upper.scale = Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5)
 	# The head stays level and looks ahead; the hat follows a little late.
-	_head.rotation = Vector3(-_upper.rotation.x * 0.8 - 0.2 * reach + looks_up, -_upper.rotation.y, -_upper.rotation.z * 0.7)
+	_head.rotation = Vector3(-_upper.rotation.x * 0.8 - 0.2 * reach, -_upper.rotation.y, -_upper.rotation.z * 0.7)
 	_hat.rotation = Vector3(-0.03 * sin(2.0 * beat - 1.0) * on, 0, 0.03 * sin(beat - 0.8) * on)
 
 	for i in 2:
@@ -274,8 +269,7 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 		var swing := side * cos(beat - 0.3) * on * _way.y  # against the leg of the same side
 		var free := lerpf(swing * lerpf(0.7, 1.05, walk.run) + 0.12 * on * walk.run, 0.35, _air)
 		CookArm.rest(_wrists[i], side)
-		_arms[i].position = Vector3(side * SHOULDER.x, SHOULDER.y + 0.3 * taller, 0) + SHRUG * stretch
-		_lengthen(i, 0.0)
+		_arms[i].position = Vector3(side * SHOULDER.x, SHOULDER.y, 0) + SHRUG * stretch
 		_arms[i].rotation.x = free
 		_arms[i].rotation.z = side * lerpf(SPLAY, 0.85, _air)
 		var bend := lerpf(0.12, lerpf(0.75, 1.4, walk.run) + 0.3 * maxf(0.0, swing), on)
@@ -427,15 +421,6 @@ func misses(places: Array) -> Vector3:
 	return out
 
 
-func _lengthen(i: int, more: float) -> void:
-	if is_equal_approx(_elbows[i].position.y, -CookArm.UPPER - more):
-		return
-	_elbows[i].position.y = -CookArm.UPPER - more
-	for part in _arms[i].get_children():
-		if part != _elbows[i]:
-			part.scale.y = 1.0 + more / CookArm.UPPER
-
-
 ## Bends an arm so that its hand is around `point`, its thumb toward `thumb`, seen from the chest. `share`: how far it has got.
 func _reach_for(i: int, point: Vector3, share: float, thumb: Vector3, inward: Vector3) -> void:
 	share = smoothstep(0.0, 1.0, share)
@@ -447,8 +432,7 @@ func _reach_for(i: int, point: Vector3, share: float, thumb: Vector3, inward: Ve
 	for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
 		var held := CookArm.inside(turned, side)
 		var lower := held.length()
-		_lengthen(i, clampf(way.length() - CookArm.UPPER - lower + 0.03, 0.0, SLIDES) * stretch * share)
-		var upper := -_elbows[i].position.y
+		var upper := CookArm.UPPER
 		var far := clampf(way.length(), 0.1, upper + lower - 0.001)
 		var at_shoulder := acos(clampf((upper * upper + far * far - lower * lower) / (2.0 * upper * far), -1.0, 1.0))
 		var at_elbow := PI - acos(clampf((upper * upper + lower * lower - far * far) / (2.0 * upper * lower), -1.0, 1.0))
@@ -477,8 +461,7 @@ func _step(i: int, walk: WalkCycle, on: float, down_share: float) -> void:
 	var forward := path.x * REACH * _way.y * on
 	var across := path.x * 0.1 * _way.x * on
 	var lifted := path.y * lerpf(0.12, 0.2, walk.run) * on
-	var toes := path.z * on * _way.y - 0.4 * stretch - 3.0 * taller
-	lifted += TIPTOE * stretch + taller
+	var toes := path.z * on * _way.y
 	# In the air: both knees a little bent, one foot ahead, toes down.
 	forward = lerpf(forward, 0.07 if i == 0 else -0.07, _air)
 	lifted = lerpf(lifted, 0.1 if i == 0 else 0.05, _air)
@@ -494,4 +477,4 @@ func _step(i: int, walk: WalkCycle, on: float, down_share: float) -> void:
 
 ## How far ahead their head goes, by how much they lean.
 func leans_over() -> float:
-	return maxf(0.0, sin(-_upper.rotation.x)) * 0.9 - 0.5 * looks_up
+	return maxf(0.0, sin(-_upper.rotation.x)) * 0.9

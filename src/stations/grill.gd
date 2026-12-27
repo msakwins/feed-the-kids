@@ -1,5 +1,5 @@
 extends "res://src/stations/cooker.gd"
-## The griddle: eight steaks, fish, sausages, omelettes or crêpes at once. A cook slides them off a tray, from left to right.
+## The griddle: eight steaks, fish, sausages, omelettes or crêpes at once. They come down from left to right, and the spatula flattens them.
 
 const Bits = preload("res://src/stations/bits.gd")
 
@@ -11,11 +11,11 @@ const COLORS := {
 	"raw_sausage": [Dishes.SAUSAGE_RAW, Dishes.SAUSAGE], "raw_merguez": [Dishes.MERGUEZ_RAW, Dishes.MERGUEZ], "batter": [Dishes.BATTER, Dishes.CREPE],
 }
 const MOST := 16
-const LAYS := 1.9  # seconds to lay all of them…
-const STARTS := 0.2  # …from this moment…
-const SLIDE := 0.3  # …and for each to slide down
+const LAYS := 0.7  # seconds to lay all of them…
+const FALLS := 0.14  # …and for each to come down
+const FOLLOWS := 0.2  # the spatula taps those that are down: it starts later
 const FAR_LEFT := 0.68  # where the first ones go
-const ARMS := 0.4  # how far aside a tray goes
+const SPATULA := Vector3(-0.88, 0.0, -0.1)  # where it lies
 
 var _spits: Bits
 var _heat: StandardMaterial3D  # of the ridges
@@ -23,8 +23,7 @@ var _had := 0  # how many lay on it just before
 var _from := 0  # the first of those being laid now
 var _laid := -1.0  # seconds since then; less than 0 = none is
 var _sizzle := 0.0
-var _tray := Vector3.ZERO  # its front edge
-var _laid_by := 0.0  # where who does it stands, along it
+var _spatula: Node3D
 
 
 func _init() -> void:
@@ -61,6 +60,8 @@ func _build() -> void:
 	_rail(top - 0.27, size.x - 0.1)
 	_feet()
 	_add_steam(Vector3(0, top + 0.12, 0), Vector2(1.5, 0.5))
+	_spatula = Tableware.spatula(self)
+	_spatula.position = SPATULA + Vector3(0, _grill_y() + 0.004, 0)
 	_spits = Bits.new(Bits.ball(0.006), Color(1.0, 0.86, 0.55), Vector2(1.5, 0.5), 8, 0.35, 0.5, 5.0, 15.0)
 	_spits.position.y = _grill_y()
 	add_child(_spits)
@@ -110,20 +111,22 @@ func _on_used() -> void:
 	super()
 
 
-## Each one leaves the front edge of the tray when it is over its place.
+## One after the other; the spatula follows them, then goes back to its place.
 func _lay(delta: float) -> void:
-	_had = count if _awaited == 0 else _had
+	_had = count
+	var to := SPATULA + Vector3(0, _grill_y() + 0.004, 0)
+	if _laid >= 0.0:
+		var gone := clampf((_laid - FOLLOWS) / (LAYS - FOLLOWS), 0.0, 1.0)
+		to = Vector3(lerpf(FAR_LEFT, -FAR_LEFT, gone), _grill_y() + 0.1 - 0.025 * absf(sin(gone * PI * 4.0)), -0.08)
+	_spatula.position = _spatula.position.lerp(to, 1.0 - exp(-20.0 * delta))
 	if _laid < 0.0:
 		return
 	_laid += delta
 	var done := _laid > LAYS or state != "loaded"  # switched on already: all are down
 	for i in range(_from, mini(count, units.size())):
-		var share := 1.0 if done else clampf((_laid - _leaves(i)) / SLIDE, 0.0, 1.0)
-		var place := _place(i)
-		var edge := Vector3(lerpf(place.x, _tray.x, 0.5), _tray.y, minf(_tray.z, place.z))
+		var share := 1.0 if done else clampf((_laid - _leaves(i)) / FALLS, 0.0, 1.0)
 		units[i].visible = share > 0.0
-		units[i].position = edge.lerp(place, smoothstep(0.0, 1.0, share))
-		units[i].position.y = lerpf(edge.y, place.y, share * share)
+		units[i].position = _place(i) + Vector3(0, 0.12 * (1.0 - share * share), 0)
 	if done:
 		_laid = -1.0
 
@@ -131,35 +134,7 @@ func _lay(delta: float) -> void:
 ## From the left of the cook to their right, those at the back first.
 func _leaves(i: int) -> float:
 	var place := _place(i)
-	return STARTS + (LAYS - STARTS - SLIDE - 0.25) * inverse_lerp(FAR_LEFT, -FAR_LEFT, place.x) + (0.12 if place.z < 0.0 else 0.0)
-
-
-func is_poured(_thing: String) -> bool:
-	return true
-
-
-func lets_go(_thing: String) -> float:
-	return LAYS
-
-
-func lands_after(what_for: String) -> float:
-	return Job.GOES if what_for == "put" else super(what_for)
-
-
-## Low over the plate, on the left of the cook.
-func lands(now: Job, item: HandView) -> Vector3:
-	if now.had == null:
-		return super(now, item)
-	_laid_by = clampf(to_local(now.ahead()).x, -0.3, 0.3)
-	return _above(now, item, Vector3(_laid_by + ARMS, _grill_y() + 0.07, -0.12))
-
-
-func gesture(now: Job, item: HandView, share: float) -> Array:
-	var along := clampf(inverse_lerp(STARTS, LAYS - SLIDE - 0.25, share * LAYS), 0.0, 1.0)
-	item.global_position += now.aside() * ARMS * 2.0 * smoothstep(0.0, 1.0, along)
-	item.lean_out(share, STARTS / LAYS, along)
-	_tray = to_local(item.edge())
-	return [null, null]
+	return (LAYS - FALLS - 0.08) * inverse_lerp(FAR_LEFT, -FAR_LEFT, place.x) + (0.06 if place.z < 0.0 else 0.0)
 
 
 func _process(delta: float) -> void:

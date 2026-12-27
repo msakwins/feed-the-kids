@@ -69,9 +69,8 @@ func _update_look() -> void:
 		for piece in _contents.get_children():
 			piece.queue_free()
 		for at: Vector3 in _spots() if food() != "" else []:
-			units.append(Food.helping(_contents, at, food()))
+			units.append(Settle.copy(_contents, at, "helping|" + food(), Food.helping.bind(Vector3.ZERO, food())))
 			units[-1].scale *= _helping_scale()
-			Settle.whole(units[-1])
 	super()
 
 

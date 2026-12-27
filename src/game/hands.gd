@@ -2,6 +2,7 @@ extends Node3D
 ## What every cook holds, and the things put down around the kitchen.
 ## Cooks ask; the host decides; friends get the result in the snapshots.
 
+const Config = preload("res://src/game/config.gd")
 const Items = preload("res://src/game/items.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Messes = preload("res://src/game/messes.gd")
@@ -18,7 +19,9 @@ const CARD_ZOOM := 0.6  # closer than over a machine, so smaller
 const READS := 2.4  # how close a cook reads it
 const REACH := 3.2  # how far from them a cook can lay a tool on the floor
 const BROOM := 1.6  # metres it takes on the floor
-const LEAST := Vector3(0.36, 0.12, 0.3)  # what the crosshair finds of small things
+const LEAST := Vector3(0.36, 0.12, 0.3)  # what the crosshair finds of small things…
+const TRAY := Vector3(0.75, 0.4, 0.6)  # …and of dirty trays: no need to aim well
+const TRAYS_AROUND := 1.5  # metres: one press takes all those
 const ON_FURNITURE := 0.5  # what lies higher than this is on a counter
 const SPOT_REACH := 0.8  # how far from the crosshair a free spot can be
 
@@ -128,6 +131,17 @@ func request_interact(kind: String, good := "") -> void:
 	_interact.rpc_id(1, kind, good)
 
 
+## The dirty trays of a trolley, in empty hands or on those they hold.
+func request_unload(kind: String) -> void:
+	_unload.rpc_id(1, kind)
+
+
+func can_unload(peer: int, kind: String) -> bool:
+	var hand = of(peer)
+	var cart: Node3D = game.stations[kind]
+	return kind in Items.TRAY_CARTS and cart.count > 0 and cart.pusher() == null and (hand == null or Items.is_type(hand, "dirty") and hand.n < Config.BATCH)
+
+
 func request_put(point: Vector3) -> void:
 	_put.rpc_id(1, point)
 
@@ -186,6 +200,20 @@ func _interact(kind: String, good: String) -> void:
 		game.stations[kind].asked = good
 		game.stations[kind].use(peer)
 		game.stations[kind].asked = ""
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _unload(kind: String) -> void:
+	var peer := _sender()
+	if not can_unload(peer, kind):
+		return
+	var hand = of(peer)
+	var trays: Dictionary = game.stations[kind].take(Config.BATCH - (0 if hand == null else hand.n))
+	did(peer, "take", kind, game.stations[kind].position)
+	if hand == null:
+		give(peer, trays)
+	else:
+		Items.pile(hand, trays)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -266,8 +294,6 @@ func _show_jet(peer: int, from: Vector3, way: Vector3) -> void:
 
 ## They go with the cooks.
 func _follow_jets() -> void:
-	for peer: int in game.network.players:
-		game.network.players[peer].hand_view.aims = _jets.has(peer) and _jets[peer].is_pressed()
 	for peer: int in _jets.keys():
 		if _jets[peer].is_over() or not game.network.players.has(peer):
 			_jets[peer].queue_free()
@@ -277,7 +303,6 @@ func _follow_jets() -> void:
 		var way: Array = _jets[peer].get_meta("way")
 		var to: Vector3 = cook.to_global(way[0] + way[1])
 		_jets[peer].global_position = cook.hand_view.nozzle(cook.to_global(way[0]))
-		cook.hand_view.aims_at = to
 		_jets[peer].blow_to(to)
 
 
@@ -338,6 +363,9 @@ func _pick(id: int) -> void:
 	if not drops.has(id):
 		return
 	var hand = of(peer)
+	if drops[id].h.t == "dirty":
+		_take_trays(peer, id)
+		return
 	var tray := joined(id, hand)
 	if not tray.is_empty():
 		did(peer, "put", "", drops[id].p)
@@ -357,6 +385,32 @@ func _pick(id: int) -> void:
 	else:
 		return
 	drops.erase(id)
+
+
+## The dirty trays around that one, itself first.
+func trays_around(id: int) -> Array:
+	var at: Vector3 = drops[id].p
+	var all := drops.keys().filter(func(each): return each == id or drops[each].h.t == "dirty" and not drops[each].has("robot") and drops[each].p.distance_to(at) < TRAYS_AROUND)
+	all.sort_custom(func(a, b): return drops[a].p.distance_to(at) < drops[b].p.distance_to(at))
+	return all
+
+
+## With a trolley, they go on it; or else in the hands, as many as they hold.
+func _take_trays(peer: int, id: int) -> void:
+	for each: int in trays_around(id):
+		var hand = of(peer)
+		var trays: Dictionary = drops[each].h
+		if hand == null:
+			did(peer, "take", "", drops[each].p)
+			give(peer, trays)
+		elif hand.t in Items.TRAY_CARTS:
+			if not game.stations[hand.t].load_trays(trays):
+				continue
+		elif Items.can_pile(hand, trays):
+			Items.pile(hand, trays)
+		else:
+			continue
+		drops.erase(each)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -438,7 +492,7 @@ func show_all() -> void:
 	for peer in game.network.players:
 		game.network.players[peer].show_held(of(peer))
 	for id in drop_nodes.keys():
-		if not drops.has(id) and not _is_busy_at(drop_nodes[id].position):  # until a hand has it
+		if not drops.has(id):
 			drop_nodes[id].queue_free()
 			drop_nodes.erase(id)
 	for id in drops:
@@ -446,16 +500,11 @@ func show_all() -> void:
 			drop_nodes[id] = _new_drop_node(id)
 		drop_nodes[id].position = game.layout.carried(drops[id].p)
 		drop_nodes[id].rotation.y = drops[id].get("yaw", _yaw_at(drops[id].p))
-		drop_nodes[id].visible = not _is_busy_at(drops[id].p)
 		if drops[id].has("robot"):
 			drop_nodes[id].global_transform = game.robots.carrier().rack.global_transform
 		if not drop_nodes[id].get_meta("view").shows(drops[id].h):
 			_lay_flat(drop_nodes[id], drops[id].h)
 	_show_needs()
-
-
-func _is_busy_at(point: Vector3) -> bool:
-	return game.network.players.values().any(func(cook): return cook.is_busy_at(point))
 
 
 ## It rests on what is under it, and the crosshair finds all of it.
@@ -465,7 +514,7 @@ func _lay_flat(node: StaticBody3D, hand: Dictionary) -> void:
 	var room: AABB = view.bounds()
 	view.position.y = -room.position.y
 	var shape: CollisionShape3D = node.get_meta("shape")
-	shape.shape.size = room.size.max(LEAST)
+	shape.shape.size = room.size.max(TRAY if hand.t == "dirty" else LEAST)
 	shape.position = Vector3(room.get_center().x, shape.shape.size.y / 2.0, room.get_center().z)
 
 

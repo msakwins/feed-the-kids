@@ -422,7 +422,7 @@ func go_eat(kid: Node3D, happy := true) -> void:
 	else:
 		_go_and_choose(kid, 0)
 	_line_up()
-	kid.stays = Config.GIVE_TIME + Config.GET_TIME + 0.1
+	kid.stays = Config.GET_TIME + 0.1
 	for i in queue.size():  # one after the other
 		if queue[i].state == "queue":
 			queue[i].stays = kid.stays + 0.25 * (i + 1)

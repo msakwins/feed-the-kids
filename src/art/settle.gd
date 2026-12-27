@@ -43,6 +43,15 @@ static func again(node: Node3D, key: String) -> bool:
 	return true
 
 
+## One of many alike, at `at`: `put` makes the first one, under the node it is given. The next ones cost nothing.
+static func copy(parent: Node, at: Vector3, key: String, put: Callable) -> Node3D:
+	var it := Shapes.pivot(parent, at)
+	if not again(it, key):
+		put.call(it)
+		whole(it, key)
+	return it
+
+
 ## All that is under `node` in one piece, whatever holds it, with as few materials as possible:
 ## colours are painted on the points. For people and food, which keep their colours.
 static func whole(node: Node3D, key := "") -> void:

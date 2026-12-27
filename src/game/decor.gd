@@ -400,7 +400,7 @@ func _fits_wall() -> bool:
 	if _wall == "":
 		return false
 	var area := _wall_area(_held)
-	for it: Array in TAKEN + [["back", _recipes()]]:
+	for it: Array in TAKEN + [_recipes()]:
 		if it[0] in [_wall, _wall_name()] and area.intersects(it[1]):
 			return false
 	if _meets_another(_held):
@@ -479,9 +479,10 @@ func floor_taken() -> Array:
 # --- When the school changes ---
 
 ## Where the board with the recipes hangs.
-func _recipes() -> Rect2:
+func _recipes() -> Array:
 	var at: Vector3 = Config.KITCHENS[game.layout.kitchen].recipes
-	return Rect2(at.x - 0.87, at.y - 0.6, 1.74, 1.2)
+	var on_left := at.x < -6.9
+	return ["left" if on_left else "back", Rect2((at.z if on_left else at.x) - 0.87, at.y - 0.6, 1.74, 1.2)]
 
 
 ## The right wall of the hall, or of the kitchen, moved, with what hangs on it.

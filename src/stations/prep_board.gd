@@ -11,8 +11,8 @@ const Bits = preload("res://src/stations/bits.gd")
 const FloatCard = preload("res://src/stations/float_card.gd")
 
 const CARD_ABOVE := 0.5
-const CUT_TIME := 4.3
-const CUTS_FROM := 1.3  # seconds for it to be on the board, and a hand on the wheel
+const CUT_TIME := 2.6
+const CUTS_FROM := 0.3  # seconds for a hand to be on the wheel
 const CLOSE_TIME := 0.55  # for the tops of the burgers to come down
 const FROM := 0.22  # from this high
 const RADIUS := 0.3  # of a pizza
@@ -33,17 +33,10 @@ const CUTS := {"baked_pizza": ["pizza", "slices"], "baked_galette": ["galette", 
 
 const NO_OVEN := {"burger": "burgers"}  # the dish, what it becomes
 
-## How each thing goes on: rolled with the pin, spread with the ladle, sprinkled; the others are laid one by one.
-const WAYS := {"flour": "roll", "pastry": "roll", "sauce": "spread", "ragu": "spread", "mash": "spread", "cream": "spread", "frangipane": "spread", "grated_cheese": "sprinkle", "steaks": "sprinkle"}
-const WORKS := 1.6  # seconds at it
-const HANDLE := Vector3(-0.86, 0.48, -0.2)  # which way handles go from what they move: to the right of the cook, above the rim
-const FRIEND_HANDLE := Vector3(-0.72, 0.42, -0.5)  # …and to a friend's cook, whose arms are short
+const SPRINKLED := ["grated_cheese", "steaks"]  # by hand, all over the dish
+const WORKS := 0.9  # seconds at it
 const SLANT := PI / 4.0  # what is round is cut along the right arm: from the right of the cook to the far left
 const WHEEL_HANDLE := Vector3(0.0, 0.35, -0.93)  # the same for the wheel, whose z is the way it rolls: low, back toward the arm
-const FAR := 0.14  # from the middle: the wheel is wide, and arms are short…
-const FRIEND_FAR := -0.04  # …those of a friend's cook even more, and their face would be in the way
-const HELD_AT := 0.33  # along its handle
-const HOLDS_AT := 0.4  # radians: where the left hand is on the edge, a little to the side of the cook
 const PIN := Vector3(0.56, 0.03, 0)  # where it lies, on the board
 
 const CUT_WORDS := {"baked_pizza": "couper la pizza", "baked_galette": "couper la galette", "raw_log": "couper la bûche"}
@@ -55,17 +48,11 @@ var _made: Node3D
 var _tops: Array[Node3D] = []  # of the burgers
 var _cutter: Node3D
 var _card: FloatCard  # what the dish needs
-var _pin: Node3D
-var _ladle: Node3D
 var _handle: Node3D  # of the wheel: always toward the cook
 var _topping: Array[Node3D] = []  # what is sprinkled on it
 var _falls: Bits  # out of a hand, on the dish
-var _way := ""  # what is done with the last thing put here
-var _since := 9.0  # seconds since then
+var _since := 9.0  # seconds since something was sprinkled here
 var _by_me := true  # who cuts: this game's cook, or a friend
-var _stick: Node3D  # the handle of the ladle
-var _over := 0.0  # 0 to 1: how far from the cook the wheel is
-var _turned := 0.0  # how far it has turned for the next cut
 var _press := 0.0  # squash of the dish when something is put on it
 
 
@@ -225,17 +212,10 @@ func _build() -> void:
 	for i in 9:  # a dusting of flour
 		var a := i * 2.4
 		Shapes.sphere(self, 0.03 + 0.01 * (i % 3), 0.003, Vector3(cos(a) * 0.37, top + 0.011, sin(a) * 0.27), Color(1, 1, 0.98))
-	_pin = Shapes.pivot(self, PIN + Vector3(0, top, 0))
-	Shapes.cylinder(_pin, 0.03, 0.34, Vector3.ZERO, Palette.WOOD.lightened(0.1)).rotation.x = PI / 2.0
+	var pin := Shapes.pivot(self, PIN + Vector3(0, top, 0))
+	Shapes.cylinder(pin, 0.03, 0.34, Vector3.ZERO, Palette.WOOD.lightened(0.1)).rotation.x = PI / 2.0
 	for z: float in [-0.21, 0.21]:
-		Shapes.cylinder(_pin, 0.013, 0.1, Vector3(0, 0, z), Palette.RED).rotation.x = PI / 2.0
-	_ladle = Shapes.pivot(self)
-	Shapes.sphere(_ladle, 0.05, 0.05, Vector3.ZERO, Palette.STEEL.lightened(0.2))
-	var stick := Shapes.pivot(_ladle)
-	stick.basis = _along(HANDLE)
-	_stick = stick
-	Shapes.cylinder(stick, 0.013, 0.42, Vector3(0, 0.21, 0), Palette.STEEL)
-	_ladle.visible = false
+		Shapes.cylinder(pin, 0.013, 0.1, Vector3(0, 0, z), Palette.RED).rotation.x = PI / 2.0
 	_falls = Bits.new(Bits.flake(Vector3(0.008, 0.008, 0.04)), Food.CHEESE_DONE, Vector2(0.09, 0.07), 44, 0.24, 0.05, 1.0, 9.0)
 	add_child(_falls)
 	_made = Shapes.pivot(self, Vector3(0, top + 0.012, 0))
@@ -296,13 +276,12 @@ func _close_burgers() -> void:
 
 func _on_used() -> void:
 	_press = 1.0
-	_since = 0.0
-	_way = ""
-	if RECIPES.has(_dish) and _step > 0 and state in ["making", "raw"]:
-		var thing: String = RECIPES[_dish][_step - 1][0]
-		_way = WAYS.get(thing, "lay")
-		if is_poured(thing):  # the tool waits for the hand that still pours
-			_since = -0.3 * POUR_TIME - 0.05
+	_since = 0.0 if _is_sprinkled() else 9.0
+
+
+## Was the last thing put here sprinkled on it?
+func _is_sprinkled() -> bool:
+	return RECIPES.has(_dish) and _step > 0 and state in ["making", "raw"] and RECIPES[_dish][_step - 1][0] in SPRINKLED
 
 
 func _process(delta: float) -> void:
@@ -317,14 +296,13 @@ func _process(delta: float) -> void:
 			state = "sliced"
 	_close_burgers()
 	_since += delta
-	_move_tools()
+	_sprinkle()
 	_press = move_toward(_press, 0.0, delta * 2.5)
 	_made.scale = Vector3(1.0 - 0.12 * _press, 1.0 + 0.8 * _press * absf(sin(_press * 9.0)), 1.0 - 0.12 * _press)
 	_cut_it()
 
 
-## The wheel rolls back and forth on one line. Between two cuts it is lifted, and what is round turns under it, a
-## hand on its edge; a log stays, and the wheel goes along it.
+## The wheel rolls back and forth on one line. Between two cuts it is lifted, and what is round turns under it; a log stays, and the wheel goes along it.
 func _cut_it() -> void:
 	_cutter.visible = state == "cutting" and _awaited == 0
 	if state != "cutting":
@@ -339,26 +317,16 @@ func _cut_it() -> void:
 	var over := smoothstep(0.0, 0.6, share)
 	if int(cuts) % 2 == 1:
 		over = 1.0 - over
-	_turned = smoothstep(0.62, 1.0, share) if not is_last else 0.0
-	var wide := LOG_WIDE if is_log else RADIUS - 0.03
-	var far := LOG_WIDE if is_log else FAR if _by_me else FRIEND_FAR
+	var turned := smoothstep(0.62, 1.0, share) if not is_last else 0.0
+	var wide := LOG_WIDE if is_log else 0.2
 	var along := 0.0
 	if is_log:
-		along = LOG_LONG * ((floorf(cuts) + _turned + 1.0) / 8.0 - 0.5)
+		along = LOG_LONG * ((floorf(cuts) + turned + 1.0) / 8.0 - 0.5)
 	else:
-		_made.rotation.y = (floorf(cuts) + _turned) * PI / 4.0
-	_over = over
+		_made.rotation.y = (floorf(cuts) + turned) * PI / 4.0
 	_cutter.rotation.y = 0.0 if is_log else SLANT
-	_cutter.position = Vector3(along, top + (0.13 if is_log else 0.09) + (0.05 * sin(smoothstep(0.55, 1.0, share) * PI) if not is_last else 0.0), 0) + _cutter.basis.z * lerpf(-wide, far, over)
+	_cutter.position = Vector3(along, top + (0.13 if is_log else 0.09) + (0.05 * sin(smoothstep(0.55, 1.0, share) * PI) if not is_last else 0.0), 0) + _cutter.basis.z * lerpf(-wide, wide, over)
 	_handle.basis = _along(WHEEL_HANDLE)
-
-
-## The hand on the edge of what is cut: it turns it, then comes back for the next time.
-func _on_edge() -> Vector3:
-	if _dish == "log":
-		return Vector3(LOG_LONG / 2.0 + 0.03, top + 0.07, 0)
-	var a := HOLDS_AT + (PI / 4.0) * _turned if _turned > 0.0 else HOLDS_AT + (PI / 4.0) * (1.0 - smoothstep(0.0, 0.4, fmod(maxf(0.0, timer - CUTS_FROM) / (CUT_TIME - CUTS_FROM - 0.1) * 4.0, 1.0))) * (1.0 if timer > CUTS_FROM + 0.8 else 0.0)
-	return Vector3(cos(-a), 0, sin(-a)) * (RADIUS + 0.035) + Vector3(0, top + 0.05, 0)
 
 
 ## Turned so that its y goes along `way`.
@@ -368,125 +336,54 @@ static func _along(way: Vector3) -> Basis:
 	return Basis(across, up, across.cross(up))
 
 
-## Dishes are carried smaller than they are.
-func grows(thing: String) -> float:
-	return GRATIN.x / HandView.GRATIN.x if thing.trim_prefix("raw_") in Food.GRATINS else RADIUS / HandView.ROUND if thing.trim_prefix("raw_").trim_prefix("baked_") in ["pizza", "galette"] else 0.0
-
-
 # --- Hands at work ---
+
+func _sprinkle() -> void:
+	_falls.emitting = _since > 0.05 and _since < WORKS - 0.1
+	if _since > WORKS + 0.1:
+		return
+	_falls.position = _over_dish() + Vector3(0.02, -0.05, 0.02)
+	_grow_top()
+
 
 ## A hand full of cheese, shaken all over the dish.
 func _over_dish() -> Vector3:
-	var place := Vector3(0.17 * cos(_since * 5.5) - 0.03, top + 0.25 + 0.02 * sin(_since * 30.0), -0.06 + 0.08 * sin(_since * 5.5))
+	var place := Vector3(0.17 * cos(_since * 8.0) - 0.03, top + 0.25 + 0.02 * sin(_since * 30.0), -0.06 + 0.08 * sin(_since * 8.0))
 	return place if _by_me else place * Vector3(0.6, 1, 0.6) + Vector3(-0.03, 0, -0.04)
 
 
 ## What is sprinkled covers the dish little by little.
 func _grow_top() -> void:
-	var wide := lerpf(0.3, 1.0, smoothstep(0.1, WORKS - 0.05, _since))
+	var wide := lerpf(0.3, 1.0, smoothstep(0.05, WORKS - 0.05, _since))
 	_falls.material_override = Materials.of(Food.STEAK_DONE if _step == 1 else Food.CHEESE_DONE, "grain")
 	for piece in _topping:
 		piece.scale = Vector3(wide, 1, wide)
 
 
-## The pin comes from its place, rolls three times over the dough and goes back; the ladle turns wider and wider.
-func _move_tools() -> void:
-	var on := smoothstep(0.1, 0.3, _since) * (1.0 - smoothstep(WORKS - 0.1, WORKS + 0.15, _since)) if _way == "roll" else 0.0
-	var turned := _since * TAU / 0.42
-	_pin.position = (PIN + Vector3(0, top, 0)).lerp(Vector3(0, top + 0.13, -0.11 + 0.1 * sin(turned) if _by_me else -0.19 + 0.06 * sin(turned)), on) + Vector3(0, 0.12 * sin(on * PI), 0)
-	_pin.rotation.y = PI / 2.0 * on
-	_falls.emitting = _way == "sprinkle" and _since > 0.15 and _since < WORKS - 0.1
-	_falls.position = _over_dish() + Vector3(0.02, -0.05, 0.02)
-	if _way == "sprinkle" and _since < WORKS + 0.1:
-		_grow_top()
-	_ladle.visible = _way == "spread" and _since > 0.0 and _since < WORKS
-	_stick.basis = _along(HANDLE if _by_me else FRIEND_HANDLE)
-	var far := lerpf(0.04, 0.17 if _by_me else 0.07, maxf(0.0, _since / WORKS))
-	_ladle.position = Vector3(cos(turned) * far, top + 0.065, sin(turned) * far - (0.0 if _by_me else 0.07))
-
-
 func job(before, after, was: String) -> String:
-	return "cut" if state == "cutting" else "close" if state == "closing" else "make" if state in ["making", "raw"] and after == null and _dish != "burger" else super(before, after, was)
+	return "lay" if before != null and after == null and _is_sprinkled() else super(before, after, was)
 
 
-func work(now: Job) -> Array:
-	match now.what:
-		"cut":  # the wheel in one hand, the other keeps the dish still
-			_by_me = now.view != null
-			if state != "cutting" and now.t > 0.3:
-				return []
-			return [[to_global(_on_edge()), global_basis.z, true], [_handle.to_global(Vector3(0, HELD_AT, 0)), -_handle.global_basis.y.normalized(), false]]
-		"close":
-			return now.both(to_global(Vector3(0, top + 0.34 - 0.16 * smoothstep(0.1, 0.45, now.t), -0.05)), 0.2) if now.t < 0.6 else []
-		"make":
-			return _making_hands(now) if _since < WORKS and _way != "sprinkle" else []
-	return super(now)
-
-
-## A little to the left, so that the right arm goes past their face.
-func stands_aside(now: Job) -> float:
-	return -0.06 if now.what == "cut" and state == "cutting" and _dish != "log" or now.what == "make" and _way == "spread" else 0.0
-
-
-## The arm lies along the cut.
-func arm_along(now: Job) -> Vector3:
-	return _cutter.global_basis.z if now.what == "cut" and _cutter.visible and _dish != "log" else Vector3.ZERO
-
-
-func leans_most() -> float:
-	return 0.34
-
-
+## Their chin stays out of it.
 func steps_most() -> float:
-	return 0.5 if state in ["cutting", "making", "raw"] else 0.27
+	return 0.5
 
 
-## With the wheel, when it goes far.
 func bends_most() -> float:
-	return 0.1 + 0.08 * _over if state == "cutting" else super() if state not in ["making", "raw"] else 0.08 if _way == "sprinkle" else 0.22
+	return 0.08
 
 
-func is_poured(thing: String) -> bool:
-	return thing in ["flour", "sauce", "ragu", "mash", "cream", "frangipane"]
+func lets_go() -> float:
+	return WORKS + 0.05
 
 
-func lets_go(thing: String) -> float:
-	return WORKS + 0.1 if WAYS.get(thing) == "sprinkle" else super(thing)
-
-
-## What is sprinkled falls as soon as its bowl is there.
-func lands_after(what: String) -> float:
-	if what == "make":
-		var thing: String = RECIPES[_dish][_step - 1][0]
-		return Job.GOES + (0.0 if WAYS.get(thing) == "sprinkle" else lets_go(thing) * 0.7)
-	return Job.GOES + Job.LETS if what == "cut" else super(what)
-
-
-func lands(now: Job, item: HandView) -> Vector3:
-	if now.had != null and WAYS.get(item.what()) == "sprinkle":  # held beside the dish
-		var mine := now.view != null
-		return to_global(Vector3(0, top + (0.12 if mine else 0.17), 0)) - now.aside() * (0.27 if mine else 0.4) - now.aside().cross(Vector3.DOWN) * (0.15 if mine else 0.1)
-	if now.had != null and is_poured(item.what()):
-		return _above(now, item, Vector3(0, top + 0.12, 0)) - now.aside().cross(Vector3.DOWN) * 0.1
-	return to_global(Vector3(0, top + 0.02 + item.low() * item.scale.y, 0))
+## Beside the dish.
+func lands(now: Job, _item: HandView) -> Vector3:
+	var mine := now.view != null
+	return to_global(Vector3(0, top + (0.12 if mine else 0.17), 0)) - now.aside() * (0.27 if mine else 0.4) - now.aside().cross(Vector3.DOWN) * (0.15 if mine else 0.1)
 
 
 ## One hand keeps the bowl, the other sprinkles.
-func gesture(now: Job, item: HandView, share: float) -> Array:
+func gesture(now: Job, _item: HandView, _share: float) -> Array:
 	_by_me = now.view != null
-	if WAYS.get(item.what()) == "sprinkle":
-		return [null, [to_global(_over_dish()), global_basis.x, false]]
-	return super(now, item, share)
-
-
-func _making_hands(now: Job) -> Array:
-	_by_me = now.view != null
-	match _way:
-		"roll":
-			return [[_pin.to_global(Vector3(0, 0, 0.21)), -global_basis.x, false], [_pin.to_global(Vector3(0, 0, -0.21)), global_basis.x, false]]
-		"spread":
-			return [[to_global(Vector3(0.36, top + 0.04, -0.15)), -global_basis.z, true], [_ladle.to_global(_stick.basis.y * 0.33), -(global_basis * _stick.basis.y).normalized(), false]]
-		"sprinkle":  # all over the dish
-			return [[to_global(Vector3(GRATIN.x / 2.0 + 0.03, top + 0.07, -0.08)), -global_basis.z, false], [to_global(_over_dish()), global_basis.x, false]]
-	var along := fmod(now.t / (WORKS / 3.0), 1.0)  # three times, from left to right
-	return now.both(to_global(Vector3(0.16 - 0.16 * floorf(now.t / (WORKS / 3.0)), top + 0.08 + 0.13 * sin(along * PI), -0.03)), 0.12)
+	return [null, [to_global(_over_dish()), global_basis.x, false]]

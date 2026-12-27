@@ -24,7 +24,7 @@ func _init() -> void:
 	cook_time = 12.0
 	sign_above = -0.1
 	burn_time = 15.0
-	fire_at = Vector3(0, 0.76, -0.1)
+	fire_at = Vector3(0, 0.63, -0.1)
 	fire_size = 0.75
 	load_text = "mettre au four"
 	start_text = "allumer le four"
@@ -144,11 +144,6 @@ func _update_look() -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	_clock += delta
-	if _came_from != null:
-		var shelf := 1 if count > Config.BATCH else 0
-		var inside: Node3D = _tins[shelf] if what == "raw_chicken" else _gratins[what][shelf] if _gratins.has(what) else _rounds[what][shelf] if _rounds.has(what) else null
-		if inside != null:
-			_slide_in(inside, Vector3(0, SHELVES[shelf] + 0.015, HOME), delta)
 	_glow.material_override.emission_energy_multiplier = 1.0 + 0.08 * sin(_clock * 2.0)
 
 
@@ -168,28 +163,3 @@ func bends_most() -> float:
 
 func lets_heads_in() -> float:
 	return sticks_out(0.0)
-
-
-## The bar of its door.
-func _door_hands(now: Job) -> Array:
-	return now.right(_hinge.to_global(Vector3(-0.1, CEILING - FLOOR - 0.03, -0.078)), global_basis.x)
-
-
-## In it, over the open door.
-func _spot(_now: Job) -> Vector3:
-	return to_global(Vector3(0, SHELVES[0] + 0.08, front + 0.12))
-
-
-func door_time() -> float:
-	return DOOR_TIME
-
-
-## Dishes are carried smaller than they are.
-func grows(thing: String) -> float:
-	var dish := thing.trim_prefix("raw_").trim_prefix("baked_")
-	return 0.66 / HandView.GRATIN.x if Food.GRATINS.has(dish) else 0.31 / HandView.ROUND if dish in ["pizza", "galette"] else 0.74 / HandView.PAN.x if dish in ["chicken", "roast_chicken"] else 0.0
-
-
-## On the shelf, as far as arms go.
-func lands(_now: Job, item: HandView) -> Vector3:
-	return to_global(Vector3(0, SHELVES[1 if count > Config.BATCH else 0] + 0.02 + item.low() * item.scale.y, front + 0.3))

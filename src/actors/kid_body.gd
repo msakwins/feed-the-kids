@@ -21,12 +21,11 @@ const Characters = preload("res://src/game/characters.gd")
 const Carafe = preload("res://src/world/carafe.gd")
 
 const HIP := 0.48  # also the height of the benches
-const LEG := 0.44
 const WAIST := 0.18  # the torso's drawing starts this much lower than it stands
 const MOUTH := -0.115
 const TRAY := 0.88  # smaller than in a cook's hands
 const TRAY_IN_HANDS := Vector3(0, 0.69, 0.335)  # against the belly; grows with the kid, like their arms
-const TRAY_ON_RAILS := Vector3(0, 0.85, 0.345)  # slid along the counter, whatever the kid's size
+const TRAY_ON_RAILS := Vector3(0, 0.78, 0.345)  # slid along the counter, whatever the kid's size
 const COUNTER_LINE := -4.5  # closer to the counter than this, trays rest on the rails
 const SIGN_HAND := Vector3(0.3, 0.78, 0.34)  # in front of the hair, whatever its size
 const OVER_HAIR := 0.07  # from there to the board
@@ -44,7 +43,7 @@ const BEANIES := [Color(0.96, 0.57, 0.34), Color(0.91, 0.38, 0.4), Color(0.37, 0
 const MOUTH_COLOR := Color(0.55, 0.2, 0.22)
 
 ## Where things are on the counter (serving_line.gd, canteen.gd).
-const ON_THE_COUNTER := {"tray": Vector3(-3.5, 0.88, -3.2), "cutlery": Vector3(-2.75, 1.0, -3.2), "glass": Vector3(-2.4, 0.95, -2.9)}
+const ON_THE_COUNTER := {"tray": Vector3(-3.5, 0.81, -3.2), "cutlery": Vector3(-2.75, 0.93, -3.2), "glass": Vector3(-2.4, 0.88, -2.9)}
 const FARTHEST := 0.6  # from their chest
 const LEANS := 0.32
 

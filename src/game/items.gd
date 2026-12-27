@@ -71,7 +71,7 @@ const CARDS := {
 	"dough": ["dough", "Pâte à beignets", ""], "donuts": ["donuts", "Beignets", ""],
 	"raw_log": ["raw_log", "Bûche de Noël", "à couper"], "log_slices": ["log_slices", "Bûche de Noël", "en parts"],
 	"yogurt": ["yogurt", "Yaourts", ""], "apples": ["apples", "Pommes", ""],
-	"clean": ["clean", "Vaisselle", "propre"], "used_carafe": ["carafe", "Carafes", "à laver"], "clean_carafe": ["carafe", "Carafes", "propres"], "burnt": ["burnt", "Raté", "tout est brûlé"], "cart": ["cart", "Chariot", ""], "dolly": ["dolly", "Chariot", ""], "trolley_1": ["dirty", "Chariot", ""], "trolley_2": ["dirty", "Chariot", ""],
+	"clean": ["clean", "Vaisselle", "propre"], "used_carafe": ["carafe", "Carafes", "à laver"], "clean_carafe": ["carafe", "Carafes", "propres"], "burnt": ["burnt", "Brûlé", ""], "cart": ["cart", "Chariot", ""], "dolly": ["dolly", "Chariot", ""], "trolley_1": ["dirty", "Chariot", ""], "trolley_2": ["dirty", "Chariot", ""],
 	"broom": ["broom", "Balai", ""], "medikit": ["medikit", "Trousse de secours", ""], "extinguisher": ["extinguisher", "Extincteur", ""], "wrench": ["wrench", "Clé plate", ""], "rubbish": ["rubbish", "Sac-poubelle", ""],
 }
 ## Pushed, not carried.

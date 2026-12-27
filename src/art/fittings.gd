@@ -111,7 +111,7 @@ static func towel(parent: Node, at: Vector3, width: float, color: Color) -> void
 static func picture(parent: Node, icon: String, at: Vector3, px: float) -> void:
 	var sprite := Sprite3D.new()
 	sprite.texture = load("res://assets/icons/%s.svg" % icon)
-	sprite.pixel_size = px / 128.0
+	sprite.pixel_size = px / sprite.texture.get_width()
 	sprite.position = at
 	sprite.rotation.y = PI
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

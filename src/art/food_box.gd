@@ -7,6 +7,7 @@ const Palette = preload("res://src/art/palette.gd")
 const Food = preload("res://src/art/food.gd")
 const Dishes = preload("res://src/art/dishes.gd")
 const Fittings = preload("res://src/art/fittings.gd")
+const Settle = preload("res://src/art/settle.gd")
 
 const CLEAR := Color(0.88, 0.95, 0.98, 0.2)
 const THIN := 0.008
@@ -73,8 +74,15 @@ func _fill() -> void:
 		var z: int = int(i / float(rows[0])) % rows[1]
 		var y := int(i / float(rows[0] * rows[1]))
 		var at := Vector3(((x + 0.5) / rows[0] - 0.5) * room.x, THIN + minf(layer, 0.1) * (y + 0.5), ((z + 0.5) / rows[1] - 0.5) * room.y)
-		_pieces.append(piece(self, at, good))
+		_pieces.append(kept(self, at, good))
+		if good == "raw_steak":
+			_pieces[i].rotation.y = at.x * 9.0 + at.y * 5.0
 		_pieces[i].scale *= rows[3]
+
+
+## The same as piece, for many of them.
+static func kept(parent: Node, at: Vector3, what: String) -> Node3D:
+	return Settle.copy(parent, at, "kept|" + what, piece.bind(Vector3.ZERO, what))
 
 
 ## One of this food, as it is stored.

@@ -14,7 +14,8 @@ const TALL := 0.5  # of the body, without the valve
 const R := 0.078
 
 
-static func build(parent: Node3D) -> void:
+## `is_held`: its horn is turned ahead, instead of hanging. Returns the horn then.
+static func build(parent: Node3D, is_held := false) -> Node3D:
 	var body: PackedVector2Array = [Vector2(0, TALL), Vector2(0.028, TALL - 0.002)]
 	for ring: Vector2 in [Vector2(0.52, 0.01), Vector2(0.7, 0.022), Vector2(0.84, 0.038), Vector2(0.93, 0.056), Vector2(0.985, 0.077), Vector2(1.0, 0.1)]:  # the shoulder
 		body.append(Vector2(R * ring.x, TALL - ring.y))
@@ -26,7 +27,10 @@ static func build(parent: Node3D) -> void:
 	_flame(parent, Vector3(0, 0.159, -R - 0.001), 0.026, RED)
 	_flame(parent, Vector3(0, 0.159, -R - 0.0035), 0.0135, YELLOW)
 	_valve(parent)
-	_hose(Shapes.pivot(parent))
+	if is_held:
+		return _aimed(parent)
+	_hose(parent)
+	return null
 
 
 static func _valve(parent: Node3D) -> void:
@@ -61,14 +65,13 @@ static func _horn(parent: Node3D, at: Vector3) -> Node3D:
 	return Shapes.part(parent, Shapes.lathe([Vector2(0, 0.13), Vector2(0.015, 0.13), Vector2(0.017, 0.1), Vector2(0.019, 0.07), Vector2(0.032, 0.0), Vector2(0.027, 0.0), Vector2(0, 0.02)]), at, BLACK, "smooth")
 
 
-## Its hose when it is used: a hand holds the horn ahead. Returns the horn, which blows toward its -y; what it is in turns.
-static func aimed(parent: Node3D) -> Node3D:
+static func _aimed(parent: Node3D) -> Node3D:
 	var path := Curve3D.new()
 	path.bake_interval = 0.008
 	path.add_point(Vector3(0.02, TALL + 0.045, 0), Vector3.ZERO, Vector3(0.12, 0.0, 0.04))
 	path.add_point(HORN, Vector3(0.03, -0.09, 0.16), Vector3.ZERO)
 	_tube(parent, path)
-	var horn := _horn(Shapes.pivot(parent, HORN), Vector3(0, 0, -0.12))
+	var horn := _horn(parent, HORN + Vector3(0, 0, -0.12))
 	horn.rotation.x = PI / 2.0
 	return horn
 

@@ -6,7 +6,6 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Fittings = preload("res://src/art/fittings.gd")
 const Items = preload("res://src/game/items.gd")
-const Menu = preload("res://src/game/menu.gd")
 const Config = preload("res://src/game/config.gd")
 const Steps = preload("res://src/game/steps.gd")
 

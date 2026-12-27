@@ -5,7 +5,7 @@ extends "res://src/world/work_counter.gd"
 const Woodwork = preload("res://src/art/woodwork.gd")
 const STYLES := Woodwork.STYLES
 
-const LEVELS := [0.4, 0.86, 1.32]  # above the floor
+const LEVELS := [0.36, 0.74, 1.12]  # above the floor
 const THICK := 0.04
 
 var kind := "ready"  # for its style, see layout.gd

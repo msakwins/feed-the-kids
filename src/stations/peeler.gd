@@ -110,15 +110,3 @@ func _process(delta: float) -> void:
 		var hop := absf(sin(_clock * (6.5 + i % 3) + i * 1.7))
 		units[i].position = _resting(i).rotated(Vector3.UP, _clock * 5.0) * Vector3(1.0 - 0.15 * hop, 1, 1.0 - 0.15 * hop) + Vector3(0, hop * 0.13, 0)
 		units[i].rotation += Vector3(7.0, 3.0, 5.0 if i % 2 == 0 else -5.0) * delta
-
-
-func _spot(_now: Job) -> Vector3:
-	return to_global(Vector3(0, top + 0.4, -0.08))
-
-
-func is_poured(_thing: String) -> bool:
-	return true
-
-
-func lands(now: Job, item: HandView) -> Vector3:
-	return _above(now, item, Vector3(0, top + 0.4, -0.12)) if now.had != null else _spot(now)

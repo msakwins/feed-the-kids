@@ -11,6 +11,8 @@ const DEEP := 0.17  # of what lies in it
 const PILE := Vector3(-0.12, 0.012 - DEEP, 0.06)  # the dirty plates
 const WASHED_AT := Vector3(0.05, 0.1, -0.1)  # the one in the hands
 const PLATE := 0.12
+const SPONGE_AT := Vector3(-0.38, -0.068, -0.08)  # on the edge, on the right of the cook
+const AIMED := Vector3(0.74, 1.12, 0.6)  # who brings plates can look anywhere at the sink, down to the floor and just over it
 const STAND := 0.76  # where a cook strains, in front of its middle…
 const OVER := Vector3(0, 0.27, -0.13)  # …and where they hold the pot
 
@@ -20,6 +22,7 @@ var _heap: Node3D  # all of them, with their shadow
 var _soiled: Node3D  # the one that is washed, before…
 var _rinsed: Node3D  # …and after
 var _carafes: Array[Node3D] = []
+var _sponge: Node3D
 var _foam: CPUParticles3D
 var _steam: CPUParticles3D
 var _drops: CPUParticles3D
@@ -49,7 +52,7 @@ func fill(most: int) -> int:
 	return n
 
 
-func _brings_plates(hand) -> bool:
+func takes_plates(hand) -> bool:
 	if hand == null or room() == 0 or game.layout.washer() != kind:
 		return false
 	if hand.t in takes:
@@ -67,7 +70,7 @@ func apply_snapshot(data: Array) -> void:
 
 
 func prompt(hand) -> String:
-	if _brings_plates(hand):
+	if takes_plates(hand):
 		return "E : mettre dans l'évier"
 	if Items.is_type(hand, "used_carafe") and plates > 0:
 		return ""
@@ -79,7 +82,7 @@ func prompt(hand) -> String:
 
 
 func _use(peer: int, hand) -> void:
-	if _brings_plates(hand):
+	if takes_plates(hand):
 		var n := mini(hand.n if hand.t == "dirty" else game.stations[hand.t].count, room())
 		plates += n
 		if hand.t in takes:
@@ -123,6 +126,7 @@ func _process(delta: float) -> void:
 	_foam.emitting = state in ["washing", "scrubbing"]
 	_soiled.visible = state == "scrubbing" and timer < Config.PLATE_WASH * 0.55
 	_rinsed.visible = state == "scrubbing" and not _soiled.visible
+	_scrub(delta)
 	if state in ["straining", "washing", "scrubbing"]:
 		timer += delta
 	if not game.network.is_host():
@@ -141,6 +145,22 @@ func _process(delta: float) -> void:
 		timer = 0.0
 
 
+## The sponge goes round on the plate, or up and down each carafe, then back to the edge of the sink.
+func _scrub(delta: float) -> void:
+	var to := SPONGE_AT
+	var leans := Vector3.ZERO
+	if state == "scrubbing":
+		to = Vector3(cos(timer * 9.0) * 0.045, 0.028, sin(timer * 9.0) * 0.045).rotated(Vector3.RIGHT, _soiled.rotation.x) + WASHED_AT
+		leans = Vector3(_soiled.rotation.x, 0.5 * sin(timer * 9.0), 0)
+	elif state == "washing":
+		var it: Node3D = _carafes[mini(int(timer / Config.CARAFE_WASH), count - 1)]
+		to = it.position + Vector3(0, 0.2 + 0.05 * sin(timer * 10.0), -0.085)
+		leans = Vector3(-PI / 2.0, 0, 0)
+	var soon := 1.0 - exp(-22.0 * delta)
+	_sponge.position = _sponge.position.lerp(to, soon)
+	_sponge.quaternion = _sponge.quaternion.slerp(Quaternion.from_euler(leans), soon)
+
+
 func _look() -> Array:
 	return [state, count, plates]
 
@@ -154,6 +174,11 @@ func _update_look() -> void:
 
 
 func _build() -> void:
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = AIMED
+	shape.position.y = 0.3 - AIMED.y / 2.0
+	add_child(shape)
 	_heap = Shapes.pivot(self)
 	_pile = Tableware.plate_stack(_heap, PILE, PLATE, Config.SINK_MAX, true)
 	for dirty: bool in [true, false]:
@@ -163,6 +188,8 @@ func _build() -> void:
 			_soiled = plate
 		else:
 			_rinsed = plate
+	_sponge = Tableware.sponge(self)
+	_sponge.position = SPONGE_AT
 	_steam = Steam.new(Vector2(0.3, 0.24))
 	_steam.position.y = -0.04
 	add_child(_steam)
@@ -177,28 +204,3 @@ func _build() -> void:
 	_foam = Bits.new(Bits.ball(0.018), Color(0.97, 0.99, 1.0), Vector2(0.42, 0.34), 40, 0.8, 0.14)
 	_foam.position.y = 0.02
 	add_child(_foam)
-
-
-## Straining has its own movement, with the pot (hand_view.gd); carafes are scrubbed.
-func job(before, after, was: String) -> String:
-	return "" if state == "straining" else "wash" if state in ["washing", "scrubbing"] else super(before, after, was)
-
-
-func work(now: Job) -> Array:
-	if now.what != "wash":
-		return super(now)
-	if not state in ["washing", "scrubbing"] and now.t > 0.3:
-		return []
-	if plates > 0:  # one hand holds the edge, the other goes round on it
-		var turn := Vector3(cos(now.t * 9.0) * 0.045, 0.045 + sin(now.t * 9.0) * 0.02, sin(now.t * 9.0) * 0.04)
-		return [[to_global(WASHED_AT + Vector3(PLATE + 0.01, 0.0, 0)), Vector3.BACK, false], [to_global(WASHED_AT + turn), Vector3.UP, true]]
-	var round := Vector3(cos(now.t * 9.0) * 0.07, 0.03 * sin(now.t * 18.0), sin(now.t * 9.0) * 0.05)
-	return [[to_global(Vector3(0.1, 0.05, -0.06)), Vector3.UP, false], [to_global(Vector3(-0.09, 0.09, -0.06) + round), Vector3.UP, false]]
-
-
-func _spot(_now: Job) -> Vector3:
-	return to_global(Vector3(0, 0.08, -0.04))
-
-
-func lands(now: Job, _item: HandView) -> Vector3:
-	return _spot(now)

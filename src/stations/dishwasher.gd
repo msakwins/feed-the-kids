@@ -5,7 +5,7 @@ extends "res://src/stations/cooker.gd"
 const Bits = preload("res://src/stations/bits.gd")
 const Liquid = preload("res://src/art/liquid.gd")
 
-const CABINET := 0.8  # its height
+const CABINET := 0.72  # its height
 const HOOD := 0.42
 const RAISED := 0.36  # how far up the hood goes
 const RACK := Vector2(0.68, 0.56)
@@ -158,7 +158,7 @@ func _update_look() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	var closed := state == "cooking" and _awaited == 0
+	var closed := state == "cooking"
 	var on := is_running()
 	_spray.emitting = on
 	_clock += delta
@@ -169,9 +169,7 @@ func _process(delta: float) -> void:
 	# The hood falls and bounces on the cabinet; a spring lifts it back up.
 	var low := _bench + 0.03
 	var step := minf(delta, 0.03)
-	if closed and _on_for < HAND_TIME:
-		_drop = 0.0
-	elif closed:
+	if closed:
 		_drop -= 6.0 * step
 	else:
 		_drop += (low + RAISED - _hood.position.y) * 60.0 * step
@@ -183,20 +181,3 @@ func _process(delta: float) -> void:
 	for i in _dirty.size():
 		_dirty[i].position.y = 0.003 * sin(_clock * 31.0 + i * 1.7) if on else 0.0
 	_hood.rotation.z = sin(_clock * 41.0) * 0.003 if on else 0.0
-
-
-## Both hands pull the hood down.
-func _start_hands(now: Job) -> Array:
-	if now.t > 0.9:
-		return []
-	var bar := Vector3(0, 0.05, -(size.z - 0.06) / 2.0 - 0.05)
-	return [[_hood.to_global(bar + Vector3(0.2, 0, 0)), -global_basis.x, false], [_hood.to_global(bar - Vector3(0.2, 0, 0)), global_basis.x, false]]
-
-
-func _spot(_now: Job) -> Vector3:
-	return to_global(Vector3(0, _bench + 0.16, front + 0.18))
-
-
-## On the rack.
-func lands(_now: Job, item: HandView) -> Vector3:
-	return to_global(Vector3(0, _bench + 0.1 + item.low() * item.scale.y, front + 0.2))

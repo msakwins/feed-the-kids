@@ -167,11 +167,3 @@ func _update_look() -> void:
 
 func job(_before, _after, _was: String) -> String:
 	return "wipe" if asked == "puddle" else "jug"
-
-
-## Both arms around the jug, or a cloth on the floor.
-func work(now: Job) -> Array:
-	if now.what == "jug":
-		return now.both(to_global(Vector3(0, 1.4 - size.y / 2.0 + 0.12 * sin(PI * minf(1.0, now.t / 0.8)), 0)), 0.17) if now.t < 0.8 else []
-	var round := Vector3(sin(now.t * 10.0) * 0.16, 0, cos(now.t * 10.0) * 0.08)
-	return now.right(to_global(Vector3(0, -top + 0.05, front - 0.42)) + round, -global_basis.z, false) if now.t < 0.8 else []

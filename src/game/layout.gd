@@ -130,7 +130,7 @@ func add_styled(piece: String, it: Node3D) -> void:
 
 ## Puts everything where it was last time.
 func restore() -> void:
-	kitchen = Config.kitchen_at(game.service.tier)
+	kitchen = Config.kitchen_at(game.service.tier, game.service.weeks)
 	var file := ConfigFile.new()
 	if file.load(_path()) == OK:
 		var had: int = clampi(file.get_value("kitchen", "tables", 0), 0, Config.TABLES.size())

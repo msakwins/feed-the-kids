@@ -49,7 +49,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not _picking or game.unlock_screen.visible:
+	if not visible or not _picking or game.unlock_screen.visible or game.pause_menu.visible:
 		return
 	if event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
 		_select(_current - 1)

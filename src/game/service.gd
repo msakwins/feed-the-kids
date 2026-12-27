@@ -17,11 +17,13 @@ const Gifts = preload("res://src/game/gifts.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Characters = preload("res://src/game/characters.gd")
 ## What the host sends to friends, besides the stations, the kids and the hands.
-const GROUPS := [2, 2, 3, 3, 4, 5, 6]  # how many kids come together
-const GROUP_GAP := Vector2(0.5, 1.2)  # seconds between two of the same group
+const GROUPS := [[1, 1, 2], [1, 2, 2, 3], [2, 2, 3, 4]]  # how many kids come together: the first days, the first week, then
+const FIRST_DAYS := 3
+const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
+const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
+const SHARED := ["weeks", "tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
 	"preparing", "closing", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
@@ -36,10 +38,15 @@ var tier := 0:
 	set(value):
 		if value != tier:
 			tier = value
-			if game != null and game.layout != null:
-				game.layout.kitchen = Config.kitchen_at(tier)
+			_fit_kitchen()
 			_count_machines()
 			make_rules()
+## How many weeks this canteen has done.
+var weeks := 0:
+	set(value):
+		if value != weeks:
+			weeks = value
+			_fit_kitchen()
 ## The recipes that were won, dish -> day. null: all of them.
 var recipes = {}:
 	set(value):
@@ -110,6 +117,11 @@ var _breaks: Array = []  # when a machine will break down today
 var _strike_at := INF
 
 
+func _fit_kitchen() -> void:
+	if game != null and game.layout != null:
+		game.layout.kitchen = Config.kitchen_at(tier, weeks)
+
+
 func _count_machines() -> void:
 	var before := machines
 	machines = Config.machines_at(tier - 1 if boxed else tier)
@@ -162,6 +174,7 @@ func is_serving() -> bool:
 
 func start(index: int) -> void:
 	started = false
+	weeks = weeks_done()
 	tier = next_tier()
 	recipes = next_recipes()
 	boxed = has_new_machine() and not fast
@@ -203,6 +216,8 @@ func start(index: int) -> void:
 	preparing = not fast
 	runs += 1
 	began.emit()
+	if grows(level):
+		game.network.announce("Cuisine agrandie")
 
 
 ## Another day is being chosen: this one is given up.
@@ -248,6 +263,17 @@ func tick(delta: float) -> void:
 ## The machines of the day to come.
 func next_tier() -> int:
 	return Config.ALL_MACHINES if all_machines else game.progress.next_tier()
+
+
+func weeks_done() -> int:
+	return Config.KITCHENS.size() if all_machines else int(game.progress.next_day() / float(Config.DAYS.size()))
+
+
+## Is there more room from that day on? On Mondays, the first time it is played.
+func grows(day: int) -> bool:
+	if all_machines or day != game.progress.next_day() or day == 0 or day % Config.DAYS.size() != 0:
+		return false
+	return Config.kitchen_at(next_tier(), weeks_done()) > Config.kitchen_at(game.progress.tier, weeks_done() - 1)
 
 
 ## The recipes of the day to come.
@@ -397,7 +423,7 @@ func _tick_deliveries(delta: float) -> void:
 func _tick_kids(delta: float) -> void:
 	_spawn_in -= delta
 	first_kid_in = maxf(0.0, _spawn_in) if spawned == 0 else 0.0
-	if spawned < rules().kids and _spawn_in <= 0.0:
+	if spawned < rules().kids and _spawn_in <= 0.0 and game.kids.waiting().size() < _longest_line():
 		_spawn_in = _next_gap()
 		spawned += 1
 		if surprises:
@@ -419,7 +445,11 @@ func _tick_kids(delta: float) -> void:
 		close()
 
 
-## Kids come by two to six, with quiet moments in between. On average, one
+func _longest_line() -> int:
+	return LINE + game.network.players.size() + int(level / float(Config.DAYS.size()))
+
+
+## Kids come alone or a few together, with quiet moments in between. On average, one
 ## every `rules().every` seconds.
 func _next_gap() -> float:
 	if not surprises:
@@ -431,10 +461,10 @@ func _next_gap() -> float:
 	return rules().every * (_group + 1) * randf_range(0.55, 1.45) - _group * (GROUP_GAP.x + GROUP_GAP.y) / 2.0
 
 
-## Never leaves one alone for the end.
 func _pick_group(left: int) -> int:
-	var fitting := GROUPS.filter(func(n): return n <= left and left - n != 1)
-	return fitting.pick_random() if not fitting.is_empty() else maxi(1, left)
+	var usual: Array = GROUPS[0 if level < FIRST_DAYS else 1 if level < Config.DAYS.size() else 2]
+	var fitting := usual.filter(func(n): return n <= left)
+	return fitting.pick_random() if not fitting.is_empty() else 1
 
 
 func _send_away_hungry(kid: Node3D) -> void:

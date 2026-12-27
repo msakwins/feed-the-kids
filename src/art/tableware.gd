@@ -213,3 +213,27 @@ static func glass(parent: Node, pos: Vector3, upside_down := false) -> MeshInsta
 	Shapes.cylinder(edges, 0.029, 0.01, Vector3(0, up * -0.039, 0), CLEAR_EDGE)
 	Shapes.merge(edges, "glass%d" % up)
 	return g
+
+
+## Its blade lies flat around the origin; its handle goes up toward the cook.
+static func spatula(parent: Node) -> Node3D:
+	var it := Shapes.pivot(parent)
+	Shapes.rbox(it, Vector3(0.12, 0.005, 0.13), Vector3.ZERO, Palette.STEEL, 0.002)
+	Shapes.rod(it, Vector3(0, 0.002, -0.06), Vector3(0, 0.05, -0.13), 0.007, Palette.STEEL)
+	Shapes.rod(it, Vector3(0, 0.05, -0.13), Vector3(0, 0.105, -0.27), 0.014, Palette.DARK, "")
+	return it
+
+
+## Yellow, with a side that scrubs. `kind`: 0 square, 1 rounded, 2 a brush.
+static func sponge(parent: Node, kind := 0) -> Node3D:
+	var it := Shapes.pivot(parent)
+	if kind == 2:
+		Shapes.cylinder(it, 0.032, 0.022, Vector3(0, 0.008, 0), Palette.CREAM)
+		Shapes.cylinder(it, 0.036, 0.018, Vector3(0, 0.028, 0), Palette.WOOD)
+		Shapes.rod(it, Vector3(0, 0.032, -0.02), Vector3(0, 0.075, -0.19), 0.011, Palette.WOOD, "")
+		return it
+	var round := 0.01 if kind == 0 else 0.026
+	var size := Vector3(0.115, 0.03, 0.075) if kind == 0 else Vector3(0.12, 0.038, 0.085)
+	Shapes.rbox(it, size, Vector3(0, 0.022, 0), Palette.YELLOW, minf(round, size.y / 2.1))
+	Shapes.rbox(it, Vector3(size.x, 0.011, size.z), Vector3(0, 0.004, 0), Palette.GREEN if kind == 0 else Palette.BLUE, 0.005)
+	return it

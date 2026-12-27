@@ -89,16 +89,8 @@ func _process(_delta: float) -> void:
 func close() -> void:
 	visible = false
 	_is_old = false
-	if game.day_intro.visible:
-		game.day_intro.focus()
-	elif game.in_game and not game.on_a_screen():
+	if game.in_game and not game.on_a_screen():
 		Controls.capture_mouse()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
-		close()
-		get_viewport().set_input_as_handled()
 
 
 func _tab(parent: Node, page: String) -> PanelContainer:

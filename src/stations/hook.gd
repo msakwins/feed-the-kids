@@ -66,11 +66,3 @@ func outlined() -> Array:
 
 func _update_look() -> void:
 	_thing.visible = count > 0
-
-
-func _spot(_now: Job) -> Vector3:
-	return _thing.to_global(Vector3(0, 0.3 if kind == "extinguisher" else 0.0, 0))
-
-
-func lands(now: Job, _item: HandView) -> Vector3:
-	return _spot(now)
