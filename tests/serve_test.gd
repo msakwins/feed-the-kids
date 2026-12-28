@@ -404,8 +404,7 @@ func _wait_until(done: Callable) -> void:
 func _weeks() -> void:
 	var first := Calendar.day(MONDAY)
 	_check(Menu.goods(first) == ["raw_steak", "raw_fries", "raw_beans", "yogurt"], "the first Monday: steak with fries or beans")
-	_check(not "oven" in Config.machines_at(Config.ALL_MACHINES - 1) and "oven" in Config.machines_at(Config.ALL_MACHINES), "the oven comes last")
-	_check(not "peeler" in Config.machines_at(Config.CUTTING - 1) and "peeler" in Config.machines_at(Config.CUTTING), "the peeler comes with the cutter")
+	_check(Config.EARLY_MENUS.keys().all(func(owned): return Config.EARLY_MENUS[owned].size() == Config.DAYS.size()), "a menu for each day, whatever the machines")
 	_check(not "raw_potatoes" in Menu.goods(Calendar.day(1)), "frozen fries only on the first days")
 	_check(Calendar.day(Config.MENUS.size() * 5).title == first.title, "the weeks take turns")
 	var next := Calendar.day(5)

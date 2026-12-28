@@ -4,7 +4,7 @@ extends "res://src/stations/station.gd"
 
 const Rubbish = preload("res://src/art/rubbish.gd")
 
-const KEEP := ["plate", "dirty", "clean", "rubbish"] + Items.CARAFES + Items.TOOLS  # never thrown away
+const KEEP := ["plate", "bag", "dirty", "clean", "rubbish"] + Items.CARAFES + Items.TOOLS  # never thrown away
 const RIM := 0.24  # height of the top of the body, from the middle
 
 const AJAR := 0.75  # how far its lid stays open over a full bag
@@ -77,7 +77,7 @@ func _trays(hand) -> Node3D:
 
 ## A plate filled with the wrong thing: only the food goes.
 func _has_meal(hand) -> bool:
-	return Items.is_type(hand, "plate") and not hand.on.is_empty()
+	return Items.is_meal(hand) and not hand.on.is_empty()
 
 
 func _build() -> void:

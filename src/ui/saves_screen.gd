@@ -1,5 +1,6 @@
 extends CanvasLayer
-## Three canteens to choose from, each with its own days, money and kitchen. An empty card starts a new one.
+## Three canteens to choose from, each with its own days, money and kitchen. An empty card starts a new one, once its difficulty is chosen
+## on a page of its own.
 
 const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
@@ -10,6 +11,9 @@ const Progress = preload("res://src/game/progress.gd")
 const CARD := Vector2(320, 370)
 const HEAD := 82
 const COLORS := [Kit.DAYS[0], Kit.MAIN, Kit.DAYS[1]]
+const LEVEL_CARD := Vector2(300, 352)
+const LEVEL_HEAD := 78
+const DOTS := 3
 const EMPTY := Color(0.93, 0.87, 0.75)
 const EMPTY_INK := Color(0.73, 0.6, 0.45)
 
@@ -17,6 +21,7 @@ var game: Node
 var _then: Callable  # what follows: play alone, or with friends
 var _ask: CanvasLayer  # before erasing anything
 var _to_erase := 0
+var _back: Callable  # from this page
 
 
 func _ready() -> void:
@@ -24,11 +29,11 @@ func _ready() -> void:
 	visible = false
 
 
-## A computer that has no canteen yet starts one at once.
+## A computer that has no canteen yet goes straight to the difficulty.
 func open(then: Callable) -> void:
 	_then = then
 	if Progress.SLOTS.all(func(slot): return Progress.new(slot).is_empty()):
-		_play(Progress.SLOTS[0])
+		_choose_level(Progress.SLOTS[0], close)
 		return
 	_show()
 
@@ -47,6 +52,7 @@ func _clear() -> void:
 func _show() -> void:
 	_clear()
 	visible = true
+	_back = close
 	var column := Kit.screen(self, 26, false)
 	Kit.screen_title(column, "Parties", 44)
 	var cards := Kit.row(column, 26)
@@ -61,16 +67,7 @@ func _show() -> void:
 
 
 func _card(parent: Node, slot: int, save: Progress) -> void:
-	var card := Kit.card(parent, Kit.CREAM.lightened(0.5), 24, Vector2.ZERO)
-	card.custom_minimum_size = CARD
-	var page := Kit.column(card, 16)
-	page.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var head := Kit.inset(page, COLORS[slot - 1], 24, Vector2.ZERO)
-	head.custom_minimum_size = Vector2(CARD.x, HEAD)
-	var look: StyleBoxFlat = head.get_theme_stylebox("panel")
-	look.corner_radius_bottom_left = 0
-	look.corner_radius_bottom_right = 0
-	Kit.on_color(Kit.title(head, "Cantine %d" % slot, 28))
+	var page := Kit.named_card(parent, "Cantine %d" % slot, COLORS[slot - 1], CARD, HEAD)
 	var day := Calendar.day(save.next_day())
 	Kit.title(page, "Semaine %d, %s" % [day.week, day.day.to_lower()], 21)
 	var counts := Kit.row(page, 8)
@@ -79,9 +76,8 @@ func _card(parent: Node, slot: int, save: Progress) -> void:
 		Kit.title(counts, str(count[1]), 21)
 	var machines := Kit.row(page, 6)
 	machines.custom_minimum_size.y = 52
-	for i in save.tier + 1:
-		for kind: String in Config.MACHINES[i].shown:
-			machines.add_child(Icon.new("at_" + kind, 44))
+	for kind: String in ["grill"] + save.owned:
+		machines.add_child(Icon.new("at_" + kind, 44))
 	var buttons := Kit.row(page, 10)
 	Kit.button(buttons, "Jouer", Kit.MAIN, _play.bind(slot), 170.0)
 	var erase := Kit.button(buttons, "", Kit.PLAIN, func():
@@ -100,7 +96,41 @@ func _empty_card(parent: Node, slot: int) -> void:
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_play.call_deferred(slot))
+			_choose_level.call_deferred(slot, _show))
+
+
+## Before a new canteen: how many kids, how long they wait and how fast food burns, in dots. `back`: where its button goes.
+func _choose_level(slot: int, back: Callable) -> void:
+	_clear()
+	visible = true
+	_ask = null
+	_back = back
+	var column := Kit.screen(self, 26, false)
+	Kit.screen_title(column, "Difficulté", 44)
+	var cards := Kit.row(column, 26)
+	for i in Config.DIFFICULTIES.size():
+		var page := Kit.named_card(cards, Config.DIFFICULTIES[i].name, Kit.DAYS[0], LEVEL_CARD, LEVEL_HEAD)
+		for what: Array in [["kid", i + 1], ["clock", DOTS - i], ["fire", i + 1]]:
+			_dots(page, what[0], what[1])
+		var button := Kit.button(page, "Jouer", Kit.MAIN, _start.bind(slot, i), 170.0)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if i == Config.NORMAL:
+			button.grab_focus.call_deferred()
+	Kit.button(Kit.row(column), "Retour", Kit.PLAIN, back, 190.0, "return")
+
+
+func _dots(parent: Node, icon: String, n: int) -> void:
+	var row := Kit.row(parent, 8)
+	row.add_child(Icon.new(icon, 40))
+	for i in DOTS:
+		var dot := Kit.inset(row, Kit.INK if i < n else Kit.TRACK, 7, Vector2.ZERO)
+		dot.custom_minimum_size = Vector2.ONE * 14.0
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _start(slot: int, difficulty: int) -> void:
+	Progress.new(slot).choose_difficulty(difficulty)
+	_play(slot)
 
 
 func _play(slot: int) -> void:
@@ -127,8 +157,8 @@ func _build_ask() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
-		if _ask.visible:
+		if _ask != null and _ask.visible:
 			_ask.visible = false
 		else:
-			close()
+			_back.call()
 		get_viewport().set_input_as_handled()

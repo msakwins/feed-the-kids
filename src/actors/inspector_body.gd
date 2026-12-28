@@ -18,16 +18,15 @@ const BOARD_AT := Vector3(0, 0.72, -0.37)  # in front of the belly…
 const BOARD_UP := 0.05  # …higher when they write
 const TILT := -0.95
 
-static var chosen := 0  # which of LOOKS
-
 var _wears: Dictionary
 var _board: Node3D
 var _walk: WalkCycle
 var _up := 0.0
 
 
-func dress() -> void:
-	_wears = LOOKS[chosen]
+## `look`: a number in LOOKS.
+func dress(look: int) -> void:
+	_wears = LOOKS[look]
 	_sleeve = _wears.coat
 	_trousers = _wears.legs
 	_trousers_cloth = "fabric"

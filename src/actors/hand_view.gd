@@ -20,6 +20,7 @@ const Dishes = preload("res://src/art/dishes.gd")
 const Carafe = preload("res://src/world/carafe.gd")
 const Packs = preload("res://src/art/packs.gd")
 const Burger = preload("res://src/art/burger.gd")
+const LunchBag = preload("res://src/art/lunch_bag.gd")
 const Stockpot = preload("res://src/art/stockpot.gd")
 const Liquid = preload("res://src/art/liquid.gd")
 const Steam = preload("res://src/stations/steam.gd")
@@ -39,6 +40,7 @@ const PAN := Vector2(0.42, 0.29)  # the tray cooked food is carried in
 const PAN_FLOOR := -0.02
 const GRATIN_HANDLES := Vector3(0.256, 0.049, 0.035)
 const BASKET := Vector3(0.28, 0.11, 0.22)  # fries come in it
+const BAG_TOP := 0.13
 const ROUND_ONES := {"plate": 0.128, "salad": 0.174, "frangipane": 0.134, "rubbish": 0.213, "raw_pizza": 0.224, "baked_pizza": 0.224, "raw_galette": 0.224, "baked_galette": 0.224}  # how far out they are held
 const ON_A_TRAY := ["dirty", "clean"]  # held by the tray, however high what is on it
 const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
@@ -299,6 +301,8 @@ func _build(hand: Dictionary) -> void:
 		"plate":
 			Tableware.plate(_items, Vector3.ZERO, 0.135)
 			Tableware.put_food(Shapes.pivot(_items, Vector3(0, 0.001, 0)), hand.on)
+		"bag":
+			LunchBag.build(_items, hand.on).position.y = BAG_TOP
 		"burnt":
 			_build_burnt(hand.get("of", "steaks"), hand.n)
 		"raw_steak", "steaks":

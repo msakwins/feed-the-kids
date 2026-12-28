@@ -12,6 +12,7 @@ const Palette = preload("res://src/art/palette.gd")
 const Settle = preload("res://src/art/settle.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Tableware = preload("res://src/art/tableware.gd")
+const LunchBag = preload("res://src/art/lunch_bag.gd")
 const KidHair = preload("res://src/actors/kid_hair.gd")
 const KidClothes = preload("res://src/actors/kid_clothes.gd")
 const KidExtras = preload("res://src/actors/kid_extras.gd")
@@ -24,6 +25,7 @@ const HIP := 0.48  # also the height of the benches
 const WAIST := 0.18  # the torso's drawing starts this much lower than it stands
 const MOUTH := -0.115
 const TRAY := 0.88  # smaller than in a cook's hands
+const BAG_IN_ARMS := Vector3(0, 0.67, 0.25)
 const TRAY_IN_HANDS := Vector3(0, 0.69, 0.335)  # against the belly; grows with the kid, like their arms
 const TRAY_ON_RAILS := Vector3(0, 0.78, 0.345)  # slid along the counter, whatever the kid's size
 const COUNTER_LINE := -4.5  # closer to the counter than this, trays rest on the rails
@@ -59,6 +61,8 @@ var _foods := []  # what is shown on the plate
 var _carafe: Carafe
 var _plasters: Array[Node3D] = []
 var _crown: Node3D
+var _bag: Node3D
+var _in_bag: Variant = null
 var _character := ""
 var _extras := []  # what is shown of the starter and the dessert
 var _outfit := ""
@@ -303,6 +307,8 @@ func animate(delta: float, at: Vector3, state: String, mood: int, left: float) -
 			_reach(i, _carafe.position + Vector3((i * 2 - 1) * 0.085, 0.09, 0.0))
 		elif meal.tray.visible and not tray_at.is_finite():
 			_hold_tray(i)
+		elif _bag != null:
+			_hug_bag()
 		else:
 			_arms[i].rotation = Vector3(swing * (0.8 if i == 1 else -0.8), 0, 0)
 			_arms[i].scale = Vector3.ONE
@@ -353,6 +359,26 @@ func _bend(angle: float) -> void:
 	_upper.position.z = -HIP * sin(angle)
 
 
+## `foods`: what is in the bag they hug, null = none.
+func show_bag(foods: Variant) -> void:
+	if foods == _in_bag:
+		return
+	_in_bag = null if foods == null else foods.duplicate()
+	if _bag != null:
+		_bag.queue_free()
+		_bag = null
+	if foods != null:
+		_bag = LunchBag.build(_upper, foods)
+		Materials.add_rim(_bag)
+
+
+## From the counter to their arms.
+func _hug_bag() -> void:
+	_bag.position = BAG_IN_ARMS + Vector3(0, 0.1, 0.25) * (1.0 - smoothstep(0.0, 1.0, gets))
+	for i in 2:
+		_reach(i, _bag.position + Vector3((i * 2 - 1) * LunchBag.HALF.x, -0.15, 0))
+
+
 ## What they reach for on the counter: "tray", "cutlery", "glass" or nothing.
 func take(what: String) -> void:
 	if what != _taking:
@@ -397,7 +423,7 @@ func _pull_plate() -> void:
 	var off := Vector3(0, 0.05, 0.25) * (1.0 - smoothstep(0.0, 1.0, gets))
 	for piece in ["plate", "food"]:
 		meal[piece].position = _served[piece] + off
-	if gets > 0.0 and gets < 1.0:
+	if gets > 0.0 and gets < 1.0 and _bag == null:
 		_reach(1, _upper.to_local(meal.plate.to_global(Vector3(-0.1, 0, -0.06))))
 
 

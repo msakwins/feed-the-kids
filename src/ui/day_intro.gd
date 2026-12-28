@@ -8,8 +8,6 @@ signal back
 const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
 const Calendar = preload("res://src/game/calendar.gd")
-const Menu = preload("res://src/game/menu.gd")
-const Items = preload("res://src/game/items.gd")
 const Steps = preload("res://src/game/steps.gd")
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
@@ -26,7 +24,7 @@ const POP := 0.09  # seconds between two steps
 var game: Node
 
 var _level := 0
-var _tier := 0  # the machines of that day
+var _machine := ""  # the new one of that day
 var _new := []  # what this kitchen never made, and "machine" when one is coming
 var _dishes := []  # what there is to cook
 var _start: Button  # "start" alone, "ready" with friends
@@ -42,7 +40,7 @@ func _ready() -> void:
 	visible = false
 	multiplayer.peer_connected.connect(func(id: int):
 		if visible and game.network.is_host():
-			_show.rpc_id(id, _level, _tier, _new, _dishes))
+			_show.rpc_id(id, _level, _machine, _new, _dishes))
 
 
 func _process(_delta: float) -> void:
@@ -64,14 +62,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Host: here and in friends' games.
 func open(level: int) -> void:
-	var tier: int = game.service.next_tier()
-	var dishes := Steps.dishes(level, tier, game.service.next_recipes())
+	var owned: Array = game.service.next_owned()
+	var dishes := Steps.dishes(level, owned, game.service.next_recipes())
 	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
+	var machine := ""
 	if game.service.has_new_machine():
 		fresh.append("machine")
-	_show(level, tier, fresh, dishes)
+		machine = owned[-1]
+	_show(level, machine, fresh, dishes)
 	if game.network.online:
-		_show.rpc(level, tier, fresh, dishes)
+		_show.rpc(level, machine, fresh, dishes)
 	game.everyone.ask()
 	game.layout.share()
 
@@ -102,9 +102,9 @@ func _hide() -> void:
 
 
 @rpc("authority", "reliable")
-func _show(level: int, tier: int, fresh: Array, dishes: Array) -> void:
+func _show(level: int, machine: String, fresh: Array, dishes: Array) -> void:
 	_selected = ""
-	_tier = tier
+	_machine = machine
 	_new = fresh
 	_dishes = dishes
 	if game.layout.editing:  # this cook goes on building, and finds the page afterwards
@@ -152,14 +152,10 @@ func _build(level: int) -> void:
 ## [name, icon]
 func _name_of(what: String) -> Array:
 	if what == "machine":
-		return [Config.MACHINES[_tier].name, "at_" + Config.MACHINES[_tier].shown[0]]
+		return [Config.MACHINES[_machine], "at_" + _machine]
 	if Steps.TOPICS.has(what):
 		return Steps.TOPICS[what]
-	if what == "fresh_fries":
-		return ["Frites maison", "fries"]
-	if what == "plain_burger":
-		what = "burger"
-	return [Menu.FOODS[what].menu, Items.icon_of_food(what)]
+	return Steps.name_of(what)
 
 
 ## A line of the list. A red dot when it was never made before.
@@ -193,7 +189,7 @@ func _select(what: String) -> void:
 	for c in _page.get_children():
 		_page.remove_child(c)
 		c.queue_free()
-	var steps: Array = Steps.delivery(_tier) if what == "machine" else Steps.HOW[what]
+	var steps: Array = Steps.delivery(_machine) if what == "machine" else Steps.HOW[what]
 	var rows: Array = Steps.ROWS.get(steps.size(), [steps.size()])
 	_page.add_theme_constant_override("separation", 20)
 	var sizes: Array = TWO if rows == [2, 2] else THREE

@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Between two days, when there are enough stars for a new machine: a card with the machine in grey, and a button that
-## spends the stars. Then the colours rise in it. Any cook can press it; every cook sees it.
+## Between two days, when there are enough stars for a new machine: two of them to choose from, each with the dishes it brings.
+## The stars can also be kept: the page opens again after the next stars, or from the days (level_screen.gd). Any cook can choose; every cook sees it.
 
 signal closed
 
@@ -8,27 +8,23 @@ const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
+const Steps = preload("res://src/game/steps.gd")
 
-const CARD := Vector2(400, 440)
-const PICTURE := 210.0  # one machine
-const PICTURE_OF_TWO := 160.0
-const RISE := 1.1  # how long the colours take
-const ENJOY := 1.4  # and how long they stay
-## Grey under `fill`, with only a little of its own light and shade; its colours above.
-const COLOURS := "shader_type canvas_item;
-uniform float fill = 0.0;
-void fragment() {
-	vec4 c = texture(TEXTURE, UV);
-	vec3 shade = mix(vec3(0.79, 0.77, 0.76), vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))), 0.14);
-	float line = 1.0 - fill + sin(UV.x * 9.0) * 0.025 * step(0.001, fill);
-	COLOR = vec4(mix(shade, c.rgb, smoothstep(line - 0.02, line + 0.02, UV.y)), c.a);
-}"
+const CARD := Vector2(400, 412)
+const PICTURE := 150.0
+const DISH := 62.0
+const DISH_WIDE := 112.0
+const DISHES := 3  # on a card
+const FADE := 0.25  # what was not chosen
+const ENJOY := 1.6  # how long the chosen one stays
 
 var game: Node
 var _asked := 0  # an offer that waits is forgotten when another comes
-var _pictures: HBoxContainer
-var _button: Button
-var _look: ShaderMaterial
+var _kept := []  # the save and its stars, when cooks kept them
+var _cards := {}  # machine -> its card
+var _buttons: Array[Button] = []
+var _stars: Label
+var _is_done := false
 
 
 func _ready() -> void:
@@ -36,17 +32,24 @@ func _ready() -> void:
 	visible = false
 
 
-## Host: shows it in a moment, if there is something to unlock.
+## Host: shows it in a moment, if there is something to unlock. Not twice for the same stars, unless cooks ask for it.
 func offer(after: float) -> void:
 	_asked += 1
 	var asked := _asked
 	if after > 0.0:
 		await get_tree().create_timer(after).timeout
-	if asked != _asked or visible or not _can_open():
+	if asked == _asked and _kept != _savings():
+		open()
+
+
+## Host.
+func open() -> void:
+	if visible or not can_open():
 		return
-	_show(game.progress.unlocked + 1)
+	var progress: RefCounted = game.progress
+	_show(progress.choices(), progress.owned, progress.stars_left())
 	if game.network.online:
-		_show.rpc(game.progress.unlocked + 1)
+		_show.rpc(progress.choices(), progress.owned, progress.stars_left())
 
 
 func close() -> void:
@@ -58,75 +61,129 @@ func close() -> void:
 		closed.emit()
 
 
-func _can_open() -> bool:
-	return game.network.is_host() and not game.service.all_machines and game.level_screen.visible and game.progress.can_unlock() and game.layout.school >= Config.school_for(game.progress.unlocked + 1)
+func can_open() -> bool:
+	return game.network.is_host() and not game.service.all_machines and game.level_screen.visible and game.progress.can_unlock() \
+		and game.layout.school >= Config.school_for(game.progress.owned.size() + 1)
+
+
+func _savings() -> Array:
+	return [game.progress.slot, game.progress.stars()]
 
 
 @rpc("authority", "reliable")
-func _show(tier: int) -> void:
+func _show(choices: Array, owned: Array, stars: int) -> void:
 	for c in get_children():
 		c.queue_free()
-	var machine: Dictionary = Config.MACHINES[tier]
+	_cards.clear()
+	_buttons.clear()
+	_is_done = false
 	visible = true
 	Controls.free_mouse()
-	var column := Kit.pop_up(self, CARD)
-	Kit.title(column, machine.get("title", machine.name), 38 if machine.shown.size() == 1 else 27)
-	_look = ShaderMaterial.new()
-	_look.shader = Shader.new()
-	_look.shader.code = COLOURS
-	_pictures = Kit.row(column, 14)
-	for kind: String in machine.shown:
-		var picture := Icon.new("at_" + kind, PICTURE if machine.shown.size() == 1 else PICTURE_OF_TWO)
-		picture.material = _look
-		_pictures.add_child(picture)
-	_button = Kit.button(column, "", Kit.MAIN, _press, 270.0)
-	_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_button.add_theme_stylebox_override("disabled", _button.get_theme_stylebox("normal"))  # it keeps its blue while it fades
-	var words := Kit.row(_button, 9)
+	var column := Kit.screen(self, 22, false)
+	Kit.screen_title(column, "Nouvelle machine", 44)
+	var total := Kit.row(Kit.inset(column, Kit.CREAM.lightened(0.5), 24, Vector2(20, 6)), 8)
+	total.add_child(Icon.new("star", 38))
+	_stars = Kit.title(total, str(stars), 28)
+	var row := Kit.row(column, 34)
+	for machine: String in choices:
+		_cards[machine] = _card(row, machine, owned)
+	_buttons.append(Kit.button(Kit.row(column), "Garder mes étoiles", Kit.PLAIN, _keep, 290.0))
+	_buttons[0].grab_focus.call_deferred()
+
+
+func _card(parent: Node, machine: String, owned: Array) -> PanelContainer:
+	var card := Kit.card(parent, Kit.CREAM.lightened(0.5), 24, Vector2(20, 18))
+	card.custom_minimum_size = CARD
+	var inside := Kit.column(card, 14)
+	Kit.title(inside, Config.MACHINES[machine], 34)
+	var picture := Icon.new("at_" + machine, PICTURE)
+	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	inside.add_child(picture)
+	var dishes := Kit.row(inside, 6)
+	for dish: String in Steps.brings(machine, owned, DISHES):
+		var name_of := Steps.name_of(dish)
+		var one := Kit.column(dishes, 2)
+		one.alignment = BoxContainer.ALIGNMENT_BEGIN
+		one.custom_minimum_size = Vector2(DISH_WIDE, DISH + 42.0)
+		var icon := Icon.new(name_of[1], DISH)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		one.add_child(icon)
+		Kit.label(one, name_of[0], 15, Kit.INK, true).add_theme_constant_override("line_spacing", -3)
+	var button := Kit.button(inside, "", Kit.MAIN, _press.bind(machine), 170.0)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))  # it keeps its blue while it fades
+	var words := Kit.row(button, 9)
 	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	words.offset_bottom = -5  # the button is thicker below
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Kit.title(words, "Débloquer", 24, Color.WHITE)
 	words.add_child(Icon.new("star", 32))
-	Kit.title(words, str(Config.price_of(tier)), 24, Color.WHITE)
-	_button.grab_focus.call_deferred()
+	Kit.title(words, str(Config.price_of(owned.size())), 24, Color.WHITE)
+	_buttons.append(button)
+	return card
 
 
-func _press() -> void:
+## For all when the host does, else for this cook only.
+func _keep() -> void:
+	if _is_done:
+		return
 	if game.network.is_host():
-		_unlock()
+		_kept = _savings()
+		if game.network.online:
+			_close.rpc()
+	close()
+
+
+@rpc("authority", "reliable")
+func _close() -> void:
+	close()
+
+
+func _press(machine: String) -> void:
+	if game.network.is_host():
+		_unlock(machine)
 	else:
-		_ask.rpc_id(1)
+		_ask.rpc_id(1, machine)
 
 
 @rpc("any_peer", "reliable")
-func _ask() -> void:
+func _ask(machine: String) -> void:
 	if game.network.is_host():
-		_unlock()
+		_unlock(machine)
 
 
-## Host: two cooks may press together, it is paid once.
-func _unlock() -> void:
-	if not visible or not game.progress.unlock():
+## Host: two cooks may choose together, the first one is heard.
+func _unlock(machine: String) -> void:
+	if not visible or not game.progress.unlock(machine):
 		return
-	_colour()
+	_celebrate(machine, game.progress.stars_left())
 	if game.network.online:
-		_colour.rpc()
+		_celebrate.rpc(machine, game.progress.stars_left())
 
 
+## The others fade, the chosen one swells.
 @rpc("authority", "reliable")
-func _colour() -> void:
-	if not visible or _look == null:
+func _celebrate(machine: String, stars_left: int) -> void:
+	if not visible or not _cards.has(machine):
 		return
-	_button.disabled = true
-	_button.create_tween().tween_property(_button, "modulate:a", 0.0, 0.2)
+	_is_done = true
+	_stars.text = str(stars_left)
 	game.sounds.play("coin")
-	_pictures.pivot_offset = _pictures.size / 2.0
-	var tween := _pictures.create_tween()
-	tween.tween_method(func(to: float): _look.set_shader_parameter("fill", to), 0.0, 1.05, RISE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.parallel().tween_property(_pictures, "scale", Vector2.ONE * 0.94, RISE)
+	for button in _buttons:
+		button.disabled = true
+	for other: String in _cards:
+		if other != machine:
+			_fade(_cards[other])
+	for button in _buttons:
+		_fade(button)
+	var card: Control = _cards[machine]
+	card.pivot_offset = card.size / 2.0
+	var tween := card.create_tween()
+	tween.tween_interval(FADE)
 	tween.tween_callback(func(): game.sounds.play("ding"))
-	tween.tween_property(_pictures, "scale", Vector2.ONE * 1.12, 0.14).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_pictures, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2.ONE * 1.08, 0.14).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(ENJOY)
 	tween.tween_callback(close)
+
+
+func _fade(it: Control) -> void:
+	it.create_tween().tween_property(it, "modulate:a", 0.0, FADE)

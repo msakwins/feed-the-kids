@@ -31,6 +31,7 @@ var is_here := false:
 		visible = value
 		_solid.disabled = not value
 		if value:
+			_dress(game.service.level % Body.LOOKS.size())
 			came.emit()
 ## Out of 20, -1 when there is none today.
 var grade := -1:
@@ -50,13 +51,11 @@ var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
 var _solid := CollisionShape3D.new()
 var _body: Node3D
+var _look := -1
 
 
 func _ready() -> void:
 	visible = false
-	_body = Body.new()
-	_body.dress()
-	add_child(_body)
 	var around := AnimatableBody3D.new()
 	around.sync_to_physics = false
 	_solid.shape = CylinderShape3D.new()
@@ -66,6 +65,18 @@ func _ready() -> void:
 	_solid.disabled = true
 	around.add_child(_solid)
 	add_child(around)
+
+
+## There are a few of them, who take turns.
+func _dress(look: int) -> void:
+	if look == _look:
+		return
+	_look = look
+	if _body != null:
+		_body.queue_free()
+	_body = Body.new()
+	_body.dress(look)
+	add_child(_body)
 
 
 ## Host: a new day.
@@ -102,8 +113,8 @@ func come() -> void:
 	_stops.clear()
 	for in_hall: bool in [true, false]:
 		_stops.append_array(_places(ways, game.layout.room(in_hall)))
-	_body.stand_at(position)
 	is_here = true
+	_body.stand_at(position)
 	game.network.announce("Inspection")
 	_path = [Config.ENTRANCE]
 

@@ -120,7 +120,7 @@ func _ready() -> void:
 	Seasons.now = Calendar.season()
 	canteen = _part(Canteen, "Canteen")
 	await canteen.build(func(share: float): loading.show_progress(lerpf(0.45, 0.95, share)))
-	service.tier = progress.tier
+	service.owned = progress.owned.duplicate()
 	layout.restore()
 	season_decor = _part(SeasonDecor, "SeasonDecor")
 	await get_tree().process_frame
@@ -343,7 +343,7 @@ func arrange_with(take: Callable) -> void:
 ## The canteen of that save: its days, its money, its kitchen.
 func load_save(slot: int) -> void:
 	progress = Progress.new(slot)
-	service.tier = progress.tier
+	service.owned = progress.owned.duplicate()
 	layout.restore()
 
 

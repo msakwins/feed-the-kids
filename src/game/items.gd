@@ -2,7 +2,7 @@ extends RefCounted
 ## What a cook can hold. A hand is a dictionary with a type "t", and either
 ## a number "n" of things, or a trolley {"t": "cart"}, or a delivery {"t": "crate",
 ## "good": what is inside, "n": how many}, or a plate for a kid:
-## {"t": "plate", "on": foods}. Any food can go on it: cooks can get it wrong.
+## {"t": "plate", "on": foods}. Any food can go on it: cooks can get it wrong. On picnic days, {"t": "bag", "on": foods} too.
 
 const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
@@ -88,6 +88,15 @@ static func new_plate(foods := []) -> Dictionary:
 	return {"t": "plate", "on": foods.duplicate()}
 
 
+static func new_bag(foods := []) -> Dictionary:
+	return {"t": "bag", "on": foods.duplicate()}
+
+
+## What a kid is served in.
+static func is_meal(hand) -> bool:
+	return is_type(hand, "plate") or is_type(hand, "bag")
+
+
 static func dirty_trays(n: int) -> Dictionary:
 	return {"t": "dirty", "n": n, "w": n}  # w = how many plates still have leftovers
 
@@ -127,6 +136,8 @@ static func card(hand: Dictionary) -> Array:
 	match hand.t:
 		"plate":
 			return ["plate", "Assiette", "vide" if hand.on.is_empty() else "", 0]
+		"bag":
+			return ["bag", "Sac", "vide" if hand.on.is_empty() else "", 0]
 		"dirty":
 			return ["dirty", "Vaisselle sale", "avec des restes" if hand.w > 0 else "sans restes", hand.n]
 		"crate":
@@ -159,6 +170,8 @@ static func describe(hand: Dictionary) -> String:
 	match hand.t:
 		"plate":
 			return "l'assiette"
+		"bag":
+			return "le sac"
 		"raw_fries":
 			return "%d portions de frites fraîches" % hand.n if hand.get("fresh", false) else Menu.words(hand.t, hand.n)
 		"dirty":

@@ -127,40 +127,50 @@ func _select(i: int) -> void:
 	_place_cards()
 
 
-## The machines, one after the other: those that are there, the next one in shadow with the stars it takes, and the others locked.
+## The machines: those that are there, those to choose from in shadow with the stars one of them takes, then locks.
 func _path(parent: Node) -> void:
-	var there: int = _progress.next_tier()
+	var there: Array = ["grill"] + _progress.next_owned()
 	var row := Kit.row(parent, 16)
-	for i in Config.MACHINES.size():
-		var machine: Dictionary = Config.MACHINES[i]
+	for i in Config.MACHINES.size() + 1:
 		var step := Kit.column(row, 5)
 		var card := Kit.card(step, Kit.CREAM.lightened(0.5), 16, Vector2(10, 5))
 		card.custom_minimum_size = PATH_CARD
 		var inside := Kit.row(card, 6)
-		if i <= there + 1:
-			for kind: String in machine.shown:
-				inside.add_child(Icon.new(("at_" if i <= there else "next_") + kind, 50))
-		else:
-			inside.add_child(Icon.new("lock", 28))
 		var foot := Kit.row(step, 6)
 		foot.custom_minimum_size.y = 24
-		if i <= there:
+		if i < there.size():
+			inside.add_child(Icon.new("at_" + there[i], 50))
 			foot.add_child(Icon.new("tick", 20))
 			continue
-		if i == there + 1 and _progress.can_unlock() and game.layout.school < Config.school_for(i):  # no room for it yet
+		var price := Config.price_of(i - 1)
+		if i > there.size():
+			inside.add_child(Icon.new("lock", 28))
+			foot.add_child(Icon.new("star", 20))
+			Kit.title(foot, str(price), 15)
+			continue
+		for kind: String in _progress.choices():
+			inside.add_child(Icon.new("next_" + kind, 50))
+		if _progress.can_unlock() and game.layout.school < Config.school_for(i):  # no room for it yet
 			foot.add_child(Icon.new("school", 24))
 			Kit.title(foot, Config.SCHOOLS[Config.school_for(i)].name, 15)
 			continue
 		foot.add_child(Icon.new("star", 20))
-		if i == there + 1:
-			var bar := Kit.bar(foot, Vector2(54, 10))
-			bar.add_theme_stylebox_override("fill", Kit.flat(Kit.DAYS[0], 5))
-			bar.max_value = Config.price_of(i)
-			bar.value = _progress.stars_left()
-			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			Kit.title(foot, "%d / %d" % [mini(_progress.stars_left(), Config.price_of(i)), Config.price_of(i)], 15)
-		else:
-			Kit.title(foot, str(Config.price_of(i)), 15)
+		var bar := Kit.bar(foot, Vector2(54, 10))
+		bar.add_theme_stylebox_override("fill", Kit.flat(Kit.DAYS[0], 5))
+		bar.max_value = price
+		bar.value = _progress.stars_left()
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		Kit.title(foot, "%d / %d" % [_progress.stars_left(), price], 15)
+		if game.unlock_screen.can_open():
+			_on_click(card, game.unlock_screen.open)
+
+
+func _on_click(it: Control, action: Callable) -> void:
+	it.mouse_filter = Control.MOUSE_FILTER_STOP
+	it.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	it.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			action.call_deferred())
 
 
 ## A round button beside the cards.
@@ -185,11 +195,7 @@ func _show_week() -> void:
 		var chip := Kit.inset(_strip, _color_of(i) if here and open else _color_of(i).lightened(0.68) if open else LOCKED_COLOR, int(CHIP / 2.0), Vector2.ZERO)
 		chip.custom_minimum_size = Vector2.ONE * CHIP
 		Kit.title(chip, Calendar.day(i).day.left(1), 18, Color.WHITE if here or not open else _title_color(i))
-		chip.mouse_filter = Control.MOUSE_FILTER_STOP
-		chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		chip.gui_input.connect(func(event: InputEvent):
-			if event is InputEventMouseButton and event.pressed:
-				_select.call_deferred(i))
+		_on_click(chip, _select.bind(i))
 
 
 func _process(delta: float) -> void:
@@ -243,11 +249,7 @@ func _level_card(i: int) -> PanelContainer:
 		closed.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		page.add_child(closed)
 	card.minimum_size_changed.connect(_place_cards, CONNECT_DEFERRED)  # once its texts are wrapped
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	card.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.pressed:
-			_select(i))
+	_on_click(card, _select.bind(i))
 	return card
 
 
@@ -267,6 +269,8 @@ func show_summary(service: Node, is_host: bool) -> void:
 	Kit.line(parts[2], "plate", "Mal servis", str(service.mistakes), 19)
 	Kit.line(parts[2], "burnt", "Nourriture jetée", str(service.wasted), 19)
 	Kit.line(parts[2], "broom", "Salle propre", "+%d" % service.clean, 19)
+	if game.inspector.grade >= 0:
+		Kit.line(parts[2], "inspection", "Inspection", "%d / 20" % game.inspector.grade, 19)
 	Kit.line(parts[2], "coin", "Économies", "+%d" % service.earned, 19)
 	if not is_host:
 		Kit.label(column, "En attente de l'hôte", 18)

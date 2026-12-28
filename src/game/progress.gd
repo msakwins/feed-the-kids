@@ -14,8 +14,8 @@ const LONG_AGO := -9  # no day comes after that one
 var slot := 1  # which of the saves
 var best := {}  # level -> stars
 var savings := 0  # what the days earned, for the shop
-var tier := 0  # the last machine that came, a number in Config.MACHINES
-var unlocked := 0  # the last one paid with stars: `tier`, or the next, which is on its way
+var owned := []  # those of Config.MACHINES that came, in that order
+var coming := ""  # the one paid with stars, which is on its way
 var known := []  # the dishes made so far
 var won := []  # the clothes and the furniture the days brought, see gifts.gd
 var recipes := {}  # dish -> the day that brought it
@@ -39,9 +39,11 @@ func _init(of_slot := 1) -> void:
 	given = cfg.get_value("kitchen", "given", [])
 	for key in cfg.get_section_keys(SECTION) if cfg.has_section(SECTION) else PackedStringArray():
 		best[int(key)] = cfg.get_value(SECTION, key)
-	# Before machines came one after the other, all of them were there from the first week.
-	tier = clampi(cfg.get_value("kitchen", "tier", 0 if best.is_empty() else Config.ALL_MACHINES), 0, Config.ALL_MACHINES)
-	unlocked = clampi(cfg.get_value("kitchen", "unlocked", tier), tier, mini(tier + 1, Config.ALL_MACHINES))
+	if cfg.has_section_key("kitchen", "machines"):
+		owned = cfg.get_value("kitchen", "machines")
+		coming = cfg.get_value("kitchen", "coming", "")
+	else:
+		_count_machines(cfg)
 	if cfg.has_section_key("kitchen", "known"):
 		known = cfg.get_value("kitchen", "known")
 	else:
@@ -49,6 +51,15 @@ func _init(of_slot := 1) -> void:
 			_learn(Steps.dishes(level))
 	if not cfg.has_section_key("kitchen", "won"):
 		_keep_what_was_won()
+
+
+## They used to come in the same order for all, and before that, all of them were there from the first week.
+func _count_machines(cfg: ConfigFile) -> void:
+	var kinds := Config.MACHINES.keys()
+	var tier := clampi(cfg.get_value("kitchen", "tier", 0 if best.is_empty() else kinds.size()), 0, kinds.size())
+	owned = kinds.slice(0, tier)
+	if tier < kinds.size() and cfg.get_value("kitchen", "unlocked", tier) > tier:
+		coming = kinds[tier]
 
 
 ## From before recipes were won: those already made are known, and nothing is lost.
@@ -77,9 +88,11 @@ func is_empty() -> bool:
 
 
 ## A day is over, with these machines and these dishes, and that much food `left`.
-func record(level: int, got: int, earned: int, with: int, dishes: Array, left: Dictionary) -> void:
+func record(level: int, got: int, earned: int, with: Array, dishes: Array, left: Dictionary) -> void:
 	best[level] = maxi(got, best.get(level, 0))
-	tier = maxi(tier, mini(with, next_tier()))
+	if coming in with:
+		owned.append(coming)
+		coming = ""
 	_learn(dishes)
 	stock = left
 	savings += earned
@@ -117,23 +130,28 @@ func stars() -> int:
 
 ## Those not spent yet. A kitchen from before can have more machines than its stars would pay.
 func stars_left() -> int:
-	return maxi(0, stars() - Config.MACHINES[maxi(unlocked, tier)].stars)
+	return maxi(0, stars() - Config.STARS[next_owned().size()])
 
 
 ## The machines of the next day.
-func next_tier() -> int:
-	return maxi(unlocked, tier)
+func next_owned() -> Array:
+	return owned + ([coming] if coming != "" else [])
+
+
+## The machines cooks can choose from next.
+func choices() -> Array:
+	return Config.MACHINES.keys().filter(func(kind): return not kind in next_owned()).slice(0, Config.CHOICES)
 
 
 ## One at a time: the next one waits for the last to be in the kitchen.
 func can_unlock() -> bool:
-	return unlocked <= tier and tier < Config.ALL_MACHINES and stars() >= Config.MACHINES[tier + 1].stars
+	return coming == "" and not choices().is_empty() and stars() >= Config.STARS[owned.size() + 1]
 
 
-func unlock() -> bool:
-	if not can_unlock():
+func unlock(kind: String) -> bool:
+	if not can_unlock() or not kind in choices():
 		return false
-	unlocked = tier + 1
+	coming = kind
 	_save()
 	return true
 
@@ -157,8 +175,8 @@ func _save() -> void:
 	for i: int in best:
 		if best[i] > 0:
 			cfg.set_value(SECTION, str(i), best[i])
-	cfg.set_value("kitchen", "tier", tier)
-	cfg.set_value("kitchen", "unlocked", unlocked)
+	cfg.set_value("kitchen", "machines", owned)
+	cfg.set_value("kitchen", "coming", coming)
 	cfg.set_value("kitchen", "known", known)
 	cfg.set_value("kitchen", "difficulty", difficulty)
 	cfg.set_value("kitchen", "stock", stock)

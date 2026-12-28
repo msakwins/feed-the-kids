@@ -53,7 +53,7 @@ func _init() -> void:
 
 func show_hand(hand) -> void:
 	visible = hand != null
-	var now: Array = [] if hand == null else Items.card(hand) + ([hand.on.duplicate()] if hand.t == "plate" else [])
+	var now: Array = [] if hand == null else Items.card(hand) + ([hand.on.duplicate()] if Items.is_meal(hand) else [])
 	if now == _shown:
 		return
 	var is_other: bool = now.is_empty() or _shown.is_empty() or now[0] != _shown[0]
@@ -76,7 +76,7 @@ func _show_foods(hand: Dictionary) -> void:
 	for c in _foods.get_children():
 		_foods.remove_child(c)
 		c.queue_free()
-	_foods.visible = hand.t == "plate" and not hand.on.is_empty()
+	_foods.visible = Items.is_meal(hand) and not hand.on.is_empty()
 	if _foods.visible:
 		for food: String in hand.on:
 			_foods.add_child(Icon.new(Items.icon_of_food(food), FOOD))

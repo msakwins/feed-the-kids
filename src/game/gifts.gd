@@ -6,10 +6,11 @@ const Config = preload("res://src/game/config.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
 const Menu = preload("res://src/game/menu.gd")
 
-## The dishes that are not known at first, and from which of the MACHINES on they can be made.
+## The dishes that are not known at first, and which of the MACHINES they take. The Christmas log needs none, but comes last.
 const RECIPES := {
-	"lentils": 0, "crepes": 0, "burger": 0, "pasta": 0, "couscous": 0, "carbonara": 0, "chili": 0, "donuts": 1,
-	"pizza": 4, "lasagna": 4, "hachis": 4, "galette": 4, "curry": 4, "dauphinois": 4, "paella": 4, "log": 4,
+	"lentils": [], "crepes": [], "burger": [], "pasta": [], "couscous": [], "carbonara": [], "chili": [], "donuts": ["fryer"],
+	"pizza": ["cutter", "oven"], "lasagna": ["oven"], "hachis": ["cutter", "peeler", "oven"], "galette": ["oven"], "curry": ["oven"],
+	"dauphinois": ["peeler", "oven"], "paella": ["oven"], "log": ["oven"],
 }
 ## [what, which one], in the order they come.
 const CLOTHES := [["outfit", 1], ["hat", 5], ["outfit", 2], ["hat", 6], ["outfit", 5], ["hat", 8], ["outfit", 4], ["hat", 7], ["outfit", 6], ["outfit", 3]]
@@ -28,22 +29,30 @@ const TABLES := ["Bancs en bois", "Chaises d'école"]  # the styles of woodwork.
 const RAILS := ["Ustensiles en cuivre", "Ustensiles émaillés", "Ustensiles en bois"]  # and of kitchenware.gd
 
 
-## What a day brings the first time it is won, with the machines of the next one (`tier`). When nothing is left
+## What a day brings the first time it is won, with the MACHINES of the next one, the last to come at the end (`owned`). When nothing is left
 ## of its kind, one of the next kind. Empty when there is nothing at all.
-static func next(progress: RefCounted, level: int, tier: int) -> Array:
+static func next(progress: RefCounted, level: int, owned: Array) -> Array:
 	for i in 3:
-		var some := _left(progress, (level + i) % 3, tier)
+		var some := _left(progress, (level + i) % 3, owned)
 		if not some.is_empty():
 			return some[0]
 	return []
 
 
-static func _left(progress: RefCounted, turn: int, tier: int) -> Array:
+static func _left(progress: RefCounted, turn: int, owned: Array) -> Array:
 	if turn > 0:
 		return [CLOTHES, FURNITURE][turn - 1].filter(func(gift): return not has(progress, gift))
-	var dishes := RECIPES.keys().filter(func(dish): return not dish in progress.recipes and RECIPES[dish] <= tier)
-	var newest: int = dishes.reduce(func(most, dish): return maxi(most, RECIPES[dish]), 0)
-	return dishes.filter(func(dish): return RECIPES[dish] == newest).map(func(dish): return ["recipe", dish])  # for the last machine first
+	var dishes := RECIPES.keys().filter(func(dish): return not dish in progress.recipes and can_make(dish, owned))
+	for kind: String in owned.slice(-1):  # for the last machine first
+		var its := dishes.filter(func(dish): return kind in RECIPES[dish])
+		if not its.is_empty():
+			dishes = its
+	return dishes.map(func(dish): return ["recipe", dish])
+
+
+## Of those above.
+static func can_make(dish: String, owned: Array) -> bool:
+	return RECIPES[dish].all(func(kind): return kind in owned)
 
 
 static func name_of(gift: Array) -> String:

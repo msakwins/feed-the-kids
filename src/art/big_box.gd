@@ -18,9 +18,9 @@ const OPEN := [deg_to_rad(142), deg_to_rad(138)]  # how far they fold: the short
 const EMPTY := 1.0  # …and before the empty carton goes
 
 
-## `pictures`: the icons of what is inside. Returns the carton, on its underside. Its children: four sides
+## `picture`: the icon of what is inside. Returns the carton, on its underside. Its children: four sides
 ## (each one a hinge, with its flap last), then the tape.
-static func build(parent: Node, pos: Vector3, pictures: Array) -> Node3D:
+static func build(parent: Node, pos: Vector3, picture: String) -> Node3D:
 	var it := Shapes.pivot(parent, pos)
 	for i in 4:
 		var is_end := i % 2 == 0
@@ -34,9 +34,7 @@ static func build(parent: Node, pos: Vector3, pictures: Array) -> Node3D:
 		if is_end:
 			Shapes.rbox(still, Vector3(TAPE_WIDE, 0.2, 0.004), Vector3(0, SIZE.y - 0.1, -THICK / 2.0 - 0.001), TAPE, 0.001, "smooth")
 		Shapes.merge(still)
-		for k in pictures.size():
-			var px := PICTURE if pictures.size() == 1 else PICTURE * 0.8
-			Fittings.picture(side, pictures[k], Vector3((k - (pictures.size() - 1) / 2.0) * px, SIZE.y * 0.42, -THICK / 2.0 - 0.006), px)
+		Fittings.picture(side, picture, Vector3(0, SIZE.y * 0.42, -THICK / 2.0 - 0.006), PICTURE)
 		# Those of the ends lie under those of the long sides, which meet in the middle.
 		var flap := Shapes.pivot(side, Vector3(0, SIZE.y - (THICK if is_end else 0.0), 0))
 		var long := 0.3 if is_end else SIZE.x / 2.0 - 0.003

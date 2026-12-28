@@ -31,7 +31,7 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 
 ## The counter of the first kitchen has room for fewer.
 func used_today() -> bool:
-	return _index < Config.dishes_max(game.service.tier)
+	return _index < Config.dishes_max(game.service.owned)
 
 
 ## "" = empty.
@@ -100,7 +100,7 @@ func _use(peer: int, hand) -> void:
 
 ## On any plate with room for it, even if no kid asked for it.
 func _can_serve(hand) -> bool:
-	return count > 0 and Items.is_type(hand, "plate") and Items.has_room_for(hand, food())
+	return count > 0 and Items.is_meal(hand) and Items.has_room_for(hand, food())
 
 
 ## A gastronorm pan, open: four walls, a rolled lip, two handles, and a floor well below.

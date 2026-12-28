@@ -35,6 +35,7 @@ var wants: Array = []:  # the foods they ask for
 		if value != wants:
 			wants = value
 			_ask()
+var wants_bag := false  # it is a picnic day: no tray, and they leave with their meal
 var character := ""  # see characters.gd
 var allergy := ""  # the food they must not eat…
 var choice: Array = []  # …when they take any other one of these
@@ -166,7 +167,7 @@ func ask_for_more() -> void:
 
 func _ask() -> void:
 	if _bubble != null:
-		_bubble.ask(wants, allergy, character, keeps_plate)
+		_bubble.ask(wants, allergy, character, keeps_plate, wants_bag)
 
 
 ## For the sounds, in every game.
@@ -266,10 +267,11 @@ func _show_tray(delta: float) -> void:
 	_had = [has_food, keeps_plate]
 	body.gets = clampf(_fed_for / Config.GET_TIME, 0.0, 1.0)
 	body.meal.tray.visible = has_tray
-	body.meal.plate.visible = has_food or keeps_plate or _gave_for < Config.TAKE_TIME / 2.0
+	body.show_bag(meal if wants_bag and has_food else null)
+	body.meal.plate.visible = has_food and not wants_bag or keeps_plate or _gave_for < Config.TAKE_TIME / 2.0
 	body.meal.glass.visible = glass_no > 0
 	body.meal.cutlery.visible = has_cutlery
-	body.meal.food.visible = has_food and not has_eaten
+	body.meal.food.visible = has_food and not has_eaten and not wants_bag
 	body.show_meal(meal)
 	body.show_extras([] if has_eaten else extras)
 
@@ -294,7 +296,7 @@ func _add_glass_reader() -> void:
 
 func snapshot() -> Array:
 	return [kid_id, position, state, mood, patience_left, _faces(), has_tray, has_food, has_eaten, glass_no, wants, extras,
-		character, allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes, has_ordered]
+		character, allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes, has_ordered, wants_bag]
 
 
 func apply_snapshot(data: Array) -> void:

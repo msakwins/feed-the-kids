@@ -25,59 +25,97 @@ const SWEET := [Color(0.97, 0.82, 0.5), Color(0.93, 0.6, 0.55), Color(0.98, 0.95
 const CARNIVAL := [Color(0.93, 0.45, 0.42), Color(0.97, 0.78, 0.33), Color(0.4, 0.7, 0.5), Color(0.38, 0.6, 0.86), Color(0.63, 0.5, 0.82)]
 const CHRISTMAS := [Color(0.82, 0.3, 0.3), Color(0.3, 0.56, 0.38), Color(0.97, 0.8, 0.4)]
 
-## Machines come one after the other. Unlocking one spends stars: `stars` is what it takes in all, with those before it
-## (price_of: for it alone). The next day, the truck brings the
-## `shown` ones in a big box (big_box.gd). `kinds`: all that comes then, with what keeps their food.
-const MACHINES := [
-	{"stars": 0, "kinds": ["grill", "fridge", "pantry", "pot", "freezer"], "shown": ["grill"], "name": "Plaque"},
-	{"stars": 4, "kinds": ["fryer"], "shown": ["fryer"], "name": "Friteuse"},
-	{"stars": 9, "kinds": ["cutter"], "shown": ["cutter"], "name": "Découpeuse"},
-	{"stars": 15, "kinds": ["peeler"], "shown": ["peeler"], "name": "Éplucheuse"},
-	{"stars": 22, "kinds": ["oven"], "shown": ["oven"], "name": "Four"},
-]
-const ALL_MACHINES := 4  # the last of them
-## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `tier`: from that one of the MACHINES on, a smaller kitchen has no room;
+## What every kitchen has from the first day.
+const FIRST_MACHINES := ["grill", "fridge", "pantry", "pot", "freezer"]
+## The others are unlocked with stars, one at a time: cooks choose between the first CHOICES of these that they do not have. The next day, the truck
+## brings it in a big box (big_box.gd).
+const MACHINES := {"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four"}
+const CHOICES := 2
+## What it takes in all to have none of them, one, two… (price_of: for the last one alone).
+const STARS := [0, 4, 9, 15, 22]
+## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `machines`: from that many of the MACHINES on, a smaller kitchen has no room;
 ## `right`, `back`: x and z of these walls; `recipes`: where the board hangs, on the back wall or on the left one; `homes`: what has another place, x, z and quarter turns,
 ## or x alone; `without`: the counters that are not there yet. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
-	{"tier": 0, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(-6.97, 1.6, -1.7), "without": ["counter_left", "counter_right"],
-		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0], "cutter": [-5.6]}},
-	{"tier": 3, "right": 4.9, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(3.92, 1.6, 5.92), "without": [], "homes": {"cutter": [3.4], "peeler": [-5.6]}},
-	{"tier": 9, "right": 7.0, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(5.55, 1.72, 5.92), "without": [], "homes": {}},
+	{"machines": 0, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(-6.97, 1.6, -1.7), "without": ["counter_left", "counter_right"],
+		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0], "cutter": [-5.6], "peeler": [-5.6]}},
+	{"machines": 3, "right": 4.9, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(3.92, 1.6, 5.92), "without": [], "homes": {"cutter": [3.4], "peeler": [-5.6]}},
+	{"machines": 9, "right": 7.0, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(5.55, 1.72, 5.92), "without": [], "homes": {}},
 ]
-const CUTTING := 3  # from here on, they peel and cut: potatoes, cheese, bread
 
-## The menus of a week for each of the first MACHINES, when there are not all of them yet.
-const EARLY_MENUS := [
-	[  # grill and pot: always a vegetable
+## The menus of a week for the MACHINES a kitchen has, when there are not all of them yet. The last one to come is used every day.
+const EARLY_MENUS := {
+	[]: [  # grill and pot: always a vegetable
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans"], "starter": "", "dessert": "yogurt"},
 		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
 		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "", "dessert": "yogurt", "flags": ITALY},
 		{"title": "Steak ou pâtes", "mains": ["steak", "tomato_pasta"], "sides": ["peas"], "starter": "", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "fruit"},
 	],
-	[  # and fryer
+	["fryer"]: [
 		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt"},
 		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries", "peas"], "starter": "", "dessert": "donuts", "flags": CARNIVAL},
 		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "", "dessert": "yogurt", "flags": AMERICA},
 		{"title": "Steak frites", "mains": ["steak", "tomato_pasta"], "sides": ["fries", "peas"], "starter": "", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt"},
 	],
-	[  # and the one that cuts
+	["cutter"]: [
+		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans"], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "cucumbers", "dessert": "yogurt", "flags": ITALY},
+		{"title": "Steak ou pâtes", "mains": ["steak", "tomato_pasta"], "sides": ["peas"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["broccoli"], "starter": "cucumbers", "dessert": "yogurt"},
+	],
+	["fryer", "cutter"]: [
 		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
 		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries", "peas"], "starter": "cucumbers", "dessert": "donuts", "flags": CARNIVAL},
 		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "cucumbers", "dessert": "yogurt", "flags": AMERICA},
-		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "cucumbers", "dessert": "fruit", "flags": ITALY},
+		{"title": "Pâtes d'Italie", "mains": ["pasta", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit", "flags": ITALY},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "broccoli"], "starter": "cucumbers", "dessert": "yogurt"},
 	],
-	[  # and those that peel and cut
-		{"title": "Frites maison", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit"},
-		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "carrots"], "starter": "grated_carrots", "dessert": "yogurt"},
-		{"title": "Couscous du Maroc", "mains": ["couscous", "omelette"], "sides": [], "starter": "grated_carrots", "dessert": "fruit", "flags": MOROCCO},
-		{"title": "Pâtes au choix", "mains": ["carbonara", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "yogurt"},
-		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["mash", "broccoli"], "starter": "grated_carrots", "dessert": "fruit"},
+	["fryer", "peeler"]: [
+		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "carrots"], "starter": "", "dessert": "yogurt"},
+		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries", "carrots"], "starter": "", "dessert": "donuts", "flags": CARNIVAL},
+		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries", "carrots"], "starter": "", "dessert": "yogurt", "flags": AMERICA},
+		{"title": "Steak purée", "mains": ["steak", "tomato_pasta"], "sides": ["mash", "peas"], "starter": "", "dessert": "fruit"},
+		{"title": "Jour du poisson", "mains": ["fish", "omelette"], "sides": ["fries", "carrots"], "starter": "", "dessert": "yogurt"},
 	],
-]
+	["cutter", "peeler"]: [
+		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Lentilles-saucisses", "mains": ["lentils", "omelette"], "sides": ["carrots"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "yogurt", "flags": ITALY},
+		{"title": "Steak purée", "mains": ["steak", "tomato_pasta"], "sides": ["mash", "carrots"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Jour du poisson", "mains": ["fish", "omelette"], "sides": ["mash", "broccoli"], "starter": "grated_carrots", "dessert": "yogurt"},
+	],
+	["fryer", "cutter", "peeler"]: [
+		{"title": "Frites maison", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "fries"], "starter": "grated_carrots", "dessert": "yogurt"},
+		{"title": "Couscous du Maroc", "mains": ["couscous", "omelette"], "sides": ["fries"], "starter": "grated_carrots", "dessert": "fruit", "flags": MOROCCO},
+		{"title": "Pâtes au choix", "mains": ["carbonara", "omelette"], "sides": ["fries", "beans"], "starter": "grated_carrots", "dessert": "yogurt"},
+		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "carrots"], "starter": "grated_carrots", "dessert": "fruit"},
+	],
+	["fryer", "cutter", "oven"]: [
+		{"title": "Poulet frites", "mains": ["chicken", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Galette des rois", "mains": ["chicken", "tomato_pasta"], "sides": ["fries", "peas"], "starter": "", "dessert": "galette", "flags": GOLD},
+		{"title": "Curry d'Inde", "mains": ["curry", "omelette"], "sides": ["fries"], "starter": "cucumbers", "dessert": "yogurt", "flags": INDIA},
+		{"title": "Lasagnes", "mains": ["lasagna", "omelette"], "sides": ["fries"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Poisson ou poulet", "mains": ["fish", "chicken", "omelette"], "sides": ["fries"], "starter": "cucumbers", "dessert": "yogurt"},
+	],
+	["fryer", "peeler", "oven"]: [
+		{"title": "Poulet purée", "mains": ["chicken", "omelette"], "sides": ["mash", "carrots"], "starter": "", "dessert": "yogurt"},
+		{"title": "Galette des rois", "mains": ["chicken", "tomato_pasta"], "sides": ["fries", "carrots"], "starter": "", "dessert": "galette", "flags": GOLD},
+		{"title": "Curry d'Inde", "mains": ["curry", "omelette"], "sides": ["fries", "carrots"], "starter": "", "dessert": "yogurt", "flags": INDIA},
+		{"title": "Poulet frites", "mains": ["chicken", "omelette"], "sides": ["fries", "peas"], "starter": "", "dessert": "fruit"},
+		{"title": "Poisson ou poulet", "mains": ["fish", "chicken", "omelette"], "sides": ["mash"], "starter": "", "dessert": "yogurt"},
+	],
+	["cutter", "peeler", "oven"]: [
+		{"title": "Poulet purée", "mains": ["chicken", "omelette"], "sides": ["mash", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Galette des rois", "mains": ["chicken", "tomato_pasta"], "sides": ["carrots", "beans"], "starter": "", "dessert": "galette", "flags": GOLD},
+		{"title": "Curry d'Inde", "mains": ["curry", "omelette"], "sides": ["peas"], "starter": "cucumbers", "dessert": "yogurt", "flags": INDIA},
+		{"title": "Lasagnes", "mains": ["lasagna", "omelette"], "sides": ["carrots"], "starter": "grated_carrots", "dessert": "fruit"},
+		{"title": "Poisson ou poulet", "mains": ["fish", "chicken", "omelette"], "sides": ["mash"], "starter": "grated_carrots", "dessert": "yogurt"},
+	],
+}
 ## The menus of each week, Monday to Friday, with all the machines. They take turns for ever.
 ## Wednesdays are for a dish from somewhere in the world, and most later weeks have a feast.
 ## Two main dishes a day: meat or fish, then one without either.
@@ -215,7 +253,7 @@ const CARAFE_WASH := 1.2  # seconds for each one
 ## Five days a week: never more than two new things in the same one, besides a visit.
 const FROM_DAY := {
 	"traits": 1, "messes": 2, "spills": 2, "rubbish": 3,
-	"bread": 5, "allergies": 7, "inspector": 9,
+	"bread": 5, "allergies": 7, "picnic": 8, "inspector": 9,
 	"cuts": 10, "fire": 12,
 	"power": 15, "strike": 17,
 	"fights": 20, "wild": 22,
@@ -224,6 +262,8 @@ const FROM_DAY := {
 const TWICE_AFTER := 10  # days after it is new, some of it comes twice as often
 const TRAIT_CHANCE := 0.4  # a kid has a character of their own (characters.gd)
 const ALLERGY_CHANCE := 0.18
+const PICNIC_EVERY := 10  # days from one picnic to the next…
+const PICNIC_CHANCE := 0.5  # …when a kid wants a bag to leave with
 const ALLERGY_ANGER := 0.2  # share of their patience lost when a cook gets it wrong
 const WILD_FROM := 0.55  # patience left when some kids leave the line and run around…
 const WILD_CHANCE := 0.3
@@ -365,24 +405,21 @@ static func buffet(school: int, right: float) -> Dictionary:
 	return out
 
 
-## How many foods there can be in a day: the counter of the first kitchen is short.
-static func dishes_max(tier: int) -> int:
-	return 3 if tier == 0 else DISHES_MAX
+## How many foods there can be in a day: the counter of the first kitchen is short. `owned`: the MACHINES it has.
+static func dishes_max(owned: Array) -> int:
+	return 3 if owned.is_empty() else DISHES_MAX
 
 
-## The smallest school whose kitchen has room for that one of the MACHINES.
-static func school_for(tier: int) -> int:
-	return KITCHENS.rfind_custom(func(size): return size.tier <= tier)
+## The smallest school whose kitchen has room for that many of the MACHINES.
+static func school_for(how_many: int) -> int:
+	return KITCHENS.rfind_custom(func(size): return size.machines <= how_many)
 
 
-## Stars spent to unlock that one of the MACHINES.
-static func price_of(tier: int) -> int:
-	return MACHINES[tier].stars - MACHINES[tier - 1].stars
+## Stars spent to unlock one of the MACHINES, once there are `owned` ones.
+static func price_of(owned: int) -> int:
+	return STARS[owned + 1] - STARS[owned]
 
 
-## The machines there are once the first ones came, up to this number in MACHINES.
-static func machines_at(tier: int) -> Array:
-	var out := []
-	for i in tier + 1:
-		out.append_array(MACHINES[i].kinds)
-	return out
+## In the order of MACHINES, as in EARLY_MENUS.
+static func in_order(owned: Array) -> Array:
+	return MACHINES.keys().filter(func(kind): return kind in owned)

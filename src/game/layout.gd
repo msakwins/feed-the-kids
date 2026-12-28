@@ -201,7 +201,7 @@ func restore() -> void:
 ## The kitchen used to grow by itself, each week: a school from then has at least the size of its kitchen.
 func _size_before(file: ConfigFile) -> int:
 	var weeks := int(game.progress.next_day() / float(Config.DAYS.size()))
-	return clampi(maxi(file.get_value("kitchen", "school", 0), maxi(weeks, Config.school_for(game.service.tier))), 0, Config.SCHOOLS.size() - 1)
+	return clampi(maxi(file.get_value("kitchen", "school", 0), maxi(weeks, Config.school_for(game.service.owned.size()))), 0, Config.SCHOOLS.size() - 1)
 
 
 ## The hall was arranged another way when this was saved: tables that ended up in one another all go home, and decor makes room.
@@ -802,13 +802,15 @@ func _move_hall() -> void:
 	game.robots.settle_in(school, hall_right())
 
 
-## The right wall and the back one were at `from`, x and z. What was never moved follows them; the rest stays.
+## The right wall and the back one were at `from`, x and z. What was never moved follows them, and so does
+## what was only moved along the back one; the rest stays.
 func _move_walls(from: Vector2) -> void:
 	game.canteen.resize_kitchen()
 	game.decor.move_wall(from.x, kitchen_right(), false)
 	game.decor.move_back(from.y, kitchen_back())
 	var there: Dictionary = Config.KITCHENS[kitchen]
 	var went_home := {}  # what follows the walls -> where it was
+	var along := {}  # what follows the back one -> its new place
 	var fresh := []  # counters that were not there yet
 	for piece: String in _pieces:
 		if not _in_kitchen(piece):
@@ -834,10 +836,18 @@ func _move_walls(from: Vector2) -> void:
 		var was_home: bool = before == it.home
 		for decor: Node3D in it.at_home:
 			decor.position += Vector3(home[0] - it.home[0], 0, home[1] - it.home[1])
+		var was_along: bool = piece in game.canteen.BACK_WALL and before[1] == it.home[1] and before[2] == it.home[2]
 		it.home = home
 		if was_home:
 			_place(piece, home)
 			went_home[piece] = before
+		elif was_along:
+			along[piece] = [before[0], home[1], home[2]]
+	for piece: String in along:
+		_place(piece, along[piece])
+		if not _has_place(piece):
+			_place(piece, _pieces[piece].home)
+			_make_way(piece)
 	for piece: String in went_home:  # once all have moved
 		if _pieces[piece].nodes[0][0].visible and not _has_place(piece) and room(false).encloses(_floor_at(piece, went_home[piece])):
 			_place(piece, went_home[piece])

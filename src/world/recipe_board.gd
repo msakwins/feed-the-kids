@@ -27,12 +27,12 @@ func _ready() -> void:
 	Shapes.rbox(self, Vector3(SIZE.x - 0.08, SIZE.y - 0.08, 0.02), Vector3(0, 0, -0.014), SLATE, 0.006)
 
 
-## `level`, `tier`, `recipes`: the day whose dishes are written, its machines and what is known. `strike`: what kids ask for instead of vegetables, first.
-func show_day(level: int, tier: int, recipes: Variant, strike := "") -> void:
+## `level`, `owned`, `recipes`: the day whose dishes are written, its machines and what is known. `strike`: what kids ask for instead of vegetables, first.
+func show_day(level: int, owned: Array, recipes: Variant, strike := "") -> void:
 	if _lines != null:
 		_lines.queue_free()
 	_lines = Shapes.pivot(self, Vector3(0, 0, -0.03))
-	var dishes := Steps.dishes(level, tier, recipes).filter(func(dish): return Steps.IN_SHORT.has(dish))
+	var dishes := Steps.dishes(level, owned, recipes).filter(func(dish): return Steps.IN_SHORT.has(dish))
 	if strike != "":
 		dishes = [strike] + dishes.filter(func(dish): return dish != strike and not dish in Config.VEGETABLES)
 	var longest := 0

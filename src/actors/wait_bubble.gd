@@ -1,10 +1,11 @@
 extends Node3D
 ## Above a kid's head: how long they will still wait, the food they ask for,
 ## crossed out if they must not eat it, and a badge for their character. A kid back
-## for more shows their empty plate first.
+## for more shows their empty plate first, and one who wants a bag shows it.
 
 const Food = preload("res://src/art/food.gd")
 const Shapes = preload("res://src/art/shapes.gd")
+const LunchBag = preload("res://src/art/lunch_bag.gd")
 const Settle = preload("res://src/art/settle.gd")
 const BubbleShader = preload("res://src/actors/wait_bubble.gdshader")
 
@@ -12,6 +13,8 @@ const UNIT := 0.2  # metres: half the height of the bubble
 const PLATE_ROOM := 1.15  # what the empty plate takes on it, compared with a food
 const FOOD_ROOM := 0.96  # in units, for the widest food
 const FOOD_MIDDLE := 0.14  # and how high its middle is
+const BAG := 0.72  # its size there
+const BAG_TOP := 0.56
 const HURRY := 0.3  # below this it wobbles
 const TILT := 0.95  # food is tipped toward the camera, to be seen from above
 
@@ -45,15 +48,22 @@ func _init() -> void:
 
 
 ## `never`: what they are allergic to ("" = nothing), after what they want.
-func ask(foods: Array, never := "", character := "", has_plate := false) -> void:
+func ask(foods: Array, never := "", character := "", has_plate := false, wants_bag := false) -> void:
 	for old in _foods:
 		old.queue_free()
 	_foods.clear()
 	var wants := foods + ([never] if never != "" else [])
-	var before := PLATE_ROOM if has_plate else 0.0
+	var before := PLATE_ROOM if has_plate or wants_bag else 0.0
 	_room = wants.size() + before
 	if has_plate:
 		_foods.append(_sticker("seconds", Vector3(-0.5 * _room + 1.27, 0.14, 0.15), 0.78))
+	elif wants_bag:
+		var bag := Node3D.new()
+		bag.position = Vector3(-0.5 * _room + 1.27, BAG_TOP, 0.15) * UNIT
+		bag.basis = Basis.from_scale(Vector3(BAG, BAG, 0.14)) * Basis(Vector3.RIGHT, 0.2)
+		add_child(bag)
+		LunchBag.build(bag, foods)
+		_foods.append(bag)
 	for i in wants.size():
 		var holder := Node3D.new()
 		holder.position = Vector3(-0.5 * _room + before + (1.27 if wants.size() > 1 else 1.12) + i * 0.88, 0.1, 0.12) * UNIT

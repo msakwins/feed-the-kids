@@ -91,7 +91,9 @@ static func add_rim(node: Node) -> void:
 static func hold_near(node: Node) -> void:
 	for child in node.get_children():
 		hold_near(child)
-	if node is MultiMeshInstance3D and node.material_override == null:  # a heap of food
+	if node is Sprite3D:
+		node.no_depth_test = true
+	elif node is MultiMeshInstance3D and node.material_override == null:  # a heap of food
 		node.material_override = _nearer(node.multimesh.mesh.surface_get_material(0))
 	elif node is GeometryInstance3D and node.material_override != null:
 		node.material_override = _nearer(node.material_override)

@@ -85,6 +85,7 @@ func spawn(patience: float, wants: Array, who := {}) -> void:
 	kid.choice = who.get("choice", [])
 	kid.patience = patience * Characters.PATIENCE.get(kid.character, 1.0)
 	kid.wants = wants
+	kid.wants_bag = who.get("bag", false)
 	kid.position = Config.PLAYGROUND
 	kid.step_done.connect(_next_step)
 	add_child(kid)
@@ -103,6 +104,8 @@ func _help_themselves(delta: float) -> void:
 
 
 func _what_next(kid: Node3D) -> String:
+	if kid.wants_bag:
+		return ""
 	if not kid.has_been_by_trays:
 		return "tray" if kid.slot == BY_TRAYS and trays_left() > 0 else ""
 	if not kid.has_cutlery:
@@ -145,13 +148,18 @@ func trays_left() -> int:
 
 ## How far they can go in the line, with what they still have to take.
 func _stop_of(kid: Node3D) -> int:
-	if kid.state != "queue" or game.service.striking:
+	if kid.state != "queue" or game.service.striking or kid.wants_bag:
 		return 0
 	return BY_TRAYS if not kid.has_been_by_trays else BY_CUTLERY if not kid.has_cutlery or kid.takes == "glass" or _what_next(kid) == "glass" else 0
 
 
-## The kid at the counter, or null.
+## The kid at the counter, or null. Friends' games go by where kids stand.
 func front():
+	if not mirrors.is_empty():
+		for kid in mirrors.values():
+			if kid.state == "queue" and kid.position.distance_to(Vector3(Config.PASS_X, 0, AT_COUNTER)) < 0.3:
+				return kid
+		return null
 	return queue[0] if queue.size() > 0 and queue[0].slot == 0 and queue[0].state == "queue" and queue[0].has_arrived() else null
 
 
@@ -420,11 +428,13 @@ func leave_hungry(kid: Node3D) -> void:
 	_line_up()
 
 
-## A served kid: a starter and a dessert if there are any, then a seat. Sad when the plate is wrong.
+## A served kid: a starter and a dessert if there are any, then a seat. Sad when the plate is wrong. With a bag, they are off to their picnic.
 func go_eat(kid: Node3D, happy := true) -> void:
 	queue.erase(kid)
 	kid.mood = Kid.HAPPY if happy else Kid.HUNGRY
-	if kid.had_seconds:
+	if kid.wants_bag:
+		_walk(kid, "leaving", [Config.ENTRANCE], 0.0, OUT)
+	elif kid.had_seconds:
 		_find_seat(kid)
 	else:
 		_go_and_choose(kid, 0)
@@ -720,6 +730,7 @@ func apply_snapshot(list: Array) -> void:
 			kid.wants = data[10]
 			kid.character = data[12]
 			kid.allergy = data[13]
+			kid.wants_bag = data[23]
 			add_child(kid)
 			mirrors[id] = kid
 		mirrors[id].apply_snapshot(data)

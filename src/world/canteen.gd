@@ -35,6 +35,7 @@ const Fryer = preload("res://src/stations/fryer.gd")
 const Freezer = preload("res://src/stations/freezer.gd")
 const Dishwasher = preload("res://src/stations/dishwasher.gd")
 const Bin = preload("res://src/stations/bin.gd")
+const BagPile = preload("res://src/stations/bag_pile.gd")
 const OrderPanel = preload("res://src/stations/order_panel.gd")
 const Pot = preload("res://src/stations/pot.gd")
 const Oven = preload("res://src/stations/oven.gd")
@@ -100,6 +101,7 @@ const STATIONS := [
 	# On the counter.
 	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-2.4, 0.79, -2.72), Color.TRANSPARENT],
 	["plates", TablewareRack, Vector3(0.36, 0.4, 0.36), Vector3(-1.75, 0.96, -2.72), Color.TRANSPARENT],
+	["bags", BagPile, Vector3(0.24, 0.07, 0.3), Vector3(-3.0, 0.795, -2.72), Color.TRANSPARENT],
 	["pass", ServingPass, Vector3(0.8, 0.02, 0.6), Vector3(Config.PASS_X, 0.77, -3), Palette.STEEL],
 	["dish_0", ServingDish, DISH_SIZE, Vector3(0.05, 0.81, -3), Color.TRANSPARENT],
 	["dish_1", ServingDish, DISH_SIZE, Vector3(0.92, 0.81, -3), Color.TRANSPARENT],
@@ -347,7 +349,7 @@ func _build_kitchen() -> void:
 	for it: Array in [["recipes", _recipes, false], ["clock_kitchen", _kitchen.clock, false], ["rail", _kitchen.rail, true], ["shelf", _kitchen.over_sink, true]]:
 		game.decor.add_fixture(it[0], it[1], it[2])
 	var write := func():
-		_recipes.show_day(game.service.level, game.service.tier, game.service.recipes, game.service.strike)
+		_recipes.show_day(game.service.level, game.service.owned, game.service.recipes, game.service.strike)
 		game.decor.light("recipes")
 	game.service.began.connect(write)
 	game.service.strike_changed.connect(write)

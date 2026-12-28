@@ -50,6 +50,7 @@ func run() -> void:
 			await _hold({"t": what, "n": 8, "w": 8})
 	for food: String in Menu.FOODS:
 		await _hold({"t": "plate", "on": [food]})
+		await _hold({"t": "bag", "on": [food]})
 		var bubble := WaitBubble.new()
 		add_child(bubble)
 		bubble.position = AT

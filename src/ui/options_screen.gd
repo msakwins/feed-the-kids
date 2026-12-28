@@ -1,19 +1,22 @@
 extends CanvasLayer
-## The options: sound, keys, mouse and screen, a tab each. Opened from the first
+## The options: sound, keys, mouse and screen, a tab each, and the difficulty for the host of a canteen. Opened from the first
 ## screen and from the Escape menu. Everything applies at once.
 
 const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
 const Controls = preload("res://src/game/controls.gd")
 const Settings = preload("res://src/game/settings.gd")
+const Config = preload("res://src/game/config.gd")
 
 const PAGE := Vector2(700, 268)
-const TAB_WIDTH := 166.0
+const TABS_WIDTH := 700.0
+const TABS_GAP := 12
+const GAME := "Partie"
 const KEY_WIDTH := 124.0
 const VOLUME_ICONS := {"Général": "sound", "Musique": "music", "Sons": "bell"}
 
 var game: Node
-var _tabs := {"Son": ["volume", _sound_page], "Clavier": ["keyboard", _keys_page], "Souris": ["mouse", _mouse_page], "Écran": ["display", _screen_page]}
+var _tabs := {"Son": ["volume", _sound_page], "Clavier": ["keyboard", _keys_page], "Souris": ["mouse", _mouse_page], "Écran": ["display", _screen_page], GAME: ["school", _game_page]}
 var _tab := "Son"
 var _content: VBoxContainer
 var _waiting := ""  # the action whose new key is awaited
@@ -31,7 +34,7 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
-	_show(_tab)
+	_show(_tab if _tab in _tabs_there() else "Son")
 
 
 func close() -> void:
@@ -72,16 +75,31 @@ func _build() -> void:
 	for old in _content.get_children():
 		_content.remove_child(old)
 		old.queue_free()
-	var row := Kit.row(_content, 12)
-	for tab: String in _tabs:
-		Kit.button(row, tab, Kit.MAIN if tab == _tab else Kit.PLAIN, _show.bind(tab), TAB_WIDTH, _tabs[tab][0]).focus_mode = Control.FOCUS_NONE
+	var row := Kit.row(_content, TABS_GAP)
+	var there := _tabs_there()
+	for tab: String in there:
+		var button := Kit.button(row, tab, Kit.MAIN if tab == _tab else Kit.PLAIN, _show.bind(tab), (TABS_WIDTH + TABS_GAP) / there.size() - TABS_GAP, _tabs[tab][0])
+		button.focus_mode = Control.FOCUS_NONE
+		if there.size() == _tabs.size():
+			button.add_theme_font_size_override("font_size", 20)
+			button.add_theme_constant_override("h_separation", 7)
 	var page := Kit.column(_content, 10)
 	page.alignment = BoxContainer.ALIGNMENT_BEGIN
 	page.custom_minimum_size = PAGE
 	_tabs[_tab][1].call(page)
 
 
+func _tabs_there() -> Array:
+	return _tabs.keys().filter(func(tab): return tab != GAME or game.in_game and game.network.is_host())
+
+
 # --- The pages ---
+
+func _game_page(page: Node) -> void:
+	Kit.choice(_line(page, "Difficulté"), Config.DIFFICULTIES.map(func(it): return it.name), game.progress.difficulty, func(n: int):
+		game.progress.choose_difficulty(n)
+		game.service.difficulty = n)
+
 
 func _sound_page(page: Node) -> void:
 	for bus: String in game.sounds.volumes:

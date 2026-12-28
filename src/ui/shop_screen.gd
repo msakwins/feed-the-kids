@@ -145,7 +145,7 @@ func _show_page(page: String) -> void:
 
 ## Only those that are there: the others are a surprise.
 func _machines() -> void:
-	var there := Config.UPGRADES.keys().filter(func(kind): return Config.UPGRADES[kind].has("to_buy") or kind in Config.machines_at(game.service.tier))
+	var there := Config.UPGRADES.keys().filter(func(kind): return Config.UPGRADES[kind].has("to_buy") or kind in Config.FIRST_MACHINES + game.service.owned)
 	if not _machine in there:
 		_machine = there[0]
 	var both := Kit.row(_things, 22)
@@ -245,7 +245,7 @@ func _thing(picture: String, title: String, detail: String, state: String, price
 	if state == "stars":
 		foot.add_child(Icon.new("lock", 28))
 		foot.add_child(Icon.new("star", 28))
-		Kit.title(foot, str(price), 21)
+		Kit.title(foot, "%d / %d" % [game.layout.stars(), price], 21)
 		return
 	if state != "price":
 		Kit.title(foot, state, 21, BOUGHT)

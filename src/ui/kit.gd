@@ -205,6 +205,42 @@ static func switch(parent: Node, on: bool) -> CheckButton:
 	return s
 
 
+## A few words side by side, one of them chosen. `on_change` gets its number.
+static func choice(parent: Node, names: Array, chosen: int, on_change: Callable) -> void:
+	var words := row(inset(parent, TRACK.lightened(0.25), 20, Vector2(4, 4)), 2)
+	var parts: Array[PanelContainer] = []
+	var show := func(which: int) -> void:
+		for i in parts.size():
+			parts[i].get_theme_stylebox("panel").bg_color = CREAM.lightened(0.6) if i == which else Color.TRANSPARENT
+			parts[i].get_child(0).add_theme_color_override("font_color", INK if i == which else SOFT_INK)
+	for i in names.size():
+		var part := inset(words, Color.TRANSPARENT, 16, Vector2(16, 3))
+		title(part, names[i], 17)
+		part.mouse_filter = Control.MOUSE_FILTER_STOP
+		part.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		part.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				show.call(i)
+				on_change.call(i))
+		parts.append(part)
+	show.call(chosen)
+
+
+## A card of a whole page, with its name on a coloured top; returns the column to fill.
+static func named_card(parent: Node, text: String, color: Color, size: Vector2, head_high: float) -> VBoxContainer:
+	var it := card(parent, CREAM.lightened(0.5), 24, Vector2.ZERO)
+	it.custom_minimum_size = size
+	var page := column(it, 16)
+	page.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var head := inset(page, color, 24, Vector2.ZERO)
+	head.custom_minimum_size = Vector2(size.x, head_high)
+	var look: StyleBoxFlat = head.get_theme_stylebox("panel")
+	look.corner_radius_bottom_left = 0
+	look.corner_radius_bottom_right = 0
+	on_color(title(head, text, 28))
+	return page
+
+
 ## An icon at the size it is shown, for controls that don't resize theirs.
 static func _picture(icon: String, size: Vector2i) -> ImageTexture:
 	var image: Image = (load("res://assets/icons/%s.svg" % icon) as Texture2D).get_image()

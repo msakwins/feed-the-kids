@@ -9,7 +9,6 @@ const RISE := 0.3  # seconds straight up, out of the carton…
 const RISE_HIGH := 1.05
 const HOP := 0.8  # …then in the air
 const HOP_HIGH := 0.7
-const APART := 0.2  # seconds between two machines of the same box
 
 var _box: Node3D
 
@@ -46,7 +45,7 @@ func refresh() -> void:
 func prompt(hand) -> String:
 	if not _is_in_kitchen():
 		return game.stations.dolly.prompt(null) if hand == null else ""
-	return "E : déballer · " + _names().capitalize() if hand == null or Items.is_type(hand, "dolly") else ""
+	return "E : déballer · " + Config.MACHINES[game.service.new_machine()] if hand == null or Items.is_type(hand, "dolly") else ""
 
 
 func _use(peer: int, hand) -> void:
@@ -71,14 +70,14 @@ func _process(delta: float) -> void:
 			game.stations.truck.visit()
 		if game.stations.truck.is_here() and dolly.is_parked() and dolly.crates.is_empty():
 			state = "here"
-			game.network.announce("Livré · " + game.service.new_machine())
+			game.network.announce("Livré · " + Config.MACHINES[game.service.new_machine()])
 			refresh()
 	if is_here():
 		transform = dolly.transform * Transform3D(Basis.IDENTITY, Vector3(0, dolly.RIDE_HEIGHT - dolly.top + top, -0.06))
 
 
 func _look() -> Array:
-	return [is_here(), game.service.tier]
+	return [is_here(), game.service.owned.size()]
 
 
 func _update_look() -> void:
@@ -86,33 +85,21 @@ func _update_look() -> void:
 		_box.queue_free()
 		_box = null
 	if is_here():
-		_box = BigBox.build(self, Vector3(0, -top, 0), _pictures())
-
-
-func _names() -> String:
-	return " et ".join(Config.MACHINES[game.service.tier].shown.map(func(machine): return game.layout.NAMES[machine]))
-
-
-func _pictures() -> Array:
-	return Config.MACHINES[game.service.tier].shown.map(func(machine): return "at_" + machine)
+		_box = BigBox.build(self, Vector3(0, -top, 0), "at_" + game.service.new_machine())
 
 
 ## In every game.
 func _open() -> void:
-	var opened := BigBox.build(game, Vector3.ZERO, _pictures())
+	var opened := BigBox.build(game, Vector3.ZERO, "at_" + game.service.new_machine())
 	opened.transform = transform * Transform3D(Basis.IDENTITY, Vector3(0, -top, 0))
 	BigBox.open(opened)
 	refresh()
-	var from := position
-	var i := 0
-	for machine: String in Config.MACHINES[game.service.tier].kinds:
-		_hop(game.stations[machine], from, i * APART)
-		i += 1
+	_hop(game.stations[game.service.new_machine()], position)
 	if game.network.local_player != null:
 		game.network.local_player.step_out()
 
 
-func _hop(machine: Node3D, from: Vector3, wait: float) -> void:
+func _hop(machine: Node3D, from: Vector3) -> void:
 	var goal := machine.transform
 	var out := from + Vector3(0, RISE_HIGH, 0)
 	machine.refresh()
@@ -124,7 +111,7 @@ func _hop(machine: Node3D, from: Vector3, wait: float) -> void:
 		machine.transform = Transform3D(goal.basis.scaled(Vector3.ONE * lerpf(0.2, 0.3, share)), from.lerp(out, share))
 	rise.call(0.0)
 	var tween := machine.create_tween()
-	tween.tween_interval(wait + BigBox.PEEL + BigBox.SECOND + BigBox.UNFOLD)
+	tween.tween_interval(BigBox.PEEL + BigBox.SECOND + BigBox.UNFOLD)
 	tween.tween_method(rise, 0.0, 1.0, RISE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_method(move, 0.0, 1.0, HOP).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func():

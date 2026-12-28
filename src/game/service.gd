@@ -24,7 +24,7 @@ const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["difficulty", "tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
+const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
 	"preparing", "closing", "bell_rang", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
@@ -40,11 +40,11 @@ var difficulty := Config.NORMAL:
 		if value != difficulty:
 			difficulty = value
 			make_rules()
-## Which machines there are: a number in Config.MACHINES. The last one may still be in its box.
-var tier := 0:
+## Which of Config.MACHINES there are. The last one may still be in its box.
+var owned := []:
 	set(value):
-		if value != tier:
-			tier = value
+		if value != owned:
+			owned = value
 			_count_machines()
 			make_rules()
 ## The recipes that were won, dish -> day. null: all of them.
@@ -92,7 +92,7 @@ var clean := 0  # money for a clean dining hall
 var earned := 0  # what the day added to the savings
 var stock := Menu.start_stock()
 var deliveries: Array = []  # [good, seconds left, how many]
-var machines := Config.machines_at(0)  # those out of their box
+var machines: Array = Config.FIRST_MACHINES  # those out of their box
 var powered := true:  # false during a power cut
 	set(value):
 		if value != powered:
@@ -109,7 +109,7 @@ var striking := false:  # they still wait for it
 		if value != striking:
 			striking = value
 			strike_changed.emit()
-var _rules := Calendar.day(0, 0, 0, {})
+var _rules := Calendar.day(0, 0, [], {})
 
 # Host only.
 var all_machines := false  # whatever the stars, and with nothing left from the day before (for the tests)
@@ -128,7 +128,7 @@ var _closed_for := 0.0
 
 func _count_machines() -> void:
 	var before := machines
-	machines = Config.machines_at(tier - 1 if boxed else tier)
+	machines = Config.FIRST_MACHINES + (owned.slice(0, -1) if boxed else owned)
 	if game != null and game.layout != null:
 		game.layout.welcome(machines.filter(func(kind): return not kind in before))
 
@@ -139,7 +139,7 @@ func show_season() -> void:
 
 ## Again when the school has grown.
 func make_rules() -> void:
-	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, tier, recipes, difficulty)
+	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, owned, recipes, difficulty)
 	if strike != "":
 		_rules = Calendar.on_strike(_rules, strike)
 	BurgerTray.with_cheese = "cheese" in goods() or not "burger" in foods()
@@ -165,6 +165,10 @@ func goods() -> Array:
 	return Menu.goods(_rules)
 
 
+func is_picnic() -> bool:
+	return _rules.picnic and surprises
+
+
 ## Can this machine run?
 func has_power(kind: String) -> bool:
 	return powered or not kind in Config.ELECTRIC
@@ -186,7 +190,7 @@ func start(index: int) -> void:
 	if all_machines:  # they need all the room there is
 		game.layout.kitchen = Config.KITCHENS.size() - 1
 	difficulty = game.progress.difficulty
-	tier = next_tier()
+	owned = next_owned()
 	recipes = next_recipes()
 	boxed = has_new_machine() and not fast
 	level = maxi(index, 0)
@@ -253,6 +257,8 @@ func open_doors() -> void:
 		open_box()
 	preparing = false
 	first_kid_in = _spawn_in
+	if is_picnic():
+		game.network.announce("Pique-nique")
 
 
 func tick(delta: float) -> void:
@@ -278,8 +284,8 @@ func tick(delta: float) -> void:
 
 
 ## The machines of the day to come.
-func next_tier() -> int:
-	return Config.ALL_MACHINES if all_machines else game.progress.next_tier()
+func next_owned() -> Array:
+	return Config.MACHINES.keys() if all_machines else game.progress.next_owned()
 
 
 ## The recipes of the day to come.
@@ -288,11 +294,11 @@ func next_recipes() -> Variant:
 
 
 func has_new_machine() -> bool:
-	return not all_machines and game.progress.next_tier() > game.progress.tier
+	return not all_machines and game.progress.coming != ""
 
 
 func new_machine() -> String:
-	return Config.MACHINES[tier].name
+	return owned[-1]
 
 
 ## The new machine goes to its place.
@@ -404,8 +410,8 @@ func finish() -> void:
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
 	game.progress.shelves = game.stations.pantry.layout_of()
-	game.progress.record(level, stars, earned, tier, Steps.dishes(level, tier, recipes), _left())
-	var gift := Gifts.next(game.progress, level, next_tier()) if is_first else []
+	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes), _left())
+	var gift := Gifts.next(game.progress, level, next_owned()) if is_first else []
 	if not gift.is_empty():
 		game.progress.win(gift, level)
 		game.gift_screen.win(game.layout.gift_here(gift))
@@ -455,11 +461,11 @@ func _tick_kids(delta: float) -> void:
 		if kid.patience_left <= 0.0:
 			game.network.announce("Parti sans manger" if not kid.had_seconds else "Parti sans son rab")
 			_send_away_hungry(kid)
-	if spawned == rules().kids and game.kids.waiting().is_empty():
+	if spawned >= rules().kids and game.kids.waiting().is_empty():
 		close()
 	elif time_left() <= 0.0:
 		# Time is up: whoever was not fed goes back to class hungry.
-		missed += rules().kids - spawned
+		missed += maxi(0, rules().kids - spawned)
 		for kid in game.kids.waiting():
 			_send_away_hungry(kid)
 		close()
@@ -519,7 +525,7 @@ func cut_power() -> void:
 func _tick_breaks() -> void:
 	if _breaks.is_empty() or elapsed < _breaks[0] or not powered or striking:
 		return
-	var machines := Steps.used_on(level, tier, recipes).filter(func(kind): return kind in Config.BREAKABLE)
+	var machines := Steps.used_on(level, owned, recipes).filter(func(kind): return kind in Config.BREAKABLE)
 	if game.layout.washer() == "dishwasher":
 		machines.append("dishwasher")
 	if machines.any(func(kind): return game.stations[kind].broken > 0):
@@ -550,7 +556,7 @@ func _tick_strike() -> void:
 			end_strike()
 	elif strike == "" and elapsed >= _strike_at and powered and game.kids.queue.size() >= 2 and game.kids.fight.is_empty() \
 			and not game.stations.values().any(func(station): return station.broken_turns() > 0):
-		var options := Calendar.strike_options(level, tier, recipes).filter(func(food): return _served_out(food) < Config.STRIKE_READY)
+		var options := Calendar.strike_options(level, owned, recipes).filter(func(food): return _served_out(food) < Config.STRIKE_READY)
 		if options.is_empty():
 			_strike_at = INF
 		else:
@@ -558,7 +564,7 @@ func _tick_strike() -> void:
 
 
 func _dishes() -> Array:
-	return range(Config.dishes_max(tier)).map(func(i): return game.stations["dish_%d" % i])
+	return range(Config.dishes_max(owned)).map(func(i): return game.stations["dish_%d" % i])
 
 
 ## How many helpings of a food are on the counter, in one dish or several.

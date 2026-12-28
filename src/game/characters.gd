@@ -15,13 +15,15 @@ const PACE := {HURRIED: 1.45}
 const ALLERGIC_TO := ["beans", "carrots", "mash", "broccoli", "peas", "carbonara", "dauphinois"]
 
 
-## {"wants", "trait", "allergy", "choice"}: see kid.gd. `level` = which day.
+## {"wants", "trait", "allergy", "choice", "bag"}: see kid.gd. `level` = which day.
 static func pick(day: Dictionary, level: int) -> Dictionary:
-	var kid := {"wants": Menu.pick(day), "trait": "", "allergy": "", "choice": []}
+	var kid := {"wants": Menu.pick(day), "trait": "", "allergy": "", "choice": [], "bag": day.picnic and randf() < Config.PICNIC_CHANCE}
 	if level >= Config.FROM_DAY.allergies and randf() < Config.ALLERGY_CHANCE and _make_allergic(kid, day):
 		return kid
 	if level >= Config.FROM_DAY.traits and randf() < Config.TRAIT_CHANCE:
-		var some := [HURRIED, HUNGRY, POLITE]
+		var some := [HURRIED, POLITE]
+		if not kid.bag:  # those are gone with it
+			some.append(HUNGRY)
 		if options(day, kid.wants[0]).size() > 1:
 			some.append(UNDECIDED)
 		if level >= Config.FROM_DAY.messes:
