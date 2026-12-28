@@ -4,8 +4,10 @@ render_mode diffuse_lambert, specular_disabled;
 
 #include "res://src/art/floors/floor.gdshaderinc"
 
+uniform vec4 yard = vec4(-7.6, -30.4, 14.8, -12.3); // from x, z to x, z
+
 float rim(vec2 p) {
-	vec2 d = min(p - vec2(-7.6, -30.4), vec2(14.8, -12.3) - p);
+	vec2 d = min(p - yard.xy, yard.zw - p);
 	return min(d.x, d.y);
 }
 

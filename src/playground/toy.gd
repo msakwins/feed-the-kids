@@ -31,6 +31,11 @@ func _build_toy(_on: Node3D) -> void:
 	pass
 
 
+## It comes when the school grows.
+func used_today() -> bool:
+	return game.canteen.hall.playground.has_toy(kind)
+
+
 func reset() -> void:
 	riders = []
 	super()

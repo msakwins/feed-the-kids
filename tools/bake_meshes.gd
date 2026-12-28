@@ -72,6 +72,8 @@ func _bake() -> void:
 		main.layout.school = school
 	for season in 4:  # in the biggest school too
 		Seasons.change(self, season)
+		for size in main.Config.KITCHENS.size():  # and each playground
+			main.layout.kitchen = size
 	for it: Array in Settle.baked.values():
 		Lighter.lighten(it)
 	Shapes.keep_meshes(Settle.baked)

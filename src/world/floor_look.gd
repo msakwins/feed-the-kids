@@ -27,5 +27,12 @@ func set_style(style: int) -> void:
 	material.shader = STYLES[style].look
 
 
+## The playground: how far it goes, and whether the ground is painted for the roundabout and for the goal.
+func show_area(area: Rect2, has_ring: bool, has_goal: bool) -> void:
+	material.set_shader_parameter("yard", Vector4(area.position.x, area.position.y, area.end.x, area.end.y))
+	material.set_shader_parameter("has_ring", has_ring)
+	material.set_shader_parameter("has_goal", has_goal)
+
+
 func show_snow(is_there: bool) -> void:
 	material.set_shader_parameter("snow", 1.0 if is_there else 0.0)

@@ -55,10 +55,15 @@ func waits_at(place) -> void:
 		position = to
 
 
+## It comes when the school grows.
+func used_today() -> bool:
+	return game.canteen.hall.playground.has_toy(kind)
+
+
 ## The crosshair sees it, cooks walk on.
 func refresh() -> void:
 	super()
-	collision_layer = 4
+	collision_layer = 4 if visible else 0
 
 
 ## So that who asks which toy a cook is on can ask any of them.
@@ -95,7 +100,7 @@ func _build() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not game.network.is_host() or not game.is_loaded:
+	if not visible or not game.network.is_host() or not game.is_loaded:
 		return
 	if _back_in > 0.0:
 		_back_in -= delta

@@ -19,9 +19,6 @@ const HALL_REACH := 12.0  # tables can be placed from the kitchen
 const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -12.0, 1.9, 2.3), Rect2(-5.1, -11.6, 2.6, 1.85)]
 const BY_WALL := [Rect2(-0.7, -9.9, 0.7, 1.4), Rect2(-1.0, -5.8, 1.0, 1.4)]  # in front of the toilets and of the painting: x is from the right wall
 const HALL_THINGS := ["water", "cold_0", "cold_1"]  # besides its tables
-const YARD := Rect2(-7.5, -30.2, 22.2, 17.8)
-## Where kids walk through the playground, where scooters and the ball start, and the snowman.
-const YARD_FREE := [Rect2(-7.6, -16.7, 2.7, 4.4), Rect2(1.5, -13.6, 3.5, 1.3), Rect2(11.8, -15.0, 1.2, 1.2)]
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
 ## What each piece is called on screen.
 const NAMES := {
@@ -75,6 +72,7 @@ var kitchen := Config.KITCHENS.size() - 1:
 			var from := Vector2(kitchen_right(), kitchen_back())
 			var hall_from := hall_right()
 			kitchen = value
+			_move_yard()
 			_move_walls(from)
 			if hall_right() != hall_from:
 				_move_hall()
@@ -342,6 +340,11 @@ func floor_spot(eye: Transform3D, reach: float) -> Vector2:
 	return (Vector2(eye.origin.x, eye.origin.z) + flat.normalized() * far).snappedf(GRID)
 
 
+## The ground of the playground.
+func _yard() -> Rect2:
+	return game.canteen.hall.playground.area().grow_individual(-0.1, -0.2, -0.1, -0.1)
+
+
 ## The floor of the hall or of the kitchen.
 func room(in_hall: bool) -> Rect2:
 	return HALL.grow_side(SIDE_RIGHT, hall_right() - HALL_RIGHT) if in_hall else Rect2(ROOM.position, Vector2(kitchen_right(), kitchen_back()) - ROOM.position)
@@ -397,7 +400,7 @@ func _in_kitchen(piece: String) -> bool:
 
 
 func _room_of(piece: String) -> Rect2:
-	return YARD if _in_yard(piece) else room(_in_hall(piece))
+	return _yard() if _in_yard(piece) else room(_in_hall(piece))
 
 
 func _name(piece: String) -> String:
@@ -803,6 +806,26 @@ func _move_hall() -> void:
 	game.robots.settle_in(school, hall_right())
 
 
+## The playground goes with the kitchen: more room, and more to play with. What was moved stays, if it still can.
+func _move_yard() -> void:
+	var yard: Playground = game.canteen.hall.playground
+	yard.resize(kitchen)
+	var fresh := []
+	for piece: String in Playground.GAMES:
+		var node: Node3D = _pieces[piece].nodes[0][0]
+		var is_there := yard.has_game(piece)
+		if is_there and not node.visible:
+			fresh.append(piece)
+		node.visible = is_there
+		_set_solid(piece, is_there and piece != _held)
+	for piece: String in yard.SIZES[kitchen].games:
+		set_home(piece, yard.home_of(piece))
+	for piece: String in fresh:
+		if not _yard().encloses(_footprint(piece)) or not _has_place(piece):
+			_place(piece, _pieces[piece].home)
+			_make_way(piece)
+
+
 ## The right wall and the back one were at `from`, x and z. What was never moved follows them, and so does
 ## what was only moved along the back one; the rest stays.
 func _move_walls(from: Vector2) -> void:
@@ -980,7 +1003,7 @@ func what_stands() -> Array:
 ## Each room, and where nothing more can stand in it, besides what this cook holds. Cooks are not looked at.
 func floors() -> Array:
 	var there: Array = _pieces.keys().filter(func(piece): return piece != _held and _pieces[piece].nodes[0][0].visible).map(_footprint) + game.decor.floor_taken()
-	return [[room(false), _keep_free(false) + there], [room(true), _keep_free(true) + there], [YARD, YARD_FREE + there]]
+	return [[room(false), _keep_free(false) + there], [room(true), _keep_free(true) + there], [_yard(), game.canteen.hall.playground.keep_free() + there]]
 
 
 ## For decor of this height.
@@ -1010,7 +1033,7 @@ func _things_on_floor() -> Array:
 
 
 func _in_the_way(piece: String) -> bool:
-	return (YARD_FREE if _in_yard(piece) else _keep_free(_in_hall(piece), piece)).any(func(free): return _footprint(piece).grow(-0.02).intersects(free))
+	return (game.canteen.hall.playground.keep_free() if _in_yard(piece) else _keep_free(_in_hall(piece), piece)).any(func(free): return _footprint(piece).grow(-0.02).intersects(free))
 
 
 func _furniture_floor() -> Array:
@@ -1043,7 +1066,7 @@ func _arranged() -> void:
 	game.canteen.list_spots()
 	game.kids.furnish(_hall_tables.slice(0, tables), _hall_floor())
 	if game.canteen.hall != null:
-		game.canteen.hall.playground.arranged(Playground.GAMES.keys().filter(func(piece): return _pieces.has(piece) and piece != _held).map(_footprint), _pieces.has("goal") and _rests_at("goal") == _pieces.goal.home)
+		game.canteen.hall.playground.arranged(Playground.GAMES.keys().filter(func(piece): return _pieces.has(piece) and _pieces[piece].nodes[0][0].visible and piece != _held).map(_footprint), _pieces.has("goal") and _rests_at("goal") == _pieces.goal.home)
 
 
 ## Host: remembers the kitchen, and shows it to friends.

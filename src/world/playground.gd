@@ -1,7 +1,7 @@
 extends Node3D
 ## The playground behind the glass doors of the dining hall: the court, its fence, the big tree with a
 ## bench around it, the hopscotch and the goal. What cooks play on is in src/playground/. Only the sky,
-## the hills and the ground are drawn when the cook is too far to see the rest.
+## the hills and the ground are drawn when the cook is too far to see the rest. It grows with the school (SIZES).
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
@@ -15,7 +15,8 @@ const FloorLook = preload("res://src/world/floor_look.gd")
 const SchoolDoor = preload("res://src/world/school_door.gd")
 
 const WALL := -12.3  # z of the canteen, seen from outside
-const AREA := Rect2(-7.6, -30.4, 22.4, 18.1)  # where cooks can go: x and z
+const CANTEEN_END := 6.9  # x: its wall is not solid farther
+const AREA := Rect2(-7.6, -30.4, 22.4, 18.1)  # where cooks can go in the biggest one: x and z
 const MIDDLE := Vector3(3.6, 0, -21.35)
 const DOOR := [Config.ENTRANCE.x - 0.75, Config.ENTRANCE.x + 0.75, 2.25]  # of the canteen: from, to, height
 const SCHOOL_DOOR := Vector2(-16.35, -14.65)  # z: kids come out of there
@@ -42,6 +43,15 @@ const GAMES := {
 	"goal": [GOAL, Vector2(0.45, 0), Vector3(1.1, 1.4, 2.2), []],
 	"bench": [BENCH, Vector2(0, -0.05), Vector3(1.7, 0.9, 0.7), []],
 }
+## One for each of Config.KITCHENS. `area`: up to its fence; `games`: what there is of GAMES, `homes`: those that are elsewhere at first; `toys`: what rolls.
+const SIZES := [
+	{"area": Rect2(-7.6, -22.6, 10.2, 10.3), "games": ["hopscotch", "tree"], "homes": {}, "toys": [], "snowman": Vector3(1.4, 0, -21.4)},
+	{"area": Rect2(-7.6, -26.0, 17.0, 13.7), "games": ["hopscotch", "tree", "swings", "roundabout", "bench"],
+		"homes": {"swings": Vector3(0.8, 0, -23.4), "bench": Vector3(4.8, 0, -24.9)}, "toys": ["scooter_1", "scooter_2"], "snowman": Vector3(8.2, 0, -14.4)},
+	{"area": AREA, "games": ["hopscotch", "tree", "swings", "roundabout", "bench", "slide", "spider_net", "goal"], "homes": {},
+		"toys": ["scooter_1", "scooter_2", "scooter_3", "ball"], "snowman": Vector3(12.4, 0, -14.4)},
+]
+const TOYS_START := Rect2(1.5, -13.6, 3.5, 1.3)  # where scooters are at first, and the ball sometimes
 const BALL_WAITS := Vector3(4.4, 0.0, -12.95)  # next to the scooters, when it can't be in front of the goal
 const SQUARE := 0.52
 const ROWS := [[1], [2], [3], [4, 5], [6], [7, 8]]
@@ -54,10 +64,12 @@ const LIGHT := [Color(1, 0.98, 0.95), Color(1, 0.96, 0.88), Color(1, 0.9, 0.76),
 var game: Node
 var ground := FloorLook.new(FloorLook.PLAYGROUND)
 var _season := -1
+var _size := SIZES.size() - 1
+var _edges: Node3D  # its ground and what nobody walks through
 var _far: Node3D  # always there
 var _near: Node3D  # only when it can be seen
 var _games := {}  # like GAMES -> where it stands, with what is solid
-var _looks := {}  # the same -> what is seen of it
+var _looks := {}  # those that are there -> what is seen of it
 var _door: SchoolDoor
 var _lamps: Array[OmniLight3D] = []
 var _squares := {}  # number -> its coloured part
@@ -71,6 +83,7 @@ func _ready() -> void:
 	for what: String in GAMES:
 		_games[what] = Shapes.pivot(self, GAMES[what][0])
 	_build_edges()
+	_build_games()
 	for x: float in [-3.2, 10.2]:
 		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
 	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, 1))  # for the cooks and the kids
@@ -83,14 +96,63 @@ func _ready() -> void:
 	show_season(Seasons.now)
 
 
+## Where cooks can go: x and z.
+func area() -> Rect2:
+	return SIZES[_size].area
+
+
+## Is it there yet?
+func has_game(what: String) -> bool:
+	return what in SIZES[_size].games
+
+
+## The same for what cooks play on, by its kind.
+func has_toy(kind: String) -> bool:
+	return kind in SIZES[_size].toys or SIZES[_size].games.any(func(what): return kind in GAMES[what][3])
+
+
+## Where a game is at first: what goes in Layout.set_home.
+func home_of(what: String) -> Array:
+	var at: Vector3 = SIZES[_size].homes.get(what, GAMES[what][0])
+	return [at.x + GAMES[what][1].x, at.z + GAMES[what][1].y, 0]
+
+
+## Where nothing can be put: the way of the kids, where toys start, and the snowman.
+func keep_free() -> Array:
+	var snowman: Vector3 = SIZES[_size].snowman
+	var out := [Rect2(-7.6, -16.7, 2.7, 4.4), Rect2(snowman.x - 0.6, snowman.z - 0.6, 1.2, 1.2)]
+	return out if SIZES[_size].toys.is_empty() else out + [TOYS_START]
+
+
+func resize(size: int) -> void:
+	if size == _size:
+		return
+	_size = size
+	_build_edges()
+	for toy: Node in get_tree().get_nodes_in_group("toys"):
+		toy.refresh()
+	var season := _season
+	_season = -1
+	show_season(season)
+
+
 ## The floor, and what nobody walks through.
 func _build_edges() -> void:
-	var at := AREA.get_center()
-	Blocks.barrier(self, Vector3(AREA.size.x + 4.0, 0.2, AREA.size.y + 0.85), Vector3(at.x - 1.0, -0.1, at.y - 0.075)).set_meta(FloorLook.PIECE, "floor_playground")
-	Blocks.barrier(self, Vector3(AREA.size.x + 1.0, 5, 0.3), Vector3(at.x, 2.5, AREA.position.y - 0.15))
-	Blocks.barrier(self, Vector3(0.3, 5, AREA.size.y + 1.0), Vector3(AREA.end.x + 0.15, 2.5, at.y))
-	Blocks.barrier(self, Vector3(0.3, 5, AREA.size.y + 1.0), Vector3(AREA.position.x - 0.15, 2.5, at.y))
-	Blocks.barrier(self, Vector3(AREA.end.x - 6.9, 5, 0.3), Vector3((AREA.end.x + 6.9) / 2.0, 2.5, WALL + 0.15))  # the canteen's wall stops before
+	if _edges != null:
+		_edges.free()
+	_edges = Shapes.pivot(self)
+	var there := area()
+	var at := there.get_center()
+	Blocks.barrier(_edges, Vector3(there.size.x + 4.0, 0.2, there.size.y + 0.85), Vector3(at.x - 1.0, -0.1, at.y - 0.075)).set_meta(FloorLook.PIECE, "floor_playground")
+	Blocks.barrier(_edges, Vector3(there.size.x + 1.0, 5, 0.3), Vector3(at.x, 2.5, there.position.y - 0.15))
+	Blocks.barrier(_edges, Vector3(0.3, 5, there.size.y + 1.0), Vector3(there.end.x + 0.15, 2.5, at.y))
+	Blocks.barrier(_edges, Vector3(0.3, 5, there.size.y + 1.0), Vector3(there.position.x - 0.15, 2.5, at.y))
+	if there.end.x > CANTEEN_END:
+		Blocks.barrier(_edges, Vector3(there.end.x - CANTEEN_END, 5, 0.3), Vector3((there.end.x + CANTEEN_END) / 2.0, 2.5, WALL + 0.15))
+	ground.show_area(there, has_game("roundabout"), has_game("goal"))
+
+
+func _build_games() -> void:
 	Blocks.barrier(self, Vector3(14.6, 2.0, 0.3), Vector3(0, 4.0, WALL + 0.15))  # nobody jumps on the roof
 	_box_at("hopscotch", GAMES.hopscotch[2], Vector3(0, 0.01, GAMES.hopscotch[1].y)).collision_layer = 0
 	_box_at("tree", Vector3(0.6, 3, 0.6), Vector3(0, 1.5, 0))
@@ -167,7 +229,8 @@ func show_season(season: int) -> void:
 	for old: Node3D in [_far, _near] + _looks.values():
 		if old != null:
 			old.free()  # now, or its pieces would settle with the new ones
-	for what: String in GAMES:
+	_looks.clear()
+	for what: String in SIZES[_size].games:
 		_looks[what] = Shapes.pivot(_games[what])
 	_far = Shapes.pivot(self)
 	_near = Shapes.pivot(self)
@@ -178,14 +241,18 @@ func show_season(season: int) -> void:
 	_village(season)
 	_fence(season)
 	_big_tree(season)
-	_swing_frame()
-	_goal()
-	_bench()
 	_hopscotch()
+	if has_game("swings"):
+		_swing_frame()
+	if has_game("goal"):
+		_goal()
+	if has_game("bench"):
+		_bench()
 	if season == Seasons.WINTER:
-		_snowman(Shapes.pivot(_near, Vector3(12.4, 0, -14.4)))
+		_snowman(Shapes.pivot(_near, SIZES[_size].snowman))
 	else:
-		Seasons.fallen(_near, Rect2(AREA.position + Vector2(0.4, 0.6), AREA.size - Vector2(0.8, 1.6)), 180, season, 0.03)
+		var there := area()
+		Seasons.fallen(_near, Rect2(there.position + Vector2(0.4, 0.6), there.size - Vector2(0.8, 1.6)), roundi(180.0 * there.get_area() / AREA.get_area()), season, 0.03)
 	Settle.still(self)
 	draw_outside(self)
 
@@ -214,8 +281,9 @@ func _slab(on: Node3D, size: Vector3, at: Vector3, color: Color, surface := "smo
 
 func _landscape(season: int) -> void:
 	var snowy := season == Seasons.WINTER
+	var there := area()
 	_slab(_far, Vector3(80, 0.1, 40), Vector3(MIDDLE.x, -0.08, WALL - 20.0), Seasons.GRASS[season])
-	_slab(_far, Vector3(AREA.size.x, 0.06, AREA.size.y), Vector3(MIDDLE.x, -0.03, AREA.get_center().y), Color.WHITE).material_override = ground.material
+	_slab(_far, Vector3(there.size.x, 0.06, there.size.y), Vector3(there.get_center().x, -0.03, there.get_center().y), Color.WHITE).material_override = ground.material
 	ground.show_snow(snowy)
 	for wall: Array in [[Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 10, -46)], [Vector3(0.1, 44, 90), Vector3(-34, 10, -20)], [Vector3(0.1, 44, 90), Vector3(38, 10, -20)], [Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 28, 6)], [Vector3(90, 0.1, 90), Vector3(MIDDLE.x, 31, -20)]]:
 		_slab(_far, wall[0], wall[1], Color.WHITE).material_override = Surroundings.sky_look(season)
@@ -226,14 +294,14 @@ func _landscape(season: int) -> void:
 		var hill := Seasons.ball(_far, 0.5, 1.0, Vector3(29.0 + 1.5 * (i % 2), 0, -36.0 + i * 7.4), Seasons.FAR[season].darkened(0.05 * (i % 2)))
 		hill.scale = Vector3(5, 5.4 + i % 2, 12)
 	for i in 6:
-		var at := Vector3(-8.6 + i * 5.1, -0.05, AREA.position.y - 2.7 - 0.9 * (i % 2))
+		var at := Vector3(-8.6 + i * 5.1, -0.05, there.position.y - 2.7 - 0.9 * (i % 2))
 		if snowy and i % 2 == 1:
 			Seasons.fir(_far, at, 3.8, season)
 		else:
 			Trees.tree(_far, at, 4.2 + 0.5 * (i % 2), season, i)
 	for i in 4:
-		Trees.tree(_far, Vector3(AREA.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.8), 4.0 + 0.4 * (i % 2), season, i + 2)
-	if not snowy:
+		Trees.tree(_far, Vector3(there.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.8), 4.0 + 0.4 * (i % 2), season, i + 2)
+	if not snowy and has_game("slide"):
 		Shapes.cylinder(_looks.spider_net, 2.3, 0.03, Vector3(0, 0.004, 0), SAND, "smooth")
 		Shapes.cylinder(_looks.slide, 1.9, 0.03, Vector3(0, 0.004, 1.3), SAND, "smooth")
 
@@ -289,9 +357,10 @@ func _window(at: Vector3, turn: float, snowy: bool) -> void:
 
 
 func _fence(season: int) -> void:
-	var corner := Vector3(AREA.position.x, 0, AREA.position.y)
-	var other := Vector3(AREA.end.x, 0, AREA.position.y)
-	for side: Array in [[corner, other], [other, Vector3(AREA.end.x, 0, WALL)]]:
+	var there := area()
+	var corner := Vector3(there.position.x, 0, there.position.y)
+	var other := Vector3(there.end.x, 0, there.position.y)
+	for side: Array in [[corner, other], [other, Vector3(there.end.x, 0, WALL)]]:
 		var from: Vector3 = side[0]
 		var long: float = from.distance_to(side[1])
 		var way: Vector3 = (side[1] - from) / long

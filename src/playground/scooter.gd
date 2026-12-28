@@ -97,13 +97,13 @@ func _bar_with(grip: Color, color: Color, fat: float) -> void:
 
 func refresh() -> void:
 	super()
-	collision_layer = 1 if riders.is_empty() else 0
+	collision_layer = 1 if visible and riders.is_empty() else 0
 
 
 ## Every game rolls it under the cook it sees on it; only its last place is shared.
 func _process(delta: float) -> void:
 	var cook: Node3D = game.network.players.get(riders[0]) if not riders.is_empty() else null
-	collision_layer = 1 if cook == null else 0
+	collision_layer = 1 if visible and cook == null else 0
 	look.scale = FROM_EYES if cook != null and cook.is_local else Vector3.ONE  # all of it, or its front would come off
 	if cook == null:
 		var near := 1.0 - exp(-FOLLOWS * delta)
