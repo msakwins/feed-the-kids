@@ -53,6 +53,7 @@ var _topping: Array[Node3D] = []  # what is sprinkled on it
 var _falls: Bits  # out of a hand, on the dish
 var _since := 9.0  # seconds since something was sprinkled here
 var _by_me := true  # who cuts: this game's cook, or a friend
+var _shown_as := []  # is its table there, and is it used today
 var _press := 0.0  # squash of the dish when something is put on it
 
 
@@ -67,6 +68,14 @@ func _menu() -> Array:
 
 func used_today() -> bool:
 	return not today().is_empty() or "log" in _menu()
+
+
+func refresh() -> void:
+	super()
+	var now := [visible or "oven" in game.service.machines, visible]
+	if game.is_loaded and now != _shown_as:
+		_shown_as = now
+		game.canteen.show_board(now[0], now[1])
 
 
 func reset() -> void:

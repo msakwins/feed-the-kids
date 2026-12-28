@@ -24,7 +24,7 @@ const TAKEN := [
 	["hall_far", Rect2(-6.85, 0.0, 1.7, 2.4)],
 	["hall_side_left", Rect2(-5.72, 1.28, 1.64, 1.14)], ["hall_side_left", Rect2(-10.22, 1.28, 1.64, 1.14)],
 	["back", Rect2(-3.97, 2.0, 5.84, 1.0)],
-	["left", Rect2(0.0, 0.0, 1.9, 2.2)], ["left", Rect2(-2.85, 0.0, 1.27, 2.6)], ["front", Rect2(4.05, 0.0, 1.9, 2.0)],
+	["left", Rect2(-1.0, 0.0, 1.7, 2.2)], ["left", Rect2(-2.85, 0.0, 1.27, 2.6)],
 ]
 ## The right wall of the hall: a window, or once there are toilets their doorway, a window and the painting.
 const RIGHT_SMALL := [["hall_side_right", Rect2(-11.22, 1.28, 1.64, 1.14)]]
@@ -78,15 +78,14 @@ func _home(kind: String) -> Array:
 		"notices":
 			return [2.45, 1.6, walls.hall_far, 0]
 		"clock_hall":
-			return [-3.0, 2.4, walls.hall_far, 0]
+			return [-3.0, 2.08, walls.hall_far, 0]
 		"clock_kitchen":
-			return [2.7, 2.4, walls.back, 2]
+			return [2.7, 2.08, walls.back, 2]
 		"shelf":
-			return [walls.left, 1.69, 0.95, 1]
+			return [walls.left, 1.69, -0.1, 1]
 		"extinguisher":
 			return [walls.right, 1.3, 3.2, 3]
-	var at: Vector3 = Config.KITCHENS[game.layout.kitchen].recipes
-	return [at.x, at.y, walls.back - 0.05, 2]
+	return [walls.right - 0.04, 1.8, 0.5, 3]  # the recipes
 
 
 func _entry(kind: String) -> int:

@@ -7,6 +7,7 @@ const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const StockRoom = preload("res://src/world/stock_room.gd")
+const ServingLine = preload("res://src/world/serving_line.gd")
 
 const FULL := 7.0  # x of the right wall once the kitchen has its full size
 const DEEP := 5.95  # z of the back wall then
@@ -26,10 +27,10 @@ func build(to: float, deep: float) -> void:
 	_side(-3.0, stock.x)
 	_side(stock.x, stock.y, StockRoom.DOOR_HEIGHT)
 	_shade_side(right, FRONT, back)
-	if right < FRONT_WALL:
-		var x := (right + FRONT_WALL) / 2.0
-		Blocks.solid(self, Vector3(FRONT_WALL - right, HIGH, 0.3), Vector3(x, HIGH / 2.0, -3), Palette.KITCHEN_WALL)
-		Blocks.look(self, Vector3(FRONT_WALL - right, HIGH, 0.02), Vector3(x, HIGH / 2.0, -3.155), Palette.HALL_WALL)
+	var from := minf(right, ServingLine.TO)  # where the counter stops
+	var x := (from + FRONT_WALL) / 2.0
+	Blocks.solid(self, Vector3(FRONT_WALL - from, HIGH, 0.3), Vector3(x, HIGH / 2.0, -3), Palette.KITCHEN_WALL)
+	Blocks.look(self, Vector3(FRONT_WALL - from, HIGH, 0.02), Vector3(x, HIGH / 2.0, -3.155), Palette.HALL_WALL)
 	_side(stock.y, back + 0.35)
 	_behind()
 

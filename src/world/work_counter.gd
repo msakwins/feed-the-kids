@@ -8,26 +8,26 @@ const Blocks = preload("res://src/world/blocks.gd")
 
 const MAT := 0.05  # how much darker than the top: they hardly show
 const MAT_SIZE := Vector2(0.52, 0.38)
-const MAT_SMALL := Vector2(0.46, 0.36)  # on the middle table
+const MAT_SMALL := Vector2(0.46, 0.36)  # on the tables
 
 var _spots: Array[Vector3] = []  # from the middle of the counter
 
 
-## `n` spots in a row along the longest side. `furniture` = with its own
-## cupboards; without, only the spots, on a table that is already there: then they are in two rows.
+## `n` spots in a row along the longest side, but four on a table: two on each side.
+## `furniture` = with its own cupboards; without, only the spots, on a table that is already there.
 func setup(size: Vector3, pos: Vector3, n: int, furniture := true) -> void:
 	Blocks.fill(self, size, pos, Color.TRANSPARENT)
 	if furniture:
 		_build_cupboards(size)
 	var sideways := size.x < size.z
 	var mat := (Palette.WORKTOP if furniture else Palette.CREAM).darkened(MAT)
-	var rows := 1 if furniture else 2
-	var on_a_row := int(n / float(rows))
 	var mat_size := MAT_SIZE if furniture else MAT_SMALL
+	var rows := 2 if not furniture and n == 4 else 1
+	var on_a_row := int(n / float(rows))
 	for i in n:
 		var along := (maxf(size.x, size.z) - 0.1) * ((i % on_a_row + 0.5) / on_a_row - 0.5)
-		var across := size.z * ((int(i / float(on_a_row)) + 0.5) / rows - 0.5)
-		var at := Vector3(across if not furniture else 0.0, size.y / 2.0, along) if sideways else Vector3(along, size.y / 2.0, across if not furniture else 0.0)
+		var across := minf(size.x, size.z) * ((int(i / float(on_a_row)) + 0.5) / rows - 0.5)
+		var at := Vector3(across, size.y / 2.0, along) if sideways else Vector3(along, size.y / 2.0, across)
 		Shapes.rbox(self, Vector3(mat_size.x, 0.008, mat_size.y), at + Vector3(0, 0.002, 0), mat, 0.004, "enamel")
 		_spots.append(at + Vector3(0, 0.007, 0))
 

@@ -22,8 +22,10 @@ var _charm_in := randi() % Config.CROWN_EVERY
 signal changed(kid: Node3D, what: String)  # "hurt", "healed", "undecided", "wild", "fight" or "fall", in every game
 
 ## The places in the line where they help themselves, like what is on the counter there (serving_line.gd).
-const BY_TRAYS := 3
-const BY_CUTLERY := 2  # and the glasses
+const BY_TRAYS := 2
+const BY_CUTLERY := 1  # and the glasses
+const ROW := 7  # kids in each row of the line
+const APART := 0.75  # metres between them
 const ORDERS := 3  # how many at the front of the line show what they want; the others still think
 const REACH := 0.75  # from the middle of a trolley to the kid who uses it
 const AWAY := -1  # a kid went to get a carafe
@@ -318,7 +320,7 @@ func _end_fight() -> void:
 	_line_up()
 
 
-## The line snakes in rows of 8 behind the serving counter. Who has no tray yet stops by them, and so on.
+## The line snakes in rows behind the serving counter. Who has no tray yet stops by them, and so on.
 func _line_up() -> void:
 	var last := -1
 	for i in queue.size():
@@ -327,9 +329,9 @@ func _line_up() -> void:
 			continue
 		last = maxi(maxi(i, last + 1), _stop_of(queue[i]))
 		queue[i].slot = last
-		var row := int(last / 8.0)
-		var col := last % 8 if row % 2 == 0 else 7 - last % 8
-		var place := Vector3(Config.PASS_X - col * 0.8, 0, AT_COUNTER - row * 1.3)
+		var row := int(last / float(ROW))
+		var col := last % ROW if row % 2 == 0 else ROW - 1 - last % ROW
+		var place := Vector3(Config.PASS_X - col * APART, 0, AT_COUNTER - row * 1.3)
 		if queue[i].state == "strike" and queue[i].position.distance_to(place) < 0.35:
 			continue
 		if queue[i].position.distance_to(place) < FAR:

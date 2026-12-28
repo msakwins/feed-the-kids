@@ -3,7 +3,7 @@ extends "res://src/stations/stock_station.gd"
 ## puts each one on the place they look at, and takes from it. A crate goes away once it is empty.
 ## Desserts leave on the trolley, never in hands.
 ##
-## A second one can be bought ("pantry_2"). The first one knows what is on both (`boxes`); how much there is of each food in
+## There are two ("pantry" and "pantry_3"), and one more can be bought ("pantry_2"). The first one knows what is on all (`boxes`); how much there is of each food in
 ## all is in service.stock, as for the fridges: `settle` makes the crates agree with it.
 
 const Woodwork = preload("res://src/art/woodwork.gd")
@@ -15,10 +15,11 @@ const DESSERTS := ["yogurt", "apples"]
 const LEVELS := 4  # the last one is the top
 const IN_A_ROW := 4
 const PLACES := LEVELS * IN_A_ROW
+const SHELVES := ["pantry", "pantry_2", "pantry_3"]  # in the order of `boxes`
 const TAG := Vector2(0.115, 0.075)
 const LOOKS := 3  # from nearly empty to full
 
-var boxes := []  # the first shelves only: one for each place of both, [] or [good, how many]
+var boxes := []  # the first shelves only: one for each place of all, [] or [good, how many]
 var _wood: Node3D
 var _crates := {}  # place here -> {"look", "node", "count", "out"}
 var _spot_mark: Node3D  # where the crate would go
@@ -27,7 +28,7 @@ var _spot_mark: Node3D  # where the crate would go
 func _init() -> void:
 	takes = ["cart"]
 	holds = GOODS
-	boxes.resize(PLACES * 2)
+	boxes.resize(PLACES * SHELVES.size())
 	boxes.fill([])
 
 
@@ -40,7 +41,7 @@ func reset() -> void:
 		boxes = []
 		for good in game.progress.shelves if not game.service.all_machines else []:
 			boxes.append([good, 0] if good in holds else [])
-		boxes.resize(PLACES * 2)
+		boxes.resize(PLACES * SHELVES.size())
 		for i in boxes.size():
 			if boxes[i] == null:
 				boxes[i] = []
@@ -58,7 +59,7 @@ func _store_of() -> Node3D:
 
 ## The number of the first place here.
 func _first() -> int:
-	return 0 if kind == "pantry" else PLACES
+	return SHELVES.find(kind) * PLACES
 
 
 func _box(place: int) -> Array:
@@ -101,11 +102,11 @@ func settle(near := -1) -> void:
 
 ## A place with nothing on it, the closest to `near`; two crates of the same food become one when there is none. -1 = none.
 func _free_place(near: int) -> int:
-	var many := PLACES * (2 if game.stations.has("pantry_2") and game.layout.how_many("pantry_2") > 1 else 1)
-	var free := range(many).filter(func(i): return boxes[i].is_empty())
+	var there := range(boxes.size()).filter(func(i): return _is_there(int(i / float(PLACES))))
+	var free := there.filter(func(i): return boxes[i].is_empty())
 	if free.is_empty():
-		for i in many:
-			for k in i:
+		for i: int in there:
+			for k: int in there.filter(func(other): return other < i):
 				if boxes[i][0] == boxes[k][0]:
 					boxes[k] = [boxes[k][0], boxes[k][1] + boxes[i][1]]
 					boxes[i] = []
@@ -116,9 +117,14 @@ func _free_place(near: int) -> int:
 	return free[0]
 
 
+## Is there such a shelf? `number`: in SHELVES.
+func _is_there(number: int) -> bool:
+	return game.stations.has(SHELVES[number]) and (SHELVES[number] != "pantry_2" or game.layout.how_many("pantry_2") > 1)
+
+
 ## How far apart two places are.
 static func _steps(a: int, b: int) -> float:
-	return absi(a % IN_A_ROW - b % IN_A_ROW) + absi(int(a / float(IN_A_ROW)) - int(b / float(IN_A_ROW))) * 1.5
+	return absf(int(a / float(PLACES)) - int(b / float(PLACES))) * 100.0 + absi(a % IN_A_ROW - b % IN_A_ROW) + absi(int(a / float(IN_A_ROW)) - int(b / float(IN_A_ROW))) * 1.5
 
 
 ## Puts a crate on a place, or on the closest free one.
@@ -156,7 +162,7 @@ func _use(peer: int, hand) -> void:
 		if _to_load() > 0:
 			game.service.stock[_dessert()] -= game.stations.cart.add(_dessert(), _to_load())
 			store.settle()
-		_show_both()
+		_show_all()
 		return
 	var coming := _incoming(hand)
 	if not coming.is_empty():
@@ -179,7 +185,7 @@ func _use(peer: int, hand) -> void:
 			game.service.stock[good] -= n
 			game.hands.give(peer, {"t": good, "n": n})
 		store.settle(place)
-	_show_both()
+	_show_all()
 
 
 func can_browse(hand) -> bool:
@@ -215,7 +221,7 @@ func _to_load() -> int:
 ## What a cook is after is the number of a place; the name of a food means the first crate of it. -1 = nothing.
 func _place_of(what: String) -> int:
 	if what.is_valid_int():
-		return clampi(int(what), 0, PLACES * 2 - 1)
+		return clampi(int(what), 0, PLACES * SHELVES.size() - 1)
 	return _store_of().boxes.find_custom(func(box): return not box.is_empty() and box[0] == what)
 
 
@@ -301,8 +307,8 @@ func refresh() -> void:
 	super()
 
 
-func _show_both() -> void:
-	for each: String in ["pantry", "pantry_2"]:
+func _show_all() -> void:
+	for each: String in SHELVES:
 		if game.stations.has(each):
 			game.stations[each].refresh()
 

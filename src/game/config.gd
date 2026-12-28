@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-28.44"
+const VERSION := "2026-12-28.45"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -34,13 +34,13 @@ const CHOICES := 2
 ## What it takes in all to have none of them, one, two… (price_of: for the last one alone).
 const STARS := [0, 4, 9, 15, 22]
 ## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `machines`: from that many of the MACHINES on, a smaller kitchen has no room;
-## `right`, `back`: x and z of these walls; `recipes`: where the board hangs, on the back wall; `homes`: what has another place, x, z and quarter turns,
+## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone; `without`: the counters that are not there yet. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
-	{"machines": 0, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(2.3, 1.4, 3.57), "without": ["counter_left", "counter_right"],
-		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0], "cutter": [-5.6], "peeler": [-5.6]}},
-	{"machines": 3, "right": 4.9, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(3.92, 1.6, 5.92), "without": [], "homes": {"cutter": [3.4], "peeler": [-5.6]}},
-	{"machines": 9, "right": 7.0, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(5.55, 1.72, 5.92), "without": [], "homes": {}},
+	{"machines": 0, "right": 1.8, "back": 3.6, "hall": 3.3, "tables": 2, "without": ["counter_left", "counter_right"],
+		"homes": {"table": [-2.2, 0.45, 0], "board": [-0.8, 0.45, 0], "counter_middle": [1.47, 1.25, 1], "fridge": [-6.35], "dishwasher": [-5.2, 3.15, 0], "freezer": [-0.3], "fryer": [1.0], "cutter": [-4.35], "peeler": [-4.35]}},
+	{"machines": 3, "right": 3.8, "back": 5.95, "hall": 4.9, "tables": 4, "without": [], "homes": {"cutter": [3.4], "peeler": [-5.6]}},
+	{"machines": 9, "right": 5.3, "back": 5.95, "hall": 4.9, "tables": 4, "without": [], "homes": {}},
 ]
 
 ## The menus of a week for the MACHINES a kitchen has, when there are not all of them yet. The last one to come is used every day.
@@ -378,7 +378,7 @@ const WATER_SIZE := Vector3(1.3, 1.1, 0.5)
 const TAP := Vector2(0.425, 0.6)
 const CARAFE_RACK := Vector2(-0.295, 0.6)
 const BUFFET_STOPS := [0.77, 0.85]  # how far in front of the starters, and of the desserts
-const PASS_X := -0.9  # where the front kid stands and gets their plate
+const PASS_X := -2.2  # where the front kid stands and gets their plate
 ## Where the starters and the desserts stand (cold_0 and cold_1), and where kids stop in front of them: along the right
 ## wall of the small school, then beside the counter. `yaw`: how both are turned. `robots`: their own places. No furniture in `room`.
 const BUFFET := [

@@ -14,7 +14,8 @@ const RIGHT := 11.1
 const DEEP := 5.7  # along z, the room is centred on z = 0
 const DOORWAY := Vector2(-1.65, 1.9)  # middle and width, along z
 const DOOR_HEIGHT := 2.3
-const AT_WALL := Vector3(8.75, 0, -2.58)  # the empty crates, with room for the shelves (canteen.gd) beside them
+const AT_WALL := Vector3(8.5, 0, -2.58)  # the empty crates, with room for the shelves (canteen.gd) beside them
+const PALLET := Vector3(10.55, 0, 2.2)
 
 
 func _ready() -> void:
@@ -50,7 +51,7 @@ func _doorway() -> void:
 
 ## Empty crates, on a pallet and by the wall.
 func _boxes() -> void:
-	var pallet := Vector3(10.55, 0, 2.2)
+	var pallet := PALLET
 	Blocks.barrier(self, Vector3(0.9, 1.0, 0.9), pallet + Vector3(0, 0.5, 0))
 	Shapes.shadow(self, Vector2(0.9, 0.9), pallet + Vector3(0, Blocks.KITCHEN_FLOOR, 0), 0.2, 0.5)
 	for i in 4:

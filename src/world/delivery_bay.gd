@@ -15,8 +15,9 @@ const RIGHT := -7.0  # x of the kitchen's wall
 const LEFT := -10.6
 const FRONT := 0.9  # along z
 const BACK := 4.4
-const DOORWAY := Vector2(2.65, 1.5)  # middle and width, along z
+const DOORWAY := Vector2(1.75, 1.5)  # middle and width, along z
 const DOOR_HEIGHT := 2.3
+const OUT_Z := 2.65  # middle of the door to the yard, along z
 const OUT := Vector2(1.8, 2.24)  # the back door: how wide, how high
 const LEAF := 0.8
 const OPENS_AT := 2.0  # how close someone comes before it opens
@@ -34,7 +35,7 @@ func _ready() -> void:
 	_walls()
 	_doorway()
 	_back_door()
-	var middle := Vector3((LEFT + RIGHT) / 2.0, 0, DOORWAY.x)
+	var middle := Vector3((LEFT + RIGHT) / 2.0, 0, OUT_Z)
 	Lighting.lamp(self, middle + Vector3(0, 2.5, 0), 0.32, 5.0, Lighting.WARM)
 	Lighting.ceiling_panel(self, middle + Vector3(0, 2.97, 0))
 
@@ -58,7 +59,7 @@ func _walls() -> void:
 		# This side of the kitchen's wall.
 		var edge := DOORWAY.x + side * DOORWAY.y / 2.0
 		Blocks.look(self, Vector3(0.02, 3, absf(z - edge)), Vector3(RIGHT - 0.31, 1.5, (z + edge) / 2.0), Palette.HALL_WALL)
-	var door := Vector2(DOORWAY.x - OUT.x / 2.0, DOORWAY.x + OUT.x / 2.0)
+	var door := Vector2(OUT_Z - OUT.x / 2.0, OUT_Z + OUT.x / 2.0)
 	for part: Array in [[FRONT - 0.3, door.x, 0.0], [door.y, BACK + 0.3, 0.0], [door.x, door.y, OUT.y]]:  # along z, and from which height
 		Blocks.solid(self, Vector3(0.3, 3.0 - part[2], part[1] - part[0]), Vector3(LEFT - 0.15, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL)
 	for side: Array in [[FRONT, door.x], [door.y, BACK]]:
@@ -81,7 +82,7 @@ func _doorway() -> void:
 
 ## Two green doors with round windows, in a wooden frame. They swing out into the yard.
 func _back_door() -> void:
-	var at := Vector3(LEFT - 0.15, 0, DOORWAY.x)
+	var at := Vector3(LEFT - 0.15, 0, OUT_Z)
 	for side: float in [-1.0, 1.0]:
 		Shapes.rbox(self, Vector3(0.38, OUT.y, 0.08), at + Vector3(0, OUT.y / 2.0, side * (OUT.x / 2.0 - 0.03)), Palette.WOOD, 0.02)
 	Shapes.rbox(self, Vector3(0.38, 0.08, OUT.x), at + Vector3(0, OUT.y - 0.03, 0), Palette.WOOD, 0.02)
@@ -91,7 +92,7 @@ func _back_door() -> void:
 
 
 func _leaf(side: float) -> Node3D:
-	var hinge := Shapes.pivot(self, Vector3(LEFT - 0.24, 0, DOORWAY.x + side * (LEAF + 0.015)))
+	var hinge := Shapes.pivot(self, Vector3(LEFT - 0.24, 0, OUT_Z + side * (LEAF + 0.015)))
 	var still := Shapes.pivot(hinge)
 	var z := -side * LEAF / 2.0
 	Shapes.rbox(still, Vector3(0.06, 2.1, LEAF - 0.01), Vector3(0, 1.09, z), Palette.HALL_BAND, 0.015, "enamel")
@@ -122,7 +123,7 @@ func _process(delta: float) -> void:
 func _is_needed() -> bool:
 	if not game.is_loaded:
 		return false
-	var door := Vector3(LEFT, 0, DOORWAY.x)
+	var door := Vector3(LEFT, 0, OUT_Z)
 	var is_near := func(it: Node3D, reach: float) -> bool:
 		return Yard.holds(it.position) or absf(it.position.x - door.x) < reach and absf(it.position.z - door.z) < reach
 	return game.stations.truck.visible or is_near.call(game.stations.dolly, 1.0) or game.network.players.values().any(is_near.bind(OPENS_AT))

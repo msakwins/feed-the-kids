@@ -11,16 +11,19 @@ const Sink = preload("res://src/world/sink.gd")
 const WallWare = preload("res://src/world/wall_ware.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
-const TABLE := Vector3(2.4, 0.75, 0.9)
-const TABLE_PLACE := Vector3(0, 0, 2.2)
+const TABLE := Vector3(1.3, 0.75, 0.9)  # with places for four things
+const TABLE_PLACE := Vector3(-0.72, 0, 2.2)
+const BOARD_TABLE := Vector3(1.36, 0.75, 0.9)  # next to it, for prep_board.gd
+const BOARD_PLACE := Vector3(0.68, 0, 2.2)
 const SINK := Vector3(1.42, 0.75, 0.92)
-const SINK_PLACE := Vector3(-6.54, 0, 0.95)
+const SINK_PLACE := Vector3(-6.54, 0, -0.1)
 const DEEP := 5.95  # z of the back wall everything here was made for
 const HOOD := -3.95  # x of its left end, over the grill
 const HOODS := {false: 3.0, true: 5.8}  # how long it is, in a small kitchen and in a deep one: over what cooks there
 const HOOD_SIZE := Vector2(0.26, 0.86)  # how high, how deep
 
 var table: Node3D
+var board_table: Node3D
 var sink: Node3D
 var shelf := WallWare.new()
 var over_sink: Node3D  # the shelf and its shadow
@@ -28,7 +31,7 @@ var clock: Node3D
 var _hoods := {}  # like HOODS
 var _back: Node3D  # what goes with the back wall
 var _extras: Node3D  # only once the kitchen has grown: at first, there is little in it
-var _under_table: Node3D  # the same
+var _under_tables: Array[Node3D] = []  # the same
 
 
 func _ready() -> void:
@@ -38,9 +41,12 @@ func _ready() -> void:
 		_hoods[is_deep] = _build_hood(HOODS[is_deep])
 	_sink()
 	_wall_shelf()
-	_prep_table()
+	table = _table(TABLE_PLACE, TABLE)
+	Crate.wood(Shapes.pivot(_under(table), Vector3(0, 0.315, 0)), Vector3(0.44, 0.22, 0.35))
+	board_table = _table(BOARD_PLACE, BOARD_TABLE)
+	_potato_sack(_under(board_table), Vector3(0.2, 0.3, 0))
 	_wet_floor_sign()
-	clock = Shapes.pivot(_back, Vector3(2.7, 2.4, 5.95))
+	clock = Shapes.pivot(_back, Vector3(2.7, 2.08, 5.95))
 	Props.clock(clock, Vector3.ZERO, PI)
 
 
@@ -69,7 +75,8 @@ func fit(right: float, back: float) -> void:
 	_back.position.z = back - DEEP
 	clock.visible = is_deep
 	_extras.visible = is_deep
-	_under_table.visible = is_deep
+	for it in _under_tables:
+		it.visible = is_deep
 	for deep: bool in _hoods:
 		_hoods[deep].visible = deep == is_deep
 
@@ -82,32 +89,33 @@ func _left_wall(z: float) -> Node3D:
 
 
 func _sink() -> void:
-	sink = _left_wall(0.95)
+	sink = _left_wall(SINK_PLACE.z)
 	sink.add_child(Sink.new())
 
 
 func _wall_shelf() -> void:
-	over_sink = _left_wall(0.95)
+	over_sink = _left_wall(SINK_PLACE.z)
 	Shapes.wall_shadow(over_sink, Vector2(1.7, 0.05), Vector3(0.0, 1.582, -0.055), 0.12, 0.35)
 	shelf.position = Vector3(0, 1.67, -0.03)
 	over_sink.add_child(shelf)
 
 
-## A steel table in the middle. Pizzas and gratins are made on its
-## right side (prep_board.gd), things can be put down on its left (work_counter.gd).
-func _prep_table() -> void:
-	table = Shapes.pivot(self, TABLE_PLACE)
-	Shapes.shadow(table, Vector2(2.4, 0.9), Vector3(0, Blocks.KITCHEN_FLOOR, 0), 0.35, 0.35)
-	Blocks.solid(table, Vector3(2.4, 0.05, 0.9), Vector3(0, 0.72, 0), Palette.STEEL)
-	Blocks.solid(table, Vector3(2.3, 0.03, 0.8), Vector3(0, 0.3, 0), Palette.STEEL)
-	for x: float in [-1.1, 1.1]:
+## A steel table with a lower shelf. Things can be put down on the first one (work_counter.gd);
+## pizzas and gratins are made on the other (prep_board.gd).
+func _table(place: Vector3, size: Vector3) -> Node3D:
+	var it := Shapes.pivot(self, place)
+	Shapes.shadow(it, Vector2(size.x, size.z), Vector3(0, Blocks.KITCHEN_FLOOR, 0), 0.35, 0.35)
+	Blocks.solid(it, Vector3(size.x, 0.05, size.z), Vector3(0, 0.72, 0), Palette.STEEL)
+	Blocks.solid(it, Vector3(size.x - 0.1, 0.03, size.z - 0.1), Vector3(0, 0.3, 0), Palette.STEEL)
+	for x: float in [-1.0, 1.0]:
 		for z: float in [-0.38, 0.38]:
-			Shapes.rbox(table, Vector3(0.05, 0.7, 0.05), Vector3(x, 0.35, z), Palette.STEEL)
+			Shapes.rbox(it, Vector3(0.05, 0.7, 0.05), Vector3(x * (size.x / 2.0 - 0.1), 0.35, z), Palette.STEEL)
+	return it
 
-	# Lower shelf.
-	_under_table = Shapes.pivot(table)
-	Crate.wood(Shapes.pivot(_under_table, Vector3(-0.7, 0.315, 0)), Vector3(0.44, 0.22, 0.35))
-	_potato_sack(_under_table, Vector3(0.5, 0.3, 0))
+
+func _under(it: Node3D) -> Node3D:
+	_under_tables.append(Shapes.pivot(it))
+	return _under_tables.back()
 
 
 ## A yellow folding sign near the sink.

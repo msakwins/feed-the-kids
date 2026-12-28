@@ -45,7 +45,7 @@ const BEANIES := [Color(0.96, 0.57, 0.34), Color(0.91, 0.38, 0.4), Color(0.37, 0
 const MOUTH_COLOR := Color(0.55, 0.2, 0.22)
 
 ## Where things are on the counter (serving_line.gd, canteen.gd).
-const ON_THE_COUNTER := {"tray": Vector3(-3.5, 0.81, -3.2), "cutlery": Vector3(-2.75, 0.93, -3.2), "glass": Vector3(-2.4, 0.88, -2.9)}
+const ON_THE_COUNTER := {"tray": Vector3(-3.6, 0.81, -3.2), "cutlery": Vector3(-2.8, 0.93, -3.26), "glass": Vector3(-3.25, 0.88, -2.9)}
 const FARTHEST := 0.6  # from their chest
 const LEANS := 0.32
 

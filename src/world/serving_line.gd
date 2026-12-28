@@ -11,8 +11,8 @@ const Lighting = preload("res://src/world/lighting.gd")
 
 const Z := -3.0
 const FROM := -4.0  # its ends, along x…
-const TO := 4.0  # …once the kitchen has grown
-const DISHES := [0.05, 0.92, 1.79, 2.66]
+const TO := 2.1  # …once the kitchen has grown
+const DISHES := [-1.25, -0.38, 0.49, 1.36]
 
 var _end := TO
 
@@ -46,12 +46,13 @@ func _counter() -> void:
 ## Glass over the dishes on steel posts, with warm lamps that keep the food hot.
 func _sneeze_guard() -> void:
 	const GLASS := Color(0.85, 0.95, 1.0, 0.25)
-	var to := minf(3.16, _end - 0.06)
-	var wide := to + 0.44
-	var x := (to - 0.44) / 2.0
+	const START := -1.74
+	var to := minf(1.86, _end - 0.06)
+	var wide := to - START
+	var x := (to + START) / 2.0
 	Shapes.rbox(self, Vector3(wide, 0.02, 0.45), Vector3(x, 1.25, -3.15), GLASS, 0.008)
 	Shapes.rbox(self, Vector3(wide, 0.3, 0.015), Vector3(x, 1.13, -3.4), GLASS, 0.006).rotation.x = -0.3
-	for at: float in [-0.4, to - 0.04]:
+	for at: float in [START + 0.04, to - 0.04]:
 		Shapes.cylinder(self, 0.015, 0.48, Vector3(at, 1.01, -2.95), Palette.STEEL)
 	for at: float in DISHES.filter(func(dish): return dish < to):
 		var bar := Shapes.rbox(self, Vector3(0.6, 0.03, 0.12), Vector3(at, 1.22, Z), Color.WHITE, 0.01)
@@ -60,14 +61,14 @@ func _sneeze_guard() -> void:
 	Lighting.lamp(self, Vector3(x, 1.08, Z), 0.4, 2.0, Color(1.0, 0.75, 0.5))
 
 
-## The place of the trays (tray_stack.gd), cutlery bins and napkins.
+## The place of the trays (tray_stack.gd), cutlery bins and napkins: on the side of the kids. Behind them, plates and glasses are for the cooks.
 func _start_of_line() -> void:
-	_stands_at(-3.5, -3.15, Vector2(0.46, 0.32))
-	_stands_at(-2.9, -3.22, Vector2(0.62, 0.19))
-	Tableware.cutlery_bins(self, Vector3(-2.9, Blocks.COUNTER, -3.22))
-	_stands_at(-2.4, -3.2, Vector2.ONE * 0.18)
-	Shapes.rbox(self, Vector3(0.21, 0.06, 0.21), Vector3(-2.4, 0.79, -3.2), Palette.WOOD, 0.015)
-	Shapes.rbox(self, Vector3(0.17, 0.05, 0.17), Vector3(-2.4, 0.825, -3.2), Palette.PAPER, 0.01)
+	_stands_at(-3.6, -3.15, Vector2(0.46, 0.32))
+	_stands_at(-2.95, -3.28, Vector2(0.62, 0.19))
+	Tableware.cutlery_bins(self, Vector3(-2.95, Blocks.COUNTER, -3.28))
+	_stands_at(-2.95, -3.05, Vector2.ONE * 0.18)
+	Shapes.rbox(self, Vector3(0.21, 0.06, 0.21), Vector3(-2.95, 0.79, -3.05), Palette.WOOD, 0.015)
+	Shapes.rbox(self, Vector3(0.17, 0.05, 0.17), Vector3(-2.95, 0.825, -3.05), Palette.PAPER, 0.01)
 
 
 func _stands_at(x: float, z: float, footprint: Vector2, round_base := false) -> void:

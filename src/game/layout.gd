@@ -24,18 +24,23 @@ const TALL := 1.2  # taller than this, a machine would hide what cooks use on a 
 const NAMES := {
 	"fridge": "réfrigérateur", "grill": "plaque", "pot": "marmite", "oven": "four", "fryer": "friteuse",
 	"freezer": "congélateur", "cutter": "découpeuse", "peeler": "éplucheuse",
-	"bin": "poubelle", "dishwasher": "lave-vaisselle", "table": "table",
+	"bin": "poubelle", "dishwasher": "lave-vaisselle", "table": "table", "board": "table",
 	"counter_middle": "plan de travail", "counter_right": "plan de travail", "counter_left": "plan de travail", "extra_1": "plan de travail", "extra_2": "plan de travail",
+	"pantry": "étagères", "pantry_2": "étagères", "pantry_3": "étagères",
 	"sink": "évier", "water": "fontaine à eau", "cold_0": "entrées", "cold_1": "desserts",
 	"hopscotch": "marelle", "tree": "arbre", "swings": "balançoires", "slide": "toboggan", "spider_net": "araignée", "roundabout": "tourniquet", "goal": "but", "bench": "banc",
 }
-## Places that must stay free, in the full kitchen: the ways to the hall, the electrical room, the stock room and the delivery bay, the shelves for what is ready.
-const KEEP_FREE := [Rect2(-7.0, -2.45, 2.4, 0.75), Rect2(-7.0, -2.45, 1.0, 0.89), Rect2(6.0, -2.7, 1.0, 2.05), Rect2(4.1, -2.45, 1.9, 0.9), Rect2(-7.0, 1.9, 1.0, 1.5)]
+## Places that must stay free, in the full kitchen: the ways to the hall, the electrical room and the delivery bay.
+const KEEP_FREE := [Rect2(-7.0, -2.45, 2.4, 0.75), Rect2(-7.0, -2.45, 1.0, 0.89), Rect2(-7.0, 1.0, 1.0, 1.5)]
 ## The same by the right wall, which moves: x is from the wall.
-const PASSAGE := Rect2(-1.1, -2.45, 1.1, 1.8)  # in a kitchen that is not full
+const PASSAGE := Rect2(-1.1, -2.45, 1.1, 1.8)  # to the stock room
+## The stock room, and what stays free in it: its door, the cart, the empty crates and the pallet. x is from the right wall of the kitchen.
+const STOCK := Rect2(0.33, -2.84, 3.75, 5.68)
+const STOCK_FREE := [Rect2(0.33, -2.6, 0.85, 1.9), Rect2(0.55, -0.05, 0.6, 0.9), Rect2(1.2, -2.8, 0.6, 0.42), Rect2(3.1, 1.75, 0.9, 0.9)]
 const FREE := Color(0.4, 0.85, 0.5, 0.45)
 const TAKEN := Color(0.95, 0.35, 0.3, 0.5)
 const Config = preload("res://src/game/config.gd")
+const Pantry = preload("res://src/stations/pantry.gd")
 const FloorGrid = preload("res://src/game/floor_grid.gd")
 const Progress = preload("res://src/game/progress.gd")
 const Hands = preload("res://src/game/hands.gd")
@@ -68,7 +73,8 @@ var school := 0:  # how big, a number in Config.SCHOOLS
 ## How big the kitchen is, a number in Config.KITCHENS: the one of the school, but in the tests, where it has all the machines.
 var kitchen := Config.KITCHENS.size() - 1:
 	set(value):
-		if value != kitchen:
+		if value != kitchen or _built_for != value:
+			_built_for = value
 			var from := Vector2(kitchen_right(), kitchen_back())
 			var hall_from := hall_right()
 			kitchen = value
@@ -78,6 +84,8 @@ var kitchen := Config.KITCHENS.size() - 1:
 				_move_hall()
 				game.decor.move_wall(hall_from, hall_right())
 			tables = clampi(tables, tables_owned(), tables_max())
+var _built_for := -1  # the size the walls are at: none yet
+var _stock_at := 0.0  # how far the stock room is from where it was built
 var first_tables := -1  # the style chosen before the first day; -1: never asked
 var _host_locked := []  # for friends
 var _buying := false  # the held table is not paid yet
@@ -130,6 +138,18 @@ func set_home(piece: String, home: Array) -> void:
 	else:
 		_place(piece, home)
 		_make_way(piece)
+
+
+## It comes or goes with the days. What stands in its place then goes back home.
+func show_piece(piece: String, is_there: bool) -> void:
+	var body: Node3D = _pieces[piece].nodes[0][0]
+	var was_there := body.visible
+	body.visible = is_there
+	_set_solid(piece, is_there)
+	if is_there and not was_there and not _has_place(piece):
+		_place(piece, _pieces[piece].home)
+		_make_way(piece)
+		_arranged()
 
 
 ## In front of a piece: how far aside, and how far from its middle.
@@ -317,7 +337,7 @@ func follow(eye: Transform3D) -> void:
 		game.decor.follow(eye)
 	if _held == "":
 		return
-	var spot := floor_spot(eye, REACH.y if _in_kitchen(_held) else HALL_REACH)
+	var spot := floor_spot(eye, REACH.y if _in_kitchen(_held) or _in_stock(_held) else HALL_REACH)
 	var turns: int = _pieces[_held].place[2]
 	var half := _footprint(_held).size / 2.0
 	var inside := _room_of(_held)
@@ -364,7 +384,7 @@ func kitchen_back() -> float:
 func _keep_free(in_hall: bool, piece := "") -> Array:
 	if in_hall:
 		return HALL_FREE + (BY_WALL.map(func(area): return Rect2(area.position + Vector2(hall_right(), 0), area.size)) if has_toilets() else []) + [Config.buffet(school, hall_right()).robots] + HALL_THINGS.filter(func(it): return it != piece and it != _held).map(_front)
-	return KEEP_FREE if kitchen_right() >= ROOM.end.x else KEEP_FREE + [Rect2(PASSAGE.position + Vector2(kitchen_right(), 0), PASSAGE.size)]
+	return KEEP_FREE + [Rect2(PASSAGE.position + Vector2(kitchen_right(), 0), PASSAGE.size)]
 
 
 ## Where kids stand for it.
@@ -396,11 +416,23 @@ func _in_yard(piece: String) -> bool:
 
 
 func _in_kitchen(piece: String) -> bool:
-	return not _in_hall(piece) and not _in_yard(piece)
+	return not _in_hall(piece) and not _in_yard(piece) and not _in_stock(piece)
+
+
+func _in_stock(piece: String) -> bool:
+	return piece in Pantry.SHELVES
+
+
+func _stock_room() -> Rect2:
+	return Rect2(STOCK.position + Vector2(kitchen_right(), 0), STOCK.size)
+
+
+func _stock_free() -> Array:
+	return STOCK_FREE.map(func(area): return Rect2(area.position + Vector2(kitchen_right(), 0), area.size))
 
 
 func _room_of(piece: String) -> Rect2:
-	return _yard() if _in_yard(piece) else room(_in_hall(piece))
+	return _yard() if _in_yard(piece) else _stock_room() if _in_stock(piece) else room(_in_hall(piece))
 
 
 func _name(piece: String) -> String:
@@ -487,6 +519,8 @@ func _equip(with_upgrades: Dictionary, with_wares: Dictionary) -> void:
 		var counter := "extra_%d" % (i + 1)
 		_pieces[counter].nodes[0][0].visible = i < how_many("counters")
 		_set_solid(counter, i < how_many("counters"))
+	if how_many("pantry_2") > 1:
+		_make_way("pantry_2")
 
 
 # --- What a cook wants, and the host does ---
@@ -537,7 +571,7 @@ func _make(change: Array) -> void:
 			if _pieces.has(piece) and piece != _held:
 				var before: Array = _pieces[piece].place
 				_place(piece, place)
-				if not _has_place(piece):
+				if not _has_place(piece) or not _room_of(piece).grow(0.2).encloses(_footprint(piece)):
 					_place(piece, before)
 		["table", _, var place]:
 			var price := table_price()
@@ -867,6 +901,12 @@ func _move_walls(from: Vector2) -> void:
 			went_home[piece] = before
 		elif was_along:
 			along[piece] = [before[0], home[1], home[2]]
+	var by := kitchen_right() - ROOM.end.x - _stock_at  # the shelves go with their room
+	_stock_at += by
+	for piece: String in Pantry.SHELVES:
+		var it: Dictionary = _pieces[piece]
+		it.home = [it.home[0] + by] + it.home.slice(1)
+		_place(piece, [it.place[0] + by] + it.place.slice(1))
 	for piece: String in along:
 		_place(piece, along[piece])
 		if not _has_place(piece):
@@ -929,7 +969,7 @@ func _refresh_decor() -> void:
 ## free place along the back, or their own, and what stood there goes back to its first one.
 func welcome(kinds: Array) -> void:
 	for piece: String in kinds:
-		if not _pieces.has(piece):
+		if not _pieces.has(piece) or _in_stock(piece):
 			continue
 		game.stations[piece].refresh()
 		var home: Array = _pieces[piece].place
@@ -1003,7 +1043,7 @@ func what_stands() -> Array:
 ## Each room, and where nothing more can stand in it, besides what this cook holds. Cooks are not looked at.
 func floors() -> Array:
 	var there: Array = _pieces.keys().filter(func(piece): return piece != _held and _pieces[piece].nodes[0][0].visible).map(_footprint) + game.decor.floor_taken()
-	return [[room(false), _keep_free(false) + there], [room(true), _keep_free(true) + there], [_yard(), game.canteen.hall.playground.keep_free() + there]]
+	return [[room(false), _keep_free(false) + there], [room(true), _keep_free(true) + there], [_yard(), game.canteen.hall.playground.keep_free() + there], [_stock_room(), _stock_free() + there]]
 
 
 ## For decor of this height.
@@ -1033,7 +1073,7 @@ func _things_on_floor() -> Array:
 
 
 func _in_the_way(piece: String) -> bool:
-	return (game.canteen.hall.playground.keep_free() if _in_yard(piece) else _keep_free(_in_hall(piece), piece)).any(func(free): return _footprint(piece).grow(-0.02).intersects(free))
+	return (game.canteen.hall.playground.keep_free() if _in_yard(piece) else _stock_free() if _in_stock(piece) else _keep_free(_in_hall(piece), piece)).any(func(free): return _footprint(piece).grow(-0.02).intersects(free))
 
 
 func _furniture_floor() -> Array:

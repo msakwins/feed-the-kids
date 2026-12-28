@@ -46,7 +46,7 @@ func _ready() -> void:
 	_notice_board()
 	_windows_on(self, -6.98, [-4.9, -9.4])
 	_drawings_on(self, -6.97, -1.0, [-8.0])
-	_clock = Shapes.pivot(self, Vector3(-3.0, 2.4, FAR_WALL))
+	_clock = Shapes.pivot(self, Vector3(-3.0, 2.08, FAR_WALL))
 	Props.clock(_clock, Vector3.ZERO, 0.0)
 	for it: Array in [["menu", _board], ["notices", _notices], ["clock_hall", _clock]]:
 		game.decor.add_fixture(it[0], it[1], false)
