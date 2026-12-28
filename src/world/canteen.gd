@@ -351,12 +351,11 @@ func list_spots() -> void:
 func _build_kitchen() -> void:
 	_kitchen = Kitchen.new()
 	add_child(_kitchen)
-	for ware: Kitchen.WallWare in [_kitchen.rail, _kitchen.shelf]:
-		game.layout.add_styled(ware.kind, ware)
+	game.layout.add_styled("shelf", _kitchen.shelf)
 	_recipes = RecipeBoard.new()
 	_recipes.position = Config.KITCHENS.back().recipes
 	add_child(_recipes)
-	for it: Array in [["recipes", _recipes, false], ["clock_kitchen", _kitchen.clock, false], ["rail", _kitchen.rail, true], ["shelf", _kitchen.over_sink, true]]:
+	for it: Array in [["recipes", _recipes, false], ["clock_kitchen", _kitchen.clock, false], ["shelf", _kitchen.over_sink, true]]:
 		game.decor.add_fixture(it[0], it[1], it[2])
 	var write := func():
 		_recipes.show_day(game.service.level, game.service.owned, game.service.recipes, game.service.strike)

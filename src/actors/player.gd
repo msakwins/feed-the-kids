@@ -80,8 +80,8 @@ const STEP_DOWN := Vector2(0.036, 0.058)
 const STEP_ASIDE := Vector2(0.018, 0.024)
 const STEP_ROLL := 0.0045
 const SEES := 2.2  # how far they reach…
-const SEES_KID := 3.4  # …to the first kid in line
-const NEAR_KID := 0.4  # from the middle of them, a cook aims at them
+const SEES_KID := 3.8  # …to the first kid in line
+const NEAR_KID := 0.45  # from the middle of them, a cook aims at them
 const SEES_OVER := 2.9  # …and over a trolley
 const NEAR_TRAYS := Vector2(2.3, 0.8)  # with trays on a trolley: how far from the sink or the dishwasher is close enough, and how much they face it
 const HAND_IN_VIEW := Vector3(0.25, -0.27, -0.68)  # with one hand…
@@ -858,7 +858,7 @@ func target() -> Node:
 ## {"station", "good": what is aimed at in a fridge}, {"drop": id}, {"mess": id}, {"kid"}, {"cook"}, {"counter": point}, {"floor": point} or {}.
 func look() -> Dictionary:
 	var hit = target()
-	if _aims_at_front_kid(hit):
+	if _aims_at_pass(hit):
 		return {"station": game.stations.pass, "good": ""}
 	var washer := _faces_washer(hit)
 	if washer != null:
@@ -897,13 +897,17 @@ func _faces_washer(hit: Node) -> Node:
 
 
 ## The first kid in line, a little farther than arms reach, is as good as the counter in front of them.
-func _aims_at_front_kid(hit: Node) -> bool:
-	if hit != null and (hit.has_method("use") or hit.has_meta("drop_id") or hit.has_meta("cook")) or not game.stations.pass.concerns(game.hands.of(peer_id)):
+## What the crosshair is on comes first, if it is of any use.
+func _aims_at_pass(hit: Node) -> bool:
+	var hand = game.hands.of(peer_id)
+	if hit != null and (hit.has_meta("drop_id") or hit.has_meta("cook") or hit.has_method("use") and hit.prompt(hand).begins_with("E : ")) or not game.stations.pass.concerns(hand):
 		return false
 	var kid: Node3D = game.kids.front()
 	var eye := _camera.global_position
 	var way := -_camera.global_basis.z
-	for height: float in [0.75, 1.15]:  # the tray, the face
+	if game.stations.pass.is_looked_at(eye, way):
+		return true
+	for height: float in [0.5, 0.8, 1.15]:  # the legs, the tray, the face
 		var to := kid.global_position + Vector3(0, height, 0) - eye
 		if to.length() < SEES_KID and to.dot(way) > 0.0 and to.cross(way).length() < NEAR_KID:
 			return true

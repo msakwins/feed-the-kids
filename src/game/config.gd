@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-28.40"
+const VERSION := "2026-12-28.41"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -311,6 +311,11 @@ const DECOR := {
 	"frame": {"name": "Tableau", "price": 30, "size": Vector3(0.8, 0.62, 0.03), "wall": true},
 	"map": {"name": "Carte de France", "price": 35, "size": Vector3(0.9, 0.9, 0.03), "wall": true},
 	"poster": {"name": "Affiche", "price": 20, "size": Vector3(0.62, 0.86, 0.03), "wall": true},
+	"pans": {"name": "Casseroles", "price": 45, "size": Vector3(1.4, 0.58, 0.12), "wall": true},
+	"tools": {"name": "Ustensiles", "price": 30, "size": Vector3(1.16, 0.54, 0.17), "wall": true},
+	"wooden_tools": {"name": "Ustensiles en bois", "price": 25, "size": Vector3(1.1, 0.56, 0.09), "wall": true},
+	"spices": {"name": "Épices", "price": 35, "size": Vector3(1.66, 0.36, 0.18), "wall": true},
+	"herbs": {"name": "Ail et herbes", "price": 30, "size": Vector3(1.68, 0.48, 0.1), "wall": true},
 	"planter": {"name": "Petites plantes", "price": 30, "size": Vector3(1.0, 0.44, 0.22), "wall": true},
 	"bunting": {"name": "Guirlande", "price": 25, "size": Vector3(1.96, 0.42, 0.13), "wall": true},
 }
@@ -323,7 +328,6 @@ const FIXTURES := {
 	"clock_kitchen": {"name": "Horloge", "price": 0, "size": Vector3(0.44, 0.44, 0.06), "wall": true},
 	"recipes": {"name": "Recettes", "price": 0, "size": Vector3(1.74, 1.2, 0.06), "wall": true},
 	"extinguisher": {"name": "Extincteur", "price": 0, "size": Vector3(0.4, 0.7, 0.26), "wall": true},
-	"rail": {"name": "Ustensiles", "price": 0, "size": Vector3(3.1, 0.7, 0.1), "wall": true},
 	"shelf": {"name": "Étagère", "price": 0, "size": Vector3(1.76, 0.5, 0.28), "wall": true},
 }
 ## Some days, the line goes on strike: no more vegetables, and nobody takes a plate until what they ask for is ready.

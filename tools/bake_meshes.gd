@@ -64,7 +64,7 @@ func _bake() -> void:
 		Packs.build(root, good)
 	for food: String in Menu.FOODS.keys().slice(0, Menu.FOODS.keys().find("bread") + 1):  # in the trays of the counter
 		main.stations.dish_0._make(food)
-	for piece: String in ["hall_0", "pantry", "rail", "shelf"]:
+	for piece: String in ["hall_0", "pantry", "shelf"]:
 		for style in main.layout.dots_of(piece).size():
 			main.layout._styled[piece].set_style(style)
 	main.decor.show_all(main.Config.DECOR.keys().map(func(kind): return {"kind": kind, "place": [0.0, 1.0, 0.0, 0]}))

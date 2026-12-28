@@ -11,20 +11,19 @@ const Icon = preload("res://src/ui/icon.gd")
 
 const CARD := Vector2(1140, 500)
 const EDGE := 34
-const TAB := Vector2(210, 48)
+const TAB := Vector2(210, 56)
 const THING := Vector2(258, 430)
-const PICTURE := Vector2(226, 214)
-const SMALL := Vector2(258, 208)  # the same for decor, in two lines
-const SMALL_PICTURE := Vector2(226, 96)
+const PICTURE := Vector2(226, 200)
+const SMALL := Vector2(188, 133)  # the same for all the rest, three lines of four
+const SMALL_PICTURE := Vector2(166, 56)
+const SMALL_BUTTON := Vector2(104, 36)
 const CHOSEN := Color(1.0, 0.89, 0.64)
 const PICKED := Color(0.84, 0.91, 0.97)
 const MACHINE := Vector2(400, 98)
-const DETAILS := Vector2(400, 440)
+const DETAILS := Vector2(384, 430)
 const PIP := Vector2(34, 12)
 const BOUGHT := Color(0.26, 0.54, 0.31)
-const PAGES := {"school": ["École", "school"], "machines": ["Machines", "at_fryer"], "wares": ["Vaisselle", "plate"], "robots": ["Robots", "robot"], "tables": ["Tables", "table"],
-	"plants": ["Plantes", "plant"], "floor": ["Meubles", "shelf"], "lamps": ["Lampes", "lamp"], "walls": ["Aux murs", "frame"]}
-const PLANTS := ["ficus", "palm", "cactus", "hedge"]
+const PAGES := {"school": ["École", "school"], "machines": ["Machines", "at_fryer"], "gear": ["Équipement", "plate"], "floor": ["Meubles", "shelf"], "walls": ["Déco", "frame"]}
 
 var game: Node
 
@@ -32,6 +31,7 @@ var _page := "school"
 var _machine := "grill"  # the one whose details are shown
 var _tabs := {}
 var _things: HFlowContainer
+var _scroll: ScrollContainer
 var _savings: Label
 var _built := false
 var _is_old := false  # what it shows changed
@@ -49,15 +49,19 @@ func _build() -> void:
 	var card := Kit.inset(column, Kit.CREAM.lightened(0.5), 28, Vector2.ONE * EDGE)
 	card.custom_minimum_size = CARD
 	var inside := Kit.row(card, 40)
-	var list := Kit.column(inside, 6)
+	var list := Kit.column(inside, 8)
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	for page: String in PAGES:
 		_tabs[page] = _tab(list, page)
 	_things = HFlowContainer.new()
 	for gap: String in ["h_separation", "v_separation"]:
 		_things.add_theme_constant_override(gap, 14)
-	inside.add_child(_things)
 	_things.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inside.add_child(_scroll)
+	_scroll.add_child(_things)
 	Kit.button(Kit.row(column), "Retour", Kit.PLAIN, close, 190.0, "return").focus_mode = Control.FOCUS_NONE
 	var corner := Kit.row(self, 6)
 	corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -109,6 +113,8 @@ func _tab(parent: Node, page: String) -> PanelContainer:
 
 
 func _show_page(page: String) -> void:
+	if page != _page:
+		_scroll.scroll_vertical = 0
 	_page = page
 	_is_old = false
 	_savings.text = str(game.layout.savings())
@@ -126,18 +132,16 @@ func _show_page(page: String) -> void:
 					i == game.layout.school + 1, func(): game.layout.buy_school())
 		"machines":
 			_machines()
-		"wares":
+		"gear":
 			for ware: String in Config.WARES:
 				_ware(ware)
-		"robots":
+			var price: int = game.layout.table_price()
+			_thing("table", "Tables", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table), true)
 			for kind: String in Config.ROBOTS:
 				var robot: Dictionary = Config.ROBOTS[kind]
 				_thing(kind, robot.name, "", "Acheté" if game.robots.has(kind) else "price", robot.price, true,
-					func(): game.layout.buy_robot(kind))
-		"tables":
-			var price: int = game.layout.table_price()
-			_thing("table", "Table", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table))
-		"plants", "floor", "lamps", "walls":
+					func(): game.layout.buy_robot(kind), true)
+		"floor", "walls":
 			for kind: String in Config.DECOR:
 				if _page_of(kind) == page and not game.layout.is_locked(["decor", kind]):
 					_decor(kind)
@@ -219,39 +223,45 @@ func _ware(ware: String) -> void:
 
 
 func _page_of(kind: String) -> String:
-	return "plants" if kind in PLANTS else "walls" if game.decor.is_for_walls(kind) else "lamps" if kind.begins_with("lamp") else "floor"
+	return "walls" if game.decor.is_for_walls(kind) or Config.DECOR[kind].has("ceiling") else "floor"
 
 
 ## One that was put away is free.
 func _decor(kind: String) -> void:
 	var price: int = game.decor.price(kind)
 	var owned: int = game.decor.how_many(kind)
-	_thing("decor_" + kind, Config.DECOR[kind].name + (" ×%d" % owned if owned > 0 else ""), "", "price", price, price >= 0,
+	_thing("decor_" + kind, Config.DECOR[kind].name, "×%d" % owned if owned > 0 else "", "price", price, price >= 0,
 		_carry.bind(game.decor.take.bind(kind)), true)
 
 
 ## One thing to buy. `state`: "price", "stars" when `price` is how many it takes, or what is written instead.
 func _thing(picture: String, title: String, detail: String, state: String, price: int, is_open: bool, buy: Callable, is_small := false) -> void:
-	var card := Kit.inset(_things, Kit.PALE, 22, Vector2(16, 10 if is_small else 20))
+	var card := Kit.inset(_things, Kit.PALE, 22, Vector2(10, 6) if is_small else Vector2(16, 20))
 	card.custom_minimum_size = SMALL if is_small else THING
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var column := Kit.column(card, 4 if is_small else 12)
+	var column := Kit.column(card, 3 if is_small else 12)
 	Kit.photo(column, picture, SMALL_PICTURE if is_small else PICTURE)
-	Kit.title(column, title, 19 if is_small else 22)
-	if detail != "":
+	Kit.title(column, title, 15 if is_small else 22)
+	if detail != "" and not is_small:
 		Kit.label(column, detail, 18, Kit.SOFT_INK)
-	var foot := Kit.row(column)
-	foot.custom_minimum_size.y = 60
+	var foot := Kit.row(column, 8)
+	foot.custom_minimum_size.y = SMALL_BUTTON.y if is_small else 60.0
+	if is_small and detail != "":
+		Kit.title(foot, detail, 15, Kit.SOFT_INK)
 	if state == "stars":
-		foot.add_child(Icon.new("lock", 28))
-		foot.add_child(Icon.new("star", 28))
-		Kit.title(foot, "%d / %d" % [game.layout.stars(), price], 21)
+		foot.add_child(Icon.new("lock", 24))
+		foot.add_child(Icon.new("star", 24))
+		Kit.title(foot, "%d / %d" % [game.layout.stars(), price], 18)
 		return
 	if state != "price":
-		Kit.title(foot, state, 21, BOUGHT)
+		Kit.title(foot, state, 17 if is_small else 21, BOUGHT)
 		return
 	var button := _buy_button(foot, price, buy)
 	button.disabled = button.disabled or not is_open
+	if is_small:
+		button.custom_minimum_size = SMALL_BUTTON
+		button.add_theme_font_size_override("font_size", 18)
+		button.add_theme_constant_override("icon_max_width", 20)
 
 
 func _buy_button(parent: Node, price: int, buy: Callable) -> Button:

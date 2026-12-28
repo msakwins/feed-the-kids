@@ -22,7 +22,6 @@ const HOOD_SIZE := Vector2(0.26, 0.86)  # how high, how deep
 
 var table: Node3D
 var sink: Node3D
-var rail := WallWare.new()
 var shelf := WallWare.new()
 var over_sink: Node3D  # the shelf and its shadow
 var clock: Node3D
@@ -39,7 +38,6 @@ func _ready() -> void:
 		_hoods[is_deep] = _build_hood(HOODS[is_deep])
 	_sink()
 	_wall_shelf()
-	_utensil_rail()
 	_prep_table()
 	_wet_floor_sign()
 	clock = Shapes.pivot(_back, Vector3(2.7, 2.4, 5.95))
@@ -93,15 +91,6 @@ func _wall_shelf() -> void:
 	Shapes.wall_shadow(over_sink, Vector2(1.7, 0.05), Vector3(0.0, 1.582, -0.055), 0.12, 0.35)
 	shelf.position = Vector3(0, 1.67, -0.03)
 	over_sink.add_child(shelf)
-	shelf.setup("shelf")
-
-
-## On the back wall, over the stove.
-func _utensil_rail() -> void:
-	rail.position = Vector3(-2.45, 1.7, 5.96)
-	rail.scale = Vector3.ONE * 1.1
-	_back.add_child(rail)
-	rail.setup("rail")
 
 
 ## A steel table in the middle. Pizzas and gratins are made on its

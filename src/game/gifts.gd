@@ -16,7 +16,7 @@ const RECIPES := {
 const CLOTHES := [["outfit", 1], ["hat", 5], ["outfit", 2], ["hat", 6], ["outfit", 5], ["hat", 8], ["outfit", 14], ["outfit", 4], ["hat", 7],
 	["outfit", 16], ["outfit", 6], ["outfit", 17], ["outfit", 3], ["outfit", 15], ["outfit", 13], ["outfit", 11], ["outfit", 12]]
 ## "tables": those that were not chosen on the first day.
-const FURNITURE := [["decor", "ficus"], ["decor", "drawings"], ["tables", 0], ["decor", "lamp"], ["rail", 1], ["decor", "books"],
+const FURNITURE := [["decor", "ficus"], ["decor", "drawings"], ["tables", 0], ["decor", "lamp"], ["decor", "books"],
 	["decor", "rug"], ["decor", "lamps_enamel"], ["decor", "map"], ["decor", "aquarium"]]
 ## What the days brought when there were no recipes among them, for the saves of that time.
 const BEFORE := [
@@ -27,7 +27,6 @@ const BEFORE := [
 ]
 const TO_WEAR := ["hat", "outfit"]
 const TABLES := ["Bancs en bois", "Chaises d'école"]  # the styles of woodwork.gd
-const RAILS := ["Ustensiles en cuivre", "Ustensiles émaillés", "Ustensiles en bois"]  # and of kitchenware.gd
 
 
 ## What a day brings the first time it is won, with the MACHINES of the next one, the last to come at the end (`owned`). When nothing is left
@@ -64,8 +63,6 @@ static func name_of(gift: Array) -> String:
 			return Config.DECOR[gift[1]].name
 		"tables":
 			return TABLES[gift[1]]
-		"rail":
-			return RAILS[gift[1]]
 	return CookLook.NAMES[gift[0]][gift[1]]
 
 

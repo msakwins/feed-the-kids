@@ -322,6 +322,18 @@ static func lathe(profile: PackedVector2Array, segments := 72, lobes := 0, depth
 	return mesh
 
 
+## Something round, its outline smooth. `points`: from the middle of the top to the middle of the bottom.
+static func turned(points: Array, lobes := 0) -> ArrayMesh:
+	const BETWEEN := 4
+	var out := PackedVector2Array()
+	for i in points.size() - 1:
+		for k in BETWEEN:
+			var at: Vector2 = points[i].cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, points.size() - 1)], k / float(BETWEEN))
+			out.append(Vector2(maxf(at.x, 0.0), at.y))
+	out.append(points.back())
+	return lathe(out, 72, lobes, 0.06 if lobes > 0 else 0.0)
+
+
 ## A flat oval laid around an upright cylinder, on its +z side.
 static func printed(around: float, half: Vector2, turn := 0.0) -> ArrayMesh:
 	var key := "printed|%.4f|%s|%.2f" % [around, half, turn]

@@ -81,8 +81,6 @@ func _home(kind: String) -> Array:
 			return [-3.0, 2.4, walls.hall_far, 0]
 		"clock_kitchen":
 			return [2.7, 2.4, walls.back, 2]
-		"rail":
-			return [-2.45, 1.65, walls.back - 0.02, 2]
 		"shelf":
 			return [walls.left, 1.69, 0.95, 1]
 		"extinguisher":

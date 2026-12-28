@@ -1,10 +1,13 @@
 extends "res://src/stations/station.gd"
 ## Where the front kid gets a plate, right or wrong. They keep their tray.
-## A kid back for more holds out their own plate: cooks take it, and fill it again.
+## A kid back for more holds out their own plate: cooks take it and fill it again, or give
+## them another one that is ready, and get theirs in return.
 
 const Menu = preload("res://src/game/menu.gd")
 
-const HIS_FIRST := "Son assiette d'abord"
+const EMPTY := "Assiette vide"
+const AROUND := Vector3(1.16, 0.3, 0.76)  # where it can be aimed at, more than what is seen
+const FAR := 3.0
 const NOT_THAT := {"plate": "Dans un sac", "bag": "Dans une assiette"}
 
 
@@ -16,7 +19,7 @@ func prompt(hand) -> String:
 		return "E : prendre son assiette" if kid.keeps_plate else ""
 	if not Items.is_meal(hand):
 		return ""
-	return HIS_FIRST if kid.keeps_plate else NOT_THAT[hand.t] if not _suits(kid, hand) else "E : donner " + Items.describe(hand)
+	return NOT_THAT[hand.t] if not _suits(kid, hand) else EMPTY if kid.keeps_plate and hand.on.is_empty() else "E : donner " + Items.describe(hand)
 
 
 ## Some want a bag instead of a plate.
@@ -26,8 +29,13 @@ func _suits(kid, hand: Dictionary) -> bool:
 
 ## Can the front kid take what is held, or give their plate? Then cooks can aim at the kid too.
 func concerns(hand) -> bool:
-	var kid = game.kids.front()
-	return kid != null and (kid.keeps_plate if hand == null else Items.is_meal(hand))
+	return prompt(hand).begins_with("E : ") and (hand == null or not hand.on.is_empty())
+
+
+## Do they look at the counter in front of the kid, or just over it?
+func is_looked_at(eye: Vector3, way: Vector3) -> bool:
+	var there := AABB(global_position - AROUND / 2.0 + Vector3(0, AROUND.y / 2.0, 0), AROUND)
+	return eye.distance_to(global_position) < FAR and there.intersects_ray(eye, way) != null
 
 
 func _use(peer: int, hand) -> void:
@@ -40,10 +48,10 @@ func _use(peer: int, hand) -> void:
 			game.hands.give(peer, Items.new_plate())
 	elif not Items.is_meal(hand):
 		return
-	elif kid.keeps_plate:
-		tell(peer, HIS_FIRST)
 	elif not _suits(kid, hand):
 		tell(peer, NOT_THAT[hand.t])
+	elif kid.keeps_plate and hand.on.is_empty():
+		tell(peer, EMPTY)
 	elif kid.glass_no == 0 and not kid.wants_bag:
 		tell(peer, "Pas de verre propre")
 	elif kid.allergy in hand.on:
@@ -51,6 +59,8 @@ func _use(peer: int, hand) -> void:
 		tell(peer, "Allergique · " + Menu.FOODS[kid.allergy].menu)
 	else:
 		game.hands.empty(peer)
+		if kid.keeps_plate:
+			game.hands.give(peer, Items.new_plate())
 		_give(peer, kid, hand.on)
 
 

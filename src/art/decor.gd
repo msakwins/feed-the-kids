@@ -6,6 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Aquarium = preload("res://src/art/aquarium.gd")
+const Kitchenware = preload("res://src/art/kitchenware.gd")
 
 const LEAF := Color(0.38, 0.62, 0.36)
 const DEEP := Color(0.27, 0.5, 0.33)
@@ -21,7 +22,8 @@ const WARM := Color(1.0, 0.93, 0.74)
 
 
 ## The middle of what is built, compared with where it starts: the back of what hangs on a wall stays on it.
-const MIDDLE := {"coats": Vector3(0, 0, 0.13), "drawings": Vector3(0, 0.29, 0), "planter": Vector3(0, 0.05, 0), "bunting": Vector3(0, 0.22, 0)}
+const MIDDLE := {"coats": Vector3(0, 0, 0.13), "drawings": Vector3(0, 0.29, 0), "planter": Vector3(0, 0.05, 0), "bunting": Vector3(0, 0.22, 0),
+	"pans": Vector3(0, -0.26, 0), "tools": Vector3(0, -0.23, 0), "wooden_tools": Vector3(0, -0.24, 0), "spices": Vector3(0, -0.18, 0), "herbs": Vector3(0, -0.2, 0)}
 
 
 ## What moves in it, on top of what `build` makes, which is put together in one piece.
@@ -33,6 +35,11 @@ static func add_life(kind: String, parent: Node3D) -> void:
 static func build(kind: String, parent: Node3D) -> void:
 	var to := Shapes.pivot(parent, -MIDDLE.get(kind, Vector3.ZERO))
 	match kind:
+		"pans", "tools", "wooden_tools", "spices", "herbs":
+			var things := Shapes.pivot(to)
+			things.rotation.y = PI  # they look the other way
+			things.scale = Vector3.ONE * 1.1
+			Kitchenware.hang(things, kind)
 		"ficus":
 			_pot(to, 0.2, 0.3, POT)
 			for i in 3:
