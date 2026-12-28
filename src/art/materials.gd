@@ -26,7 +26,7 @@ const NEARER := 0.4  # how far what is held is drawn, as a share of how far it i
 ## These follow the kitchen's set of colours; wood, fabric and food keep their own.
 const THEMED := ["smooth", "enamel", "grain", "plaster", "lino"]
 
-static var _tiles := []  # [material, "floor" or "wall"]
+static var _tiles := []  # [material, "wall"]
 static var _made := {}
 static var _painted_like := {}  # see painted_like()
 
@@ -161,7 +161,7 @@ static func painted_like(m: StandardMaterial3D) -> StandardMaterial3D:
 	return _painted_like[key]
 
 
-## Checkered tiles for the "floor" or a "wall", projected in world space so they stay square on any box.
+## Checkered tiles for a "wall", projected in world space so they stay square on any box.
 static func tiles(what: String, per_metre: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = Textures.tiles(Themes.tiles(what))

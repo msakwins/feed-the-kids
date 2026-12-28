@@ -22,7 +22,7 @@ const ALL := [
 		Palette.HALL_BAND: Color(0.27, 0.49, 0.71),
 		Palette.HALL_FLOOR: Color(0.76, 0.58, 0.4),
 		Palette.TRAY: Color(0.3, 0.56, 0.78),
-		"floor": [Color(0.77, 0.72, 0.64), Color(0.42, 0.59, 0.72)], "wall": [Color(0.84, 0.8, 0.74), Color(0.54, 0.72, 0.83)],
+		"wall": [Color(0.84, 0.8, 0.74), Color(0.54, 0.72, 0.83)],
 	},
 ]
 ## The colours an appliance or a counter can be painted with, one by one.
@@ -44,7 +44,7 @@ const FAR := 0.62  # beyond, a tint is too close to white or black to tell its r
 static var chosen := 0
 
 
-## The colours of today's checkered tiles: "floor" or "wall".
+## The colours of today's checkered tiles. `what`: "wall".
 static func tiles(what: String) -> Array:
 	return ALL[chosen][what]
 

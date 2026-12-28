@@ -6,7 +6,6 @@ extends Node3D
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
-const Materials = preload("res://src/art/materials.gd")
 const Config = preload("res://src/game/config.gd")
 const Settle = preload("res://src/art/settle.gd")
 const Blocks = preload("res://src/world/blocks.gd")
@@ -177,7 +176,10 @@ const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 var game: Node
 var hall: DiningHall
 var secret_room := SecretRoom.new()
-var floor_look := FloorLook.new(FloorLook.HALL)  # the floor of the dining hall
+var floor_look := FloorLook.new(FloorLook.HALL)  # the floor of the dining hall…
+var _kitchen_floor := FloorLook.new(FloorLook.KITCHEN)  # …of the kitchen, and of the rooms on its left…
+var _stock_floor := FloorLook.new(FloorLook.STOCK)  # …of the stock room…
+var _power_floor := FloorLook.new(FloorLook.POWER)  # …and of the electrical room
 var _kitchen: Kitchen
 var _side: KitchenSide
 var _line: ServingLine
@@ -247,16 +249,19 @@ func _add_trays() -> void:
 func _add_bay() -> void:
 	var bay := DeliveryBay.new()
 	bay.game = game
+	bay.floor_look = _kitchen_floor
 	add_child(bay)
 
 
 func _add_stock_room() -> void:
 	_stock_room = StockRoom.new()
+	_stock_room.floor_look = _stock_floor
 	add_child(_stock_room)
 
 
 func _add_side() -> void:
 	_power_room = ElectricalRoom.new()
+	_power_room.floor_look = _power_floor
 	add_child(_power_room)
 	_build_side(KitchenSide.FULL, KitchenSide.DEEP)
 
@@ -326,6 +331,7 @@ func _add_table() -> void:
 func _add_changing_room() -> void:
 	_changing_room = ChangingRoom.new()
 	_changing_room.game = game
+	_changing_room.floor_look = _kitchen_floor
 	add_child(_changing_room)
 
 
@@ -411,13 +417,13 @@ func _add_station(s: Array) -> void:
 func _build_floors_and_ceiling() -> void:
 	var ceiling := Blocks.solid(self, Vector3(14.6, 0.2, 18.6), Vector3(0, 3.1, -3), Palette.CEILING)
 	(ceiling.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(floor_look)
-	game.layout.add_styled("floor_hall", floor_look)
+	for each: Array in [["floor_hall", floor_look], ["floor_kitchen", _kitchen_floor], ["floor_stock", _stock_floor], ["floor_power", _power_floor]]:
+		add_child(each[1])
+		game.layout.add_styled(each[0], each[1])
 	var under := Blocks.solid(self, Vector3(14, 0.2, 18), Vector3(0, -0.1, -3), Palette.HALL_FLOOR)
 	under.set_meta(FloorLook.PIECE, "floor_hall")
 	(under.get_child(0) as MeshInstance3D).material_override = floor_look.material
-	var tiles := Blocks.solid(self, Vector3(14, 0.02, 9), Vector3(0, 0.01, 1.5), Color.WHITE)
-	(tiles.get_child(0) as MeshInstance3D).material_override = Materials.tiles("floor", 1.4)
+	_kitchen_floor.lay(self, Vector3(14, 0.02, 9), Vector3(0, 0.01, 1.5), "floor_kitchen")
 
 
 func _build_walls() -> void:

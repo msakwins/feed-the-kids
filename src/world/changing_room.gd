@@ -5,9 +5,9 @@ extends Node3D
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
-const Materials = preload("res://src/art/materials.gd")
 const Fittings = preload("res://src/art/fittings.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 const DeliveryBay = preload("res://src/world/delivery_bay.gd")
 const CookBody = preload("res://src/actors/cook_body.gd")
@@ -27,6 +27,7 @@ const BENCH_AT := Vector3(-9.75, 0.45, FRONT - 0.18)  # across from the mirror
 const BEYOND := 1.85  # what the mirror shows through the doorway
 const STRIDE := 4.5
 
+var floor_look: FloorLook  # its floor
 var game: Node
 var _reflection: Node3D
 var behind_mirror: Array = []  # what is really there: not seen while the mirror is
@@ -50,7 +51,7 @@ func _furnish(room: Node3D) -> void:
 	var middle := Vector3((LEFT + RIGHT) / 2.0, 0, (FRONT + BACK) / 2.0)
 	var deep := FRONT - BACK + (0.0 if room == self else BEYOND)
 	var along := BACK + deep / 2.0
-	_flat(room, Vector3(RIGHT - LEFT, 0.02, deep), Vector3(middle.x, 0.01, along), Color.WHITE).material_override = Materials.tiles("floor", 1.4)
+	_flat(room, Vector3(RIGHT - LEFT, 0.02, deep), Vector3(middle.x, 0.01, along), Color.WHITE).material_override = floor_look.material
 	_flat(room, Vector3(RIGHT - LEFT, 0.1, deep), Vector3(middle.x, 3.05, along), Palette.CEILING)
 	for x: float in [LEFT - 0.05, RIGHT + 0.05]:
 		_flat(room, Vector3(0.1, 3, deep), Vector3(x, 1.5, along), Palette.HALL_WALL)

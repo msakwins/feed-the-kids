@@ -40,7 +40,7 @@ func run() -> void:
 	fire.strength = 1.0
 	add_child(fire)
 	_show_what_moves()
-	for floors: Array in [FloorLook.HALL, FloorLook.PLAYGROUND]:  # cooks change them while they build
+	for floors: Array in [FloorLook.HALL, FloorLook.KITCHEN, FloorLook.PLAYGROUND]:  # cooks change them while they build
 		for i in floors.size():
 			_lay(floors, i)
 	for good: String in Menu.GOODS:

@@ -5,8 +5,8 @@ extends Node3D
 const Shapes = preload("res://src/art/shapes.gd")
 const Crate = preload("res://src/art/crate.gd")
 const Palette = preload("res://src/art/palette.gd")
-const Materials = preload("res://src/art/materials.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
 const LEFT := 7.0  # x of the kitchen's wall
@@ -18,6 +18,7 @@ const AT_WALL := Vector3(8.5, 0, -2.58)  # the empty crates, with room for the s
 const PALLET := Vector3(10.55, 0, 2.2)
 
 
+var floor_look: FloorLook  # its floor
 func _ready() -> void:
 	_walls()
 	_doorway()
@@ -29,8 +30,7 @@ func _walls() -> void:
 	var wide := RIGHT - LEFT
 	var middle := (LEFT + RIGHT) / 2.0
 	Blocks.slab(self, Vector3(wide, 0.2, DEEP + 0.3), Vector3(middle, -0.1, 0), Palette.HALL_FLOOR)
-	var tiles := Blocks.slab(self, Vector3(wide, 0.02, DEEP), Vector3(middle, 0.01, 0), Color.WHITE)
-	tiles.material_override = Materials.tiles("floor", 1.4)
+	floor_look.lay(self, Vector3(wide, 0.02, DEEP), Vector3(middle, 0.01, 0), "floor_stock")
 	var ceiling := Blocks.slab(self, Vector3(wide, 0.2, DEEP + 0.6), Vector3(middle + 0.3, 3.1, 0), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for side: float in [-1.0, 1.0]:

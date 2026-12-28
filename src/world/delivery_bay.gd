@@ -7,6 +7,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
 const Yard = preload("res://src/world/yard.gd")
@@ -23,6 +24,7 @@ const LEAF := 0.8
 const OPENS_AT := 2.0  # how close someone comes before it opens
 const CHANGING := Vector2(-8.05, 1.3)  # the way to the changing room: middle and width, along x
 
+var floor_look: FloorLook  # its floor
 var game: Node
 var _doors: Array[Node3D] = []
 var _open := 0.0
@@ -45,8 +47,7 @@ func _walls() -> void:
 	var deep := BACK - FRONT
 	var middle := Vector3((LEFT + RIGHT) / 2.0, 0, (FRONT + BACK) / 2.0)
 	Blocks.slab(self, Vector3(wide, 0.2, deep), middle + Vector3(0, -0.1, 0), Palette.HALL_FLOOR)
-	var tiles := Blocks.slab(self, Vector3(wide, 0.02, deep), middle + Vector3(0, 0.01, 0), Color.WHITE)
-	tiles.material_override = Materials.tiles("floor", 1.4)
+	floor_look.lay(self, Vector3(wide, 0.02, deep), middle + Vector3(0, 0.01, 0), "floor_kitchen")
 	var ceiling := Blocks.slab(self, Vector3(wide + 0.3, 0.2, deep + 0.6), middle + Vector3(-0.15, 3.1, 0), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for side: float in [-1.0, 1.0]:

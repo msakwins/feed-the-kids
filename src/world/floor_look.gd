@@ -1,9 +1,19 @@
 extends Node3D
-## A floor cooks choose while they build: that of the dining hall and that of the playground.
+## A floor cooks choose while they build: that of the dining hall, of the playground, and of each room where they work.
 ## The material stays the same and its drawing changes, so it does not matter which pieces wear it.
 
+const Shapes = preload("res://src/art/shapes.gd")
+const Blocks = preload("res://src/world/blocks.gd")
+
+const WOOD := {"look": preload("res://src/art/floors/planks.gdshader"), "dots": [Color(0.86, 0.68, 0.47), Color(0.74, 0.55, 0.36)]}
+const CREAM := {"look": preload("res://src/art/floors/cream_tiles.gdshader"), "dots": [Color(0.93, 0.88, 0.78), Color(0.78, 0.72, 0.62)]}
+const CREAM_AND_BLUE := {"look": preload("res://src/art/floors/cream_and_blue.gdshader"), "dots": [Color(0.93, 0.89, 0.8), Color(0.45, 0.68, 0.85)]}
+# The first one of each is there from the start.
+const KITCHEN := [CREAM, CREAM_AND_BLUE, WOOD]
+const STOCK := [CREAM_AND_BLUE, WOOD, CREAM]
+const POWER := [WOOD, CREAM, CREAM_AND_BLUE]
 const HALL := [
-	{"look": preload("res://src/art/floors/planks.gdshader"), "dots": [Color(0.86, 0.68, 0.47), Color(0.74, 0.55, 0.36)]},
+	WOOD,
 	{"look": preload("res://src/art/floors/squares.gdshader"), "dots": [Color(0.93, 0.88, 0.8), Color(0.86, 0.79, 0.69)]},
 	{"look": preload("res://src/art/floors/terracotta.gdshader"), "dots": [Color(0.84, 0.56, 0.42), Color(0.76, 0.47, 0.34)]},
 ]
@@ -25,6 +35,15 @@ func _init(styles: Array) -> void:
 
 func set_style(style: int) -> void:
 	material.shader = STYLES[style].look
+
+
+## The floor of a room. `piece`: its name in layout.gd.
+func lay(room: Node3D, size: Vector3, pos: Vector3, piece: String) -> void:
+	var body := Blocks.barrier(room, size, pos)
+	body.set_meta(PIECE, piece)
+	var flat := BoxMesh.new()
+	flat.size = size
+	Shapes.part(body, flat, Vector3.ZERO, Color.WHITE).material_override = material
 
 
 ## The playground: how far it goes, and whether the ground is painted for the roundabout and for the goal.

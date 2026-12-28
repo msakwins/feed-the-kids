@@ -5,9 +5,9 @@ extends Node3D
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
-const Materials = preload("res://src/art/materials.gd")
 const Fittings = preload("res://src/art/fittings.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const FloorLook = preload("res://src/world/floor_look.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
 const LEFT := 7.0  # x of the kitchen's wall
@@ -19,6 +19,7 @@ const DOOR_HEIGHT := 2.1
 const WALL := Color(0.83, 0.78, 0.66)
 
 
+var floor_look: FloorLook  # its floor
 func _ready() -> void:
 	rotation.y = PI
 	_walls()
@@ -35,8 +36,7 @@ func _walls() -> void:
 	var deep := BACK - FRONT
 	var middle := Vector3((LEFT + RIGHT) / 2.0, 0, (FRONT + BACK) / 2.0)
 	Blocks.slab(self, Vector3(wide, 0.2, deep), middle + Vector3(0, -0.1, 0), Palette.HALL_FLOOR)
-	var tiles := Blocks.slab(self, Vector3(wide, 0.02, deep), middle + Vector3(0, 0.01, 0), Color.WHITE)
-	tiles.material_override = Materials.tiles("floor", 1.4)
+	floor_look.lay(self, Vector3(wide, 0.02, deep), middle + Vector3(0, 0.01, 0), "floor_power")
 	var ceiling := Blocks.slab(self, Vector3(wide + 0.3, 0.2, deep + 0.3), middle + Vector3(0.15, 3.1, 0.15), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Blocks.solid(self, Vector3(wide + 0.26, 3, 0.3), Vector3(middle.x + 0.17, 1.5, BACK + 0.15), WALL)
