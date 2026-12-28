@@ -7,6 +7,7 @@ signal agreed  # host only
 var game: Node
 var count := Vector2i(0, 1)  # how many are ready, of how many
 var am_ready := false
+var _who := []  # those who are ready
 var _ready_cooks := {}  # for the host
 var _asked := 0  # which question this is: an answer to the one before does not count
 
@@ -16,7 +17,7 @@ func ask() -> void:
 	_asked += 1
 	_ready_cooks.clear()
 	am_ready = false
-	_tell_count(Vector2i(0, game.network.players.size()))
+	_tell([], game.network.players.size())
 
 
 func say(on: bool) -> void:
@@ -38,28 +39,42 @@ func _process(_delta: float) -> void:
 	if not game.in_game or not game.network.is_host():
 		return
 	var cooks: Array = game.network.players.keys()
-	var now := Vector2i(cooks.filter(func(id): return _ready_cooks.get(id, false)).size(), cooks.size())
-	if now != count:
-		_tell_count(now)
-	if now.x == now.y and now.y > 0:
+	var who := cooks.filter(func(id): return _ready_cooks.get(id, false))
+	if who != _who or cooks.size() != count.y:
+		_tell(who, cooks.size())
+	if who.size() == cooks.size() and not cooks.is_empty():
 		ask()
 		agreed.emit()
 
 
-func _tell_count(now: Vector2i) -> void:
-	count = now
+func _tell(who: Array, of: int) -> void:
+	_keep(who, of)
 	if game.network.online:
-		_receive.rpc(now, _asked)
+		_receive.rpc(who, of, _asked)
+
+
+func _keep(who: Array, of: int) -> void:
+	_who = who
+	count = Vector2i(who.size(), of)
 
 
 @rpc("authority", "reliable")
-func _receive(now: Vector2i, asked: int) -> void:
-	count = now
+func _receive(who: Array, of: int, asked: int) -> void:
+	_keep(who, of)
 	if asked != _asked:
 		_asked = asked
 		am_ready = false
 
 
-## " · 2 / 3" with friends.
-func words() -> String:
-	return " · %d / %d" % [count.x, count.y] if count.y > 1 else ""
+## [colour, are they ready, is it the cook of this game] for each one, this one last.
+func cooks() -> Array:
+	var players: Dictionary = game.network.players
+	var mine: int = game.network.my_id()
+	var others := players.keys().filter(func(id): return id != mine)
+	others.sort()
+	return (others + [mine]).filter(func(id): return players.has(id)).map(func(id): return [players[id].clothes.color, am_ready if id == mine else id in _who, id == mine])
+
+
+## Are others ready, and not this cook?
+func is_awaited() -> bool:
+	return count.y > 1 and not am_ready and not _who.is_empty()

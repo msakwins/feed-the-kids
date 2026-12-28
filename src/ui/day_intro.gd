@@ -11,6 +11,7 @@ const Calendar = preload("res://src/game/calendar.gd")
 const Steps = preload("res://src/game/steps.gd")
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
+const ReadyCooks = preload("res://src/ui/ready_cooks.gd")
 
 const CARD := Vector2(1064, 488)  # room for the longest recipe: nothing moves from one tab to the next
 const EDGE := 20  # around what is in the card
@@ -46,7 +47,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible or _start == null:
 		return
-	_start.text = "Commencer !" if game.everyone.count.y < 2 else "Prêts" + game.everyone.words() if game.everyone.am_ready else "Prêt !"
+	_start.text = "Commencer !" if game.everyone.count.y < 2 else "J'attends les autres" if game.everyone.am_ready else "Prêt !"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -146,6 +147,11 @@ func _build(level: int) -> void:
 		Kit.button(buttons, "Retour", Kit.PLAIN, func(): back.emit(), 190.0, "return").focus_mode = Control.FOCUS_NONE
 	game.friends_screen.add_button(self)
 	_start = Kit.button(buttons, "", Kit.MAIN, _press_start, 340.0, "go")
+	var ready := ReadyCooks.new(50.0)
+	ready.game = game
+	ready.also = _start
+	buttons.add_child(ready)
+	buttons.move_child(ready, _start.get_index())
 	focus()
 	var first_new := todo.filter(func(what): return what in _new)
 	_select(was if was in todo else first_new[0] if not first_new.is_empty() else todo[0])

@@ -6,6 +6,7 @@ extends CanvasLayer
 ## Top right: money. Bottom: what the cook holds, and messages; the keys in the corner.
 
 const Kit = preload("res://src/ui/kit.gd")
+const ReadyCooks = preload("res://src/ui/ready_cooks.gd")
 const Swatches = preload("res://src/ui/swatches.gd")
 const Icon = preload("res://src/ui/icon.gd")
 const RichLine = preload("res://src/ui/rich_line.gd")
@@ -59,6 +60,8 @@ var _next: Control  # opens the canteen, or ends the day
 var _next_text: Label
 var _center: Label
 var _lobby: Label
+var _ready_top: Control  # who is ready, while the kitchen is being arranged…
+var _ready_next: ReadyCooks  # …and on the button, the rest of the time
 var _building: Control  # says that the kitchen is being arranged
 var _swatches: Swatches
 var _colors: Control  # to choose from, while the kitchen is being arranged
@@ -86,6 +89,8 @@ func _ready() -> void:
 	var top := _anchored(self, Control.PRESET_CENTER_TOP, 16)
 	_build_sign(top)
 	_lobby = _pill(top, 18)
+	_ready_top = Kit.chunky(top, Kit.CREAM, 24, Vector2(12, 6))
+	_ready_top.add_child(_ready_cooks(36.0))
 
 
 func say(text: String, seconds := 3.0) -> void:
@@ -105,7 +110,7 @@ func update(delta: float) -> void:
 	_savings.text = str(game.layout.savings())
 	_colors.visible = game.layout.editing and _swatches.has_choice() and not game.decor.is_holding()
 	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "waiting")
-	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else "Retour en cuisine" if game.layout.editing else ("Commencer la journée" if service.preparing else "Finir la journée") + game.everyone.words()
+	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else "Retour en cuisine" if game.layout.editing else "Commencer la journée" if service.preparing else "Finir la journée"
 	_next.visible = _next_text.text != ""
 	_message_left -= delta
 	if _message_left <= 0.0:
@@ -114,8 +119,8 @@ func update(delta: float) -> void:
 	_lobby.text = ""
 	if not menu_open and game.in_game and game.network.online and game.network.is_host() and not service.started and not service.over:
 		_lobby.text = "Cuisiniers · %d" % game.network.players.size()
-	if game.layout.editing and game.everyone.count.y > 1:
-		_lobby.text = "Prêts" + game.everyone.words()
+	_ready_top.visible = game.layout.editing and game.everyone.count.y > 1
+	_ready_next.on = not game.layout.editing
 	var hand = game.hands.of(game.network.my_id())
 	_held.show_hand(null if menu_open else hand)
 	var cook: Node3D = game.network.local_player
@@ -473,6 +478,15 @@ func _build_next(parent: Node) -> void:
 	cap.get_theme_stylebox("panel").shadow_size = 0
 	cap.add_child(EnterArrow.new(26))
 	_next_text = Kit.title(row, "", 23, Color.WHITE)
+	_ready_next = _ready_cooks(36.0, _next)
+	row.add_child(_ready_next)
+
+
+func _ready_cooks(px: float, also: Control = null) -> ReadyCooks:
+	var it := ReadyCooks.new(px)
+	it.game = game
+	it.also = also
+	return it
 
 
 func _anchored(parent: Node, preset: Control.LayoutPreset, top: float) -> HBoxContainer:
