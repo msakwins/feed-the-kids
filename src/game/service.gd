@@ -17,9 +17,11 @@ const Steps = preload("res://src/game/steps.gd")
 const Gifts = preload("res://src/game/gifts.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Characters = preload("res://src/game/characters.gd")
+const Cooker = preload("res://src/stations/cooker.gd")
 ## What the host sends to friends, besides the stations, the kids and the hands.
 const GROUPS := [[1, 1, 2], [1, 2, 2, 3], [2, 2, 3, 4]]  # how many kids come together: the first days, the first week, then
 const FIRST_DAYS := 3
+const CROWD := 4
 const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
@@ -122,6 +124,8 @@ var _snapshot_in := 0.0
 var _cuts: Array = []  # when the power will go off today
 var _breaks: Array = []  # when a machine will break down today
 var _strike_at := INF
+var _fire_at := INF
+var _has_met := false  # did what is new today happen?
 var _tidy_for := 0.0  # seconds since the last kid is out, and since nobody waits any more
 var _closed_for := 0.0
 
@@ -227,7 +231,9 @@ func start(index: int) -> void:
 	powered = true
 	_cuts = _plan("power")
 	_breaks = _plan("breaks")
-	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and randf() < Config.STRIKE_CHANCE else INF
+	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and (is_new("strike") or randf() < Config.STRIKE_CHANCE * often("strike")) else INF
+	_fire_at = rules().kids * rules().every * randf_range(0.15, 0.4)
+	_has_met = false
 	game.inspector.plan()
 	over = false
 	started = true
@@ -272,6 +278,7 @@ func tick(delta: float) -> void:
 			_tick_kids(delta)
 			_tick_power()
 			_tick_breaks()
+			_tick_fire()
 			_tick_strike()
 		elif closing and not bell_rang:
 			_tick_tidying(delta)
@@ -453,7 +460,9 @@ func _tick_kids(delta: float) -> void:
 		_spawn_in = _next_gap()
 		spawned += 1
 		if surprises:
-			var who := Characters.pick(rules(), level)
+			var who := Characters.pick(rules(), level, 1.0 if is_due("allergies") else Config.ALLERGY_CHANCE * often("allergies"))
+			if who.allergy != "":
+				met("allergies")
 			game.kids.spawn(rules().patience, who.wants, who)
 		else:
 			game.kids.spawn(rules().patience, Menu.pick(rules()))
@@ -482,12 +491,19 @@ func _next_gap() -> float:
 		return rules().every
 	if _group > 0:
 		_group -= 1
-		return randf_range(GROUP_GAP.x, GROUP_GAP.y)
+		return randf_range(GROUP_GAP.x, GROUP_GAP.y) * (0.4 if _needs_line() else 1.0)
 	_group = _pick_group(rules().kids - spawned - 1) - 1
 	return rules().every * (_group + 1) * randf_range(0.55, 1.45) - _group * (GROUP_GAP.x + GROUP_GAP.y) / 2.0
 
 
+## What is new today only happens in a line: with quick cooks, there would be none.
+func _needs_line() -> bool:
+	return is_due("fights") or is_due("wild") or is_due("strike")
+
+
 func _pick_group(left: int) -> int:
+	if left > 0 and _needs_line():
+		return mini(left, CROWD)
 	var usual: Array = GROUPS[0 if level < FIRST_DAYS or pace().calm else 1 if level < Config.DAYS.size() else 2]
 	var fitting := usual.filter(func(n): return n <= left)
 	return fitting.pick_random() if not fitting.is_empty() else 1
@@ -503,7 +519,7 @@ func _send_away_hungry(kid: Node3D) -> void:
 
 ## When `what` happens today: once, or twice once cooks are used to it, while kids are there.
 func _plan(what: String) -> Array:
-	if not happens(what):
+	if not happens(what) or randf() > often(what):
 		return []
 	var n: int = how_many(what)
 	return range(n).map(func(i): return rules().kids * rules().every * (i + randf_range(0.2, 0.8)) / n)
@@ -542,6 +558,19 @@ func break_down(kind: String) -> void:
 	game.network.announce("En panne · " + game.layout.NAMES[kind])
 
 
+## On the day fires are new, one starts in what is cooking, or anywhere if it gets late, unless a cook burnt something before.
+func _tick_fire() -> void:
+	if not is_due("fire") or elapsed < _fire_at:
+		return
+	var is_late: bool = elapsed > rules().kids * rules().every * 0.6
+	var machines: Array = game.stations.values().filter(func(station): return station is Cooker and station.is_visible_in_tree() and station.can_burn() and station.works())
+	var some := machines.filter(func(station): return station.is_running())
+	if some.is_empty() and is_late:
+		some = machines.filter(func(station): return station.state == "idle")
+	if not some.is_empty():
+		some.pick_random().catch_fire()
+
+
 ## All the levers are up again.
 func restore_power() -> void:
 	powered = true
@@ -558,7 +587,8 @@ func _tick_strike() -> void:
 			and not game.stations.values().any(func(station): return station.broken_turns() > 0):
 		var options := Calendar.strike_options(level, owned, recipes).filter(func(food): return _served_out(food) < Config.STRIKE_READY)
 		if options.is_empty():
-			_strike_at = INF
+			if not is_due("strike"):
+				_strike_at = INF
 		else:
 			start_strike(options.pick_random())
 
@@ -575,6 +605,7 @@ func _served_out(food: String) -> int:
 ## The vegetables are lost, and what they ask for finds an empty dish.
 func start_strike(food: String) -> void:
 	strike = food
+	met("strike")
 	var today := foods()
 	for dish: Node3D in _dishes():
 		if not dish.food() in today:
@@ -630,12 +661,32 @@ func on_the_way(good: String) -> int:
 
 
 func how_many(what: String) -> int:
-	return 1 if pace().calm or level < Config.FROM_DAY[what] + Config.TWICE_AFTER else 2
+	return 1 if pace().calm or often(what) < 1.0 or level < Config.FROM_DAY[what] + Config.TWICE_AFTER else 2
 
 
 ## Does this happen yet? See FROM_DAY in config.gd.
 func happens(what: String) -> bool:
 	return surprises and level >= Config.FROM_DAY[what]
+
+
+## Is this its first day?
+func is_new(what: String) -> bool:
+	return level == Config.FROM_DAY[what]
+
+
+## Is it still to happen, on its first day? A few kids come before.
+func is_due(what: String) -> bool:
+	return surprises and is_new(what) and not _has_met and spawned >= 3
+
+
+func met(what: String) -> void:
+	if is_new(what):
+		_has_met = true
+
+
+## How often it happens today, 1 = as usual: less when something else is new.
+func often(what: String) -> float:
+	return Config.QUIETER if not is_new(what) and Config.TROUBLES.any(is_new) else 1.0
 
 
 ## How many trays' worth of `good` can still be ordered: the truck takes only so many at once, and the kitchen keeps only so many.

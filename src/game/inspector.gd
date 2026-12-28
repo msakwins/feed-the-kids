@@ -92,7 +92,7 @@ func reset() -> void:
 
 ## Host: will they come today? Always the first day they can.
 func plan() -> void:
-	if game.service.happens("inspector") and (game.service.level == Config.FROM_DAY.inspector or randf() < Config.INSPECTOR_CHANCE):
+	if game.service.happens("inspector") and (game.service.is_new("inspector") or randf() < Config.INSPECTOR_CHANCE * game.service.often("inspector")):
 		_comes_at = game.service.rules().kids * game.service.rules().every * randf_range(0.3, 0.6)
 
 

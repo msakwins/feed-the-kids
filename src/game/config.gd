@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-28.42"
+const VERSION := "2026-12-28.43"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -256,15 +256,16 @@ const CARAFES_HELD := 4  # by a cook, or in the sink
 const CARAFE_WASH := 1.2  # seconds for each one
 
 ## What comes later in the year: from which day on (0 = the first Monday).
-## Five days a week: never more than two new things in the same one, besides a visit.
+## After the small things of the first week, one every other day. Bread is a dish, and picnics are always on a Thursday.
 const FROM_DAY := {
 	"traits": 1, "messes": 2, "spills": 2, "rubbish": 3,
-	"bread": 5, "allergies": 7, "picnic": 8, "inspector": 9,
-	"cuts": 10, "fire": 12,
-	"power": 15, "strike": 17,
-	"fights": 20, "wild": 22,
-	"breaks": 25,
+	"allergies": 5, "bread": 6, "inspector": 7, "picnic": 8, "cuts": 9,
+	"fire": 11, "power": 13,
+	"strike": 15, "fights": 17, "wild": 19,
+	"breaks": 21,
 }
+const TROUBLES := ["allergies", "inspector", "cuts", "fire", "power", "strike", "fights", "wild", "breaks"]  # sure to happen on their first day…
+const QUIETER := 0.4  # …when the others happen that much less
 const TWICE_AFTER := 10  # days after it is new, some of it comes twice as often
 const TRAIT_CHANCE := 0.4  # a kid has a character of their own (characters.gd)
 const ALLERGY_CHANCE := 0.18
@@ -273,6 +274,7 @@ const PICNIC_CHANCE := 0.5  # …when a kid wants a bag to leave with
 const ALLERGY_ANGER := 0.2  # share of their patience lost when a cook gets it wrong
 const WILD_FROM := 0.55  # patience left when some kids leave the line and run around…
 const WILD_CHANCE := 0.3
+const WILD_SOON := 0.85  # instead, on the day it is new, until one did
 const WILD_MESS := 0.3  # …and may drop something at each lap
 const CALMED := 0.15  # patience back when a cook brings them back in line
 const HIT_ANGER := 0.15  # lost by a kid who gets food in the face

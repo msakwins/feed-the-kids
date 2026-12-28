@@ -60,7 +60,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Trays:** `src/stations/trolley.gd` is pushed to `bin.gd` and `dishwasher.gd`.
 - **Breakdowns:** what a broken machine looks like is `src/stations/damage.gd`; when one breaks is in `src/game/service.gd`, which ones and how many turns of the wrench in `src/game/config.gd`.
 - **The broom, the medikit and the wrench:** each hangs on a `src/stations/hook.gd`. Food on the floor is `src/game/messes.gd`.
-- **Strike:** some days from the second week, the line stops for fries, pizza or pasta (`_tick_strike` in `src/game/service.gd`, `on_strike` in `src/game/calendar.gd`). The menu changes, vegetables go, and it ends once `Config.STRIKE_READY` helpings are in the dish.
+- **Strike:** some days, from the one set in `Config.FROM_DAY`, the line stops for fries, pizza or pasta (`_tick_strike` in `src/game/service.gd`, `on_strike` in `src/game/calendar.gd`). The menu changes, vegetables go, and it ends once `Config.STRIKE_READY` helpings are in the dish.
 - **Cooks who fall** drop what they hold in front of them, and can take it back: `request_drop` in `src/game/hands.gd`.
 - **Patience:** it starts once a kid is in line; `patience` in `DAYS`, and `TURN_PATIENCE` more for each kid ahead (`src/actors/kid.gd`).
 - **Falls:** kids who carry a meal through food or water on the floor may slip and come back for another plate (`src/game/kids.gd`).

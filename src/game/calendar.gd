@@ -7,6 +7,7 @@ const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Gifts = preload("res://src/game/gifts.gd")
 const Seasons = preload("res://src/art/seasons.gd")
+const Characters = preload("res://src/game/characters.gd")
 
 const WEDNESDAY := 2
 const FRIDAY := 4  # always fish
@@ -65,6 +66,8 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 		menu.without = _not_sold(menu, owned)
 	out.merge(menu if recipes == null else _with(recipes, menu, level, owned))
 	_fit(out)
+	if level == Config.FROM_DAY.allergies and not has_all:
+		_give_choice(out, owned, "" if recipes == null else str(recipes.find_key(level - 1)))
 	out.bread = "cutter" in owned and level >= Config.FROM_DAY.bread and Menu.foods(out).size() < Config.DISHES_MAX and Menu.goods(out).size() < Config.GOODS_MAX
 	out.week = week + 1
 	out.picnic = level % Config.PICNIC_EVERY == Config.FROM_DAY.picnic % Config.PICNIC_EVERY and level >= Config.FROM_DAY.picnic
@@ -151,6 +154,19 @@ static func _fit(day: Dictionary) -> void:
 		day.starter = ""
 	if Menu.goods(day).size() > Config.GOODS_MAX:
 		day.sides = []
+
+
+## The first allergic kids need two sides. `fresh`: the recipe of the day before, that stays on the menu.
+static func _give_choice(day: Dictionary, owned: Array, fresh: String) -> void:
+	if day.mains.any(func(main): return Characters.has_choice(day, main)):
+		return
+	day.sides = ["beans", "broccoli"]
+	var mains: Array = day.mains
+	if mains.size() + 2 > Config.dishes_max(owned):
+		day.mains = [fresh] if fresh in mains else [mains[0]]
+		day.title = Menu.FOODS[day.mains[0]].menu
+	if Menu.goods(day).size() > Config.GOODS_MAX:
+		day.starter = ""
 
 
 ## The menu of the feast one of these dishes is for, if there is one.

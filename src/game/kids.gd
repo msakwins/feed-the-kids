@@ -71,9 +71,10 @@ func reset() -> void:
 	wild.clear()
 	fallen.clear()
 	fight.clear()
-	_fight_in = Config.FIGHT_EVERY.y
+	_fight_in = Config.FIGHT_EVERY.y / game.service.often("fights")
 	seats.reset()
 	for kid in get_children():
+		kid.set_process(false)  # still there until the end of the frame, without a seat
 		kid.queue_free()
 
 
@@ -219,15 +220,17 @@ func go_on_strike() -> void:
 func _let_loose() -> void:
 	if not _surprises("wild"):
 		return
+	var is_due: bool = game.service.is_due("wild")
 	for kid in queue.slice(1):  # not the one at the counter
-		if kid.state == "queue" and kid.patience_left < Config.WILD_FROM and not kid.has_decided:
+		if kid.state == "queue" and kid.patience_left < (Config.WILD_SOON if is_due else Config.WILD_FROM) and (is_due or not kid.has_decided):
 			kid.has_decided = true
-			if randf() < Config.WILD_CHANCE and wild.size() < game.service.how_many("wild"):
+			if (is_due or randf() < Config.WILD_CHANCE * game.service.often("wild")) and wild.size() < game.service.how_many("wild"):
 				_go_wild(kid)
 				return
 
 
 func _go_wild(kid: Node3D) -> void:
+	game.service.met("wild")
 	queue.erase(kid)
 	wild.append(kid)
 	kid.has_tray = false
@@ -283,7 +286,8 @@ func _pick_fights(delta: float) -> void:
 	var ready := range(1, queue.size() - 1).filter(func(i): return _can_fight(queue[i]) and _can_fight(queue[i + 1]) and absf(queue[i].position.z - queue[i + 1].position.z) < 0.3)
 	if ready.is_empty():
 		return
-	_fight_in = randf_range(Config.FIGHT_EVERY.x, Config.FIGHT_EVERY.y)
+	_fight_in = randf_range(Config.FIGHT_EVERY.x, Config.FIGHT_EVERY.y) / game.service.often("fights")
+	game.service.met("fights")
 	var first: int = ready.pick_random()
 	fight = [queue[first], queue[first + 1]]
 	for i in 2:
@@ -495,7 +499,10 @@ func _start_eating(kid: Node3D, seat: Dictionary) -> void:
 	kid.facing = Seats.facing(seat)
 	if "galette" in kid.extras and not kid.is_king:
 		_look_for_charm(kid)
-	var hurts: bool = _surprises("cuts") and randf() < Config.HURT_CHANCE and not get_children().any(func(other): return other.state == "hurt")
+	var service: Node = game.service
+	var hurts: bool = _surprises("cuts") and (service.is_due("cuts") or randf() < Config.HURT_CHANCE * service.often("cuts")) and not get_children().any(func(other): return other.state == "hurt")
+	if hurts:
+		service.met("cuts")
 	kid.hurts_in = Config.EAT_TIME * randf_range(0.3, 0.7) if hurts else 0.0
 	kid.go("eating", [], Config.EAT_TIME - kid.hurts_in)
 

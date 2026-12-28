@@ -180,8 +180,14 @@ func _process(delta: float) -> void:
 	elif state == "burnt" and game.service.happens("fire"):
 		timer += delta
 		if timer >= Config.FIRE_AFTER * game.service.pace().burn:
-			state = "fire"
-			timer = Config.FIRE_SPRAYS
+			catch_fire()
+
+
+## Host only.
+func catch_fire() -> void:
+	state = "fire"
+	timer = Config.FIRE_SPRAYS
+	game.service.met("fire")
 
 
 ## While there is a fire, `timer` is how many sprays it still takes.

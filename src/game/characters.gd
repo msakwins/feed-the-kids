@@ -15,10 +15,10 @@ const PACE := {HURRIED: 1.45}
 const ALLERGIC_TO := ["beans", "carrots", "mash", "broccoli", "peas", "carbonara", "dauphinois"]
 
 
-## {"wants", "trait", "allergy", "choice", "bag"}: see kid.gd. `level` = which day.
-static func pick(day: Dictionary, level: int) -> Dictionary:
+## {"wants", "trait", "allergy", "choice", "bag"}: see kid.gd. `level` = which day, `allergic`: how likely they are to be.
+static func pick(day: Dictionary, level: int, allergic := Config.ALLERGY_CHANCE) -> Dictionary:
 	var kid := {"wants": Menu.pick(day), "trait": "", "allergy": "", "choice": [], "bag": day.picnic and randf() < Config.PICNIC_CHANCE}
-	if level >= Config.FROM_DAY.allergies and randf() < Config.ALLERGY_CHANCE and _make_allergic(kid, day):
+	if level >= Config.FROM_DAY.allergies and randf() < allergic and _make_allergic(kid, day):
 		return kid
 	if level >= Config.FROM_DAY.traits and randf() < Config.TRAIT_CHANCE:
 		var some := [HURRIED, POLITE]
@@ -37,12 +37,18 @@ static func options(day: Dictionary, main: String) -> Array:
 	return day.mains if day.sides.is_empty() else Menu.sides_with(main, day)
 
 
+## Can a kid who has this main dish be allergic to a side, and eat another?
+static func has_choice(day: Dictionary, main: String) -> bool:
+	var some := options(day, main)
+	return not day.sides.is_empty() and some.size() > 1 and some.any(func(food): return food in ALLERGIC_TO)
+
+
 ## They take anything but one side: cooks choose the rest. Only on days with a choice.
 static func _make_allergic(kid: Dictionary, day: Dictionary) -> bool:
+	if not has_choice(day, kid.wants[0]):
+		return false
 	var some := options(day, kid.wants[0])
 	var risky := some.filter(func(food): return food in ALLERGIC_TO)
-	if day.sides.is_empty() or some.size() < 2 or risky.is_empty():
-		return false
 	kid.allergy = risky.pick_random()
 	kid.choice = some
 	kid.wants = kid.wants.filter(func(food): return not food in some)
