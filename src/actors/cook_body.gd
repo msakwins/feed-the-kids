@@ -18,7 +18,6 @@ const HEAD_SIZE := 1.034
 const NECK := 1.42
 const JACKET := Palette.COTTON
 const TROUSERS := Color(0.4, 0.43, 0.52)
-const CLOGS := Color(0.42, 0.31, 0.33)
 ## The jacket from the bottom up: how wide, at what height. FLAT: thinner front to back.
 const FIGURE := [Vector2(0.262, 0.41), Vector2(0.279, 0.5), Vector2(0.283, 0.6), Vector2(0.27, 0.7), Vector2(0.246, 0.8), Vector2(0.216, 0.9),
 	Vector2(0.174, 0.985), Vector2(0.128, 1.045), Vector2(0.08, 1.075)]
@@ -43,6 +42,8 @@ var _skin: Color
 var _apron: Color
 var _has_bib := false
 var _outfit := ""  # one of CookClothes.KINDS, or "" = the jacket and its apron
+var _clothes := {}
+var _flare := 0.016  # how much wider the bottom is
 var _sleeve := JACKET
 var _trousers := TROUSERS
 var _trousers_cloth := "gingham"
@@ -88,6 +89,8 @@ func build(look: Dictionary) -> void:
 	_has_bib = CookLook.APRONS[look.apron] == "bib"
 	_outfit = CookLook.outfit(look)
 	var wears := CookClothes.of(look)
+	_clothes = wears
+	_flare = wears.get("flare", _flare)
 	if not wears.is_empty():
 		_trousers = wears.legs
 		_trousers_cloth = wears.cloth
@@ -106,6 +109,8 @@ func build(look: Dictionary) -> void:
 		CookClothes.finish(self, _upper, _outfit)
 		if wears.has("scarf"):
 			_build_scarf()
+		if wears.has("apron"):
+			_build_apron()
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Shapes.pivot(_upper, Vector3(side * SHOULDER.x, SHOULDER.y, 0))
 		CookArm.upper(shoulder, wears.get("sleeve", _sleeve), wears)
@@ -131,17 +136,20 @@ func _build_leg(x: float) -> void:
 	Shapes.part(knee, Shapes.lathe(PackedVector2Array([Vector2(0, 0.076), Vector2(0.058, 0.056), Vector2(0.083, 0.012), Vector2(0.082, -0.05), Vector2(0.081, -0.11),
 		Vector2(0.088, -0.135), Vector2(0.087, -0.15), Vector2(0.07, -0.153), Vector2(0, -0.14)]), 32), Vector3.ZERO, _trousers, _trousers_cloth)
 	var foot := Shapes.pivot(knee, Vector3(0, -SHIN, 0))
-	Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.026, -0.045), CLOGS).scale = Vector3(0.168, 0.118, 0.262)
-	Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.018, 0.02), CLOGS).scale = Vector3(0.15, 0.115, 0.15)
-	var sole := Shapes.lathe(PackedVector2Array([Vector2(0, 0.5), Vector2(0.46, 0.5), Vector2(0.5, 0.1), Vector2(0.49, -0.4), Vector2(0.45, -0.5), Vector2(0, -0.5)]), 32)
-	Shapes.part(foot, sole, Vector3(0, -0.07, -0.04), CLOGS.lightened(0.45)).scale = Vector3(0.16, 0.036, 0.262)
+	CookClothes.shoe(foot, _clothes.get("shoes", "clogs"), _apron)
+	if _clothes.is_empty() and _sleeve == JACKET or _clothes.has("turned_up"):
+		Shapes.part(knee, Shapes.lathe(PackedVector2Array([Vector2(0.08, -0.088), Vector2(0.096, -0.091), Vector2(0.101, -0.1), Vector2(0.103, -0.125), Vector2(0.1, -0.148), Vector2(0.09, -0.156), Vector2(0.07, -0.153)]), 32), Vector3.ZERO, _clothes.get("turned_up", _trousers.lightened(0.16)), _trousers_cloth if _clothes.has("turned_up") else "fabric")
 	_legs.append(hip)
 	_knees.append(knee)
 	_feet.append(foot)
 
 
 ## How wide the jacket is at a height: round at the belly, narrow at the shoulders.
-static func _girth(y: float) -> float:
+func _girth(y: float) -> float:
+	return _figure(y) + _flare * pow(clampf((0.78 - y) / 0.37, 0.0, 1.0), 1.4)
+
+
+static func _figure(y: float) -> float:
 	for i in FIGURE.size() - 1:
 		if y <= FIGURE[i + 1].y:
 			var t := clampf(inverse_lerp(FIGURE[i].y, FIGURE[i + 1].y, y), 0.0, 1.0)
@@ -150,7 +158,7 @@ static func _girth(y: float) -> float:
 
 
 ## A point on the jacket. `turn`: 0 in front, to the cook's right when positive.
-static func _on_jacket(turn: float, y: float, out := 0.0) -> Vector3:
+func _on_jacket(turn: float, y: float, out := 0.0) -> Vector3:
 	var r := _girth(y) + out
 	return Vector3(sin(turn) * r, y, -cos(turn) * r * FLAT)
 
@@ -165,14 +173,14 @@ func _band(low: float, high: float, out: float, color: Color) -> void:
 
 ## A piece of cloth laid on the front, between two heights. `half`: how far it
 ## goes around at the top. Its lower corners are round.
-func _patch(low: float, high: float, half: float, out: float, color: Color) -> void:
+func _patch(low: float, high: float, half: float, out: float, color: Color, turn := 0.0, surface := "fabric") -> void:
 	const ROWS := 12
 	const COLUMNS := 20
 	var at := func(row: int, column: int) -> Vector3:
 		var up := row / float(ROWS)
 		var corner := sqrt(1.0 - pow(1.0 - minf(1.0, up / 0.3), 2.0))
 		var edge := absf(column / float(COLUMNS) * 2.0 - 1.0)
-		return _on_jacket((column / float(COLUMNS) * 2.0 - 1.0) * half * lerpf(0.72, 1.0, corner), lerpf(low, high, up), out * (1.0 - pow(edge, 8.0) * 0.8))
+		return _on_jacket(turn + (column / float(COLUMNS) * 2.0 - 1.0) * half * lerpf(0.86, 1.0, corner), lerpf(low, high, up), out * (1.0 - pow(edge, 8.0) * 0.8))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
@@ -181,7 +189,7 @@ func _patch(low: float, high: float, half: float, out: float, color: Color) -> v
 			for corner: Array in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]:
 				st.add_vertex(at.call(row + corner[0], column + corner[1]))
 	st.generate_normals()
-	Shapes.part(_upper, st.commit(), Vector3.ZERO, color, "fabric")
+	Shapes.part(_upper, st.commit(), Vector3.ZERO, color, surface)
 
 
 ## A double-breasted jacket: a pear shape, two rows of buttons.
@@ -192,11 +200,39 @@ func _build_jacket() -> void:
 		outline.append(Vector2(_girth(y), y))
 	outline.append_array([Vector2(_girth(FIGURE[0].y) - 0.02, FIGURE[0].y - 0.014), Vector2(0, FIGURE[0].y + 0.01)])
 	Shapes.part(_upper, Shapes.lathe(outline, 48), Vector3.ZERO, JACKET, "fabric").scale.z = FLAT
-	for turn: float in ([] if _has_bib else [-0.34, 0.34]):
-		for y: float in [0.8, 0.875, 0.95]:
-			Shapes.sphere(_upper, 0.0165, 0.02, _on_jacket(turn, y, 0.001), _apron.darkened(0.12))
-	for i in 7:  # the edge of the flap
-		Shapes.sphere(_upper, 0.006, 0.026, _on_jacket(0.56, 0.785 + i * 0.03, -0.001), JACKET.darkened(0.1))
+	_hem(JACKET)
+	_patch(0.42, 1.03, 0.66, 0.009, JACKET, -0.06)  # the front, one side over the other
+	_line_down(0.6, 1.035, 0.42, 0.0085, _apron)
+	for turn: float in ([] if _has_bib else [-0.3, 0.3]):
+		for y: float in [0.805, 0.88, 0.955]:
+			_round_button(turn, y, _apron, 0.02)
+
+
+## Thick cloth, turned over at the bottom.
+func _hem(color: Color, surface := "fabric", thick := 0.013) -> void:
+	CookClothes._roll(_upper, color, _girth(0.415) - 0.002, 0.415, thick, surface, FLAT)
+
+
+## A cord sewn on the front, from one height to another.
+func _line_down(turn: float, high: float, low: float, out: float, color: Color, thick := 0.0065, turns_to := INF) -> void:
+	var rings := []
+	for i in 11:
+		var t := i / 10.0
+		rings.append([_on_jacket(turn if turns_to == INF else lerpf(turn, turns_to, t), lerpf(high, low, t), out), Vector3(thick, 0, 0), Vector3(0, 0, -thick)])
+	Shapes.part(_upper, Shapes.loft("down%s" % [[turn, high, low, out, thick, turns_to, _flare]], rings, 2, 10), Vector3.ZERO, color, "fabric")
+
+
+func _round_button(turn: float, y: float, color: Color, r: float, surface := "smooth", out := 0.011) -> void:
+	var it := Shapes.pivot(_upper, _on_jacket(turn, y, out))
+	it.rotation.y = -turn
+	Shapes.sphere(it, 0.5, 1.0, Vector3.ZERO, color, surface).scale = Vector3(r * 2.0, r * 2.0, r * 0.95)
+	Shapes.sphere(it, 0.5, 1.0, Vector3(0, 0, -r * 0.36), color.darkened(0.14), surface).scale = Vector3(r * 1.1, r * 1.1, r * 0.3)
+
+
+## A pocket sewn on, with its flap.
+func _pocket(turn: float, low: float, high: float, half: float, color: Color, flap: Color, out := 0.012) -> void:
+	_patch(low, high, half, out, color, turn)
+	_patch(high - 0.038, high + 0.012, half * 1.08, out + 0.009, flap, turn)
 
 
 ## Around the neck, in the cook's colour.
@@ -213,12 +249,24 @@ func _build_scarf() -> void:
 
 ## Tied at the waist: wrapped around the belly, a pocket in front, a bow behind.
 func _build_apron() -> void:
-	_patch(0.4, 0.745, 1.22, 0.014, _apron)
+	_patch(0.35, 0.745, 1.3, 0.026, _apron)
+	_patch(0.352, 0.375, 1.22, 0.031, _apron.darkened(0.1))
 	if _has_bib:
-		_patch(0.74, 0.985, 0.6, 0.02, _apron)
-	_patch(0.5, 0.625, 0.4, 0.021, _apron.lightened(0.14))
-	_band(0.722, 0.762, 0.021, _apron.darkened(0.1))
-	var bow := Shapes.pivot(_upper, _on_jacket(PI, 0.742, 0.024))
+		_patch(0.74, 0.975, 0.62, 0.024, _apron)
+		for side: float in [-1.0, 1.0]:
+			_line_down(side * 0.5, 0.96, 1.062, 0.018, _apron.darkened(0.1), 0.015, side * 0.95)
+			_round_button(side * 0.5, 0.945, CookClothes.GOLD, 0.017, "enamel", 0.028)
+	_patch(0.47, 0.625, 0.42, 0.036, _apron.lightened(0.12))
+	_patch(0.602, 0.632, 0.43, 0.042, _apron.darkened(0.06))
+	# A towel through the belt.
+	var towel := Shapes.pivot(_upper, _on_jacket(2.25, 0.665, 0.036))
+	towel.rotation = Vector3(-0.04, -2.25, 0.03)
+	Shapes.rbox(towel, Vector3(0.105, 0.2, 0.022), Vector3(0, -0.035, 0), CookClothes.CREAM, 0.01, "fabric")
+	Shapes.rbox(towel, Vector3(0.085, 0.14, 0.02), Vector3(0.018, 0.0, -0.014), CookClothes.CREAM, 0.009, "fabric")
+	for y: float in [-0.1, -0.118]:
+		Shapes.rbox(towel, Vector3(0.107, 0.008, 0.024), Vector3(0, y, 0), _apron.darkened(0.05), 0.003, "fabric")
+	_band(0.722, 0.764, 0.034, _apron.darkened(0.1))
+	var bow := Shapes.pivot(_upper, _on_jacket(PI, 0.742, 0.036))
 	for side: float in [-1.0, 1.0]:
 		var loop := Shapes.sphere(bow, 0.5, 1.0, Vector3(side * 0.052, 0.006, 0.004), _apron, "fabric")
 		loop.scale = Vector3(0.1, 0.066, 0.034)

@@ -17,18 +17,19 @@ const WalkCycle = preload("res://src/actors/walk_cycle.gd")
 const LEFT := DeliveryBay.LEFT
 const RIGHT := -7.31
 const FRONT := DeliveryBay.FRONT - 0.3  # along z: the wall of the delivery bay
-const BACK := -2.4  # where the mirror is
+const BACK := -1.15  # where the mirror is
 const MIRROR := Vector2(1.0, 2.0)
 const MIRROR_AT := Vector3(-9.75, 1.12, BACK + 0.02)
 const LOCKER := Vector3(0.46, 1.85, 0.42)
 const LOCKERS_AT := -8.1  # x of their middle
 const BENCH := Vector3(1.3, 0.05, 0.32)
-const BENCH_AT := Vector3(LOCKERS_AT, 0.45, -1.55)
+const BENCH_AT := Vector3(-9.75, 0.45, FRONT - 0.18)  # across from the mirror
 const BEYOND := 1.85  # what the mirror shows through the doorway
 const STRIDE := 4.5
 
 var game: Node
 var _reflection: Node3D
+var behind_mirror: Array = []  # what is really there: not seen while the mirror is
 var _twins := {}  # peer -> [their body in the mirror, what it wears, its steps]
 
 
@@ -136,7 +137,9 @@ func _sign(at: Vector3, turned: float) -> void:
 
 func _process(delta: float) -> void:
 	var eye := get_viewport().get_camera_3d()
-	_reflection.visible = eye != null and eye.global_position.x < RIGHT + 0.3 and eye.global_position.z < DeliveryBay.BACK
+	_reflection.visible = eye != null and eye.global_position.x < RIGHT + 0.3 and eye.global_position.z < DeliveryBay.BACK and eye.global_position.z > BACK
+	for it: Node3D in behind_mirror:
+		it.visible = not _reflection.visible
 	if not _reflection.visible:
 		return
 	var here: Array = game.network.players.keys().filter(func(id): return _is_here(game.network.players[id].global_position))

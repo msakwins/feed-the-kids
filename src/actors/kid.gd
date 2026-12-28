@@ -27,7 +27,7 @@ const HUNGRY := 2
 var kid_id := 0
 var mirror := false
 ## queue, maybe strike, wild or fight, choosing, maybe fall (then queue again), no_seat, to_seat, then maybe fetching, to_tap, filling and bringing
-## (the water), eating, maybe hurt, then back_in_line or to_trolley_N (or to_table, without a trolley), leaving.
+## (the water), eating, maybe hurt, then back_in_line or to_trolley_N (or to_table, without a trolley), maybe to_toilets, in_toilets, to_sink and washing, leaving.
 var state := "queue"
 var mood := WAITING
 var wants: Array = []:  # the foods they ask for
@@ -55,6 +55,8 @@ var carafe := -1  # glasses in the one they carry, -1 = none
 var tray_at := NOWHERE  # where their tray waits while they fetch water
 var has_plaster := false
 var is_king := false  # found the charm in the galette
+var cabin := 0  # host: which of the toilets
+var lacked := false  # host: there was no paper or no soap left
 var hurts_in := 0.0  # host: seconds of eating left after they cut a finger (0 = they won't)
 var shelf := 0  # host: the starters or the desserts, while choosing
 var extras: Array = []  # the starter and the dessert they took
@@ -109,6 +111,11 @@ func go(new_state: String, path: Array, seconds := 0.0) -> void:
 	stays = 0.0
 	if not state in ["eating", "hurt", "fight", "fall"]:
 		facing = 0.0
+
+
+## Further, once they are there.
+func go_on(path: Array) -> void:
+	_path.append_array(path)
 
 
 func has_arrived() -> bool:
@@ -253,7 +260,7 @@ func _pace() -> float:
 
 
 func _faces() -> float:
-	return 0.0 if stays > 0.0 or _is_served() else facing
+	return 0.0 if stays > 0.0 and state != "to_sink" or _is_served() else facing
 
 
 ## Is their plate on its way? They stay at the counter, their tray on its rails.

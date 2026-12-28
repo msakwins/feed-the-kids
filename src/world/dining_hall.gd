@@ -15,13 +15,12 @@ const Playground = preload("res://src/world/playground.gd")
 const PlaygroundDoor = preload("res://src/world/playground_door.gd")
 const SeasonWindow = preload("res://src/world/season_window.gd")
 const Flags = preload("res://src/art/flags.gd")
-const Painting = preload("res://src/world/painting.gd")
+const Toilets = preload("res://src/world/toilets.gd")
 
 const PAPERS := [Color(1, 0.98, 0.9), Color(0.95, 0.97, 1), Color(1, 0.95, 0.95)]
 const INKS := [Color(0.95, 0.45, 0.35), Color(0.35, 0.6, 0.9), Color(0.45, 0.75, 0.4), Color(0.95, 0.75, 0.2)]
 const FAR_WALL := -11.95
 const BOARD := 2.45  # x of the notice board
-const PAINTING := Vector3(-6.965, 1.55, -9.15)  # alone on its part of the wall
 
 const GARLANDS := [-5.1, -8.2, -10.9]  # z of each one
 const HUNG := Vector2(6.85, 2.95)  # how far left, and how high; the right end follows the wall
@@ -31,6 +30,7 @@ const SAG := 0.34
 var game: Node
 var tables: Array[HallTable] = []
 var playground: Playground
+var toilets: Toilets
 var _side: HallSide
 var _day := {}
 var _menu: Label3D
@@ -42,14 +42,10 @@ var _garlands: Node3D
 
 func _ready() -> void:
 	_wall_bands()
-	_windows_on(self, -6.98, [-4.9])  # none by the painting: a trolley goes through the wall there
 	_menu_board()
 	_notice_board()
-	_drawings_on(self, -6.97, -1.0, [-6.4])
-	var painting := Painting.new()
-	painting.position = PAINTING
-	painting.rotation.y = PI / 2.0
-	add_child(painting)
+	_windows_on(self, -6.98, [-4.9, -9.4])
+	_drawings_on(self, -6.97, -1.0, [-8.0])
 	_clock = Shapes.pivot(self, Vector3(-3.0, 2.4, FAR_WALL))
 	Props.clock(_clock, Vector3.ZERO, 0.0)
 	for it: Array in [["menu", _board], ["notices", _notices], ["clock_hall", _clock]]:
@@ -65,6 +61,9 @@ func _ready() -> void:
 	playground = Playground.new()
 	playground.game = game
 	add_child(playground)
+	toilets = Toilets.new()
+	toilets.game = game
+	add_child(toilets)
 	grow(Config.SCHOOLS[0].right)
 
 
@@ -79,10 +78,18 @@ func grow(right: float) -> void:
 	add_child(_side)
 	_side.build(right)
 	_notices.visible = right > BOARD + 0.65
-	_windows_on(_side, right - 0.02, [-4.9, -10.4] if right >= HallSide.FIRST else [-10.4])  # in a small one, desserts stand there
-	_drawings_on(_side, right - 0.03, 1.0, [-6.4, -9.15])
+	place_rooms()
+	var is_big := right > HallSide.FIRST  # with the toilets and the painting
+	_windows_on(_side, right - 0.02, [-7.3] if is_big else [-10.4])
+	_drawings_on(_side, right - 0.03, 1.0, [-10.6] if is_big else [-6.4, -9.15])
 	Settle.still(_side)
 	_hang_garlands()
+
+
+## Behind the right wall, once the school has some: the toilets and the starry room.
+func place_rooms() -> void:
+	toilets.place(_side.right, game.layout.has_toilets())
+	game.canteen.secret_room.place(_side.right, game.layout.has_toilets(), game.stations.get("hats"))
 
 
 ## A calm green band low on the walls, and baseboards.

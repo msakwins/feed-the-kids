@@ -138,8 +138,8 @@ func _hall(to: Node3D, right: float) -> void:
 func _kitchen(to: Node3D, walls: Vector2) -> void:
 	var right := walls.x
 	var back := walls.y - 0.1
-	if back < 4.0:  # up to the sign over the door of the electrical room
-		Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(right - 1.6, HIGH, back), Vector3.FORWARD)
+	if back < 4.0:
+		Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(right - 0.1, HIGH, back), Vector3.FORWARD)
 		return
 	Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(right - 0.1, HIGH, back), Vector3.FORWARD)
 	Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(LEFT, HIGH, -2.7), Vector3.RIGHT)

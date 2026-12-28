@@ -1,5 +1,5 @@
 extends Node3D
-## The night train, in a gold frame, on the left wall of the dining hall. It faces +z.
+## The night train, in a gold frame, on the right wall of the dining hall. It faces +z.
 ## Its picture is drawn by drafts/a.svg.
 
 const Shapes = preload("res://src/art/shapes.gd")

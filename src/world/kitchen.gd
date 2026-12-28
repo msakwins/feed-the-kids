@@ -65,7 +65,7 @@ func _build_hood(long: float) -> Node3D:
 	return all
 
 
-## After the walls moved: `back` is z of the one behind. In a small kitchen, the way to the electrical room is in that one.
+## After the walls moved: `back` is z of the one behind.
 func fit(right: float, back: float) -> void:
 	var is_deep := back >= DEEP
 	_back.position.z = back - DEEP

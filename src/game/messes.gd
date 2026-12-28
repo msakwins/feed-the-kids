@@ -14,6 +14,7 @@ const Items = preload("res://src/game/items.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const Food = preload("res://src/art/food.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const Washroom = preload("res://src/art/washroom.gd")
 
 const NEAR := 0.45
 const FLOOR := 0.012  # above a rug
@@ -22,6 +23,7 @@ const RADIUS := [0.0, 0.3, 0.45, 0.65]  # of a spill of each size
 const COLORS := {"oil": Color(0.85, 0.6, 0.16, 0.85), "water": Color(0.36, 0.62, 0.86, 0.8)}
 const TRIES := 20  # to find a free place
 const SAUCE := Color(0.8, 0.36, 0.26)
+const IN_TOILETS := 0.36  # radius of a puddle there
 
 var game: Node
 var all := {}  # id -> where
@@ -43,7 +45,8 @@ func reset() -> void:
 func add(at: Vector3) -> int:
 	if all.size() >= Config.MESSES_MAX:
 		return 0
-	all[_next] = Vector3(at.x, FLOOR if at.z < KITCHEN else Blocks.KITCHEN_FLOOR + 0.009, at.z)
+	var is_tiled: bool = at.z > KITCHEN or game.canteen.hall.toilets.holds(at)
+	all[_next] = Vector3(at.x, Blocks.KITCHEN_FLOOR + 0.009 if is_tiled else FLOOR, at.z)
 	_next += 1
 	return _next - 1
 
@@ -108,7 +111,16 @@ func is_near(at: Vector3) -> bool:
 
 
 func prompt(hand, id: int) -> String:
-	return "E : " + ("éponger" if spills.has(id) else "balayer") if Items.is_type(hand, "broom") else ""
+	return "E : " + ("éponger" if spills.has(id) or _is_water(id) else "balayer") if Items.is_type(hand, "broom") else ""
+
+
+## In the kids' toilets, it is water or paper.
+func _is_water(id: int) -> bool:
+	return _in_toilets(id) and id % 2 == 0
+
+
+func _in_toilets(id: int) -> bool:
+	return all.has(id) and game.canteen.hall.toilets.holds(all[id])
 
 
 func request_sweep(id: int) -> void:
@@ -179,6 +191,13 @@ func _clear(node: Node3D) -> void:
 ## A splash of sauce, a few fries, peas and crumbs. The crosshair finds it, nobody bumps into it.
 func _build(id: int) -> StaticBody3D:
 	var node := _body(id, all[id], 0.6)
+	if _in_toilets(id):
+		if _is_water(id):
+			_puddle(node, COLORS.water).scale = Vector3(IN_TOILETS, 1, IN_TOILETS * 0.8)
+		else:
+			Washroom.litter(node)
+		add_child(node)
+		return node
 	for blob: Array in [[0.0, 0.0, 0.15], [0.12, 0.05, 0.09], [-0.1, 0.09, 0.075], [0.02, -0.14, 0.06], [0.2, -0.06, 0.03]]:
 		Shapes.cylinder(node, blob[2], 0.008, Vector3(blob[0], 0.002, blob[1]), SAUCE)
 	for i in 6:
@@ -210,16 +229,22 @@ func _body(id: int, at: Vector3, wide: float) -> StaticBody3D:
 ## A puddle one metre in radius, scaled to its size, with a few drops around.
 func _build_spill(id: int) -> StaticBody3D:
 	var node := _body(id, spills[id][0], 1.7)
+	_puddle(node, COLORS[spills[id][2]])
+	node.scale = Vector3(0.05, 1, 0.05)
+	add_child(node)
+	return node
+
+
+func _puddle(node: Node3D, color: Color) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_pool(st, Vector2.ZERO, 0.82, 0.14)
 	for drop: Vector3 in [Vector3(0.98, 0.3, 0.09), Vector3(-0.86, 0.66, 0.12), Vector3(-0.5, -0.98, 0.07)]:
 		_pool(st, Vector2(drop.x, drop.y), drop.z, 0.01)
 	st.generate_normals()
-	Shapes.part(node, st.commit(), Vector3.ZERO, COLORS[spills[id][2]], "smooth").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.scale = Vector3(0.05, 1, 0.05)
-	add_child(node)
-	return node
+	var puddle := Shapes.part(node, st.commit(), Vector3.ZERO, color, "smooth")
+	puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return puddle
 
 
 ## One flat shape with a wavy edge.

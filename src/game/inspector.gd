@@ -113,6 +113,8 @@ func come() -> void:
 	_stops.clear()
 	for in_hall: bool in [true, false]:
 		_stops.append_array(_places(ways, game.layout.room(in_hall)))
+	if game.layout.has_toilets():
+		_stops.insert(1, game.canteen.hall.toilets.inside())
 	is_here = true
 	_body.stand_at(position)
 	game.network.announce("Inspection")
@@ -148,7 +150,7 @@ func _go_round(delta: float) -> void:
 		if position.distance_to(Config.DOORSTEP) < 0.4:
 			is_here = false
 		else:
-			_path = game.robots.ways().route(position, Config.ENTRANCE)
+			_path = _way_to(Config.ENTRANCE)
 			_path.append(Config.DOORSTEP)
 	elif _stops.is_empty():
 		conclude()
@@ -156,7 +158,23 @@ func _go_round(delta: float) -> void:
 		is_looking = true
 		_left = LOOKS_FOR
 	else:
-		_path = game.robots.ways().route(position, _stops[0])
+		_path = _way_to(_stops[0])
+
+
+## Through the door of the toilets, in or out.
+func _way_to(there: Vector3) -> Array[Vector3]:
+	var toilets: Node3D = game.canteen.hall.toilets
+	var out: Array[Vector3] = []
+	var from := position
+	if toilets.holds(position):
+		from = toilets.outside()
+		out.append(from)
+	if toilets.holds(there):
+		out.append_array(game.robots.ways().route(from, toilets.outside()))
+		out.append(there)
+	else:
+		out.append_array(game.robots.ways().route(from, there))
+	return out
 
 
 func _walk(delta: float) -> void:
@@ -173,7 +191,7 @@ func _walk(delta: float) -> void:
 	else:
 		_waited = 0.0
 	position += way.limit_length(SPEED * delta)
-	position.y = Blocks.KITCHEN_FLOOR if position.z > Messes.KITCHEN else Blocks.HALL_FLOOR
+	position.y = Blocks.KITCHEN_FLOOR if position.z > Messes.KITCHEN or game.canteen.hall.toilets.holds(position) else Blocks.HALL_FLOOR
 
 
 func _is_someone_ahead(way: Vector3) -> bool:
@@ -185,7 +203,7 @@ func _is_someone_ahead(way: Vector3) -> bool:
 
 ## They turn to what is wrong, and write it down.
 func _look_around() -> void:
-	var seen := _wrong_in(position.z < Messes.KITCHEN)
+	var seen := _wrong_here()
 	for what: String in seen:
 		_faults[what] = maxi(_faults.get(what, 0), seen[what][0])
 	var closest: Variant = null
@@ -194,6 +212,16 @@ func _look_around() -> void:
 			closest = seen[what][1]
 	if closest != null and closest.distance_to(position) > 0.2:
 		rotation.y = lerp_angle(rotation.y, atan2(closest.x - position.x, closest.z - position.z), 0.06)
+
+
+## The toilets have walls: what is there is only seen from there.
+func _wrong_here() -> Dictionary:
+	var toilets: Node3D = game.canteen.hall.toilets
+	var seen := _wrong_in(position.z < Messes.KITCHEN)
+	for what: String in seen.keys():
+		if toilets.holds(seen[what][1]) != toilets.holds(position):
+			seen.erase(what)
+	return seen
 
 
 ## What is not clean in a room right now: name -> [points, where].
@@ -210,6 +238,8 @@ func _wrong_in(hall: bool) -> Dictionary:
 	if hall:
 		for i: int in game.stations.fountain.puddles:
 			out["puddle %d" % i] = [costs.floor, game.stations.fountain.last_puddle()]
+		for kind: String in game.kids.toilets_lack():
+			out[kind] = [costs.empty, game.stations[kind].position]
 		return out
 	for id: int in game.messes.spills:
 		out["spill %d" % id] = [costs.floor, game.messes.spills[id][0]]

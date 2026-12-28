@@ -57,6 +57,7 @@ const HOW := {
 	"messes": [["", "Un enfant glisse\navec son plateau", "trait_clumsy"], ["", "Prendre le balai\nau local électrique", "broom"], ["", "Balayer\nla salle", "mess"], ["", "Éponger\nla cuisine", "puddle"]],
 	"allergies": [["", "L'aliment barré\nest interdit", "allergy"], ["dish", "Servir\nautre chose"], ["bin", "Jeter une assiette\nmal servie"]],
 	"picnic": [["", "Prendre\nun sac", "bag"], ["dish", "Mettre les plats\ndans le sac"], ["", "Donner le sac\nà l'enfant", "kid"]],
+	"toilets": [["", "Balayer\nle papier", "broom"], ["", "Éponger\nles flaques", "puddle"], ["", "Remettre\ndu papier", "toilet_paper"], ["", "Remettre\ndu savon", "soap"]],
 	"power": [["", "Le courant\nest coupé", "power"], ["", "Relever les manettes\nau local électrique", "lever"]],
 	"breaks": [["", "Une machine\nest en panne", "broken"], ["", "Prendre la clé\nau local électrique", "wrench"], ["", "Réparer\nla machine", "repair"]],
 	"strike": [["", "Les enfants\nfont grève", "strike"], ["", "Ils refusent\nles légumes", "no_vegetables"], ["dish", "Cuisiner le plat\nréclamé"], ["", "Le service\nreprend", "kid"]],
@@ -105,6 +106,7 @@ const TOPICS := {"shop": ["Commander", "truck", 0], "serve": ["Servir", "plate",
 	"picnic": ["Pique-nique", "bag", Config.FROM_DAY.picnic],
 	"power": ["Courant", "power", Config.FROM_DAY.power], "cuts": ["Bobos", "plaster", Config.FROM_DAY.cuts], "fights": ["Bagarres", "fight", Config.FROM_DAY.fights],
 	"strike": ["Grève", "strike", Config.FROM_DAY.strike],
+	"toilets": ["Toilettes", "toilets", -1],  # with the bigger school
 	"breaks": ["Pannes", "wrench", Config.FROM_DAY.breaks]}
 ## How many steps on each row, for so many of them.
 const ROWS := {4: [2, 2], 5: [3, 2], 6: [3, 3]}

@@ -65,6 +65,8 @@ func open(level: int) -> void:
 	var owned: Array = game.service.next_owned()
 	var dishes := Steps.dishes(level, owned, game.service.next_recipes())
 	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
+	if game.layout.has_toilets() and not "toilets" in game.progress.known:
+		fresh.append("toilets")
 	var machine := ""
 	if game.service.has_new_machine():
 		fresh.append("machine")
@@ -131,7 +133,7 @@ func _build(level: int) -> void:
 	var inside := Kit.row(card, 0)
 	var list := Kit.column(inside, 4)
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var topics := Steps.topics(level)
+	var topics := Steps.topics(level) + (["toilets"] if "toilets" in _new else [])
 	var shop := topics.filter(func(what): return what == "shop")  # nothing to cook without it
 	var todo := _new.filter(func(what): return what == "machine") + shop + _dishes + topics.filter(func(what): return what != "shop")
 	for what: String in todo:

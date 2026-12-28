@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-28.39"
+const VERSION := "2026-12-28.40"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -34,10 +34,10 @@ const CHOICES := 2
 ## What it takes in all to have none of them, one, two… (price_of: for the last one alone).
 const STARS := [0, 4, 9, 15, 22]
 ## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `machines`: from that many of the MACHINES on, a smaller kitchen has no room;
-## `right`, `back`: x and z of these walls; `recipes`: where the board hangs, on the back wall or on the left one; `homes`: what has another place, x, z and quarter turns,
+## `right`, `back`: x and z of these walls; `recipes`: where the board hangs, on the back wall; `homes`: what has another place, x, z and quarter turns,
 ## or x alone; `without`: the counters that are not there yet. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
-	{"machines": 0, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(-6.97, 1.6, -1.7), "without": ["counter_left", "counter_right"],
+	{"machines": 0, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(2.3, 1.4, 3.57), "without": ["counter_left", "counter_right"],
 		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0], "cutter": [-5.6], "peeler": [-5.6]}},
 	{"machines": 3, "right": 4.9, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(3.92, 1.6, 5.92), "without": [], "homes": {"cutter": [3.4], "peeler": [-5.6]}},
 	{"machines": 9, "right": 7.0, "back": 5.95, "hall": 4.9, "tables": 4, "recipes": Vector3(5.55, 1.72, 5.92), "without": [], "homes": {}},
@@ -241,6 +241,12 @@ const TROLLEY_MAX := 6  # dirty trays on each trolley; after that, or when it is
 const FOUNTAIN_MAX := 12  # drinks in a full water jug
 const PUDDLES_MAX := 3
 const SPILL_CHANCE := 0.55  # a kid who fills a carafe leaves a puddle
+const TOILET_CHANCE := 0.4  # of a kid who has eaten, once the school has toilets
+const TOILET_TIME := Vector2(4.0, 6.0)  # seconds in a cabin…
+const WASH_TIME := 1.8  # …and at a sink
+const TOILET_MESS := 0.35  # paper or water left on the floor
+const PAPER_USES := 4  # kids for each roll…
+const SOAP_USES := 8  # …and for each bottle of soap
 const FIRE_AFTER := 8.0  # seconds after food burned in a machine, it catches fire…
 const FIRE_SPRAYS := 9.0  # …and takes this many fifths of a second to put out,
 const FIRE_GROWS := 0.3  # but wins this much back each second
@@ -316,14 +322,13 @@ const FIXTURES := {
 	"clock_hall": {"name": "Horloge", "price": 0, "size": Vector3(0.44, 0.44, 0.06), "wall": true},
 	"clock_kitchen": {"name": "Horloge", "price": 0, "size": Vector3(0.44, 0.44, 0.06), "wall": true},
 	"recipes": {"name": "Recettes", "price": 0, "size": Vector3(1.74, 1.2, 0.06), "wall": true},
-	"order": {"name": "Écran des commandes", "price": 0, "size": Vector3(1.47, 1.58, 0.1), "wall": true},
 	"extinguisher": {"name": "Extincteur", "price": 0, "size": Vector3(0.4, 0.7, 0.26), "wall": true},
 	"rail": {"name": "Ustensiles", "price": 0, "size": Vector3(3.1, 0.7, 0.1), "wall": true},
 	"shelf": {"name": "Étagère", "price": 0, "size": Vector3(1.76, 0.5, 0.28), "wall": true},
 }
 ## Some days, the line goes on strike: no more vegetables, and nobody takes a plate until what they ask for is ready.
 const INSPECTOR_CHANCE := 0.35  # for each day, once they came for the first time
-const INSPECTOR_COSTS := {"floor": 2, "bin": 2, "burnt": 3, "fire": 6}  # points out of 20, for each thing on the floor…
+const INSPECTOR_COSTS := {"floor": 2, "empty": 1, "bin": 2, "burnt": 3, "fire": 6}  # points out of 20, for each thing on the floor…
 const INSPECTOR_PAYS := 2  # coins for each point over 10
 const STRIKE_CHANCE := 0.35  # for each day
 const STRIKE_FOR := ["fries", "fries", "pizza", "pasta", "carbonara"]  # one of these, if it was on a menu before

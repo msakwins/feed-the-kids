@@ -410,7 +410,7 @@ func finish() -> void:
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
 	game.progress.shelves = game.stations.pantry.layout_of()
-	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes), _left())
+	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes) + (["toilets"] if game.layout.has_toilets() else []), _left())
 	var gift := Gifts.next(game.progress, level, next_owned()) if is_first else []
 	if not gift.is_empty():
 		game.progress.win(gift, level)

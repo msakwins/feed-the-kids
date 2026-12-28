@@ -17,6 +17,7 @@ const HALL := Rect2(-6.9, -11.75, 13.8, 7.05)  # with its right wall at HALL_RIG
 const HALL_RIGHT := 7.0
 const HALL_REACH := 12.0  # tables can be placed from the kitchen
 const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -12.0, 1.9, 2.3), Rect2(-5.1, -11.6, 2.6, 1.85)]
+const BY_WALL := [Rect2(-0.7, -9.9, 0.7, 1.4), Rect2(-1.0, -5.8, 1.0, 1.4)]  # in front of the toilets and of the painting: x is from the right wall
 const HALL_THINGS := ["water", "cold_0", "cold_1"]  # besides its tables
 const YARD := Rect2(-7.5, -30.2, 22.2, 17.8)
 ## Where kids walk through the playground, where scooters and the ball start, and the snowman.
@@ -31,11 +32,9 @@ const NAMES := {
 	"sink": "évier", "water": "fontaine à eau", "cold_0": "entrées", "cold_1": "desserts",
 	"hopscotch": "marelle", "tree": "arbre", "swings": "balançoires", "slide": "toboggan", "spider_net": "araignée", "roundabout": "tourniquet", "goal": "but", "bench": "banc",
 }
-## Places that must stay free, in the full kitchen: the ways to the hall, the stock room, the electrical room and the delivery bay, the shelves for what is ready.
-const KEEP_FREE := [Rect2(-7.0, -2.45, 2.4, 0.75), Rect2(6.0, -2.7, 1.0, 2.05), Rect2(4.1, -2.45, 1.9, 0.9), Rect2(-7.0, 1.9, 1.0, 1.5)]
+## Places that must stay free, in the full kitchen: the ways to the hall, the electrical room, the stock room and the delivery bay, the shelves for what is ready.
+const KEEP_FREE := [Rect2(-7.0, -2.45, 2.4, 0.75), Rect2(-7.0, -2.45, 1.0, 0.89), Rect2(6.0, -2.7, 1.0, 2.05), Rect2(4.1, -2.45, 1.9, 0.9), Rect2(-7.0, 1.9, 1.0, 1.5)]
 ## The same by the right wall, which moves: x is from the wall.
-const POWER_DOOR := Rect2(-1.14, 4.22, 1.14, 1.73)
-const POWER_BEHIND := Rect2(-1.5, -1.1, 1.45, 1.1)  # in a small kitchen it is in the back wall: z is from that one
 const PASSAGE := Rect2(-1.1, -2.45, 1.1, 1.8)  # in a kitchen that is not full
 const FREE := Color(0.4, 0.85, 0.5, 0.45)
 const TAKEN := Color(0.95, 0.35, 0.3, 0.5)
@@ -361,11 +360,8 @@ func kitchen_back() -> float:
 ## `piece`: what is put there. Kids need the place in front of the others.
 func _keep_free(in_hall: bool, piece := "") -> Array:
 	if in_hall:
-		return HALL_FREE + [Config.buffet(school, hall_right()).robots] + HALL_THINGS.filter(func(it): return it != piece and it != _held).map(_front)
-	var wall := Vector2(kitchen_right(), 0)
-	var is_deep := kitchen_back() >= ROOM.end.y
-	var free := KEEP_FREE + [Rect2(POWER_DOOR.position + wall, POWER_DOOR.size) if is_deep else Rect2(POWER_BEHIND.position + Vector2(kitchen_right(), kitchen_back()), POWER_BEHIND.size)]
-	return free if kitchen_right() >= ROOM.end.x else free + [Rect2(PASSAGE.position + wall, PASSAGE.size)]
+		return HALL_FREE + (BY_WALL.map(func(area): return Rect2(area.position + Vector2(hall_right(), 0), area.size)) if has_toilets() else []) + [Config.buffet(school, hall_right()).robots] + HALL_THINGS.filter(func(it): return it != piece and it != _held).map(_front)
+	return KEEP_FREE if kitchen_right() >= ROOM.end.x else KEEP_FREE + [Rect2(PASSAGE.position + Vector2(kitchen_right(), 0), PASSAGE.size)]
 
 
 ## Where kids stand for it.
@@ -411,6 +407,11 @@ func _name(piece: String) -> String:
 ## x of its right wall.
 func hall_right() -> float:
 	return Config.KITCHENS[kitchen].hall if school == 0 else Config.SCHOOLS[school].right
+
+
+## The kids' toilets come with the bigger school.
+func has_toilets() -> bool:
+	return school > 0
 
 
 func tables_max() -> int:

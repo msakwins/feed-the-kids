@@ -46,7 +46,7 @@ func _top(size: Vector3, pos: Vector3, wide := 0.24) -> void:
 
 ## In one piece, with round corners.
 func _plate(size: Vector3, pos: Vector3, corner: float, color: Color, surface: String) -> void:
-	var it := Shapes.part(_flat, Shapes.slab("plate%s%.2f" % [size, corner], _outline(Vector2(size.x, size.z), corner), size.y, size.y * 0.42), pos, color, surface)
+	var it := Shapes.part(_flat, Shapes.slab("plate%s%.2f" % [size, corner], outline(Vector2(size.x, size.z), corner), size.y, size.y * 0.42), pos, color, surface)
 	it.rotation.x = PI / 2.0
 
 
@@ -56,7 +56,8 @@ func _laminate(size: Vector3, pos: Vector3, corner: float) -> void:
 	_plate(Vector3(size.x - 0.035, 0.012, size.z - 0.035), pos + Vector3(0, size.y / 2.0, 0), maxf(corner - 0.017, 0.02), _style.top, "smooth")
 
 
-static func _outline(size: Vector2, corner: float) -> PackedVector2Array:
+## A rectangle with round corners, for Shapes.slab.
+static func outline(size: Vector2, corner: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for q in 4:
 		var middle := Vector2([1, -1, -1, 1][q] * (size.x / 2.0 - corner), [1, 1, -1, -1][q] * (size.y / 2.0 - corner))

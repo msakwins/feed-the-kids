@@ -58,7 +58,7 @@ func _bake() -> void:
 		for hair: int in CookLook.CHOICES.hair:
 			var cook := CookBody.new()
 			root.add_child(cook)
-			cook.build(CookLook.checked({"hat": hat, "hair": hair, "apron": hair % 2, "face": (hat + hair) % CookLook.CHOICES.face, "outfit": (hat + hair) % CookLook.CHOICES.outfit}))
+			cook.build(CookLook.checked({"hat": hat, "hair": hair, "apron": hair % 2, "face": (hat + hair) % CookLook.CHOICES.face, "outfit": (hat * CookLook.CHOICES.hair + hair) % CookLook.CHOICES.outfit}))
 	Crate.build(root, Vector3.ZERO, "raw_steak")
 	for good: String in Packs.KINDS:
 		Packs.build(root, good)

@@ -85,6 +85,14 @@ static func sort_rooms(node: Node) -> void:
 		sort_rooms(child)
 
 
+## All of `node` is lit by the lamps of one room.
+static func put_in(node: Node, room: int) -> void:
+	if node is GeometryInstance3D:
+		node.layers = room
+	for child in node.get_children():
+		put_in(child, room)
+
+
 ## A mesh that glows as long as there is power.
 static func electric(mesh: MeshInstance3D) -> void:
 	mesh.set_meta("full", mesh.material_override.emission_energy_multiplier)

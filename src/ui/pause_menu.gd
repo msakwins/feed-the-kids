@@ -41,6 +41,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if visible:
 		close()
+	elif game.join_screen.visible:
+		game.join_screen.leave()
 	elif game.friends_screen.visible and not game.in_game:
 		game.friends_screen.leave()
 	elif game.in_game:

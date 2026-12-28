@@ -207,6 +207,8 @@ static func _build(pieces: Array, painted: bool) -> Array:
 				paint = look.albedo_color
 				look = Materials.painted_like(look)
 			_paint(arrays, paint)
+			if arrays[Mesh.ARRAY_INDEX] == null:  # added to others that have one, it would not be drawn
+				arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(range(arrays[Mesh.ARRAY_VERTEX].size()))
 			var one := ArrayMesh.new()
 			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			if not tools.has(look):

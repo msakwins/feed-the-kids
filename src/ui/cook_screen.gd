@@ -149,7 +149,7 @@ func _show_choices() -> void:
 		_show_tiles(what)
 	for what: String in _names:
 		_names[what].text = CookLook.NAMES[what][Settings.cook[what]]
-	_apron.modulate.a = 1.0 if Settings.cook.outfit == 0 else 0.35  # only with the jacket
+	_apron.modulate.a = 1.0 if CookLook.has_apron(Settings.cook) else 0.35
 	for what: String in _dots:
 		for i: int in _dots[what].size():
 			var b: Button = _dots[what][i]

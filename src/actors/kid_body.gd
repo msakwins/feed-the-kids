@@ -332,6 +332,8 @@ func animate(delta: float, at: Vector3, state: String, mood: int, left: float) -
 			_arms[i].scale = Vector3.ONE
 			_arms[i].rotation = Vector3(lerpf(-2.3, 0.75, landed), 0, (-0.45 if i == 0 else 0.45))
 		_head.rotation = Vector3(0.15 * landed, 0, 0.13 * sin(_time * 7.0) * landed)
+	elif state == "washing":
+		_animate_washing()
 	elif state == "strike" and _sign != null:
 		_animate_strike()
 
@@ -545,6 +547,15 @@ func _animate_strike() -> void:
 	_arms[0].scale = Vector3.ONE
 	_arms[0].rotation = Vector3(0, 0, -2.3 + 0.5 * up)
 	_upper.position.y += 0.035 * up
+
+
+## Over the sink, one hand around the other.
+func _animate_washing() -> void:
+	_bend(0.2)
+	for i in 2:
+		var a := _time * 9.0 + i * PI
+		_reach(i, _upper.to_local(to_global(Vector3((i * 2 - 1) * 0.03 + 0.012 * cos(a), 0.74, 0.4 + 0.02 * sin(a)))))
+	_head.rotation.x = 0.2
 
 
 ## Pushing and slapping, one arm after the other, leaning in.

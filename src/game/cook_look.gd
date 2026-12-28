@@ -9,10 +9,10 @@ const FACES := ["", "round", "square", "freckles", "moustache", "plaster"]  # co
 const HAIRS := ["short", "bob", "bun", "braids", "curls"]
 const APRONS := ["waist", "bib"]
 ## "" = the jacket and its apron; the others are in cook_clothes.gd.
-const OUTFITS := ["", "stripes", "dungarees", "chef", "raincoat", "cardigan", "sport", "santa", "elf", "jumper", "deer"]
+const OUTFITS := ["", "stripes", "dungarees", "chef", "raincoat", "cardigan", "sport", "santa", "elf", "jumper", "deer", "fireman", "astronaut", "pirate", "pyjamas", "bee", "lumberjack", "painter"]
 const COLORS := [Color(0.95, 0.5, 0.48), Color(0.47, 0.67, 0.93), Color(0.5, 0.78, 0.55), Color(0.96, 0.75, 0.38), Color(0.36, 0.38, 0.46), Color(0.86, 0.78, 0.66)]
 ## What can be chosen -> how many there are.
-const CHOICES := {"hat": 13, "hair": 5, "face": 6, "outfit": 11, "apron": 2, "color": 6, "hair_color": 5, "skin": 5}
+const CHOICES := {"hat": 13, "hair": 5, "face": 6, "outfit": 18, "apron": 2, "color": 6, "hair_color": 5, "skin": 5}
 
 ## Only there with the Christmas decor.
 const CHRISTMAS := {"hat": [9, 10, 11, 12], "outfit": [7, 8, 9, 10]}
@@ -21,7 +21,7 @@ const NAMES := {
 	"hat": ["Toque", "Calot", "Bandana", "Casquette", "Aucun", "Béret", "Canotier", "Chapeau de paille", "Bonnet", "Père Noël", "Lutin", "Renne", "Toque de Noël"],
 	"hair": ["Court", "Carré", "Chignon", "Couettes", "Bouclé"],
 	"face": ["Rien", "Lunettes rondes", "Lunettes carrées", "Taches de rousseur", "Moustache", "Pansement"],
-	"outfit": ["Veste", "Marinière", "Salopette", "Veste noire", "Ciré", "Gilet", "Survêtement", "Père Noël", "Lutin", "Pull de Noël", "Renne"],
+	"outfit": ["Veste", "Marinière", "Salopette", "Veste noire", "Ciré", "Gilet", "Survêtement", "Père Noël", "Lutin", "Pull de Noël", "Renne", "Pompier", "Astronaute", "Pirate", "Pyjama", "Abeille", "Bûcheron", "Peintre"],
 	"apron": ["Court", "Long"],
 }
 
@@ -42,6 +42,11 @@ static func checked(look: Dictionary) -> Dictionary:
 
 static func outfit(look: Dictionary) -> String:
 	return OUTFITS[look.get("outfit", 0)]
+
+
+## The two jackets have one.
+static func has_apron(look: Dictionary) -> bool:
+	return outfit(look) in ["", "chef"]
 
 
 static func color(look: Dictionary) -> Color:

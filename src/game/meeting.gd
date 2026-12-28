@@ -1,8 +1,8 @@
 extends Node
 ## How two games find each other over the internet without a server between them.
 ## Each asks a public STUN server how it is seen from outside, and turns that into
-## a short code. Friends swap codes: once both games write to each other at the same
-## time, their routers let the answers in.
+## a long code. The games swap these through mailbox.gd, or the friends do it themselves:
+## once both games write to each other at the same time, their routers let the answers in.
 
 const SERVERS := [["stun.cloudflare.com", 3478], ["stun.l.google.com", 19302]]
 const PATIENCE := 2.5  # seconds for one server to answer

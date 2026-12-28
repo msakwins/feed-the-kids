@@ -1,6 +1,7 @@
 extends Node3D
-## The electrical room, at the back right of the kitchen: the breakers, and what
-## cleans, heals and repairs. The breaker box, the broom, the medikit and the wrench are stations.
+## The electrical room, behind the left wall of the kitchen, on the right when coming in from the dining hall: the breakers, and what
+## cleans, heals and repairs. The desk to order from, the breaker box, the broom, the medikit and the wrench are stations.
+## Built to the right of its way in, then turned round: in the canteen, x and z are the opposite of those here.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
@@ -10,22 +11,23 @@ const Blocks = preload("res://src/world/blocks.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
 const LEFT := 7.0  # x of the kitchen's wall
-const RIGHT := 10.0
-const FRONT := 3.15  # along z: the stock room is behind this wall
-const BACK := 6.0
-const DOORWAY := Vector2(4.95, 1.3)  # middle and width, along z
-const DOOR_HEIGHT := 2.3
+const RIGHT := 11.4
+const FRONT := 1.45  # along z: the changing room is behind this wall
+const BACK := 4.35
+const DOORWAY := Vector2(2.2, 1.1)  # middle and width, along z
+const DOOR_HEIGHT := 2.1
 const WALL := Color(0.83, 0.78, 0.66)
 
 
 func _ready() -> void:
+	rotation.y = PI
 	_walls()
 	_doorway()
 	_shelf()
 	_bucket()
 	_pipes()
-	Lighting.lamp(self, Vector3(8.5, 2.4, 4.6), 0.3, 4.0, Lighting.WARM)
-	Lighting.ceiling_panel(self, Vector3(8.6, 2.97, 4.6))
+	Lighting.lamp(self, Vector3(9.2, 2.4, 2.9), 0.36, 5.0, Lighting.WARM)
+	Lighting.ceiling_panel(self, Vector3(9.2, 2.97, 2.9))
 
 
 func _walls() -> void:
@@ -37,9 +39,12 @@ func _walls() -> void:
 	tiles.material_override = Materials.tiles("floor", 1.4)
 	var ceiling := Blocks.slab(self, Vector3(wide + 0.3, 0.2, deep + 0.3), middle + Vector3(0.15, 3.1, 0.15), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Blocks.solid(self, Vector3(wide + 0.26, 3, 0.3), Vector3(middle.x + 0.17, 1.5, BACK + 0.15), WALL)  # its end stays inside the wall of a small kitchen
+	Blocks.solid(self, Vector3(wide + 0.26, 3, 0.3), Vector3(middle.x + 0.17, 1.5, BACK + 0.15), WALL)
+	Blocks.barrier(self, Vector3(wide, 3, 0.3), Vector3(middle.x + 0.15, 1.5, FRONT - 0.15))
 	Blocks.solid(self, Vector3(0.3, 3, deep), Vector3(RIGHT + 0.15, 1.5, middle.z), WALL)
 	Blocks.look(self, Vector3(wide - 0.3, 3, 0.02), Vector3(middle.x + 0.15, 1.5, FRONT + 0.012), WALL)
+	for part: Array in [[FRONT, DOORWAY.x - DOORWAY.y / 2.0, 0.0], [DOORWAY.x + DOORWAY.y / 2.0, BACK, 0.0], [DOORWAY.x - DOORWAY.y / 2.0, DOORWAY.x + DOORWAY.y / 2.0, DOOR_HEIGHT]]:  # around the way in
+		Blocks.look(self, Vector3(0.02, 3.0 - part[2], part[1] - part[0]), Vector3(LEFT + 0.31, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), WALL)
 	Shapes.shadow(self, Vector2(wide - 0.3, 0.1), Vector3(middle.x + 0.15, Blocks.KITCHEN_FLOOR, BACK - 0.05), 0.4, 0.3)
 	Shapes.shadow(self, Vector2(wide - 0.3, 0.1), Vector3(middle.x + 0.15, Blocks.KITCHEN_FLOOR, FRONT + 0.05), 0.4, 0.3)
 	Shapes.shadow(self, Vector2(0.1, deep - 0.1), Vector3(RIGHT - 0.05, Blocks.KITCHEN_FLOOR, middle.z), 0.4, 0.3)
@@ -51,8 +56,9 @@ func _doorway() -> void:
 		Blocks.look(self, Vector3(0.36, DOOR_HEIGHT, 0.09), Vector3(7.15, DOOR_HEIGHT / 2.0, DOORWAY.x + side * (DOORWAY.y / 2.0 - 0.03)), Palette.WOOD)
 	Blocks.look(self, Vector3(0.36, 0.09, DOORWAY.y), Vector3(7.15, DOOR_HEIGHT, DOORWAY.x), Palette.WOOD)
 	# The sign over the door, seen from the kitchen.
-	var plate := Shapes.pivot(self, Vector3(6.985, 2.6, DOORWAY.x))
+	var plate := Shapes.pivot(self, Vector3(6.985, 2.29, DOORWAY.x))
 	plate.rotation.y = PI / 2.0
+	plate.scale = Vector3.ONE * 0.7  # under the garlands
 	Shapes.rbox(plate, Vector3(0.34, 0.34, 0.02), Vector3.ZERO, Palette.YELLOW, 0.05, "enamel")
 	Fittings.picture(plate, "power", Vector3(0, 0, -0.014), 0.27)
 
@@ -82,7 +88,7 @@ func _shelf() -> void:
 
 ## A bucket with a cloth over its rim.
 func _bucket() -> void:
-	var at := Vector3(9.55, Blocks.KITCHEN_FLOOR, 3.6)
+	var at := Vector3(9.95, Blocks.KITCHEN_FLOOR, 1.72)
 	Blocks.barrier(self, Vector3(0.36, 0.4, 0.36), at + Vector3(0, 0.2, 0))
 	Shapes.shadow(self, Vector2(0.34, 0.34), at + Vector3(0, 0.002, 0), 0.12, 0.5, true)
 	Shapes.part(self, Shapes.lathe(PackedVector2Array([Vector2(0, 0.05), Vector2(0.12, 0.05), Vector2(0.155, 0.31), Vector2(0.172, 0.318), Vector2(0.178, 0.306), Vector2(0.165, 0.29), Vector2(0.132, 0.0), Vector2(0, 0.0)])), at, Palette.DEEP_BLUE, "enamel")
@@ -95,9 +101,9 @@ func _pipes() -> void:
 	for i in 2:
 		var pipe := Shapes.cylinder(self, 0.035, RIGHT - LEFT - 0.3, Vector3((LEFT + RIGHT) / 2.0 + 0.15, 2.72 - i * 0.13, BACK - 0.06), [Palette.TERRACOTTA, Palette.COUNTER_BLUE][i], "enamel")
 		pipe.rotation.z = PI / 2.0
-		for x: float in [7.7, 8.7, 9.6]:
+		for x: float in [7.7, 8.9, 10.1, 11.1]:
 			Shapes.rbox(self, Vector3(0.04, 0.09, 0.09), Vector3(x, 2.72 - i * 0.13, BACK - 0.05), Palette.STEEL_DARK, 0.01)
-	var meter := Shapes.pivot(self, Vector3(RIGHT - 0.07, 1.55, 3.75))
+	var meter := Shapes.pivot(self, Vector3(RIGHT - 0.07, 2.05, 2.15))
 	meter.rotation.y = PI / 2.0
 	Shapes.rbox(meter, Vector3(0.3, 0.4, 0.13), Vector3.ZERO, Palette.CREAM, 0.03, "enamel")
 	Fittings.gauge(meter, Vector3(0, 0.07, -0.066), 0.085, Palette.GREEN, 0.4)

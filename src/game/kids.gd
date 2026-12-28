@@ -34,6 +34,8 @@ const CHOOSE_TIME := 0.5  # at the starters, and at the desserts
 const LAP := [Vector3(0.3, 0, -8.2), Vector3(4.2, 0, -8.2), Vector3(0.3, 0, -8.2), Vector3(-0.6, 0, -11.2), Vector3(-5.0, 0, -9.4), Vector3(-5.0, 0, -6.4)]
 const AT_COUNTER := -3.9  # their belly close to the rails
 const FAR := 1.5  # a shorter walk is a step in the line, straight
+const IN_CABIN := ["to_toilets", "in_toilets"]
+const DOOR_OPENS := 0.4
 
 var game: Node
 var queue: Array = []  # waiting for a meal, the front one first
@@ -582,7 +584,7 @@ func _next_step(kid: Node3D) -> void:
 			var seat := seats.seat_of(kid.kid_id)
 			seat.kid = 0
 			_leave_tray_on_table(kid, seat)
-			_walk(kid, "leaving", [Config.ENTRANCE], 0.0, OUT)
+			_head_out(kid)
 		"wild":
 			if randf() < Config.WILD_MESS:
 				game.messes.add(kid.position)
@@ -593,6 +595,14 @@ func _next_step(kid: Node3D) -> void:
 				_end_fight()
 		"fall":
 			_come_back(kid)
+		"to_toilets":
+			_shut_door(kid)
+		"in_toilets":
+			_leave_cabin(kid)
+		"to_sink":
+			_wash_hands(kid)
+		"washing":
+			_leave_toilets(kid)
 		"leaving":
 			kid.queue_free()
 
@@ -623,7 +633,7 @@ func _finish_meal(kid: Node3D) -> void:
 		_bring_tray_back(kid, way_out, near[0])
 		return
 	_leave_tray_on_table(kid, seat)
-	_walk(kid, "leaving", way_out + [Config.ENTRANCE], 0.0, OUT)
+	_head_out(kid, way_out)
 
 
 func _line_up_again(kid: Node3D) -> void:
@@ -685,7 +695,68 @@ func _drop_on_trolley(kid: Node3D) -> void:
 		return
 	_trolley(mine).add_tray()
 	kid.has_tray = false
-	_walk(kid, "leaving", [Config.ENTRANCE], 0.0, OUT)
+	_head_out(kid)
+
+
+# --- The toilets (host) ---
+
+## Off they go, some by the toilets when a cabin is free.
+func _head_out(kid: Node3D, way_out := []) -> void:
+	var free := range(2).filter(func(i): return not get_children().any(func(other): return other.state in IN_CABIN and other.cabin == i))
+	if not game.layout.has_toilets() or not game.service.surprises or not kid.has_eaten or free.is_empty() or randf() >= Config.TOILET_CHANCE:
+		_walk(kid, "leaving", way_out + [Config.ENTRANCE], 0.0, OUT)
+		return
+	kid.cabin = free.pick_random()
+	_walk(kid, "to_toilets", way_out + [_toilets().outside()])
+	kid.go_on([_toilets().inside()] + _toilets().to_cabin(kid.cabin))
+
+
+func _toilets() -> Node3D:
+	return game.canteen.hall.toilets
+
+
+## They face the room, and its door shuts (toilets.gd).
+func _shut_door(kid: Node3D) -> void:
+	kid.go("in_toilets", [], randf_range(Config.TOILET_TIME.x, Config.TOILET_TIME.y))
+	kid.facing = -PI / 2.0
+
+
+## They wait for the door to open.
+func _leave_cabin(kid: Node3D) -> void:
+	_use_up(kid, "paper_%d" % (kid.cabin + 1))
+	if randf() < Config.TOILET_MESS:
+		game.messes.add(_toilets().by_cabin(kid.cabin))
+	kid.go("to_sink", _toilets().to_sink(kid.cabin))
+	kid.facing = -PI / 2.0
+	kid.stays = DOOR_OPENS
+
+
+## Without any left, they are not happy.
+func _use_up(kid: Node3D, kind: String) -> void:
+	if not game.stations[kind].help():
+		kid.lacked = true
+		kid.mood = Kid.HUNGRY
+
+
+func _wash_hands(kid: Node3D) -> void:
+	_use_up(kid, "soap")
+	kid.go("washing", [], Config.WASH_TIME)
+	kid.facing = PI
+
+
+## A coin when nothing was missing and the floor is clean.
+func _leave_toilets(kid: Node3D) -> void:
+	var is_dirty: bool = game.messes.all.values().any(func(at): return _toilets().holds(at))
+	if not kid.lacked and not is_dirty:
+		game.service.ate_at_clean_table()
+	if randf() < Config.TOILET_MESS:
+		game.messes.add(_toilets().by_sink())
+	kid.go("leaving", [_toilets().inside(), _toilets().outside()] + ways.route(_toilets().outside(), Config.ENTRANCE) + [Config.DOORSTEP, OUT])
+
+
+## Without paper or soap.
+func toilets_lack() -> Array:
+	return ["paper_1", "paper_2", "soap"].filter(func(kind): return game.stations[kind].used_today() and game.stations[kind].count == 0)
 
 
 func _leave_tray_on_table(kid: Node3D, seat: Dictionary) -> void:
@@ -697,10 +768,10 @@ func is_empty() -> bool:
 	return get_children().all(func(kid): return kid.is_queued_for_deletion())
 
 
-## How many things there are to clean in the hall: trays and used carafes on the tables or on the floor, food, water.
+## How many things there are to clean in the hall: trays and used carafes on the tables or on the floor, food, water, and what is missing in the toilets.
 func dirt() -> int:
 	var trays: Array = game.hands.drops.values().filter(func(drop): return drop.h.t in ["dirty", "used_carafe"] and drop.p.z < Messes.KITCHEN)
-	return trays.size() + game.messes.all.size() + game.stations.fountain.puddles
+	return trays.size() + game.messes.all.size() + game.stations.fountain.puddles + toilets_lack().size()
 
 
 func _trolley(i: int) -> Node:

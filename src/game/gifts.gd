@@ -13,7 +13,8 @@ const RECIPES := {
 	"dauphinois": ["peeler", "oven"], "paella": ["oven"], "log": ["oven"],
 }
 ## [what, which one], in the order they come.
-const CLOTHES := [["outfit", 1], ["hat", 5], ["outfit", 2], ["hat", 6], ["outfit", 5], ["hat", 8], ["outfit", 4], ["hat", 7], ["outfit", 6], ["outfit", 3]]
+const CLOTHES := [["outfit", 1], ["hat", 5], ["outfit", 2], ["hat", 6], ["outfit", 5], ["hat", 8], ["outfit", 14], ["outfit", 4], ["hat", 7],
+	["outfit", 16], ["outfit", 6], ["outfit", 17], ["outfit", 3], ["outfit", 15], ["outfit", 13], ["outfit", 11], ["outfit", 12]]
 ## "tables": those that were not chosen on the first day.
 const FURNITURE := [["decor", "ficus"], ["decor", "drawings"], ["tables", 0], ["decor", "lamp"], ["rail", 1], ["decor", "books"],
 	["decor", "rug"], ["decor", "lamps_enamel"], ["decor", "map"], ["decor", "aquarium"]]

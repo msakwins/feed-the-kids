@@ -30,7 +30,7 @@ const DOOR_CLOSES := 1.65  # seconds after it began to open, when it is shut aga
 const USED := {
 	"oven": "oven_door", "bin": "bin", "yard_bins": "bag_away", "truck": "take",
 	"glasses": "glass", "drainer": "plate",
-	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool", "ball": "step_1",
+	"pantry": "rustle", "prep_board": "pat", "fountain": "water", "sink": "water", "soap": "water", "cart": "wheels", "dolly": "wheels", "big_box": "open", "breaker": "lever", "medikit": "open", "broom": "tool", "extinguisher": "tool", "wrench": "tool", "ball": "step_1",
 	"dish_0": "serve", "dish_1": "serve", "dish_2": "serve", "dish_3": "serve", "cold_0": "plate", "cold_1": "fridge",
 }
 const DOORS := ["cold_1", "oven"]  # those that open when they are used

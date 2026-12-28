@@ -46,6 +46,7 @@ const Guide = preload("res://src/world/guide.gd")
 const Sounds = preload("res://src/audio/sounds.gd")
 const OptionsScreen = preload("res://src/ui/options_screen.gd")
 const FriendsScreen = preload("res://src/ui/friends_screen.gd")
+const JoinScreen = preload("res://src/ui/join_screen.gd")
 const CookScreen = preload("res://src/ui/cook_screen.gd")
 const PauseMenu = preload("res://src/ui/pause_menu.gd")
 
@@ -86,6 +87,7 @@ var shop_screen: CanvasLayer
 var pause_menu: CanvasLayer
 var options_screen: CanvasLayer
 var friends_screen: CanvasLayer
+var join_screen: CanvasLayer
 var cook_screen: CanvasLayer
 var order_screen: CanvasLayer
 var _from_shop := false  # this cook is placing what they just bought
@@ -137,6 +139,7 @@ func _ready() -> void:
 	pause_menu = _part(PauseMenu, "PauseMenu")
 	options_screen = _part(OptionsScreen, "OptionsScreen")
 	friends_screen = _part(FriendsScreen, "FriendsScreen")
+	join_screen = _part(JoinScreen, "JoinScreen")
 	cook_screen = _part(CookScreen, "CookScreen")
 	order_screen = _part(OrderScreen, "OrderScreen")
 	_part(Guide, "Guide")
@@ -209,7 +212,7 @@ func on_a_screen() -> bool:
 
 
 func _screens_open() -> Array:
-	return [main_menu, level_screen, unlock_screen, gift_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
+	return [main_menu, level_screen, unlock_screen, gift_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
 
 
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).

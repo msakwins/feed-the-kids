@@ -8,6 +8,9 @@ const Blocks = preload("res://src/world/blocks.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
 const Props = preload("res://src/world/props.gd")
+const Toilets = preload("res://src/world/toilets.gd")
+const SecretRoom = preload("res://src/world/secret_room.gd")
+const Painting = preload("res://src/world/painting.gd")
 
 const FIRST := 7.0  # what is built up to here is in canteen.gd; in a small school, some of it is behind the wall
 const CORNER := -11.5  # z of the plant by the far wall
@@ -24,13 +27,32 @@ func build(to: float) -> void:
 	right = to
 	var middle := (BACK + FRONT) / 2.0
 	var deep := FRONT - BACK
-	Blocks.solid(self, Vector3(0.3, 3, 9.3), Vector3(right + 0.15, 1.5, -7.65), Palette.HALL_WALL)
-	Blocks.look(self, Vector3(0.05, 1.0, 8.6), Vector3(right - 0.02, 0.5, -7.6), Palette.HALL_BAND)
-	Shapes.rbox(self, Vector3(0.03, 0.1, 8.6), Vector3(right - 0.03, 0.05, -7.6), Palette.HALL_BAND.darkened(0.2), 0.01)
-	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(right - 0.05, Blocks.HALL_FLOOR, -7.5), 0.5, 0.3)
+	var parts := [[-12.3, -3.0]]
+	if right > FIRST:  # with the doorway to the toilets
+		var door := Toilets.WAY_IN
+		parts = [[-12.3, door.x], [door.y, -3.0]]
+		Blocks.solid(self, Vector3(0.3, 3.0 - Toilets.DOOR_HIGH, door.y - door.x), Vector3(right + 0.15, (3.0 + Toilets.DOOR_HIGH) / 2.0, (door.x + door.y) / 2.0), Palette.HALL_WALL)
+	for part: Array in parts:
+		var size := Vector3(0.3, 3, part[1] - part[0])
+		var middle_of := Vector3(right + 0.15, 1.5, (part[0] + part[1]) / 2.0)
+		if right > FIRST and part[1] > SecretRoom.WAY_IN.y:  # a trolley goes through it, behind the painting
+			var secret := SecretRoom.WAY_IN
+			Blocks.look(self, size, middle_of, Palette.HALL_WALL)
+			for piece: Array in [[part[0], secret.x], [secret.y, part[1]]]:
+				Blocks.barrier(self, Vector3(0.3, 3, piece[1] - piece[0]), Vector3(right + 0.15, 1.5, (piece[0] + piece[1]) / 2.0))
+			var painting := Painting.new()
+			painting.position = Vector3(right - 0.035, 1.55, SecretRoom.AT_Z)
+			painting.rotation.y = -PI / 2.0
+			add_child(painting)
+		else:
+			Blocks.solid(self, size, middle_of, Palette.HALL_WALL)
+		var from := maxf(part[0], -11.9)
+		var until := minf(part[1], -3.2)
+		_band(from, until)
+		Shapes.shadow(self, Vector2(0.1, until - from), Vector3(right - 0.05, Blocks.HALL_FLOOR, (from + until) / 2.0), 0.5, 0.3)
 	Shapes.shadow(self, Vector2(0.1, 9.0), Vector3(right - 0.01, 2.98, -7.5), 0.45, 0.22).rotation.z = PI / 2.0
-	for z: float in [CORNER, -3.6] if right >= FIRST else []:
-		Props.plant(self, Vector3(right - 0.5, 0, z))
+	if right >= FIRST:
+		Props.plant(self, Vector3(right - 0.5, 0, CORNER))
 	if right <= FIRST:
 		return
 	var band := BoxMesh.new()
@@ -38,7 +60,7 @@ func build(to: float) -> void:
 	Shapes.part(self, band, Vector3((BAND + right) / 2.0, 0.5, BACK + 0.02), Palette.HALL_BAND)
 	var more := right - FIRST
 	var x := FIRST + more / 2.0
-	var under := Blocks.solid(self, Vector3(more, 0.2, deep), Vector3(x, -0.1, middle), Color.TRANSPARENT)
+	var under := Blocks.barrier(self, Vector3(more, 0.2, deep), Vector3(x, -0.1, middle))
 	under.set_meta(FloorLook.PIECE, "floor_hall")
 	var flat := BoxMesh.new()
 	flat.size = Vector3(more, 0.2, deep)
@@ -56,3 +78,10 @@ func build(to: float) -> void:
 		for z: float in [-6.0, -10.0]:
 			Lighting.ceiling_panel(self, Vector3(at, 2.97, z))
 		at += 3.2
+
+
+## A calm green band low on the wall, and its baseboard.
+func _band(from: float, to: float) -> void:
+	var middle := (from + to) / 2.0
+	Blocks.look(self, Vector3(0.05, 1.0, to - from), Vector3(right - 0.02, 0.5, middle), Palette.HALL_BAND)
+	Shapes.rbox(self, Vector3(0.03, 0.1, to - from), Vector3(right - 0.03, 0.05, middle), Palette.HALL_BAND.darkened(0.2), 0.01)

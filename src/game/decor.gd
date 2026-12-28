@@ -22,10 +22,13 @@ const REFUSED := 0.14  # a piece is held this far from the wall where it can't b
 ## What can't be covered on the walls: which one, then from where to where along it, and in height.
 const TAKEN := [
 	["hall_far", Rect2(-6.85, 0.0, 1.7, 2.4)],
-	["hall_side", Rect2(-5.72, 1.28, 1.64, 1.14)], ["hall_side_right", Rect2(-11.22, 1.28, 1.64, 1.14)], ["hall_side_left", Rect2(-9.95, 0.0, 1.6, 2.4)],
-	["back", Rect2(-3.97, 2.0, 5.84, 1.0)], ["right", Rect2(4.6, 2.35, 0.7, 0.5)],
-	["left", Rect2(0.0, 0.0, 1.9, 2.2)], ["front", Rect2(4.05, 0.0, 1.9, 2.0)],
+	["hall_side_left", Rect2(-5.72, 1.28, 1.64, 1.14)], ["hall_side_left", Rect2(-10.22, 1.28, 1.64, 1.14)],
+	["back", Rect2(-3.97, 2.0, 5.84, 1.0)],
+	["left", Rect2(0.0, 0.0, 1.9, 2.2)], ["left", Rect2(-2.85, 0.0, 1.27, 2.6)], ["front", Rect2(4.05, 0.0, 1.9, 2.0)],
 ]
+## The right wall of the hall: a window, or once there are toilets their doorway, a window and the painting.
+const RIGHT_SMALL := [["hall_side_right", Rect2(-11.22, 1.28, 1.64, 1.14)]]
+const RIGHT_BIG := [["hall_side_right", Rect2(-9.82, 0.0, 1.24, 2.6)], ["hall_side_right", Rect2(-8.12, 1.28, 1.64, 1.14)], ["hall_side_right", Rect2(-5.9, 0.0, 1.6, 2.4)]]
 ## Where the hall's own plant stands; layout.gd keeps the rest free.
 const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 
@@ -82,12 +85,10 @@ func _home(kind: String) -> Array:
 			return [-2.45, 1.65, walls.back - 0.02, 2]
 		"shelf":
 			return [walls.left, 1.69, 0.95, 1]
-		"order":
-			return [walls.right, 1.74, 1.8, 3]
 		"extinguisher":
 			return [walls.right, 1.3, 3.2, 3]
 	var at: Vector3 = Config.KITCHENS[game.layout.kitchen].recipes
-	return [walls.left, at.y, at.z, 1] if at.x < -6.9 else [at.x, at.y, walls.back - 0.05, 2]
+	return [at.x, at.y, walls.back - 0.05, 2]
 
 
 func _entry(kind: String) -> int:
@@ -143,7 +144,7 @@ func _fixtures_at_home() -> Array:
 
 ## The floor in front of what cooks use on a wall: nothing tall hides it.
 func in_front() -> Array:
-	return ["order", "extinguisher"].filter(func(kind): return _fixtures.has(kind)).map(func(kind: String) -> Rect2:
+	return ["extinguisher"].filter(func(kind): return _fixtures.has(kind)).map(func(kind: String) -> Rect2:
 		var at := _where(_fixture_place(kind))
 		var half: float = about(kind).size.x / 2.0
 		var from := at * Vector3(-half, 0, 0)
@@ -570,8 +571,8 @@ func _fits_wall() -> bool:
 	if _wall == "":
 		return false
 	var area := _wall_area(_held)
-	for it: Array in TAKEN:
-		if it[0] in [_wall, _wall_name()] and area.intersects(it[1]):
+	for it: Array in TAKEN + (RIGHT_BIG if game.layout.has_toilets() else RIGHT_SMALL):
+		if it[0] == _wall and area.intersects(it[1]):
 			return false
 	if _meets_another(_held):
 		return false

@@ -1,9 +1,8 @@
 extends Node3D
 ## The whole canteen: the walls, the light, the furniture and the stations.
-## The kitchen is at z > -3 and the dining hall beyond it; the stock room is on
-## the right of the kitchen, at x > 7, with the electrical room behind it, and
-## deliveries come in on the left, at x < -7,
-## next to the changing room.
+## The kitchen is at z > -3 and the dining hall beyond it. The stock room is on
+## the right of the kitchen, at x > 7, and behind the right wall of the hall are the kids' toilets and the
+## starry room (secret_room.gd). On the left, at x < -7, are the electrical room, the changing room and the delivery bay.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
@@ -36,7 +35,7 @@ const Freezer = preload("res://src/stations/freezer.gd")
 const Dishwasher = preload("res://src/stations/dishwasher.gd")
 const Bin = preload("res://src/stations/bin.gd")
 const BagPile = preload("res://src/stations/bag_pile.gd")
-const OrderPanel = preload("res://src/stations/order_panel.gd")
+const OrderDesk = preload("res://src/stations/order_desk.gd")
 const Pot = preload("res://src/stations/pot.gd")
 const Oven = preload("res://src/stations/oven.gd")
 const PrepBoard = preload("res://src/stations/prep_board.gd")
@@ -56,6 +55,8 @@ const Trolley = preload("res://src/stations/trolley.gd")
 const Fountain = preload("res://src/stations/fountain.gd")
 const CarafeRack = preload("res://src/stations/carafe_rack.gd")
 const Breaker = preload("res://src/stations/breaker.gd")
+const ToiletSupply = preload("res://src/stations/toilet_supply.gd")
+const ToiletRefills = preload("res://src/stations/toilet_refills.gd")
 const Hook = preload("res://src/stations/hook.gd")
 const WitchHats = preload("res://src/stations/witch_hats.gd")
 const Drainer = preload("res://src/stations/drainer.gd")
@@ -89,12 +90,11 @@ const STATIONS := [
 	["cutter", Cutter, Vector3(0.65, 0.72, 0.75), Vector3(3.5, 0.36, 5.45), Palette.CREAM],
 	["peeler", Peeler, Vector3(0.72, 0.72, 0.75), Vector3(4.3, 0.36, 5.45), Palette.CREAM],
 	# Left wall, by the doorway to the hall: dirty trays come in here.
-	["bin", Bin, Vector3(0.7, 0.8, 0.7), Vector3(-6.6, 0.4, -1.3), Color.TRANSPARENT, FROM_LEFT],
-	["dishwasher", Dishwasher, Vector3(0.9, 1.5, 0.8), Vector3(-6.55, 0.75, -0.4), Color.TRANSPARENT, FROM_LEFT],
+	["bin", Bin, Vector3(0.7, 0.8, 0.7), Vector3(-6.6, 0.4, -1.2), Color.TRANSPARENT, FROM_LEFT],
+	["dishwasher", Dishwasher, Vector3(0.9, 1.5, 0.8), Vector3(-6.55, 0.75, -0.37), Color.TRANSPARENT, FROM_LEFT],
 	["sink", SinkStation, Vector3(0.6, 0.34, 0.46), Vector3(-6.45, 0.79, 1.21), Color.TRANSPARENT, FROM_LEFT],
 	["drainer", Drainer, Vector3(0.6, 0.3, 0.62), Vector3(-6.48, 0.875, 0.53), Color.TRANSPARENT, FROM_LEFT],
-	# Right wall: orders, close to where goods are kept.
-	["order", OrderPanel, Vector3(1.45, 1.0, 0.1), Vector3(6.94, 1.45, 1.8), Color.TRANSPARENT, FROM_RIGHT],
+	# On the right wall.
 	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(6.87, 1.3, 3.2), Color.TRANSPARENT, FROM_RIGHT],
 	# On the table in the middle.
 	["prep_board", PrepBoard, Vector3(1.3, 0.04, 0.7), Vector3(0.45, 0.765, 2.2), Color.TRANSPARENT],
@@ -120,13 +120,14 @@ const STATIONS := [
 	["yard_bins", YardBins, YardBins.SIZE, Vector3(-11.42, 0.55, 5.07), Color.TRANSPARENT, FROM_RIGHT],
 	# In the changing room.
 	["mirror", Mirror, Vector3(ChangingRoom.MIRROR.x, ChangingRoom.MIRROR.y, 0.06), ChangingRoom.MIRROR_AT, Color.TRANSPARENT, PI],
-	# Behind the painting.
-	["hats", WitchHats, Vector3(0.6, 1.3, 0.6), SecretRoom.CHAIR + Vector3(0, 0.65, 0), Color.TRANSPARENT, FROM_LEFT],
+	# Behind the painting (secret_room.gd says where).
+	["hats", WitchHats, Vector3(0.6, 1.3, 0.6), Vector3(0, 0.65, SecretRoom.AT_Z), Color.TRANSPARENT, FROM_RIGHT],
 	# In the electrical room.
-	["breaker", Breaker, Vector3(0.78, 0.86, 0.16), Vector3(9.91, 1.3, 4.85), Color.TRANSPARENT, FROM_RIGHT],
-	["broom", Hook, Vector3(0.4, 1.7, 0.2), Vector3(9.0, 0.87, 5.9), Color.TRANSPARENT],
-	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(8.1, 1.25, 5.88), Color.TRANSPARENT],
-	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(9.55, 1.27, 5.88), Color.TRANSPARENT],
+	["breaker", Breaker, Vector3(0.78, 0.86, 0.16), Vector3(-11.31, 1.3, -2.15), Color.TRANSPARENT, FROM_LEFT],
+	["order", OrderDesk, Vector3(1.24, 1.24, 0.6), Vector3(-11.09, 0.644, -3.5), Color.TRANSPARENT, FROM_LEFT],
+	["broom", Hook, Vector3(0.4, 1.7, 0.2), Vector3(-9.0, 0.87, -4.25), Color.TRANSPARENT, PI],
+	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(-8.1, 1.25, -4.23), Color.TRANSPARENT, PI],
+	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(-9.55, 1.27, -4.23), Color.TRANSPARENT, PI],
 	# In the dining hall. The first two are where Config.BUFFET says.
 	["cold_0", StarterShelves, Vector3(1.0, 1.1, 0.6), Vector3(0, 0.55, 0), Color.TRANSPARENT],
 	["cold_1", DessertFridge, Vector3(1.5, 1.75, 0.75), Vector3(0, 0.875, 0), Color.TRANSPARENT],
@@ -134,6 +135,12 @@ const STATIONS := [
 	["trolley_2", Trolley, TROLLEY_SIZE, Config.TROLLEYS[1] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.WATER + Vector3(0, 0.425, 0.425), Color.TRANSPARENT, FROM_LEFT],
 	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.WATER + Vector3(0, 0.4, -0.295), Palette.CREAM, FROM_LEFT],
+	# In the kids' toilets, which say where (toilets.gd).
+	["paper_1", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
+	["paper_2", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
+	["soap", ToiletSupply, Vector3(0.18, 0.3, 0.12), Vector3(0, 0.92, -5), Color.TRANSPARENT],
+	["rolls", ToiletRefills, Vector3(0.42, 0.37, 0.24), Vector3(0, 0.9, -5), Color.TRANSPARENT],
+	["soaps", ToiletRefills, Vector3(0.44, 0.27, 0.24), Vector3(0, 0.85, -5), Color.TRANSPARENT],
 	# In the playground.
 	["roundabout", Roundabout, Vector3(2.3, 1.0, 2.3), Playground.ROUNDABOUT + Vector3(0, 0.5, 0), Color.TRANSPARENT],
 	["slide", Slide, Vector3(1.6, 2.6, 1.5), Playground.TOWER + Vector3(0, 1.3, 0), Color.TRANSPARENT],
@@ -149,15 +156,16 @@ const STATIONS := [
 ## The last one lies on the middle table.
 const COUNTERS := [
 	["counter_middle", Vector3(2.3, 0.72, 0.62), Vector3(0, 0.36, 0.0), 3],  # behind the serving line
-	["counter_right", Vector3(0.6, 0.72, 4.8), Vector3(6.68, 0.36, 1.8), 5],  # under the order screen
+	["counter_right", Vector3(0.6, 0.72, 4.8), Vector3(6.68, 0.36, 1.8), 5],  # along the right wall
 	["counter_left", Vector3(0.6, 0.72, 2.4), Vector3(-6.68, 0.36, 4.72), 3],  # between the delivery bay and the fridge
 	["extra_1", Vector3(1.4, 0.72, 0.62), Vector3(0, 0.36, 1.05), 2],  # these two come from the shop
 	["extra_2", Vector3(1.4, 0.72, 0.62), Vector3(-4.6, 0.36, 1.2), 2],
 	["table", Vector3(1.14, 0.02, 0.86), Vector3(-0.62, 0.754, 2.2), 4],  # the left of the middle table
 ]
-## What hangs on the right wall of the kitchen, then what goes with the electrical room.
-const ON_THE_SIDE := ["order", "extinguisher"]
-const IN_POWER := ["breaker", "broom", "medikit", "wrench"]
+## What hangs on the right wall of the kitchen.
+const ON_THE_SIDE := ["extinguisher"]
+## In the electrical room.
+const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench"]
 ## What goes with the stock room.
 const IN_STOCK := ["pantry", "pantry_2", "cart"]
 ## The same on shelves, by the doorway of the stock room: size, place, spots on each level.
@@ -170,15 +178,16 @@ const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 
 var game: Node
 var hall: DiningHall
+var secret_room := SecretRoom.new()
 var floor_look := FloorLook.new(FloorLook.HALL)  # the floor of the dining hall
 var _kitchen: Kitchen
 var _side: KitchenSide
 var _line: ServingLine
 var _lighting: Lighting
-var _power_homes := {}  # what is in the electrical room -> where, in the full kitchen
 var _stock_room: StockRoom
 var _ready_shelves: ReadyShelves
 var _power_room: ElectricalRoom
+var _changing_room: ChangingRoom
 var _recipes: RecipeBoard
 var _counters: Array[WorkCounter] = []
 
@@ -188,19 +197,24 @@ var _counters: Array[WorkCounter] = []
 func build(report: Callable) -> void:
 	var steps: Array[Callable] = [
 		_light, _build_floors_and_ceiling, _build_walls, _shade_corners,
-		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, _add_line.bind(KitchenSide.FULL), _add_trays, func(): add_child(SecretRoom.new()), _build_hall,
+		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, _add_line.bind(KitchenSide.FULL), _add_trays, func(): add_child(secret_room), _build_hall,
 	]
 	for c: Array in COUNTERS:
 		steps.append(_add_counter.bind(c))
 	for s: Array in STATIONS:
 		steps.append(_add_station.bind(s))
+	steps.append(func(): _changing_room.behind_mirror = [_power_room] + IN_POWER.map(func(kind): return game.stations[kind]))
 	steps.append(place_buffet)
+	steps.append(func(): hall.place_rooms())
 	steps.append(_add_table)
 	steps.append(_add_water)
 	steps.append(func(): hall.playground.can_move())
 	steps.append(_add_ready_shelves)
 	steps.append(func(): Settle.still(self, [game.layout, game.decor]))
 	steps.append(func(): Lighting.sort_rooms(self))
+	steps.append(func():
+		for it: Node in [_power_room] + IN_POWER.map(func(kind): return game.stations[kind]):  # half of it is beyond the line
+			Lighting.put_in(it, Lighting.KITCHEN))
 	steps.append(_light_playground)
 	var since := Time.get_ticks_msec()
 	for i in steps.size():
@@ -268,7 +282,7 @@ func _build_side(right: float, back: float) -> void:
 	_side.build(right, back)
 
 
-## The walls go where layout.gd wants them, with the electrical room and the stock room behind them.
+## The walls go where layout.gd wants them, with the stock room behind them.
 func resize_kitchen() -> void:
 	var before := _side.right
 	var right: float = game.layout.kitchen_right()
@@ -278,10 +292,6 @@ func resize_kitchen() -> void:
 	for part: Node3D in [_side, _line]:
 		Settle.still(part)
 		Lighting.sort_rooms(part)
-	_power_room.transform = _side.power_room()
-	for kind: String in IN_POWER:
-		var station: Node3D = game.stations[kind]
-		station.transform = _power_room.transform * _power_homes.get_or_add(kind, station.transform)
 	var moved := right - KitchenSide.FULL
 	_stock_room.position = Vector3(moved, 0.003, 0.003) if moved < 0.0 else Vector3.ZERO  # just over the floor, and in front of the wall it stands against
 	for kind: String in IN_STOCK:
@@ -318,9 +328,9 @@ func _add_table() -> void:
 
 
 func _add_changing_room() -> void:
-	var room := ChangingRoom.new()
-	room.game = game
-	add_child(room)
+	_changing_room = ChangingRoom.new()
+	_changing_room.game = game
+	add_child(_changing_room)
 
 
 func _add_ready_shelves() -> void:
@@ -414,13 +424,12 @@ func _build_floors_and_ceiling() -> void:
 
 
 func _build_walls() -> void:
-	# The back and right walls of the kitchen are in kitchen_side.gd. The far wall of the hall is in playground_door.gd, its right one in hall_side.gd. Its left one has a secret.
-	Blocks.look(self, Vector3(0.3, 3, 9.3), Vector3(-7.15, 1.5, -7.65), Palette.HALL_WALL)
-	for part: Array in [[-12.3, SecretRoom.WAY_IN.x], [SecretRoom.WAY_IN.y, -3.0]]:
-		Blocks.barrier(self, Vector3(0.3, 3, part[1] - part[0]), Vector3(-7.15, 1.5, (part[0] + part[1]) / 2.0))
-	# The doorway to the delivery bay.
+	# The back and right walls of the kitchen are in kitchen_side.gd. The far wall of the hall is in playground_door.gd, its right one, which has a secret, in hall_side.gd.
+	Blocks.solid(self, Vector3(0.3, 3, 9.3), Vector3(-7.15, 1.5, -7.65), Palette.HALL_WALL)
+	# The doorways to the electrical room and to the delivery bay.
+	var power := Vector2(-ElectricalRoom.DOORWAY.x - ElectricalRoom.DOORWAY.y / 2.0, -ElectricalRoom.DOORWAY.x + ElectricalRoom.DOORWAY.y / 2.0)
 	var bay := Vector2(DeliveryBay.DOORWAY.x - DeliveryBay.DOORWAY.y / 2.0, DeliveryBay.DOORWAY.x + DeliveryBay.DOORWAY.y / 2.0)
-	for part: Array in [[-3.0, bay.x, 0.0], [bay.y, 6.3, 0.0], [bay.x, bay.y, DeliveryBay.DOOR_HEIGHT]]:  # along z, and from which height
+	for part: Array in [[-3.0, power.x, 0.0], [power.y, bay.x, 0.0], [power.x, power.y, ElectricalRoom.DOOR_HEIGHT], [bay.y, 6.3, 0.0], [bay.x, bay.y, DeliveryBay.DOOR_HEIGHT]]:  # along z, and from which height
 		Blocks.solid(self, Vector3(0.3, 3.0 - part[2], part[1] - part[0]), Vector3(-7.15, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.KITCHEN_WALL)
 	# The middle wall, open above the counter, with a wide doorway on the left:
 	# cooks go through it to clear the tables. Its hall side is apricot.

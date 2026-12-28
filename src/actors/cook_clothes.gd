@@ -12,19 +12,29 @@ const GOLD := Color(0.95, 0.75, 0.33)
 const FELT := Color(0.8, 0.25, 0.22)
 const NAVY := Color(0.22, 0.31, 0.5)
 const WOOD := Color(0.72, 0.5, 0.32)
+const YELLOW := Color(0.94, 0.77, 0.28)
+const SUIT := Color(0.94, 0.91, 0.84)
+const DARK := Color(0.2, 0.18, 0.21)
 
 ## `legs`: trousers and their cloth. `cuff`: the end of the sleeves. `scarf`: whether they keep it.
 const KINDS := {
-	"stripes": {"sleeve": CREAM, "cuff": CREAM, "legs": NAVY, "cloth": "denim", "scarf": true, "rings": NAVY},
-	"dungarees": {"sleeve": Color(0.95, 0.75, 0.3), "cuff": Color(0.89, 0.67, 0.22), "legs": Color(0.36, 0.52, 0.75), "cloth": "denim"},
-	"chef": {"sleeve": Color(0.26, 0.27, 0.32), "cuff": Color(0.33, 0.34, 0.4), "legs": Color(0.4, 0.42, 0.5), "cloth": "gingham"},
-	"raincoat": {"sleeve": Color(0.96, 0.75, 0.2), "cuff": Color(0.98, 0.81, 0.33), "legs": NAVY, "cloth": "denim"},
-	"cardigan": {"sleeve": Color(0.31, 0.58, 0.41), "cuff": Color(0.25, 0.49, 0.34), "legs": Color(0.56, 0.43, 0.34), "cloth": "fabric", "weave": "knit"},
-	"sport": {"sleeve": Color(0.24, 0.45, 0.78), "cuff": Color(0.15, 0.29, 0.54), "legs": Color(0.15, 0.29, 0.54), "cloth": "fabric", "side": CREAM},
-	"santa": {"sleeve": Color(0.8, 0.23, 0.2), "cuff": FUR, "legs": Color(0.74, 0.21, 0.19), "cloth": "fabric", "fur": true},
-	"elf": {"sleeve": Color(0.29, 0.6, 0.35), "cuff": FELT, "legs": FELT, "cloth": "fabric"},
-	"jumper": {"sleeve": Color(0.76, 0.23, 0.21), "cuff": CREAM, "legs": NAVY, "cloth": "denim", "weave": "knit"},
-	"deer": {"sleeve": Color(0.58, 0.4, 0.25), "cuff": Color(0.48, 0.32, 0.19), "legs": Color(0.53, 0.36, 0.22), "cloth": "fleece", "weave": "fleece"},
+	"stripes": {"sleeve": CREAM, "cuff": CREAM, "legs": NAVY, "cloth": "denim", "scarf": true, "rings": NAVY, "shoes": "rope", "turned_up": Color(0.36, 0.46, 0.66), "flare": 0.012},
+	"dungarees": {"sleeve": Color(0.95, 0.75, 0.3), "cuff": Color(0.89, 0.67, 0.22), "legs": Color(0.36, 0.52, 0.75), "cloth": "denim", "shoes": "sneakers", "turned_up": Color(0.6, 0.72, 0.87), "flare": 0.02},
+	"chef": {"sleeve": Color(0.26, 0.27, 0.32), "cuff": Color(0.33, 0.34, 0.4), "legs": Color(0.4, 0.42, 0.5), "cloth": "gingham", "shoes": "black", "apron": true, "flare": 0.012},
+	"raincoat": {"sleeve": Color(0.96, 0.75, 0.2), "cuff": Color(0.98, 0.81, 0.33), "legs": NAVY, "cloth": "denim", "shoes": "boots", "flare": 0.055},
+	"cardigan": {"sleeve": Color(0.31, 0.58, 0.41), "cuff": Color(0.25, 0.49, 0.34), "legs": Color(0.56, 0.43, 0.34), "cloth": "fabric", "weave": "knit", "shoes": "loafers", "turned_up": Color(0.66, 0.53, 0.42), "flare": 0.012},
+	"sport": {"sleeve": Color(0.24, 0.45, 0.78), "cuff": Color(0.15, 0.29, 0.54), "legs": Color(0.15, 0.29, 0.54), "cloth": "fabric", "side": CREAM, "shoes": "sneakers", "flare": 0.0},
+	"santa": {"sleeve": Color(0.8, 0.23, 0.2), "cuff": FUR, "legs": Color(0.74, 0.21, 0.19), "cloth": "fabric", "fur": true, "shoes": "black_boots", "flare": 0.03},
+	"elf": {"sleeve": Color(0.29, 0.6, 0.35), "cuff": FELT, "legs": FELT, "cloth": "fabric", "shoes": "elf"},
+	"jumper": {"sleeve": Color(0.76, 0.23, 0.21), "cuff": CREAM, "legs": NAVY, "cloth": "denim", "weave": "knit", "shoes": "loafers", "turned_up": Color(0.36, 0.46, 0.66)},
+	"deer": {"sleeve": Color(0.58, 0.4, 0.25), "cuff": Color(0.48, 0.32, 0.19), "legs": Color(0.53, 0.36, 0.22), "cloth": "fleece", "weave": "fleece", "shoes": "hooves"},
+	"fireman": {"sleeve": Color(0.23, 0.27, 0.4), "cuff": YELLOW, "legs": Color(0.21, 0.24, 0.36), "cloth": "denim", "rings": YELLOW, "one_ring": true, "shoes": "fire_boots", "flare": 0.035},
+	"astronaut": {"sleeve": SUIT, "cuff": Color(0.36, 0.56, 0.81), "legs": SUIT, "cloth": "fabric", "rings": Color(0.93, 0.54, 0.31), "one_ring": true, "shoes": "moon_boots", "flare": 0.0},
+	"pirate": {"sleeve": CREAM, "cuff": Color(0.9, 0.86, 0.76), "legs": Color(0.3, 0.27, 0.36), "cloth": "denim", "shoes": "pirate_boots", "flare": 0.03},
+	"pyjamas": {"sleeve": Color(0.56, 0.7, 0.87), "cuff": CREAM, "legs": Color(0.56, 0.7, 0.87), "cloth": "fabric", "shoes": "bunnies", "flare": 0.02},
+	"bee": {"sleeve": Color(0.29, 0.21, 0.22), "cuff": Color(0.95, 0.75, 0.24), "legs": Color(0.29, 0.21, 0.22), "cloth": "fleece", "weave": "fleece", "shoes": "bee_shoes", "flare": -0.02},
+	"lumberjack": {"sleeve": Color(0.86, 0.36, 0.32), "cuff": Color(0.55, 0.19, 0.19), "legs": NAVY, "cloth": "denim", "weave": "gingham", "shoes": "hiking", "turned_up": Color(0.36, 0.46, 0.66), "flare": 0.0},
+	"painter": {"sleeve": Color(0.56, 0.66, 0.77), "cuff": Color(0.47, 0.57, 0.69), "legs": Color(0.45, 0.36, 0.33), "cloth": "fabric", "scarf": true, "shoes": "rope", "turned_up": Color(0.57, 0.47, 0.42), "flare": 0.06},
 }
 
 static var _cloths := {}
@@ -86,30 +96,62 @@ static func wrap(parent: Node3D, kind: String, girth: Callable, flat: float) -> 
 
 ## What stands out of the cloth. `body`: the cook, for its shape. `on`: the chest.
 static func finish(body: Node3D, on: Node3D, kind: String) -> void:
+	_finish_more(body, on, kind)
 	match kind:
 		"stripes":
+			_roll(on, CREAM, 0.125, 1.06, 0.022, "fabric")
+			body._hem(NAVY, "knit", 0.017)
 			for i in 3:
-				_button(body, on, -0.62, 0.99 - i * 0.022, NAVY, 0.009)
+				body._round_button(-0.72, 0.985 - i * 0.034, GOLD, 0.0115, "enamel", 0.002)
 		"dungarees":
 			_tee_collar(on, Color(0.89, 0.67, 0.22))
+			var denim := Color(0.36, 0.52, 0.75)
+			body._hem(denim, "denim")
+			body._patch(0.7, 0.935, 0.68, 0.016, denim, 0.0, "denim")
+			body._band(0.7, 0.742, 0.02, denim.darkened(0.08))
+			body._patch(0.775, 0.89, 0.34, 0.027, denim.lightened(0.14), 0.0, "denim")
+			body._patch(0.868, 0.894, 0.35, 0.033, denim.lightened(0.05), 0.0, "denim")
 			for side: float in [-1.0, 1.0]:
-				_button(body, on, side * 0.545, 0.925, GOLD, 0.022, "enamel")
-				_button(body, on, side * 1.42, 0.66, GOLD, 0.015, "enamel")
+				body._line_down(side * 0.52, 0.94, 1.058, 0.014, denim.darkened(0.06), 0.021, side * 1.05)
+				body._round_button(side * 0.54, 0.918, GOLD, 0.025, "enamel", 0.027)
+				body._pocket(side * 0.95, 0.5, 0.64, 0.3, denim.lightened(0.1), denim.lightened(0.02))
+			var spoon := Shapes.pivot(on, body._on_jacket(-0.16, 0.9, 0.03))  # in the pocket
+			spoon.rotation = Vector3(-0.1, 0.16, 0.12)
+			Shapes.rod(spoon, Vector3(0, -0.05, 0), Vector3(0, 0.05, 0), 0.009, WOOD, "wood")
+			Shapes.sphere(spoon, 0.5, 1.0, Vector3(0, 0.07, 0), WOOD, "wood").scale = Vector3(0.05, 0.066, 0.02)
 		"chef":
 			_stand_collar(on, Color(0.3, 0.31, 0.37), GOLD)
-			for y: float in [0.56, 0.67, 0.78, 0.89]:
-				_button(body, on, -0.62, y, GOLD, 0.019, "enamel")
-				_button(body, on, 0.16, y, GOLD, 0.019, "enamel")
+			body._hem(Color(0.26, 0.27, 0.32))
+			body._patch(0.42, 1.03, 0.66, 0.009, Color(0.3, 0.31, 0.37), -0.06)
+			body._line_down(0.6, 1.035, 0.42, 0.0085, GOLD)
+			for y: float in [0.805, 0.88, 0.955]:
+				for turn: float in [-0.3, 0.3]:
+					body._round_button(turn, y, GOLD, 0.02, "enamel")
 		"raincoat":
-			_hood(on, Color(0.96, 0.75, 0.2))
-			for y: float in [0.5, 0.62, 0.74, 0.86, 0.965]:
-				_button(body, on, 0.0, y, CREAM, 0.021)
+			var oilskin := Color(0.96, 0.75, 0.2)
+			_hood(on, oilskin)
+			body._hem(oilskin.darkened(0.04), "fabric", 0.016)
+			body._patch(0.41, 1.02, 0.24, 0.011, Color(0.98, 0.8, 0.3))
+			for y: float in [0.5, 0.635, 0.77, 0.905]:  # toggles
+				for side: float in [-1.0, 1.0]:
+					Shapes.sphere(on, 0.5, 1.0, body._on_jacket(side * 0.1, y, 0.014), CREAM, "fabric").scale = Vector3(0.07, 0.011, 0.012)
+				var toggle := Shapes.pivot(on, body._on_jacket(0.0, y, 0.026))
+				Shapes.sphere(toggle, 0.5, 1.0, Vector3.ZERO, WOOD, "wood").scale = Vector3(0.066, 0.026, 0.026)
+			for side: float in [-1.0, 1.0]:
+				body._pocket(side * 0.82, 0.48, 0.625, 0.32, oilskin.lightened(0.08), oilskin.darkened(0.05))
 		"cardigan":
 			_shirt_collar(on)
-			for y: float in [0.49, 0.56, 0.63]:
-				_button(body, on, 0.0, y, WOOD, 0.021)
+			var wool := Color(0.25, 0.49, 0.34)
+			body._hem(wool, "knit", 0.024)
+			for side: float in [-1.0, 1.0]:  # its thick edge, from the neck to the first button
+				body._line_down(side * 1.25, 1.05, 0.69, 0.008, wool, 0.026, side * 0.02)
+				body._pocket(side * 0.8, 0.5, 0.63, 0.31, Color(0.35, 0.62, 0.45), wool)
+			body._line_down(0.0, 0.7, 0.43, 0.006, wool, 0.027)
+			for y: float in [0.49, 0.565, 0.64]:
+				body._round_button(0.0, y, WOOD, 0.021, "wood", 0.032)
 		"sport":
 			_stand_collar(on, Color(0.15, 0.29, 0.54), CREAM)
+			body._hem(Color(0.15, 0.29, 0.54), "knit", 0.022)
 			Shapes.rbox(on, Vector3(0.017, 0.045, 0.009), body._on_jacket(0.0, 0.95, 0.008), CREAM, 0.004, "smooth").rotation.x = 0.35
 		"santa":
 			_fur(body, on, 0.435, 0.048)
@@ -133,6 +175,104 @@ static func finish(body: Node3D, on: Node3D, kind: String) -> void:
 			Shapes.sphere(on, 0.05, 0.1, body._on_jacket(PI, 0.5, 0.03), FUR, "fleece")
 
 
+static func _finish_more(body: Node3D, on: Node3D, kind: String) -> void:
+	match kind:
+		"fireman":
+			var coat := Color(0.21, 0.25, 0.37)
+			_round(on, [Vector2(0.12, 1.135), Vector2(0.15, 1.142), Vector2(0.168, 1.125), Vector2(0.176, 1.06), Vector2(0.18, 1.02), Vector2(0.14, 1.01)], coat.lightened(0.06))
+			_roll(on, YELLOW, 0.158, 1.13, 0.01, "fabric")
+			body._hem(coat, "fabric", 0.016)
+			for y: float in [0.6, 0.7, 0.9]:  # hooks
+				Shapes.rbox(on, Vector3(0.07, 0.03, 0.014), body._on_jacket(0.0, y, 0.012), DARK, 0.007, "smooth")
+				Shapes.rbox(on, Vector3(0.03, 0.045, 0.016), body._on_jacket(0.0, y, 0.018), GOLD, 0.007, "enamel")
+			for side: float in [-1.0, 1.0]:
+				body._pocket(side * 0.85, 0.55, 0.72, 0.31, Color(0.27, 0.32, 0.46), coat.lightened(0.05))
+			var lamp := Shapes.pivot(on, body._on_jacket(-0.62, 0.9, 0.03))
+			Shapes.rod(lamp, Vector3(0, -0.04, 0), Vector3(0, 0.035, 0), 0.019, Color(0.85, 0.33, 0.28))
+			Shapes.sphere(lamp, 0.024, 0.036, Vector3(0, 0.045, 0), CREAM)
+		"astronaut":
+			var blue := Color(0.36, 0.56, 0.81)
+			_roll(on, SUIT.darkened(0.06), 0.15, 1.045, 0.034, "smooth")
+			_roll(on, blue, 0.155, 1.075, 0.02, "smooth")
+			body._hem(SUIT, "fabric", 0.02)
+			var box := Shapes.pivot(on, body._on_jacket(0.0, 0.81, 0.012))
+			box.rotation.x = 0.22
+			Shapes.rbox(box, Vector3(0.2, 0.13, 0.05), Vector3.ZERO, SUIT.lightened(0.3), 0.02, "smooth")
+			Shapes.rbox(box, Vector3(0.076, 0.046, 0.012), Vector3(0.042, 0.02, -0.025), Color(0.2, 0.3, 0.45), 0.006, "smooth")
+			for i in 3:
+				Shapes.sphere(box, 0.013, 0.02, Vector3(-0.062 + i * 0.03, -0.034, -0.026), [Color(0.89, 0.38, 0.33), YELLOW, Color(0.45, 0.7, 0.45)][i], "enamel")
+			Shapes.rbox(box, Vector3(0.05, 0.012, 0.012), Vector3(-0.05, 0.03, -0.024), Color(0.93, 0.54, 0.31), 0.005, "smooth")
+			var pack := Shapes.pivot(on, body._on_jacket(PI, 0.8, 0.05))
+			pack.rotation.x = -0.12
+			Shapes.rbox(pack, Vector3(0.27, 0.34, 0.12), Vector3.ZERO, SUIT.lightened(0.25), 0.045, "smooth")
+			Shapes.rbox(pack, Vector3(0.17, 0.05, 0.02), Vector3(0, 0.08, 0.058), blue, 0.01, "smooth")
+			Shapes.rbox(pack, Vector3(0.17, 0.02, 0.02), Vector3(0, -0.02, 0.058), Color(0.93, 0.54, 0.31), 0.008, "smooth")
+		"pirate":
+			var plum := Color(0.36, 0.25, 0.33)
+			_roll(on, CREAM, 0.125, 1.065, 0.026, "fabric")
+			body._hem(plum, "fabric", 0.016)
+			for side: float in [-1.0, 1.0]:
+				for y: float in [0.52, 0.79, 0.86]:
+					body._round_button(side * (0.52 if y < 0.8 else 0.6), y, GOLD, 0.018, "enamel", 0.006)
+			var red := Color(0.8, 0.28, 0.25)
+			for i in 3:  # a folded sash, knotted on the side
+				body._band(0.6 + i * 0.034, 0.65 + i * 0.034, 0.026 - i * 0.003, red.darkened(0.06 * (i % 2)))
+			var knot := Shapes.pivot(on, body._on_jacket(0.85, 0.66, 0.04))
+			knot.rotation.y = -0.85
+			Shapes.sphere(knot, 0.5, 1.0, Vector3.ZERO, red.darkened(0.08), "fabric").scale = Vector3(0.075, 0.075, 0.05)
+			for side: float in [-1.0, 1.0]:
+				var end := Shapes.sphere(knot, 0.5, 1.0, Vector3(side * 0.026, -0.1, -0.002), red, "fabric")
+				end.scale = Vector3(0.056, 0.2, 0.026)
+				end.rotation.z = side * 0.16
+		"pyjamas":
+			_shirt_collar(on)
+			body._hem(CREAM, "fabric", 0.012)
+			for y: float in [0.52, 0.64, 0.76, 0.88]:
+				body._round_button(0.0, y, CREAM, 0.02, "smooth", 0.005)
+			body._patch(0.8, 0.93, 0.27, 0.011, Color(0.65, 0.77, 0.91), -0.62)
+			body._patch(0.915, 0.935, 0.275, 0.015, CREAM, -0.62)
+		"bee":
+			_ring_of_fur(on, 0.14, 1.045, 0.044)
+			Shapes.part(on, Shapes.lathe(PackedVector2Array([Vector2(0, 0.075), Vector2(0.012, 0.06), Vector2(0.03, 0.02), Vector2(0.036, -0.01), Vector2(0, -0.012)]), 24), body._on_jacket(PI, 0.52, -0.006), DARK, "smooth").rotation.x = 1.75
+			for side: float in [-1.0, 1.0]:
+				for low: bool in [false, true]:
+					var wing := Shapes.sphere(on, 0.5, 1.0, Vector3(side * (0.13 if low else 0.17), 0.76 if low else 0.92, 0.265 if low else 0.24), Color(0.9, 0.94, 0.95), "smooth")
+					wing.scale = Vector3(0.17, 0.24, 0.022) if low else Vector3(0.21, 0.34, 0.024)
+					wing.rotation = Vector3(0.12, side * 0.35, side * (0.95 if low else -0.75))
+		"lumberjack":
+			var down := Color(0.43, 0.51, 0.38)
+			_shirt_collar(on, Color(0.77, 0.28, 0.25), "gingham")
+			_roll(on, down.darkened(0.04), body._girth(0.43) - 0.004, 0.43, 0.026, "fabric", 0.87)
+			for i in 6:  # padded, in rolls
+				var y := 0.5 + i * 0.076
+				for side: float in [-1.0, 1.0]:
+					_quilt(body, on, side, y, down.lightened(0.03 * (i % 2)))
+		"painter":
+			body._hem(Color(0.5, 0.6, 0.72), "fabric", 0.015)
+			var smock := Color(0.63, 0.73, 0.83)
+			body._pocket(0.6, 0.5, 0.67, 0.36, smock, Color(0.5, 0.6, 0.72))
+			body._pocket(-0.6, 0.5, 0.67, 0.36, smock, Color(0.5, 0.6, 0.72))
+			for i in 3:  # brushes in a pocket
+				var brush := Shapes.pivot(on, body._on_jacket(-0.72 + i * 0.13, 0.68, 0.022))
+				brush.rotation = Vector3(0.06, 0, [0.16, -0.04, -0.2][i])
+				Shapes.rod(brush, Vector3(0, -0.05, 0), Vector3(0, 0.06, 0), 0.008, WOOD.lightened(0.1), "wood")
+				Shapes.rod(brush, Vector3(0, 0.055, 0), Vector3(0, 0.08, 0), 0.011, GOLD, "enamel")
+				Shapes.sphere(brush, 0.014, 0.05, Vector3(0, 0.098, 0), [Color(0.89, 0.38, 0.31), Color(0.31, 0.47, 0.72), YELLOW][i], "fabric")
+
+
+## One padded roll of a sleeveless jacket, open in front.
+static func _quilt(body: Node3D, on: Node3D, side: float, y: float, color: Color) -> void:
+	var from := 0.46 if y < 0.8 else lerpf(0.46, 1.0, clampf((y - 0.8) / 0.22, 0.0, 1.0))
+	var rings := []
+	for i in 17:
+		var t := i / 16.0
+		var turn := side * lerpf(from, PI + 0.02, t)
+		var out := Vector3(sin(turn), 0, -cos(turn))
+		var full := sqrt(sin(PI * clampf(t * 0.94 + 0.06, 0.0, 1.0) * 0.5)) if t < 0.5 else 1.0
+		rings.append([body._on_jacket(turn, y, 0.004), Vector3(0, 0.05, 0), out * 0.02 * full])
+	Shapes.part(on, Shapes.loft("quilt%s" % [[side, y]], rings, 2, 14), Vector3.ZERO, color, "fabric")
+
+
 static func _button(body: Node3D, on: Node3D, turn: float, y: float, color: Color, r: float, surface := "smooth") -> void:
 	var it := Shapes.pivot(on, body._on_jacket(turn, y, 0.002))
 	it.rotation.y = -turn
@@ -145,12 +285,12 @@ static func _round(on: Node3D, line: Array, color: Color, surface := "fabric") -
 
 
 ## A soft roll of cloth around the body.
-static func _roll(on: Node3D, color: Color, r: float, y: float, thick: float, surface: String) -> void:
+static func _roll(on: Node3D, color: Color, r: float, y: float, thick: float, surface: String, flat := 0.9) -> void:
 	var line := []
 	for i in 13:
 		var a := PI * 0.5 - TAU * i / 12.0
 		line.append(Vector2(r + cos(a) * thick, y + sin(a) * thick * 1.15))
-	_round(on, line, color, surface)
+	Shapes.part(on, Shapes.lathe(PackedVector2Array(line), 48), Vector3.ZERO, color, surface).scale.z = flat
 
 
 static func _tee_collar(on: Node3D, color: Color) -> void:
@@ -163,15 +303,15 @@ static func _stand_collar(on: Node3D, color: Color, edge: Color) -> void:
 	_roll(on, edge, 0.139, 1.12, 0.0085, "smooth")
 
 
-static func _shirt_collar(on: Node3D) -> void:
-	_round(on, [Vector2(0.1, 1.11), Vector2(0.122, 1.115), Vector2(0.138, 1.095), Vector2(0.15, 1.05), Vector2(0.12, 1.03)], CREAM)
+static func _shirt_collar(on: Node3D, color := CREAM, surface := "fabric") -> void:
+	_round(on, [Vector2(0.1, 1.11), Vector2(0.122, 1.115), Vector2(0.138, 1.095), Vector2(0.15, 1.05), Vector2(0.12, 1.03)], color, surface)
 	for side: float in [-1.0, 1.0]:
 		var outline := PackedVector2Array([Vector2(0.065, 0.045), Vector2(-0.045, 0.05), Vector2(-0.055, 0.01), Vector2(0.0, -0.062), Vector2(0.06, -0.01)])
 		if side > 0.0:
 			for i in outline.size():
 				outline[i].x *= -1.0
 			outline.reverse()
-		var flap := Shapes.part(on, Shapes.slab("shirt_collar%d" % int(side), outline, 0.016, 0.006), Vector3(side * 0.066, 1.04, -0.158), CREAM, "fabric")
+		var flap := Shapes.part(on, Shapes.slab("shirt_collar%d" % int(side), outline, 0.016, 0.006), Vector3(side * 0.066, 1.04, -0.158), color, surface)
 		flap.rotation = Vector3(0.62, -side * 0.42, 0)
 
 
@@ -247,3 +387,90 @@ static func _petals(on: Node3D, count: int, inner: Vector2, outer: Vector2, colo
 	for n in count:
 		var a := TAU * (n + 0.5) / count
 		Shapes.sphere(on, 0.015, 0.03, Vector3(sin(a) * outer.x, outer.y - 0.004, -cos(a) * outer.x * 0.9), bell, "enamel")
+
+
+# --- Shoes ---
+
+const CLOGS := Color(0.42, 0.31, 0.33)
+const RUBBER := Color(0.93, 0.89, 0.81)
+
+
+## `foot`: at the ankle, 9 cm over the ground; the toes are toward -z. `color`: the cook's own.
+static func shoe(foot: Node3D, kind: String, color: Color) -> void:
+	match kind:
+		"clogs":
+			_upper(foot, CLOGS)
+			_sole(foot, CLOGS.lightened(0.45), 0.036)
+			_strap(foot, CLOGS.darkened(0.18), -0.012, 0.03)
+		"black":
+			_upper(foot, Color(0.25, 0.24, 0.29))
+			_sole(foot, Color(0.18, 0.17, 0.21), 0.034)
+		"sneakers":
+			_upper(foot, CREAM)
+			_sole(foot, Color(1, 0.99, 0.96), 0.046)
+			Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.04, -0.125), color, "smooth").scale = Vector3(0.136, 0.074, 0.12)
+			Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.01, 0.062), color, "smooth").scale = Vector3(0.1, 0.09, 0.08)
+			for i in 3:
+				Shapes.rod(foot, Vector3(-0.034, 0.02 - i * 0.012, -0.062 - i * 0.02), Vector3(0.034, 0.02 - i * 0.012, -0.062 - i * 0.02), 0.0065, color.darkened(0.1), "fabric")
+		"rope":
+			_upper(foot, color, "fabric")
+			_sole(foot, Color(0.86, 0.73, 0.52), 0.044, "knit")
+		"loafers":
+			_upper(foot, Color(0.55, 0.34, 0.24))
+			_sole(foot, Color(0.35, 0.23, 0.2), 0.034)
+			_strap(foot, Color(0.66, 0.43, 0.3), -0.05, 0.034)
+		"bunnies":
+			var fluff := Color(0.98, 0.93, 0.88)
+			_upper(foot, fluff, "fleece")
+			_sole(foot, Color(0.88, 0.8, 0.72), 0.03)
+			for side: float in [-1.0, 1.0]:
+				var ear := Shapes.pivot(foot, Vector3(side * 0.032, 0.012, -0.108))
+				ear.rotation = Vector3(0.28, 0, -side * 0.22)
+				Shapes.sphere(ear, 0.5, 1.0, Vector3(0, 0.04, 0), fluff, "fleece").scale = Vector3(0.036, 0.11, 0.022)
+				Shapes.sphere(ear, 0.5, 1.0, Vector3(0, 0.042, -0.007), Color(0.95, 0.68, 0.68), "fabric").scale = Vector3(0.018, 0.076, 0.014)
+				Shapes.sphere(foot, 0.0085, 0.017, Vector3(side * 0.034, -0.012, -0.152), DARK)
+			Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.028, -0.175), Color(0.93, 0.55, 0.55)).scale = Vector3(0.024, 0.018, 0.014)
+		"bee_shoes":
+			_upper(foot, YELLOW, "fleece")
+			_sole(foot, Color(0.29, 0.21, 0.22), 0.036)
+		"hiking":
+			_upper(foot, Color(0.6, 0.41, 0.27), "fabric")
+			_sole(foot, Color(0.32, 0.24, 0.22), 0.046)
+			for i in 3:
+				Shapes.rod(foot, Vector3(-0.034, 0.02 - i * 0.012, -0.062 - i * 0.02), Vector3(0.034, 0.02 - i * 0.012, -0.062 - i * 0.02), 0.0065, Color(0.86, 0.33, 0.28), "fabric")
+		"boots", "black_boots", "fire_boots", "moon_boots", "pirate_boots":
+			var rubber: Color = {"boots": Color(0.25, 0.42, 0.66), "black_boots": Color(0.22, 0.19, 0.22), "fire_boots": DARK, "moon_boots": SUIT.lightened(0.2), "pirate_boots": Color(0.4, 0.26, 0.2)}[kind]
+			_upper(foot, rubber)
+			_sole(foot, {"boots": RUBBER, "fire_boots": YELLOW, "moon_boots": Color(0.36, 0.56, 0.81)}.get(kind, rubber.darkened(0.3)), 0.04)
+			Shapes.part(foot, Shapes.lathe(PackedVector2Array([Vector2(0.085, 0.158), Vector2(0.1, 0.162), Vector2(0.11, 0.154), Vector2(0.111, 0.136), Vector2(0.103, 0.124), Vector2(0.1, 0.08), Vector2(0.092, 0.02), Vector2(0.084, -0.03), Vector2(0.06, -0.06)]), 32), Vector3(0, -0.005, 0.004), rubber, "smooth")
+			if kind == "black_boots":
+				Shapes.part(foot, Shapes.lathe(PackedVector2Array([Vector2(0.09, 0.17), Vector2(0.112, 0.172), Vector2(0.126, 0.158), Vector2(0.126, 0.138), Vector2(0.112, 0.122), Vector2(0.09, 0.124)]), 48, 11, 0.02), Vector3(0, -0.005, 0.004), FUR, "fleece")
+		"elf":
+			_upper(foot, Color(0.29, 0.6, 0.35), "fabric")
+			_sole(foot, Color(0.43, 0.28, 0.2), 0.03)
+			Shapes.part(foot, Shapes.loft("elf_toe", [[Vector3(0, -0.035, -0.13), Vector3(0.056, 0, 0), Vector3(0, 0.036, 0)], [Vector3(0, -0.028, -0.185), Vector3(0.038, 0, 0), Vector3(0, 0.028, 0.008)],
+				[Vector3(0, 0.0, -0.222), Vector3(0.024, 0, 0), Vector3(0, 0.012, 0.02)], [Vector3(0, 0.038, -0.215), Vector3(0.012, 0, 0), Vector3(0, 0.002, 0.012)]]), Vector3.ZERO, Color(0.29, 0.6, 0.35), "fabric")
+			Shapes.sphere(foot, 0.017, 0.034, Vector3(0, 0.054, -0.206), GOLD, "enamel")
+		"hooves":
+			_upper(foot, Color(0.34, 0.23, 0.18))
+			_sole(foot, Color(0.27, 0.18, 0.15), 0.036)
+			Shapes.rbox(foot, Vector3(0.012, 0.09, 0.06), Vector3(0, -0.035, -0.152), Color(0.2, 0.13, 0.11), 0.005)
+
+
+static func _upper(foot: Node3D, color: Color, surface := "smooth") -> void:
+	Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.026, -0.045), color, surface).scale = Vector3(0.168, 0.118, 0.262)
+	Shapes.sphere(foot, 0.5, 1.0, Vector3(0, -0.018, 0.02), color, surface).scale = Vector3(0.15, 0.115, 0.15)
+
+
+static func _sole(foot: Node3D, color: Color, thick: float, surface := "smooth") -> void:
+	var line := PackedVector2Array([Vector2(0, 0.5), Vector2(0.46, 0.5), Vector2(0.5, 0.1), Vector2(0.49, -0.4), Vector2(0.45, -0.5), Vector2(0, -0.5)])
+	Shapes.part(foot, Shapes.lathe(line, 32), Vector3(0, -0.088 + thick / 2.0, -0.04), color, surface).scale = Vector3(0.172, thick, 0.272)
+
+
+## Over the foot.
+static func _strap(foot: Node3D, color: Color, z: float, wide: float) -> void:
+	var rings := []
+	for i in 9:
+		var a := lerpf(-1.35, 1.35, i / 8.0)
+		rings.append([Vector3(sin(a) * 0.082, -0.026 + cos(a) * 0.06, z), Vector3(0, 0, wide / 2.0), Vector3(sin(a), cos(a), 0) * 0.006])
+	Shapes.part(foot, Shapes.loft("strap%s%s" % [z, wide], rings, 2, 10), Vector3.ZERO, color, "smooth")

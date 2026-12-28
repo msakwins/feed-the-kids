@@ -460,7 +460,7 @@ func _meet_carts(pushed: Node3D, riding: bool) -> void:
 ## The wall behind the painting lets the flat trolley through, pushed or ridden, and whoever is behind it come out.
 func _meet_secret_way(with_cart: bool) -> void:
 	var gate: StaticBody3D = get_tree().get_first_node_in_group("secret_way")
-	var open := with_cart or position.x < gate.global_position.x + CLEAR_OF_WALL and position.z < 0.0 and gate in _through
+	var open := with_cart or position.x > gate.global_position.x - CLEAR_OF_WALL and position.z < 0.0 and gate in _through
 	if open and not gate in _through:
 		_through.append(gate)
 		add_collision_exception_with(gate)

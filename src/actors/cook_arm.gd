@@ -53,6 +53,8 @@ static func lower(parent: Node3D, side: float, sleeve: Color, cuff: Color, skin:
 
 ## Stripes around a sleeve: [height, radius] of each.
 static func _rings(parent: Node3D, wears: Dictionary, places: Array) -> void:
+	if wears.has("one_ring"):  # above the elbow only
+		places = places.slice(2, 3)
 	for at: Array in places if wears.has("rings") else []:
 		Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(at[1] - 0.012, at[0] + 0.01), Vector2(at[1] - 0.0005, at[0] + 0.01),
 			Vector2(at[1], at[0]), Vector2(at[1] - 0.0005, at[0] - 0.01), Vector2(at[1] - 0.012, at[0] - 0.01)]), 32), Vector3.ZERO, wears.rings, "fabric")

@@ -1,7 +1,7 @@
 extends Node3D
 ## The starry room behind the painting of the dining hall. A trolley goes through the wall there, with
 ## who pushes it and who is on it; from inside, anyone can walk out. Anyone can wear a hat from the chair.
-## Built along x, from the way in to the round window, then turned to where it is.
+## Built along x, from the way in to the round window. It is behind the right wall of the hall, once the school has grown.
 
 
 const Shapes = preload("res://src/art/shapes.gd")
@@ -21,9 +21,11 @@ const FELT := WitchHat.FELT
 const GOLD := WitchHat.GOLD
 const WALL := Color(0.25, 0.27, 0.45)
 const FLOOR := Color(0.42, 0.38, 0.45)
-const AT := Vector3(-7.31, 0, -9.15)  # the way in, in the canteen
-const WAY_IN := Vector2(-9.95, -8.35)  # along z: as wide as a trolley and who holds it
-const CHAIR := Vector3(-10.01, 0, -9.15)
+const AT_Z := -5.1  # its middle, in the canteen: there is no table in front
+const WAY_IN := Vector2(AT_Z - 0.8, AT_Z + 0.8)  # along z: as wide as a trolley and who holds it
+const CHAIR := Vector3(2.7, 0, 0)
+
+static var _from := INF  # x of the way in; there is none in a small school
 
 var _floating: Array[Node3D] = []
 var _time := 0.0
@@ -31,12 +33,21 @@ var _time := 0.0
 
 ## Is this place in it?
 static func holds(at: Vector3) -> bool:
-	return at.x < AT.x + 0.05 and absf(at.z - AT.z) < 2.0
+	return at.x > _from - 0.05 and absf(at.z - AT_Z) < BACK
+
+
+## `right`: x of the wall it is behind.
+func place(right: float, is_there: bool, hats: Node3D) -> void:
+	visible = is_there
+	process_mode = PROCESS_MODE_INHERIT if is_there else PROCESS_MODE_DISABLED  # with its walls
+	position = Vector3(right + 0.31, 0, AT_Z)
+	_from = position.x if is_there else INF
+	if hats != null:
+		hats.position = position + CHAIR + Vector3(0, hats.size.y / 2.0, 0)
+		hats.refresh()
 
 
 func _ready() -> void:
-	position = AT
-	rotation.y = PI
 	var middle := Vector3((LEFT + RIGHT) / 2.0, 0, (FRONT + BACK) / 2.0)
 	var wide := RIGHT - LEFT
 	var deep := BACK - FRONT

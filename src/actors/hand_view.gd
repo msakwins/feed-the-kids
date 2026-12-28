@@ -21,6 +21,7 @@ const Carafe = preload("res://src/world/carafe.gd")
 const Packs = preload("res://src/art/packs.gd")
 const Burger = preload("res://src/art/burger.gd")
 const LunchBag = preload("res://src/art/lunch_bag.gd")
+const Washroom = preload("res://src/art/washroom.gd")
 const Stockpot = preload("res://src/art/stockpot.gd")
 const Liquid = preload("res://src/art/liquid.gd")
 const Steam = preload("res://src/stations/steam.gd")
@@ -303,6 +304,10 @@ func _build(hand: Dictionary) -> void:
 			Tableware.put_food(Shapes.pivot(_items, Vector3(0, 0.001, 0)), hand.on)
 		"bag":
 			LunchBag.build(_items, hand.on).position.y = BAG_TOP
+		"toilet_paper":
+			Washroom.roll(_items, Vector3(0, -0.055, 0), 0.6)
+		"soap":
+			Washroom.bottle(_items, Vector3(0, -0.1, 0))
 		"burnt":
 			_build_burnt(hand.get("of", "steaks"), hand.n)
 		"raw_steak", "steaks":

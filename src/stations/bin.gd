@@ -4,7 +4,7 @@ extends "res://src/stations/station.gd"
 
 const Rubbish = preload("res://src/art/rubbish.gd")
 
-const KEEP := ["plate", "bag", "dirty", "clean", "rubbish"] + Items.CARAFES + Items.TOOLS  # never thrown away
+const KEEP := ["plate", "bag", "dirty", "clean", "rubbish"] + Items.CARAFES + Items.TOOLS + Items.FOR_TOILETS  # never thrown away
 const RIM := 0.24  # height of the top of the body, from the middle
 
 const AJAR := 0.75  # how far its lid stays open over a full bag
