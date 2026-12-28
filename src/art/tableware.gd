@@ -224,16 +224,9 @@ static func spatula(parent: Node) -> Node3D:
 	return it
 
 
-## Yellow, with a side that scrubs. `kind`: 0 square, 1 rounded, 2 a brush.
-static func sponge(parent: Node, kind := 0) -> Node3D:
+## Yellow, with a green side that scrubs.
+static func sponge(parent: Node) -> Node3D:
 	var it := Shapes.pivot(parent)
-	if kind == 2:
-		Shapes.cylinder(it, 0.032, 0.022, Vector3(0, 0.008, 0), Palette.CREAM)
-		Shapes.cylinder(it, 0.036, 0.018, Vector3(0, 0.028, 0), Palette.WOOD)
-		Shapes.rod(it, Vector3(0, 0.032, -0.02), Vector3(0, 0.075, -0.19), 0.011, Palette.WOOD, "")
-		return it
-	var round := 0.01 if kind == 0 else 0.026
-	var size := Vector3(0.115, 0.03, 0.075) if kind == 0 else Vector3(0.12, 0.038, 0.085)
-	Shapes.rbox(it, size, Vector3(0, 0.022, 0), Palette.YELLOW, minf(round, size.y / 2.1))
-	Shapes.rbox(it, Vector3(size.x, 0.011, size.z), Vector3(0, 0.004, 0), Palette.GREEN if kind == 0 else Palette.BLUE, 0.005)
+	Shapes.rbox(it, Vector3(0.115, 0.03, 0.075), Vector3(0, 0.022, 0), Palette.YELLOW, 0.01)
+	Shapes.rbox(it, Vector3(0.115, 0.011, 0.075), Vector3(0, 0.004, 0), Palette.GREEN, 0.005)
 	return it

@@ -219,11 +219,8 @@ func _step(parent: Node, step: Array, sizes: Array) -> VBoxContainer:
 	column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # pictures stay in line, however long the words
 	var behind := Kit.inset(column, _tint, roundi(width / 2.0), Vector2.ZERO)
 	behind.custom_minimum_size = Vector2.ONE * width
-	var picture := Icon.new(step[2] if step[0] == "" else "plate", width * (0.6 if step[0] == "" else 1.04))
+	var picture := Icon.new(step[2] if step[0] == "" else "at_" + step[0], width * 0.66)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	if step[0] != "":
-		picture.texture = load("res://assets/pictures/%s.png" % step[0])
-		picture.custom_minimum_size = Vector2.ONE * width
 	behind.add_child(picture)
 	Kit.label(column, step[1], sizes[2]).add_theme_constant_override("line_spacing", -3)
 	return column

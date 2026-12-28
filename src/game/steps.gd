@@ -6,8 +6,8 @@ const Calendar = preload("res://src/game/calendar.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Config = preload("res://src/game/config.gd")
 
-## The steps: [where, what to do]. Where = a picture in assets/pictures, named after
-## the station; "" for an icon of assets/icons instead, given last. Six at most: fetching a thing is only said
+## The steps: [where, what to do]. Where = the station, drawn in assets/icons as at_…;
+## "" for another of these icons, given last. Six at most: fetching a thing is only said
 ## where there is little else to do.
 const HOW := {
 	"steak": [["order", "Commander\ndes steaks"], ["", "Ranger les caisses\nau frigo", "dolly"], ["grill", "Griller les steaks\nsur la plaque"], ["dish", "Poser le plat\nau comptoir"]],
@@ -30,8 +30,8 @@ const HOW := {
 	"fresh_fries": [["peeler", "Éplucher les\npommes de terre"], ["cutter", "Couper\nles frites"], ["fryer", "Plonger les frites\ndans l'huile"], ["dish", "Poser le plat\nau comptoir"]],
 	"grated_carrots": [["peeler", "Éplucher\nles carottes"], ["cutter", "Râper\nles carottes"], ["cold_0", "Garnir les étagères\nde la salle"]],
 	"cucumbers": [["fridge", "Sortir les concombres\ndu frigo"], ["cutter", "Couper les concombres\nen rondelles"], ["cold_0", "Garnir les étagères\nde la salle"]],
-	"yogurt": [["cart", "Charger les yaourts\ndans le chariot"], ["cold_1", "Remplir\nle frigo"]],
-	"fruit": [["cart", "Charger les fruits\ndans le chariot"], ["cold_1", "Remplir\nle frigo"]],
+	"yogurt": [["", "Charger les yaourts\ndans le chariot", "cart"], ["cold_1", "Remplir\nle frigo"]],
+	"fruit": [["", "Charger les fruits\ndans le chariot", "cart"], ["cold_1", "Remplir\nle frigo"]],
 	"omelette": [["fridge", "Sortir les œufs\ndu frigo"], ["grill", "Cuire les omelettes\nsur la plaque"], ["dish", "Poser le plat\nau comptoir"]],
 	"lentils": [["pot", "Cuire les lentilles\ndans la marmite"], ["grill", "Griller\nles saucisses"], ["", "Ajouter les saucisses\naux lentilles", "sausages"], ["dish", "Poser le plat\nau comptoir"]],
 	"dauphinois": [["peeler", "Éplucher les\npommes de terre"], ["prep_board", "Garnir le plat\nde pommes de terre"], ["", "Verser\nla crème", "cream"], ["", "Parsemer\nde fromage", "cheese"], ["oven", "Cuire au four\npuis servir"]],
@@ -47,7 +47,7 @@ const HOW := {
 	# What every day needs.
 	"shop": [["order", "Commander\nles ingrédients"], ["", "Charger les caisses\nsur le chariot", "dolly"], ["fridge", "Tout ranger\nau bon endroit"]],
 	"serve": [["plates", "Préparer l'assiette\ncommandée"], ["", "Servir\nl'enfant", "kid"]],
-	"wash": [["trolley", "Amener le chariot\nen cuisine"], ["bin", "Vider les restes\nà la poubelle"], ["", "Laver les assiettes\ndans l'évier", "at_sink"], ["plates", "Ranger\nles assiettes"], ["trolley", "Ramener le chariot\ndans la salle"]],
+	"wash": [["trolley", "Amener le chariot\nen cuisine"], ["bin", "Vider les restes\nà la poubelle"], ["wash", "Laver les assiettes\ndans l'évier"], ["plates", "Ranger\nles assiettes"], ["trolley", "Ramener le chariot\ndans la salle"]],
 	"water": [["", "Éponger\nles flaques", "puddle"], ["", "Changer\nla bonbonne", "bottle"], ["", "Laver les carafes\ndans l'évier", "carafe"]],
 	# What comes later in the year.
 	"rubbish": [["bin", "Sortir le sac\nde la poubelle"], ["", "Jeter le sac\nprès du camion", "truck"]],
