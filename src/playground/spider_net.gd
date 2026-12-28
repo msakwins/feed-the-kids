@@ -54,7 +54,7 @@ func _build_toy(on: Node3D) -> void:
 
 
 func begin(cook: Node3D) -> void:
-	var out := cook.position - global_position
+	var out := look.to_local(cook.global_position)
 	_angle = atan2(out.z, out.x)
 	_up = 0.12
 

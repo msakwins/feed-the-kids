@@ -34,6 +34,8 @@ var playground: Playground
 var _side: HallSide
 var _day := {}
 var _menu: Label3D
+var _board: Node3D  # it is written on
+var _clock: Node3D
 var _notices: Node3D
 var _garlands: Node3D
 
@@ -48,7 +50,10 @@ func _ready() -> void:
 	painting.position = PAINTING
 	painting.rotation.y = PI / 2.0
 	add_child(painting)
-	Props.clock(self, Vector3(-3.0, 2.4, FAR_WALL), 0.0)
+	_clock = Shapes.pivot(self, Vector3(-3.0, 2.4, FAR_WALL))
+	Props.clock(_clock, Vector3.ZERO, 0.0)
+	for it: Array in [["menu", _board], ["notices", _notices], ["clock_hall", _clock]]:
+		game.decor.add_fixture(it[0], it[1], false)
 	for i in Config.TABLES.size():
 		var table := HallTable.new()
 		add_child(table)
@@ -95,16 +100,17 @@ func _windows_on(parent: Node, x: float, places: Array) -> void:
 
 
 func _menu_board() -> void:
-	Shapes.wall_shadow(self, Vector2(3.2, 1.3), Vector3(0, 1.86, FAR_WALL - 0.035), 0.12, 0.4)
-	Shapes.rbox(self, Vector3(3.2, 1.3, 0.06), Vector3(0, 1.9, FAR_WALL), Color(0.15, 0.3, 0.22))
+	_board = Shapes.pivot(self, Vector3(0, 1.9, FAR_WALL))
+	Shapes.wall_shadow(_board, Vector2(3.2, 1.3), Vector3(0, -0.04, -0.035), 0.12, 0.4)
+	Shapes.rbox(_board, Vector3(3.2, 1.3, 0.06), Vector3.ZERO, Color(0.15, 0.3, 0.22))
 	_menu = Label3D.new()
 	_menu.font_size = 144
 	_menu.pixel_size = 0.00108
 	_menu.width = 3.0 / _menu.pixel_size
 	_menu.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_menu.modulate = Color(0.97, 0.97, 0.9)
-	_menu.position = Vector3(0, 1.9, FAR_WALL + 0.05)
-	add_child(_menu)
+	_menu.position = Vector3(0, 0, 0.05)
+	_board.add_child(_menu)
 
 
 ## Writes today's menu on the board.
@@ -157,11 +163,11 @@ static func _pennant() -> ArrayMesh:
 
 
 func _notice_board() -> void:
-	_notices = Shapes.pivot(self)
-	Shapes.wall_shadow(_notices, Vector2(1.2, 0.8), Vector3(BOARD, 1.57, FAR_WALL - 0.035), 0.1, 0.4)
-	Shapes.rbox(_notices, Vector3(1.2, 0.8, 0.03), Vector3(BOARD, 1.6, FAR_WALL), Color(0.75, 0.58, 0.4), 0.01)
+	_notices = Shapes.pivot(self, Vector3(BOARD, 1.6, FAR_WALL))
+	Shapes.wall_shadow(_notices, Vector2(1.2, 0.8), Vector3(0, -0.03, -0.035), 0.1, 0.4)
+	Shapes.rbox(_notices, Vector3(1.2, 0.8, 0.03), Vector3.ZERO, Color(0.75, 0.58, 0.4), 0.01)
 	for i in 5:
-		var at := Vector3(BOARD - 0.4 + (i % 3) * 0.38, 1.75 - int(i / 3.0) * 0.35, FAR_WALL + 0.02)
+		var at := Vector3((i % 3) * 0.38 - 0.4, 0.15 - int(i / 3.0) * 0.35, 0.02)
 		Shapes.rbox(_notices, Vector3(0.22, 0.28, 0.01), at, PAPERS[i % 3], 0.003)
 		Shapes.sphere(_notices, 0.015, 0.015, at + Vector3(0, 0.12, 0.01), INKS[i % 4])
 
@@ -175,5 +181,6 @@ func _drawings_on(parent: Node, x: float, side: float, places: Array) -> void:
 		Shapes.sphere(sheet, 0.05, 0.02, Vector3(-side * 0.012, 0.1, 0.08), INKS[n % 4]).scale.x = 0.3
 		Shapes.rbox(sheet, Vector3(0.012, 0.12, 0.14), Vector3(-side * 0.01, -0.07, -0.05), INKS[(n + 1) % 4], 0.004)
 		Shapes.rbox(sheet, Vector3(0.012, 0.03, 0.26), Vector3(-side * 0.01, -0.16, 0), INKS[(n + 2) % 4], 0.004)
-		sheet.add_to_group("old_drawings")
+		sheet.set_meta("covers", Vector2(0.36, 0.46))
+		sheet.add_to_group("gives_way")  # to what is hung over it
 		n += 2

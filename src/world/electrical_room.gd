@@ -37,7 +37,7 @@ func _walls() -> void:
 	tiles.material_override = Materials.tiles("floor", 1.4)
 	var ceiling := Blocks.slab(self, Vector3(wide + 0.3, 0.2, deep + 0.3), middle + Vector3(0.15, 3.1, 0.15), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Blocks.solid(self, Vector3(wide + 0.3, 3, 0.3), Vector3(middle.x + 0.15, 1.5, BACK + 0.15), WALL)
+	Blocks.solid(self, Vector3(wide + 0.26, 3, 0.3), Vector3(middle.x + 0.17, 1.5, BACK + 0.15), WALL)  # its end stays inside the wall of a small kitchen
 	Blocks.solid(self, Vector3(0.3, 3, deep), Vector3(RIGHT + 0.15, 1.5, middle.z), WALL)
 	Blocks.look(self, Vector3(wide - 0.3, 3, 0.02), Vector3(middle.x + 0.15, 1.5, FRONT + 0.012), WALL)
 	Shapes.shadow(self, Vector2(wide - 0.3, 0.1), Vector3(middle.x + 0.15, Blocks.KITCHEN_FLOOR, BACK - 0.05), 0.4, 0.3)

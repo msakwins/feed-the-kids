@@ -52,7 +52,8 @@ static func strike_options(level: int, tier := Config.ALL_MACHINES, recipes: Var
 
 ## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
 ## `tier`: which machines there are, a number in Config.MACHINES. `recipes`: those that were won, null for all of them.
-static func day(level: int, school := 0, tier := Config.ALL_MACHINES, recipes: Variant = null) -> Dictionary:
+## `difficulty`: a number in Config.DIFFICULTIES.
+static func day(level: int, school := 0, tier := Config.ALL_MACHINES, recipes: Variant = null, difficulty := Config.NORMAL) -> Dictionary:
 	var week := int(level / float(Config.DAYS.size()))
 	var out: Dictionary = Config.DAYS[level % Config.DAYS.size()].duplicate()
 	var menus: Array = Config.MENUS[week % Config.MENUS.size()] if tier >= Config.ALL_MACHINES else Config.EARLY_MENUS[tier]
@@ -64,11 +65,12 @@ static func day(level: int, school := 0, tier := Config.ALL_MACHINES, recipes: V
 	out.week = week + 1
 	var size: Dictionary = Config.SCHOOLS[school]
 	var usual: int = out.kids + week * Config.MORE_KIDS
-	out.kids = mini(usual + size.more_kids, size.max_kids)
-	out.every = maxf(4.5, out.every * pow(0.92, week))
-	out.patience = maxf(45.0, out.patience * pow(0.95, week))
-	out.time = Config.BASE_TIME + out.kids * Config.TIME_PER_KID
-	out.stars = Config.STAR_SHARES.map(func(share): return ceili(out.kids * share))
+	var pace: Dictionary = Config.DIFFICULTIES[difficulty]
+	out.kids = mini(roundi(mini(usual + size.more_kids, size.max_kids) * pace.kids), size.max_kids)
+	out.every = maxf(4.5, out.every * pow(0.92, week)) * pace.every
+	out.patience = maxf(45.0, out.patience * pow(0.95, week)) * pace.patience
+	out.time = (Config.BASE_TIME + out.kids * Config.TIME_PER_KID) * maxf(1.0, pace.every)
+	out.stars = pace.stars.map(func(share): return ceili(out.kids * share))
 	return out
 
 

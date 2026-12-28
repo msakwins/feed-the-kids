@@ -30,6 +30,19 @@ const GOAL := Vector3(13.0, 0, -18.6)
 const BENCH := Vector3(6.4, 0, -29.3)
 const GOAL_SIZE := Vector3(0.9, 1.4, 2.0)
 const HOPSCOTCH := Vector3(-0.6, 0.0, -13.6)
+const ROUNDABOUT := Vector3(4.8, 0.0, -19.6)
+## What cooks can move while they build: where it is at first, the middle of the ground it takes and how much, and what is played on there.
+const GAMES := {
+	"hopscotch": [HOPSCOTCH, Vector2(0, -1.7), Vector3(1.3, 0.02, 4.4), []],
+	"tree": [TREE, Vector2.ZERO, Vector3(3.1, 1.0, 3.1), []],
+	"roundabout": [ROUNDABOUT, Vector2.ZERO, Vector3(3.0, 1.0, 3.0), ["roundabout"]],
+	"slide": [TOWER, Vector2(0, 1.4), Vector3(3.8, 2.6, 4.6), ["slide"]],
+	"spider_net": [NET, Vector2.ZERO, Vector3(4.6, 3.0, 4.6), ["spider_net"]],
+	"swings": [SWINGS, Vector2.ZERO, Vector3(3.8, 2.3, 3.4), ["swing_1", "swing_2"]],
+	"goal": [GOAL, Vector2(0.45, 0), Vector3(1.1, 1.4, 2.2), []],
+	"bench": [BENCH, Vector2(0, -0.05), Vector3(1.7, 0.9, 0.7), []],
+}
+const BALL_WAITS := Vector3(4.4, 0.0, -12.95)  # next to the scooters, when it can't be in front of the goal
 const SQUARE := 0.52
 const ROWS := [[1], [2], [3], [4, 5], [6], [7, 8]]
 const LIT := 0.7  # seconds a square stays pale once a foot has been on it
@@ -43,6 +56,8 @@ var ground := FloorLook.new(FloorLook.PLAYGROUND)
 var _season := -1
 var _far: Node3D  # always there
 var _near: Node3D  # only when it can be seen
+var _games := {}  # like GAMES -> where it stands, with what is solid
+var _looks := {}  # the same -> what is seen of it
 var _door: SchoolDoor
 var _lamps: Array[OmniLight3D] = []
 var _squares := {}  # number -> its coloured part
@@ -53,6 +68,8 @@ var _lit := {}  # number -> seconds left
 func _ready() -> void:
 	add_child(ground)
 	game.layout.add_styled("floor_playground", ground)
+	for what: String in GAMES:
+		_games[what] = Shapes.pivot(self, GAMES[what][0])
 	_build_edges()
 	for x: float in [-3.2, 10.2]:
 		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
@@ -75,31 +92,55 @@ func _build_edges() -> void:
 	Blocks.barrier(self, Vector3(0.3, 5, AREA.size.y + 1.0), Vector3(AREA.position.x - 0.15, 2.5, at.y))
 	Blocks.barrier(self, Vector3(AREA.end.x - 6.9, 5, 0.3), Vector3((AREA.end.x + 6.9) / 2.0, 2.5, WALL + 0.15))  # the canteen's wall stops before
 	Blocks.barrier(self, Vector3(14.6, 2.0, 0.3), Vector3(0, 4.0, WALL + 0.15))  # nobody jumps on the roof
-	Blocks.barrier(self, Vector3(0.6, 3, 0.6), TREE + Vector3(0, 1.5, 0))
+	_box_at("hopscotch", GAMES.hopscotch[2], Vector3(0, 0.01, GAMES.hopscotch[1].y)).collision_layer = 0
+	_box_at("tree", Vector3(0.6, 3, 0.6), Vector3(0, 1.5, 0))
 	for i in 8:
 		var a := (i + 0.5) * TAU / 8.0
-		_box_at(Vector3(0.98, 0.47, 0.34), TREE + Vector3(cos(a) * 1.2, 0.235, sin(a) * 1.2), -a + PI / 2.0)
+		_box_at("tree", Vector3(0.98, 0.47, 0.34), Vector3(cos(a) * 1.2, 0.235, sin(a) * 1.2), -a + PI / 2.0)
 	for x: float in [-1.6, 1.6]:
-		_box_at(Vector3(0.2, 2.3, 1.5), SWINGS + Vector3(x, 1.15, 0), 0.0)
-	_box_at(Vector3(1.6, 0.47, 0.42), BENCH + Vector3(0, 0.235, 0), 0.0)
+		_box_at("swings", Vector3(0.2, 2.3, 1.5), Vector3(x, 1.15, 0))
+	_box_at("bench", Vector3(1.6, 0.47, 0.42), Vector3(0, 0.235, 0))
 	var half := GOAL_SIZE.z / 2.0
 	for z: float in [-half, half]:
-		_box_at(Vector3(GOAL_SIZE.x, GOAL_SIZE.y, 0.08), GOAL + Vector3(GOAL_SIZE.x / 2.0, GOAL_SIZE.y / 2.0, z), 0.0)
-	_box_at(Vector3(0.08, GOAL_SIZE.y, GOAL_SIZE.z), GOAL + Vector3(GOAL_SIZE.x, GOAL_SIZE.y / 2.0, 0), 0.0)
-	_box_at(Vector3(GOAL_SIZE.x, 0.08, GOAL_SIZE.z), GOAL + Vector3(GOAL_SIZE.x / 2.0, GOAL_SIZE.y, 0), 0.0)
+		_box_at("goal", Vector3(GOAL_SIZE.x, GOAL_SIZE.y, 0.08), Vector3(GOAL_SIZE.x / 2.0, GOAL_SIZE.y / 2.0, z))
+	_box_at("goal", Vector3(0.08, GOAL_SIZE.y, GOAL_SIZE.z), Vector3(GOAL_SIZE.x, GOAL_SIZE.y / 2.0, 0))
+	_box_at("goal", Vector3(GOAL_SIZE.x, 0.08, GOAL_SIZE.z), Vector3(GOAL_SIZE.x / 2.0, GOAL_SIZE.y, 0))
 
 
-func _box_at(size: Vector3, at: Vector3, turn: float) -> void:
+func _box_at(what: String, size: Vector3, at: Vector3, turn := 0.0) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = at
 	body.rotation.y = turn
 	Blocks.shape(body, size)
-	add_child(body)
+	_games[what].add_child(body)
+	return body
 
 
-## Where the ball counts.
-static func in_goal() -> AABB:
-	return AABB(GOAL + Vector3(0.15, 0, -GOAL_SIZE.z / 2.0), Vector3(GOAL_SIZE.x, GOAL_SIZE.y, GOAL_SIZE.z))
+## Does the ball count there?
+func is_goal(place: Vector3) -> bool:
+	return AABB(Vector3(0.15, 0, -GOAL_SIZE.z / 2.0), GOAL_SIZE).has_point(_games.goal.global_transform.affine_inverse() * place)
+
+
+## Once everything is built.
+func can_move() -> void:
+	for what: String in GAMES:
+		var it: Array = GAMES[what]
+		var middle: Vector3 = it[0] + Vector3(it[1].x, 0, it[1].y)
+		game.layout.add(what, it[2], middle, 0.0, [_games[what]] + it[3].map(func(kind): return game.stations[kind]))
+
+
+## Nothing that rolls stays under a game that was put there. `taken`: the ground under each one.
+func arranged(taken: Array, is_goal_home: bool) -> void:
+	if taken.is_empty():
+		return
+	var ball: Node3D = game.stations.ball
+	var covers := func(at: Vector3, around: float) -> bool: return taken.any(func(area): return area.grow(around).has_point(Vector2(at.x, at.z)))
+	ball.waits_at(null if is_goal_home and not covers.call(ball.first, ball.R) else BALL_WAITS)
+	if game.network.is_host():
+		for kind: String in ["ball", "scooter_1", "scooter_2", "scooter_3"]:
+			var toy: Node3D = game.stations[kind]
+			if toy.riders.is_empty() and covers.call(toy.position, 0.15):
+				toy.reset()
 
 
 static func holds(place: Vector3) -> bool:
@@ -123,9 +164,11 @@ func show_season(season: int) -> void:
 	if season == _season:
 		return
 	_season = season
-	for old: Node3D in [_far, _near]:
+	for old: Node3D in [_far, _near] + _looks.values():
 		if old != null:
 			old.free()  # now, or its pieces would settle with the new ones
+	for what: String in GAMES:
+		_looks[what] = Shapes.pivot(_games[what])
 	_far = Shapes.pivot(self)
 	_near = Shapes.pivot(self)
 	for lamp in _lamps:
@@ -137,7 +180,7 @@ func show_season(season: int) -> void:
 	_big_tree(season)
 	_swing_frame()
 	_goal()
-	_bench(BENCH)
+	_bench()
 	_hopscotch()
 	if season == Seasons.WINTER:
 		_snowman(Shapes.pivot(_near, Vector3(12.4, 0, -14.4)))
@@ -190,9 +233,9 @@ func _landscape(season: int) -> void:
 			Trees.tree(_far, at, 4.2 + 0.5 * (i % 2), season, i)
 	for i in 4:
 		Trees.tree(_far, Vector3(AREA.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.8), 4.0 + 0.4 * (i % 2), season, i + 2)
-	for round: Array in [[Vector3(NET.x, 0, NET.z), 2.3], [TOWER + Vector3(0, 0, 1.3), 1.9]]:
-		if not snowy:
-			Shapes.cylinder(_near, round[1], 0.03, round[0] + Vector3(0, 0.004, 0), SAND, "smooth")
+	if not snowy:
+		Shapes.cylinder(_looks.spider_net, 2.3, 0.03, Vector3(0, 0.004, 0), SAND, "smooth")
+		Shapes.cylinder(_looks.slide, 1.9, 0.03, Vector3(0, 0.004, 1.3), SAND, "smooth")
 
 
 ## Houses behind the fence.
@@ -265,7 +308,7 @@ func _fence(season: int) -> void:
 
 
 func _big_tree(season: int) -> void:
-	var it := Shapes.pivot(_near, TREE)
+	var it: Node3D = _looks.tree
 	Shapes.shadow(it, Vector2(2.6, 2.6), Vector3(0, 0.02, 0), 0.5, 0.4, true)
 	Shapes.cylinder(it, 0.95, 0.05, Vector3.ZERO, Color(0.45, 0.34, 0.26), "smooth")
 	Trees.tree(it, Vector3.ZERO, 5.4, season, 2, true)
@@ -280,7 +323,7 @@ func _big_tree(season: int) -> void:
 
 
 func _swing_frame() -> void:
-	var it := Shapes.pivot(_near, SWINGS)
+	var it: Node3D = _looks.swings
 	for x: float in [-1.5, 1.5]:
 		for z: float in [-0.75, 0.75]:
 			Shapes.rod(it, Vector3(x * 1.06, 0, z), Vector3(x, 2.3, 0), 0.075, LOG)
@@ -290,7 +333,7 @@ func _swing_frame() -> void:
 
 ## Posts and a net, open toward -x.
 func _goal() -> void:
-	var it := Shapes.pivot(_near, GOAL)
+	var it: Node3D = _looks.goal
 	var half := GOAL_SIZE.z / 2.0
 	var high := GOAL_SIZE.y
 	var deep := GOAL_SIZE.x
@@ -312,8 +355,8 @@ func _goal() -> void:
 		Shapes.rod(it, Vector3(deep * down, high * (1.0 - down), -half), Vector3(deep * down, high * (1.0 - down), half), 0.007, PAINT)
 
 
-func _bench(at: Vector3) -> void:
-	var it := Shapes.pivot(_near, at)
+func _bench() -> void:
+	var it: Node3D = _looks.bench
 	Shapes.shadow(it, Vector2(1.5, 0.4), Vector3(0, 0.02, 0), 0.12)
 	for i in 2:
 		Shapes.rbox(it, Vector3(1.6, 0.06, 0.19), Vector3(0, 0.45, -0.105 + i * 0.21), Palette.WOOD, 0.025, "wood")
@@ -337,7 +380,7 @@ func _snowman(man: Node3D) -> void:
 
 ## From the canteen's side: TERRE, the squares, then CIEL.
 func _hopscotch() -> void:
-	var it := Shapes.pivot(_near, HOPSCOTCH + Vector3(0, 0.006, 0))
+	var it := Shapes.pivot(_looks.hopscotch, Vector3(0, 0.006, 0))
 	_mark(it, Vector3.ZERO, Vector2(1.04, 0.5), PAINT, "TERRE")
 	_squares.clear()
 	for row in ROWS.size():
@@ -379,9 +422,13 @@ func _process(delta: float) -> void:
 	var seen := camera != null and camera.global_position.z < DRAWN_FROM
 	if _near.visible != seen:
 		_near.visible = seen
+		for what: String in _looks:
+			_looks[what].visible = seen
 		_door.visible = seen
 		for toy: Node in get_tree().get_nodes_in_group("toys"):
 			toy.look.visible = seen or toy.global_position.z > WALL
+	if game != null:
+		_games.hopscotch.get_child(0).collision_layer = 1 if game.layout.editing else 0  # flat on the ground: only for the crosshair
 	for number: int in _lit.keys():
 		_lit[number] -= delta
 		if _lit[number] <= 0.0:
@@ -397,7 +444,7 @@ func _paint(number: int, pale: float) -> void:
 
 ## One row after the other up to the sky: a note each time, higher and higher. Beside them, it starts again.
 func _watch_feet(cook: Node3D) -> void:
-	var at := cook.position - HOPSCOTCH
+	var at: Vector3 = _games.hopscotch.to_local(cook.global_position)
 	if not cook.is_on_floor() or cook.position.y > 0.2:
 		return
 	var row := roundi(-at.z / SQUARE)

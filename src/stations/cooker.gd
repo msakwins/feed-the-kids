@@ -113,6 +113,11 @@ func can_burn() -> bool:
 	return burn_time > 0.0
 
 
+## Seconds once ready.
+func _burns_in() -> float:
+	return burn_time * game.service.pace().burn
+
+
 ## Cooking, and not stopped.
 func is_running() -> bool:
 	return state == "cooking" and works()
@@ -155,7 +160,7 @@ func _process(delta: float) -> void:
 	if _ring != null:
 		_ring.visible = state == "ready" and can_burn() and works()
 		if _ring.visible:
-			_ring.show_time(1.0 - timer / burn_time)
+			_ring.show_time(1.0 - timer / _burns_in())
 	if not game.network.is_host():
 		return
 	if state == "fire":
@@ -169,12 +174,12 @@ func _process(delta: float) -> void:
 			timer = 0.0
 	elif state == "ready" and burn_time > 0.0:
 		timer += delta
-		if can_burn() and timer >= burn_time:
+		if can_burn() and timer >= _burns_in():
 			state = "burnt"
 			timer = 0.0
 	elif state == "burnt" and game.service.happens("fire"):
 		timer += delta
-		if timer >= Config.FIRE_AFTER:
+		if timer >= Config.FIRE_AFTER * game.service.pace().burn:
 			state = "fire"
 			timer = Config.FIRE_SPRAYS
 

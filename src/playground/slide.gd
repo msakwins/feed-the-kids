@@ -76,7 +76,7 @@ func carry(cook: Node3D, delta: float, _way: Vector2) -> bool:
 			break
 	cook.position = look.to_global(to)
 	if _since < DOWN + 0.3:  # they face the ladder, then the way down; after that they look where they want
-		cook.rotation.y = lerp_angle(cook.rotation.y, PI / 2.0 if _since < 1.6 else PI, 1.0 - exp(-TURNS * delta))
+		cook.rotation.y = lerp_angle(cook.rotation.y, global_rotation.y + (PI / 2.0 if _since < 1.6 else PI), 1.0 - exp(-TURNS * delta))
 	return _since < WAY.back()[1]
 
 
@@ -94,8 +94,8 @@ func pose_at(place: Vector3) -> int:
 func facing(cook: Node3D) -> Variant:
 	var at := look.to_local(cook.global_position)
 	if at.x > 0.8:
-		return Quaternion(Vector3.UP, PI / 2.0)
-	return Quaternion(Vector3.UP, PI) * Quaternion(Vector3.RIGHT, 0.3 * smoothstep(0.9, 1.3, at.z) * (1.0 - smoothstep(2.3, 2.7, at.z))) if at.z > 0.2 else null
+		return Quaternion(Vector3.UP, global_rotation.y + PI / 2.0)
+	return Quaternion(Vector3.UP, global_rotation.y + PI) * Quaternion(Vector3.RIGHT, 0.3 * smoothstep(0.9, 1.3, at.z) * (1.0 - smoothstep(2.3, 2.7, at.z))) if at.z > 0.2 else null
 
 
 ## On the ladder.

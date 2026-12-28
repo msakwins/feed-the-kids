@@ -32,7 +32,7 @@ func _seat() -> Vector3:
 
 
 func begin(cook: Node3D) -> void:
-	cook.rotation.y = PI  # toward the canteen
+	cook.rotation.y = global_rotation.y + PI  # toward the canteen
 
 
 func carry(cook: Node3D, _delta: float, _way: Vector2) -> bool:
@@ -41,7 +41,7 @@ func carry(cook: Node3D, _delta: float, _way: Vector2) -> bool:
 
 
 func way_off(_cook: Node3D) -> Vector3:
-	return Vector3(global_position.x, 0.05, global_position.z + 0.75)
+	return Vector3(0, 0.05, 0) + (global_position + global_basis.z * 0.75) * Vector3(1, 0, 1)
 
 
 func seat_of(_peer: int) -> Variant:

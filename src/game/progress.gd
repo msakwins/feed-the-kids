@@ -20,6 +20,7 @@ var known := []  # the dishes made so far
 var won := []  # the clothes and the furniture the days brought, see gifts.gd
 var recipes := {}  # dish -> the day that brought it
 var given := []  # the decor of those that was put in the shop
+var difficulty := Config.NORMAL  # a number in Config.DIFFICULTIES
 var stock := {}  # good -> helpings left from the last day
 var shelves := []  # which food was on each place of the stock room's shelves, "" = none (pantry.gd)
 
@@ -30,6 +31,7 @@ func _init(of_slot := 1) -> void:
 	if cfg.load(path("cantine", slot)) != OK:
 		return
 	savings = cfg.get_value("money", "savings", 0)
+	difficulty = clampi(cfg.get_value("kitchen", "difficulty", Config.NORMAL), 0, Config.DIFFICULTIES.size() - 1)
 	stock = cfg.get_value("kitchen", "stock", {})
 	shelves = cfg.get_value("kitchen", "shelves", [])
 	won = cfg.get_value("kitchen", "won", [])
@@ -145,6 +147,11 @@ func spend(price: int) -> bool:
 	return true
 
 
+func choose_difficulty(n: int) -> void:
+	difficulty = n
+	_save()
+
+
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	for i: int in best:
@@ -153,6 +160,7 @@ func _save() -> void:
 	cfg.set_value("kitchen", "tier", tier)
 	cfg.set_value("kitchen", "unlocked", unlocked)
 	cfg.set_value("kitchen", "known", known)
+	cfg.set_value("kitchen", "difficulty", difficulty)
 	cfg.set_value("kitchen", "stock", stock)
 	cfg.set_value("kitchen", "shelves", shelves)
 	cfg.set_value("kitchen", "won", won)

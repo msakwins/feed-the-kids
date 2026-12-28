@@ -12,7 +12,6 @@ const RIBBON := Color(0.8, 0.23, 0.2)
 const IVORY := Color(0.94, 0.9, 0.82)
 const BLUE := Color(0.3, 0.53, 0.8)
 const BERRY := Color(0.82, 0.2, 0.18)
-const PAPER := Color(0.97, 0.98, 1.0)
 const LAMPS := [Color(0.92, 0.3, 0.25), Color(1.0, 0.78, 0.3), Color(0.35, 0.6, 0.95), Color(0.45, 0.8, 0.5)]
 const TREE_LAMPS := [Color(1, 0.84, 0.48), Color(1, 0.5, 0.4), Color(0.5, 0.75, 1)]
 const BAUBLES := [Color(0.85, 0.25, 0.22), GOLD, BLUE, Color(0.95, 0.91, 0.83)]
@@ -119,17 +118,6 @@ static func gift(to: Node3D, size: Vector3, color: Color, ribbon: Color) -> void
 	Shapes.rbox(to, Vector3(size.x * 0.15, size.y + 0.01, size.z + 0.028), Vector3(0, size.y / 2.0, 0), ribbon, 0.006, "smooth")
 	Shapes.rbox(to, Vector3(size.x + 0.028, size.y + 0.01, size.z * 0.15), Vector3(0, size.y / 2.0, 0), ribbon, 0.006, "smooth")
 	_bow(to, Vector3(0, size.y + 0.03, 0), 0.3, 0.75, ribbon)
-
-
-## Cut out of paper, on a thread that goes up to `ceiling`.
-static func snowflake(to: Node3D, at: Vector3, r: float, ceiling: float) -> void:
-	Shapes.rod(to, at, Vector3(at.x, ceiling, at.z), 0.003, PAPER)
-	for i in 3:
-		var arm := Shapes.pivot(to, at)
-		arm.rotation.z = i * PI / 3.0
-		Shapes.rbox(arm, Vector3(0.022, r * 2.0, 0.008), Vector3.ZERO, PAPER, 0.004)
-		for side: float in [-0.62, 0.62]:
-			Shapes.rbox(arm, Vector3(r * 0.6, 0.018, 0.008), Vector3(0, r * side, 0), PAPER, 0.004)
 
 
 # --- Pieces ---

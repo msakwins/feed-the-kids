@@ -1,8 +1,6 @@
 extends "res://src/stations/station.gd"
 ## The red ball: cooks kick it as they run into it, or harder with E. The host moves it.
 
-const Playground = preload("res://src/world/playground.gd")
-
 const R := 0.17
 const GRAVITY := 12.0
 const ROLLS := 1.3  # lost each second on the ground
@@ -18,6 +16,7 @@ var look: Node3D
 var _shadow: Node3D
 var _place := Vector3.ZERO
 var _speed := Vector3.ZERO
+var first := Vector3.ZERO  # its place, in front of the goal
 var _home := Vector3.ZERO
 var _goals := 0
 var _goals_seen := 0
@@ -31,6 +30,7 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 
 
 func _ready() -> void:
+	first = position
 	_home = position
 	super()
 
@@ -41,6 +41,18 @@ func reset() -> void:
 	_speed = Vector3.ZERO
 	_back_in = 0.0
 	super()
+
+
+## Somewhere else, or in its first place again: null.
+func waits_at(place) -> void:
+	var to := first if place == null else place + Vector3(0, R, 0) as Vector3
+	if to == _home:
+		return
+	var was_there := _place.distance_to(_home) < R
+	_home = to
+	if was_there:
+		_place = to
+		position = to
 
 
 ## The crosshair sees it, cooks walk on.
@@ -112,7 +124,7 @@ func _physics_process(delta: float) -> void:
 		position.y = R
 		_speed.y = absf(_speed.y) * BOUNCE if _speed.y < -1.0 else 0.0
 	_place = position
-	if _back_in <= 0.0 and Playground.in_goal().has_point(_place):
+	if _back_in <= 0.0 and game.canteen.hall.playground.is_goal(_place):
 		_goals += 1
 		_back_in = AGAIN
 	if _place.y < -1.0 or _place.length() > 60.0:

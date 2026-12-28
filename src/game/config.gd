@@ -134,6 +134,17 @@ const BREAD_CHANCE := 0.45  # a kid asks for some with the meal
 const CROWN_EVERY := 8  # slices of galette, one of them with the charm
 const MORE_KIDS := 4  # each week: the more there are, the more trays pile up and block seats
 const STAR_SHARES := [0.5, 0.75, 0.92]  # of the kids to serve, for each star
+## How hard a canteen is, chosen by its host and kept in the save (progress.gd). Times what is usual: `kids` in a day, seconds
+## between two of them (`every`), their `patience`, and seconds before food burns, then before it catches fire (`burn`).
+## `line`: more or less of them waiting at once. `calm`: no trouble comes twice in a day, and groups are smaller.
+const DIFFICULTIES := [
+	{"name": "Facile", "kids": 0.7, "every": 1.35, "patience": 1.5, "burn": 2.0, "line": -1, "calm": true, "stars": [0.4, 0.65, 0.85]},
+	{"name": "Normal", "kids": 1.0, "every": 1.0, "patience": 1.0, "burn": 1.0, "line": 0, "calm": false, "stars": STAR_SHARES},
+	{"name": "Difficile", "kids": 1.2, "every": 0.85, "patience": 0.8, "burn": 0.7, "line": 1, "calm": false, "stars": STAR_SHARES},
+]
+const NORMAL := 1
+const TIDY_TIME := 20.0  # seconds to clean once the last kid is out, before the bell and the end of the day
+const TIDY_MAX := 60.0  # …at most, if one stays behind
 const FIRST_KID := 90.0  # seconds to cook, once the day has started, before the first kid; before that, cooks build and shop as long as they like
 const BASE_TIME := 150.0  # a service lasts this, plus a little for each kid
 const TIME_PER_KID := 9.0
@@ -201,10 +212,10 @@ const CARAFES_HELD := 4  # by a cook, or in the sink
 const CARAFE_WASH := 1.2  # seconds for each one
 
 ## What comes later in the year: from which day on (0 = the first Monday).
-## Five days a week: never more than two new things in the same one.
+## Five days a week: never more than two new things in the same one, besides a visit.
 const FROM_DAY := {
 	"traits": 1, "messes": 2, "spills": 2, "rubbish": 3,
-	"bread": 5, "allergies": 7,
+	"bread": 5, "allergies": 7, "inspector": 9,
 	"cuts": 10, "fire": 12,
 	"power": 15, "strike": 17,
 	"fights": 20, "wild": 22,
@@ -258,7 +269,22 @@ const DECOR := {
 	"bunting": {"name": "Guirlande", "price": 25, "size": Vector3(1.96, 0.42, 0.13), "wall": true},
 }
 const DECOR_MAX := 40
+## What hangs on the walls from the start, and can be moved like decor: it is not bought, and is only listed with it once it was moved.
+const FIXTURES := {
+	"menu": {"name": "Menu", "price": 0, "size": Vector3(3.2, 1.3, 0.07), "wall": true},
+	"notices": {"name": "Panneau", "price": 0, "size": Vector3(1.24, 0.84, 0.05), "wall": true},
+	"clock_hall": {"name": "Horloge", "price": 0, "size": Vector3(0.44, 0.44, 0.06), "wall": true},
+	"clock_kitchen": {"name": "Horloge", "price": 0, "size": Vector3(0.44, 0.44, 0.06), "wall": true},
+	"recipes": {"name": "Recettes", "price": 0, "size": Vector3(1.74, 1.2, 0.06), "wall": true},
+	"order": {"name": "Écran des commandes", "price": 0, "size": Vector3(1.47, 1.58, 0.1), "wall": true},
+	"extinguisher": {"name": "Extincteur", "price": 0, "size": Vector3(0.4, 0.7, 0.26), "wall": true},
+	"rail": {"name": "Ustensiles", "price": 0, "size": Vector3(3.1, 0.7, 0.1), "wall": true},
+	"shelf": {"name": "Étagère", "price": 0, "size": Vector3(1.76, 0.5, 0.28), "wall": true},
+}
 ## Some days, the line goes on strike: no more vegetables, and nobody takes a plate until what they ask for is ready.
+const INSPECTOR_CHANCE := 0.35  # for each day, once they came for the first time
+const INSPECTOR_COSTS := {"floor": 2, "bin": 2, "burnt": 3, "fire": 6}  # points out of 20, for each thing on the floor…
+const INSPECTOR_PAYS := 2  # coins for each point over 10
 const STRIKE_CHANCE := 0.35  # for each day
 const STRIKE_FOR := ["fries", "fries", "pizza", "pasta", "carbonara"]  # one of these, if it was on a menu before
 const STRIKE_READY := 8  # helpings in the dish, to end it
@@ -295,8 +321,12 @@ const DOORSTEP := Vector3(-6.0, 0.0, -13.7)  # straight out of the doors
 const PLAYGROUND := Vector3(-8.7, 0.0, -15.5)  # out of the school, across the playground: they come from there
 const GET_TIME := 0.25  # seconds for a kid to pull their plate on their tray
 const TAKE_TIME := 0.75  # for a kid to take a tray, cutlery or a glass by the line
-const FOUNTAIN := Vector3(-6.1, 0.0, -6.2)
-const CARAFE_RACK := Vector3(-6.1, 0.0, -6.92)  # where kids stand too
+## The fountain, with the carafes next to it: they move together. Then where kids stand for one and the other: how far aside, and how far in front.
+const WATER := Vector3(-6.7, 0.0, -6.625)
+const WATER_SIZE := Vector3(1.3, 1.1, 0.5)
+const TAP := Vector2(0.425, 0.6)
+const CARAFE_RACK := Vector2(-0.295, 0.6)
+const BUFFET_STOPS := [0.77, 0.85]  # how far in front of the starters, and of the desserts
 const PASS_X := -0.9  # where the front kid stands and gets their plate
 ## Where the starters and the desserts stand (cold_0 and cold_1), and where kids stop in front of them: along the right
 ## wall of the small school, then beside the counter. `yaw`: how both are turned. `robots`: their own places. No furniture in `room`.

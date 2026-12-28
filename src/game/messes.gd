@@ -36,7 +36,7 @@ func reset() -> void:
 	all.clear()
 	spills.clear()
 	_grows_in.clear()
-	_next_spill = _between(Config.SPILL_EVERY)
+	_next_spill = _between(Config.SPILL_EVERY) * game.service.pace().every
 
 
 ## Host only. Returns its id, or 0 when the floor is dirty enough.
@@ -145,7 +145,7 @@ func _process(delta: float) -> void:
 		if game.service.happens("spills") and not game.service.preparing and not game.service.closing:
 			_next_spill -= delta
 			if _next_spill <= 0.0:
-				_next_spill = _between(Config.SPILL_EVERY)
+				_next_spill = _between(Config.SPILL_EVERY) * game.service.pace().every
 				_spill_anywhere()
 	for id in _nodes.keys():
 		if not all.has(id) and not spills.has(id):

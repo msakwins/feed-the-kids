@@ -6,6 +6,7 @@ signal began  # a service starts, in every game
 signal opened  # the first kid comes, in every game
 signal power_changed(on: bool)  # in every game
 signal strike_changed  # the same: it starts, or it ends
+signal rang  # the same: cooks had time to clean, they can end the day
 signal unboxed  # the same: the new machine is out of its box
 
 const Config = preload("res://src/game/config.gd")
@@ -23,8 +24,8 @@ const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
-	"preparing", "closing", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
+const SHARED := ["difficulty", "tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
+	"preparing", "closing", "bell_rang", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
 var level := 0:
@@ -33,6 +34,12 @@ var level := 0:
 			level = value
 			make_rules()
 			show_season()
+## A number in Config.DIFFICULTIES.
+var difficulty := Config.NORMAL:
+	set(value):
+		if value != difficulty:
+			difficulty = value
+			make_rules()
 ## Which machines there are: a number in Config.MACHINES. The last one may still be in its box.
 var tier := 0:
 	set(value):
@@ -57,7 +64,14 @@ var runs := 0  # goes up each time a service starts, even in the middle of anoth
 var started := false
 ## Before the day starts: no clock, no kids and nothing to cook, cooks build and shop. They start it together.
 var preparing := false
-var closing := false  # nobody is left to serve: the clock is stopped, cooks stay until the host goes on
+var closing := false  # nobody is left to serve: the clock is stopped, cooks clean…
+## …then the bell rings, and they stay for as long as they like: the day ends once they all say so.
+var bell_rang := false:
+	set(value):
+		if value != bell_rang:
+			bell_rang = value
+			if value:
+				rang.emit()
 var over := false
 var elapsed := 0.0
 ## Seconds left to cook before the first kid, shown on everyone's HUD. The clock of the day only runs after that.
@@ -108,6 +122,8 @@ var _snapshot_in := 0.0
 var _cuts: Array = []  # when the power will go off today
 var _breaks: Array = []  # when a machine will break down today
 var _strike_at := INF
+var _tidy_for := 0.0  # seconds since the last kid is out, and since nobody waits any more
+var _closed_for := 0.0
 
 
 func _count_machines() -> void:
@@ -123,7 +139,7 @@ func show_season() -> void:
 
 ## Again when the school has grown.
 func make_rules() -> void:
-	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, tier, recipes)
+	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, tier, recipes, difficulty)
 	if strike != "":
 		_rules = Calendar.on_strike(_rules, strike)
 	BurgerTray.with_cheese = "cheese" in goods() or not "burger" in foods()
@@ -132,6 +148,11 @@ func make_rules() -> void:
 ## Everything about the current day (see calendar.gd).
 func rules() -> Dictionary:
 	return _rules
+
+
+## What the difficulty changes.
+func pace() -> Dictionary:
+	return Config.DIFFICULTIES[difficulty]
 
 
 ## What the big dishes hold today, main dishes first.
@@ -164,6 +185,7 @@ func start(index: int) -> void:
 	started = false
 	if all_machines:  # they need all the room there is
 		game.layout.kitchen = Config.KITCHENS.size() - 1
+	difficulty = game.progress.difficulty
 	tier = next_tier()
 	recipes = next_recipes()
 	boxed = has_new_machine() and not fast
@@ -174,6 +196,7 @@ func start(index: int) -> void:
 	game.hands.reset()
 	game.messes.reset()
 	game.robots.reset()
+	game.inspector.reset()
 	game.throws.reset()
 	takings = 0
 	stock = Menu.start_stock()
@@ -193,13 +216,15 @@ func start(index: int) -> void:
 	elapsed = 0.0
 	spawned = 0
 	_group = _pick_group(rules().kids) - 1 if surprises else 0
-	_spawn_in = 0.2 if fast else Config.FIRST_KID
+	_spawn_in = 0.2 if fast else Config.FIRST_KID * pace().every
 	first_kid_in = 0.0
 	closing = false
+	bell_rang = false
 	powered = true
 	_cuts = _plan("power")
 	_breaks = _plan("breaks")
 	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and randf() < Config.STRIKE_CHANCE else INF
+	game.inspector.plan()
 	over = false
 	started = true
 	preparing = not fast
@@ -212,10 +237,12 @@ func stop() -> void:
 	started = false
 	preparing = false
 	closing = false
+	bell_rang = false
 	over = false
 	striking = false
 	powered = true
 	deliveries.clear()
+	game.inspector.reset()
 	game.kids.reset()
 	game.hands.reset()
 
@@ -240,6 +267,9 @@ func tick(delta: float) -> void:
 			_tick_power()
 			_tick_breaks()
 			_tick_strike()
+		elif closing and not bell_rang:
+			_tick_tidying(delta)
+		game.inspector.tick(delta)
 	if game.network.online:
 		_snapshot_in -= delta
 		if _snapshot_in <= 0.0:
@@ -338,6 +368,8 @@ func pay_back_meal() -> void:
 ## The last kid is gone from the line, or time is up. The others finish their meal, and cooks can clean.
 func close() -> void:
 	closing = true
+	_tidy_for = 0.0
+	_closed_for = 0.0
 	striking = false
 	_strike_at = INF
 	powered = true
@@ -346,13 +378,25 @@ func close() -> void:
 	game.network.announce("Service terminé")
 
 
+func _tick_tidying(delta: float) -> void:
+	_closed_for += delta
+	if game.kids.is_empty():
+		_tidy_for += delta
+	if fast or _tidy_for >= Config.TIDY_TIME or _closed_for >= Config.TIDY_MAX:
+		game.everyone.ask()
+		bell_rang = true
+
+
 func finish() -> void:
+	game.inspector.conclude()
+	game.inspector.is_here = false
 	if served > 0:
 		var bonus := maxi(0, Config.CLEAN_HALL - Config.DIRT_COST * game.kids.dirt())
 		clean += bonus
 		takings += bonus
 	started = false
 	closing = false
+	bell_rang = false
 	preparing = false
 	powered = true
 	over = true
@@ -422,7 +466,7 @@ func _tick_kids(delta: float) -> void:
 
 
 func _longest_line() -> int:
-	return LINE + game.network.players.size() + int(level / float(Config.DAYS.size()))
+	return LINE + pace().line + game.network.players.size() + int(level / float(Config.DAYS.size()))
 
 
 ## Kids come alone or a few together, with quiet moments in between. On average, one
@@ -438,7 +482,7 @@ func _next_gap() -> float:
 
 
 func _pick_group(left: int) -> int:
-	var usual: Array = GROUPS[0 if level < FIRST_DAYS else 1 if level < Config.DAYS.size() else 2]
+	var usual: Array = GROUPS[0 if level < FIRST_DAYS or pace().calm else 1 if level < Config.DAYS.size() else 2]
 	var fitting := usual.filter(func(n): return n <= left)
 	return fitting.pick_random() if not fitting.is_empty() else 1
 
@@ -580,7 +624,7 @@ func on_the_way(good: String) -> int:
 
 
 func how_many(what: String) -> int:
-	return 1 if level < Config.FROM_DAY[what] + Config.TWICE_AFTER else 2
+	return 1 if pace().calm or level < Config.FROM_DAY[what] + Config.TWICE_AFTER else 2
 
 
 ## Does this happen yet? See FROM_DAY in config.gd.
@@ -642,7 +686,7 @@ func _make_snapshot() -> Dictionary:
 		stations[kind] = game.stations[kind].snapshot()
 	return {"service": shared, "stations": stations, "kids": game.kids.snapshot(),
 		"held": game.hands.held, "jobs": game.hands.jobs, "drops": game.hands.drops,
-		"messes": game.messes.all, "spills": game.messes.spills, "flying": game.throws.flying, "carafes": game.kids.carafes, "robots": game.robots.snapshot()}
+		"messes": game.messes.all, "spills": game.messes.spills, "flying": game.throws.flying, "carafes": game.kids.carafes, "robots": game.robots.snapshot(), "inspector": game.inspector.snapshot()}
 
 
 ## Packed small: over the internet, what fits in one packet arrives more surely.
@@ -698,5 +742,6 @@ func _snapshot(packed: PackedByteArray) -> void:
 	game.throws.flying = s.flying
 	game.kids.carafes = s.carafes
 	game.robots.apply_snapshot(s.robots)
+	game.inspector.apply_snapshot(s.inspector)
 	if started and runs != before:
 		began.emit()

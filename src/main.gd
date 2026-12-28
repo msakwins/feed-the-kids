@@ -33,6 +33,7 @@ const SavesScreen = preload("res://src/ui/saves_screen.gd")
 const MainMenu = preload("res://src/ui/main_menu.gd")
 const LevelScreen = preload("res://src/ui/level_screen.gd")
 const Robots = preload("res://src/game/robots.gd")
+const Inspector = preload("res://src/game/inspector.gd")
 const DayIntro = preload("res://src/ui/day_intro.gd")
 const UnlockScreen = preload("res://src/ui/unlock_screen.gd")
 const HallChoice = preload("res://src/ui/hall_choice.gd")
@@ -68,6 +69,7 @@ var hands: Node3D
 var messes: Node3D
 var throws: Node3D
 var robots: Node3D
+var inspector: Node3D
 var layout: Node3D
 var decor: Node3D
 var canteen: Node3D
@@ -112,6 +114,7 @@ func _ready() -> void:
 	messes = _part(Messes, "Messes")
 	throws = _part(Throws, "Throws")
 	robots = _part(Robots, "Robots")
+	inspector = _part(Inspector, "Inspector")
 	decor = _part(Decor, "Decor")
 	layout = _part(Layout, "Layout")
 	Seasons.now = Calendar.season()
@@ -243,7 +246,7 @@ func _keys() -> void:
 
 ## Does the day wait for the cooks: to open the canteen, or to end?
 func is_waiting_for_all() -> bool:
-	return service.started and (service.preparing or service.closing)
+	return service.started and (service.preparing or service.bell_rang)
 
 
 ## Host: every cook is ready.
@@ -252,7 +255,7 @@ func _go_on() -> void:
 		service.start(day_intro.chosen_day())
 	elif service.started and service.preparing:
 		service.open_doors()
-	elif service.started and service.closing:
+	elif service.started and service.bell_rang:
 		service.finish()
 
 

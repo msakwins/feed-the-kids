@@ -33,12 +33,24 @@ static func build(skull: Node3D, kind: String, hair: Color) -> void:
 					Shapes.sphere(skull, 0.0085, 0.008, Vector3(side * at.x, at.y, sqrt(SKULL * SKULL - at.length_squared())), FRECKLE).scale.z = 0.6
 		"moustache":
 			for side: float in [-1.0, 1.0]:
-				for part: Array in [[Vector3(side * 0.052, -0.094, 0.318), Vector3(0.115, 0.045, 0.045), -0.12], [Vector3(side * 0.112, -0.082, 0.304), Vector3(0.05, 0.03, 0.03), 0.7]]:
-					var tuft := Shapes.sphere(skull, 0.5, 1.0, part[0], hair, "smooth")
-					tuft.scale = part[1]
-					tuft.rotation.z = side * part[2]
+				_whiskers(skull, side, hair)
 		"plaster":
 			_plaster(skull)
+
+
+## Half of the moustache: full under the nose, thinner along the cheek, its tip a little up.
+static func _whiskers(skull: Node3D, side: float, hair: Color) -> void:
+	const STEPS := 9
+	var rings := []
+	for i in STEPS:
+		var t := i / (STEPS - 1.0)
+		var x := lerpf(-0.004, 0.108, t)
+		var y := -0.08 - 0.014 * sin(t * PI * 0.75) + 0.018 * t * t * t
+		var thick := (0.0165 + 0.004 * sin(t * PI)) * sqrt(1.0 - pow(t, 3.0) * 0.985)
+		var out := Vector3(x, y, sqrt(SKULL * SKULL - x * x - y * y)).normalized()
+		var at := out * (SKULL + 0.002)
+		rings.append([Vector3(side * at.x, at.y, at.z), Vector3(side * out.x, out.y, out.z) * thick * 0.8, Vector3(side * -0.25 * t, 1.0, 0.0).normalized() * thick])
+	Shapes.part(skull, Shapes.loft("whiskers_%d" % side, rings, 4, 18), Vector3.ZERO, hair, "smooth")
 
 
 static func _glass(skull: Node3D, side: float) -> Node3D:
@@ -50,8 +62,13 @@ static func _glass(skull: Node3D, side: float) -> Node3D:
 ## Over the nose, and to the ears.
 static func _arms(skull: Node3D, color: Color, y: float) -> void:
 	Shapes.rod(skull, Vector3(-0.045, y, 0.342), Vector3(0.045, y, 0.342), 0.0075, color)
-	for side: float in [-1.0, 1.0]:
-		Shapes.rod(skull, Vector3(side * 0.185, y + 0.005, 0.31), Vector3(side * 0.325, 0.02, 0.05), 0.007, color)
+	for side: float in [-1.0, 1.0]:  # around the head, to the ear
+		var line := []
+		for i in 7:
+			var turn := lerpf(0.54, 1.42, i / 6.0)
+			var out := Vector3(side * sin(turn), 0, cos(turn))
+			line.append([out * (SKULL + 0.007) + Vector3(0, lerpf(y + 0.005, 0.02, i / 6.0), 0), out * 0.007, Vector3(0, 0.007, 0)])
+		Shapes.part(skull, Shapes.loft("glasses_%d_%.3f" % [side, y], line, 3, 10), Vector3.ZERO, color)
 
 
 static func _plaster(skull: Node3D) -> void:

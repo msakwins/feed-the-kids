@@ -15,6 +15,8 @@ const SPEED := 2.2
 const WILD_SPEED := 1.75  # times faster
 const IN_MESS := 0.4  # how much slower through food on the floor
 const MIND_CHANGES := 0.8  # patience left when an undecided kid asks for something else
+const SULKS_FOR := 1.5  # seconds with a sad bubble after a wrong plate
+const MIND_TAKES := 0.1  # and how much of it goes by first, once they have ordered
 const DUST := Color(0.86, 0.76, 0.62)
 const NOWHERE := Vector3.INF
 # Moods.
@@ -57,6 +59,8 @@ var shelf := 0  # host: the starters or the desserts, while choosing
 var extras: Array = []  # the starter and the dessert they took
 var patience := 70.0  # seconds, for the first in line
 var in_line := false  # host: they reached the line, and their wait began
+var has_ordered := false  # they know what they want, and show it
+var mind_changes_at := MIND_CHANGES  # host: patience left when an undecided one does
 var _wait_time := 70.0  # the same with the kids who were ahead of them
 var patience_left := 1.0  # 1 = just arrived, 0 = gives up
 var slot := 0  # host: their place in the line
@@ -71,6 +75,7 @@ var stays := 0.0  # seconds before they walk: their plate is on its way
 var _fed_for := 9.0  # seconds since they were given a plate, and since theirs was taken
 var _gave_for := 9.0
 var _had := [false, false]
+var _was_served := false  # since they were last in line
 var has_eaten := false
 var glass_no := 0  # the number under the glass on the tray (0 = no glass)
 
@@ -126,6 +131,11 @@ func receive_meal(foods: Array) -> void:
 	has_eaten = false
 
 
+func order() -> void:
+	has_ordered = true
+	mind_changes_at = minf(MIND_CHANGES, patience_left - MIND_TAKES)
+
+
 ## Everything is on the floor.
 func drop_meal() -> void:
 	has_tray = false
@@ -151,6 +161,7 @@ func ask_for_more() -> void:
 	patience *= Config.SECONDS_PATIENCE
 	patience_left = 1.0
 	in_line = false
+	has_ordered = false
 
 
 func _ask() -> void:
@@ -186,7 +197,9 @@ func _process(delta: float) -> void:
 		_live(delta)
 	_show_tray(delta)
 	_show_dust()
-	_bubble.visible = state in ["queue", "fight"] or mood == HUNGRY
+	_was_served = has_food or (_was_served and state != "queue")
+	_bubble.visible = state in ["queue", "fight", "hurt"] or (mood == HUNGRY and (not _was_served or _fed_for < SULKS_FOR))
+	_bubble.thinking = mood == WAITING and not has_ordered
 	_bubble.asking = mood == WAITING
 	_bubble.hurt = state == "hurt"
 	_bubble.show_wait(patience_left, KidBody.smile_for(mood, patience_left), delta)
@@ -281,7 +294,7 @@ func _add_glass_reader() -> void:
 
 func snapshot() -> Array:
 	return [kid_id, position, state, mood, patience_left, _faces(), has_tray, has_food, has_eaten, glass_no, wants, extras,
-		character, allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes]
+		character, allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes, has_ordered]
 
 
 func apply_snapshot(data: Array) -> void:
@@ -305,4 +318,5 @@ func apply_snapshot(data: Array) -> void:
 	is_king = data[19]
 	has_cutlery = data[20]
 	takes = data[21]
+	has_ordered = data[22]
 	wants = data[10]

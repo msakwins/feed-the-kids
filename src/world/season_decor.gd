@@ -37,13 +37,14 @@ const HANGS_EVERY := 0.42  # metres between two flowers of the garland…
 const BOW := 1.7  # …and between two nails
 const SAG := 0.2
 const STRAW := Color(0.93, 0.8, 0.55)
-const FLAKES := [Vector3(0.0, 0.5, 0.15), Vector3(0.55, 0.32, 0.11), Vector3(-0.5, 0.4, 0.12)]  # aside, how low, how big
+const HANGING := [Vector2(0.0, 0.5), Vector2(0.55, 0.32), Vector2(-0.5, 0.4)]  # aside, how low
 
 var game: Node
 var _walls := []  # x of the right walls it was built for
 var _shows := []  # the season, and whether it is Christmas
 var _small_tree: Node3D  # goes with its counter
 var _rooms := {}  # "hall", "kitchen" -> what hangs there
+var _wreaths := []  # still to hang: place, turn, radius
 
 
 func _ready() -> void:
@@ -94,8 +95,11 @@ func _show(room: String, build: Callable) -> void:
 		_rooms[room].free()
 	var all := Shapes.pivot(self)
 	_rooms[room] = all
+	_wreaths.clear()
 	build.call(all)
 	Shapes.merge(all)
+	for wreath: Array in _wreaths:  # each on its own: it goes away when something hangs there
+		_hang_wreath(all, wreath)
 	for piece: GeometryInstance3D in all.find_children("*", "GeometryInstance3D", true, false):
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # close to the ceiling lights, they would cover the walls
 	if all.has_meta("halos") and room == "hall":
@@ -104,6 +108,8 @@ func _show(room: String, build: Callable) -> void:
 		Christmas.show_halos(all)
 	if room == "hall":
 		Lighting.belongs_to_hall(all)
+	if game.decor != null:
+		game.decor.hide_covered()
 
 
 func _tree_at() -> Vector3:
@@ -119,16 +125,13 @@ func _hall(to: Node3D, right: float) -> void:
 	Christmas.garland(to, Vector3(LEFT, HIGH, HALL_BACK), Vector3(right - 0.1, HIGH, HALL_BACK), Vector3.BACK)
 	Christmas.garland(to, Vector3(LEFT, HIGH, HALL_BACK), Vector3(LEFT, HIGH, HALL_FRONT), Vector3.RIGHT)
 	Christmas.garland(to, Vector3(right - 0.08, HIGH, HALL_BACK), Vector3(right - 0.08, HIGH, HALL_FRONT), Vector3.LEFT)
-	_wreath(to, Vector3(-2.2, 2.0, -11.93), 0.0, 0.25)
+	_wreaths.append([Vector3(-2.2, 2.0, -11.93), 0.0, 0.25])
 	_tree(to, _tree_at(), TREE_HIGH)
 	for i in GIFTS.size():
 		var gift: Array = GIFTS[i]
 		var it := Shapes.pivot(to, _in_small_hall(GIFTS_IN_SMALL_HALL[i]) if game.layout.school == 0 else gift[0])
 		it.rotation.y = gift[4]
 		Christmas.gift(it, gift[1], gift[2], gift[3])
-	for x: float in [-4.5, -1.0, 2.5].filter(func(at): return at < right - 1.0):
-		for flake: Vector3 in FLAKES:
-			Christmas.snowflake(to, Vector3(x + flake.x, 2.95 - flake.y, -8.3 + flake.x), flake.z, CEILING)
 
 
 ## `walls`: x of the right one and z of the back one. A small kitchen only gets a garland.
@@ -142,13 +145,16 @@ func _kitchen(to: Node3D, walls: Vector2) -> void:
 	Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(LEFT, HIGH, -2.7), Vector3.RIGHT)
 	Christmas.garland(to, Vector3(right - 0.08, HIGH, back), Vector3(right - 0.08, HIGH, -0.9), Vector3.LEFT)
 	Christmas.garland(to, Vector3(-3.9, 1.99, 5.07), Vector3(1.8, 1.99, 5.07), Vector3.FORWARD, 0.12)  # under the hood
-	_wreath(to, Vector3(right - 0.06, 1.95, 4.15), -PI / 2.0, 0.2)
+	_wreaths.append([Vector3(right - 0.06, 1.95, 4.15), -PI / 2.0, 0.2])
 
 
-func _wreath(to: Node3D, at: Vector3, yaw: float, r: float) -> void:
-	var wreath := Shapes.pivot(to, at)
-	wreath.rotation.y = yaw
-	Christmas.wreath(wreath, r)
+func _hang_wreath(to: Node3D, it: Array) -> void:
+	var wreath := Shapes.pivot(to, it[0])
+	wreath.rotation.y = it[1]
+	Christmas.wreath(wreath, it[2])
+	Shapes.merge(wreath)
+	wreath.set_meta("covers", Vector2(it[2], it[2]) * 2.6)  # with its bow
+	wreath.add_to_group("gives_way")
 
 
 func _tree(to: Node3D, at: Vector3, high: float) -> void:
@@ -165,7 +171,7 @@ func _seasonal_hall(to: Node3D, right: float) -> void:
 	_string(to, Vector3(right - 0.08, HIGH, HALL_BACK), Vector3(right - 0.08, HIGH, HALL_FRONT), Vector3.LEFT)
 	var i := 0
 	for x: float in [-4.5, -1.0, 2.5].filter(func(at): return at < right - 1.0):
-		for one: Vector3 in FLAKES:
+		for one: Vector2 in HANGING:
 			_hanging(to, Vector3(x + one.x, 2.95 - one.y, -8.3 + one.x), i)
 			i += 1
 	_cupboard(Shapes.pivot(to, _in_small_hall(CUPBOARD_IN_SMALL_HALL) if game.layout.school == 0 else CUPBOARD))
@@ -201,10 +207,9 @@ func _flower_of_season(to: Node3D, yaw: float, i: int) -> void:
 			Seasons.big_leaf(to, 0.115, Vector3(0, -0.1, 0), Seasons.LEAVES[i % 3], 0.35 * (i % 3 - 1))
 
 
-## Of paper, on a thread from the ceiling: butterflies, suns, leaves or snowflakes.
+## Of paper, on a thread from the ceiling: butterflies, suns or leaves. Nothing in winter.
 func _hanging(to: Node3D, at: Vector3, i: int) -> void:
 	if Seasons.now == Seasons.WINTER:
-		Christmas.snowflake(to, at, 0.12, CEILING)
 		return
 	Shapes.rod(to, at, Vector3(at.x, CEILING, at.z), 0.003, Seasons.IVORY)
 	var it := Shapes.pivot(to, at)

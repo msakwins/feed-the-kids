@@ -39,9 +39,9 @@ func _process(_delta: float) -> void:
 func _draw_rooms() -> void:
 	_corners.clear()
 	_colors.clear()
-	for in_hall: bool in [false, true]:
-		var room: Rect2 = layout.room(in_hall)
-		var taken: Array = layout.floor_taken(in_hall)
+	for floor_there: Array in layout.floors():
+		var room: Rect2 = floor_there[0]
+		var taken: Array = floor_there[1].filter(room.intersects)
 		for i in ceili(room.size.x / CELL):
 			for j in ceili(room.size.y / CELL):
 				var cell := Rect2(room.position + Vector2(i, j) * CELL, Vector2.ONE * CELL).intersection(room)

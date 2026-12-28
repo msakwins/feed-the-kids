@@ -24,6 +24,7 @@ signal changed(kid: Node3D, what: String)  # "hurt", "healed", "undecided", "wil
 ## The places in the line where they help themselves, like what is on the counter there (serving_line.gd).
 const BY_TRAYS := 3
 const BY_CUTLERY := 2  # and the glasses
+const ORDERS := 3  # how many at the front of the line show what they want; the others still think
 const REACH := 0.75  # from the middle of a trolley to the kid who uses it
 const AWAY := -1  # a kid went to get a carafe
 const NONE := -2  # no carafe
@@ -154,10 +155,16 @@ func front():
 	return queue[0] if queue.size() > 0 and queue[0].slot == 0 and queue[0].state == "queue" and queue[0].has_arrived() else null
 
 
+func _take_orders() -> void:
+	for kid in queue.slice(0, ORDERS):
+		if kid.in_line and not kid.has_ordered and kid.state == "queue":
+			kid.order()
+
+
 ## An undecided kid asks for something else, once.
 func _change_minds() -> void:
 	for kid in queue:
-		if kid.character == Characters.UNDECIDED and kid.patience_left < Kid.MIND_CHANGES:
+		if kid.has_ordered and kid.character == Characters.UNDECIDED and kid.patience_left < kid.mind_changes_at:
 			var options := Characters.options(game.service.rules(), kid.wants[0])
 			var others := options.filter(func(food): return not food in kid.wants)
 			kid.character = ""  # this time they are sure
@@ -430,13 +437,11 @@ func go_eat(kid: Node3D, happy := true) -> void:
 
 ## To the starters, then to the desserts, when there are any left.
 func _go_and_choose(kid: Node3D, first: int) -> void:
-	var buffet := Config.buffet(game.layout.school, game.layout.hall_right())
 	for shelf in range(first, 2):
 		if game.stations["cold_%d" % shelf].count > 0:
-			var aside := randf_range(-0.2, 0.2)
 			kid.shelf = shelf
-			_walk(kid, "choosing", [buffet.stops[shelf] + Vector3(aside * cos(buffet.yaw), 0, aside * sin(buffet.yaw))], CHOOSE_TIME)
-			kid.facing = buffet.yaw
+			_walk(kid, "choosing", [game.layout.buffet_stop(shelf, randf_range(-0.2, 0.2))], CHOOSE_TIME)
+			kid.facing = game.stations["cold_%d" % shelf].rotation.y
 			return
 	_find_seat(kid)
 
@@ -456,7 +461,7 @@ func _sit_down(kid: Node3D) -> void:
 	if is_free and game.stations.carafes.count > 0 and game.stations.fountain.count > 0:
 		carafes[seat.table] = AWAY
 		kid.tray_at = Seats.tray_spot(seat)
-		_walk(kid, "fetching", [Seats.floor_spot(seat), Config.CARAFE_RACK])
+		_walk(kid, "fetching", [Seats.floor_spot(seat), game.layout.in_front("water", Config.CARAFE_RACK)])
 	else:
 		_start_eating(kid, seat)
 
@@ -510,6 +515,7 @@ func _process(delta: float) -> void:
 	if game.is_loaded and game.network.is_host():
 		_join_strike()
 		_help_themselves(delta)
+		_take_orders()
 		_change_minds()
 		_let_loose()
 		_pick_fights(delta)
@@ -533,7 +539,7 @@ func _next_step(kid: Node3D) -> void:
 		"fetching":
 			if game.stations.carafes.take_one():
 				kid.carafe = 0
-				kid.go("to_tap", [Config.FOUNTAIN])
+				kid.go("to_tap", [game.layout.in_front("water", Config.TAP)])
 			else:
 				_walk_to_seat(kid, "bringing", seats.seat_of(kid.kid_id))
 		"to_tap":
@@ -675,6 +681,10 @@ func _drop_on_trolley(kid: Node3D) -> void:
 func _leave_tray_on_table(kid: Node3D, seat: Dictionary) -> void:
 	kid.has_tray = false
 	seat.drop = game.hands.put_down(Items.dirty_trays(1), Seats.tray_spot(seat))
+
+
+func is_empty() -> bool:
+	return get_children().all(func(kid): return kid.is_queued_for_deletion())
 
 
 ## How many things there are to clean in the hall: trays and used carafes on the tables or on the floor, food, water.

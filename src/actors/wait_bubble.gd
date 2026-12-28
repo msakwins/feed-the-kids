@@ -19,6 +19,7 @@ static var _boxes := {}  # food -> the room it takes, as it is tipped
 
 var asking := true  # false hides the food (once served, or gone)
 var hurt := false  # shows a plaster instead
+var thinking := false  # they have not ordered yet
 
 var _time := 0.0
 var _smile := 1.0
@@ -137,13 +138,14 @@ func show_wait(left: float, smile: float, delta: float) -> void:
 	_hop = move_toward(_hop, 0.0, delta * 1.8)
 	global_basis = camera.global_basis * Basis(Vector3.BACK, sin(_time * 13.0) * 0.12 * hurry) * Basis.from_scale(Vector3.ONE * (1.0 + 0.35 * sin(_hop * PI)))
 	for food in _foods:
-		food.visible = asking
+		food.visible = asking and not thinking
 	if _badge != null:
-		_badge.visible = asking
+		_badge.visible = asking and not thinking
 	_plaster.visible = hurt
 	_shader.set_shader_parameter("left", left)
 	_shader.set_shader_parameter("smile", _smile)
-	_shader.set_shader_parameter("foods", _room if asking else 1.0 if hurt else 0.0)
+	_shader.set_shader_parameter("thinks", thinking)
+	_shader.set_shader_parameter("foods", 0.0 if thinking else _room if asking else 1.0 if hurt else 0.0)
 
 
 func _no_shadows(node: Node) -> void:

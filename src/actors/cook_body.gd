@@ -43,6 +43,7 @@ var _skin: Color
 var _apron: Color
 var _has_bib := false
 var _outfit := ""  # one of CookClothes.KINDS, or "" = the jacket and its apron
+var _sleeve := JACKET
 var _trousers := TROUSERS
 var _trousers_cloth := "gingham"
 var _upper: Node3D
@@ -107,9 +108,9 @@ func build(look: Dictionary) -> void:
 			_build_scarf()
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Shapes.pivot(_upper, Vector3(side * SHOULDER.x, SHOULDER.y, 0))
-		CookArm.upper(shoulder, wears.get("sleeve", JACKET), wears)
+		CookArm.upper(shoulder, wears.get("sleeve", _sleeve), wears)
 		var elbow := Shapes.pivot(shoulder, Vector3(0, -CookArm.UPPER, 0))
-		_wrists.append(CookArm.lower(elbow, side, wears.get("sleeve", JACKET), wears.get("cuff", _apron), _skin, wears))
+		_wrists.append(CookArm.lower(elbow, side, wears.get("sleeve", _sleeve), wears.get("cuff", _apron), _skin, wears))
 		_arms.append(shoulder)
 		_elbows.append(elbow)
 	_head = Shapes.pivot(_upper, Vector3(0, NECK, 0))

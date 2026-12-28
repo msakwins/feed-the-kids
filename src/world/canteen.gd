@@ -130,10 +130,10 @@ const STATIONS := [
 	["cold_1", DessertFridge, Vector3(1.5, 1.75, 0.75), Vector3(0, 0.875, 0), Color.TRANSPARENT],
 	["trolley_1", Trolley, TROLLEY_SIZE, Config.TROLLEYS[0] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["trolley_2", Trolley, TROLLEY_SIZE, Config.TROLLEYS[1] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
-	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.FOUNTAIN + Vector3(-0.6, 0.425, 0), Color.TRANSPARENT, FROM_LEFT],
-	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.CARAFE_RACK + Vector3(-0.6, 0.4, 0), Palette.CREAM, FROM_LEFT],
+	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.WATER + Vector3(0, 0.425, 0.425), Color.TRANSPARENT, FROM_LEFT],
+	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.WATER + Vector3(0, 0.4, -0.295), Palette.CREAM, FROM_LEFT],
 	# In the playground.
-	["roundabout", Roundabout, Vector3(2.3, 1.0, 2.3), Vector3(4.8, 0.5, -19.6), Color.TRANSPARENT],
+	["roundabout", Roundabout, Vector3(2.3, 1.0, 2.3), Playground.ROUNDABOUT + Vector3(0, 0.5, 0), Color.TRANSPARENT],
 	["slide", Slide, Vector3(1.6, 2.6, 1.5), Playground.TOWER + Vector3(0, 1.3, 0), Color.TRANSPARENT],
 	["spider_net", SpiderNet, Vector3(0.3, 3.0, 0.3), Playground.NET + Vector3(0, 1.5, 0), Color.TRANSPARENT],
 	["swing_1", Swing, Vector3(0.9, 0.5, 0.4), Playground.SWINGS + Vector3(-0.7, 0.36, 0), Color.TRANSPARENT],
@@ -153,7 +153,7 @@ const COUNTERS := [
 	["extra_2", Vector3(1.4, 0.72, 0.62), Vector3(-4.6, 0.36, 1.2), 2],
 	["table", Vector3(1.14, 0.02, 0.86), Vector3(-0.62, 0.754, 2.2), 4],  # the left of the middle table
 ]
-## What goes with the right wall of the kitchen, then with the electrical room.
+## What hangs on the right wall of the kitchen, then what goes with the electrical room.
 const ON_THE_SIDE := ["order", "extinguisher"]
 const IN_POWER := ["breaker", "broom", "medikit", "wrench"]
 ## What goes with the stock room.
@@ -164,7 +164,6 @@ const READY_IN_STOCK := 10.1  # their x while the kitchen is not full, before th
 const BACK_WALL := ["fridge", "grill", "fryer", "pot", "freezer", "oven", "cutter", "peeler"]
 ## Cooks can move these, the counters and the middle table (layout.gd).
 const MOVABLE := BACK_WALL + ["bin", "dishwasher"]
-const LEFT_WALL := -6.9  # x: what hangs farther left is on it
 const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 
 var game: Node
@@ -195,8 +194,10 @@ func build(report: Callable) -> void:
 		steps.append(_add_station.bind(s))
 	steps.append(place_buffet)
 	steps.append(_add_table)
+	steps.append(_add_water)
+	steps.append(func(): hall.playground.can_move())
 	steps.append(_add_ready_shelves)
-	steps.append(func(): Settle.still(self, [game.layout]))
+	steps.append(func(): Settle.still(self, [game.layout, game.decor]))
 	steps.append(func(): Lighting.sort_rooms(self))
 	steps.append(_light_playground)
 	var since := Time.get_ticks_msec()
@@ -279,16 +280,13 @@ func resize_kitchen() -> void:
 	for kind: String in IN_POWER:
 		var station: Node3D = game.stations[kind]
 		station.transform = _power_room.transform * _power_homes.get_or_add(kind, station.transform)
-	for kind: String in ON_THE_SIDE:
-		game.stations[kind].position.x += right - before
 	var moved := right - KitchenSide.FULL
 	_stock_room.position = Vector3(moved, 0.003, 0.003) if moved < 0.0 else Vector3.ZERO  # just over the floor, and in front of the wall it stands against
 	for kind: String in IN_STOCK:
 		game.stations[kind].move_home(right - before)
 	_ready_shelves.position.x = READY_IN_STOCK + moved if moved < 0.0 else READY[1].x
-	_recipes.position = Config.KITCHENS[game.layout.kitchen].recipes
-	_recipes.rotation.y = -PI / 2.0 if _recipes.position.x < LEFT_WALL else 0.0
 	_kitchen.fit(right, back)
+	game.decor.show_fixtures()
 	_lighting.fit(back)
 
 
@@ -296,9 +294,20 @@ func resize_kitchen() -> void:
 func place_buffet() -> void:
 	var it := Config.buffet(game.layout.school, game.layout.hall_right())
 	for i in 2:
-		var shelves: Node3D = game.stations["cold_%d" % i]
-		shelves.position = Vector3(it.at[i].x, shelves.position.y, it.at[i].y)
-		shelves.rotation.y = it.yaw
+		var kind := "cold_%d" % i
+		var shelves: Node3D = game.stations[kind]
+		if game.layout.has(kind):
+			game.layout.set_home(kind, [it.at[i].x, it.at[i].y, roundi(it.yaw / (PI / 2.0))])
+		else:
+			shelves.position = Vector3(it.at[i].x, shelves.position.y, it.at[i].y)
+			shelves.rotation.y = it.yaw
+			game.layout.add(kind, shelves.size, shelves.position, it.yaw, [shelves])
+
+
+## The fountain with its carafes, and the sink with where plates dry.
+func _add_water() -> void:
+	game.layout.add("water", Config.WATER_SIZE, Config.WATER, FROM_LEFT, [game.stations.fountain, game.stations.carafes])
+	game.layout.add("sink", Kitchen.SINK, Kitchen.SINK_PLACE, FROM_LEFT, [_kitchen.sink, game.stations.sink, game.stations.drainer])
 
 
 ## The middle table moves with what is on it.
@@ -335,7 +344,11 @@ func _build_kitchen() -> void:
 	_recipes = RecipeBoard.new()
 	_recipes.position = Config.KITCHENS.back().recipes
 	add_child(_recipes)
-	var write := func(): _recipes.show_day(game.service.level, game.service.tier, game.service.recipes, game.service.strike)
+	for it: Array in [["recipes", _recipes, false], ["clock_kitchen", _kitchen.clock, false], ["rail", _kitchen.rail, true], ["shelf", _kitchen.over_sink, true]]:
+		game.decor.add_fixture(it[0], it[1], it[2])
+	var write := func():
+		_recipes.show_day(game.service.level, game.service.tier, game.service.recipes, game.service.strike)
+		game.decor.light("recipes")
 	game.service.began.connect(write)
 	game.service.strike_changed.connect(write)
 
@@ -380,6 +393,8 @@ func _add_station(s: Array) -> void:
 		shadows.append(Shapes.wall_shadow(self, Vector2(s[2].x, s[2].y), Vector3(s[3].x, s[3].y, 5.95), 0.22, 0.35))
 	if s[0] in ["pantry", "pantry_2"]:
 		game.layout.add_styled(s[0], station)
+	if s[0] in ON_THE_SIDE:
+		game.decor.add_fixture(s[0], station, true)
 	if s[0] in MOVABLE:
 		game.layout.add(s[0], s[2], s[3], station.rotation.y, [station], shadows)
 

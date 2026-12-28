@@ -7,6 +7,7 @@ const Config = preload("res://src/game/config.gd")
 const Look = preload("res://src/art/decor.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 
 const HALL_FRONT := -3.0  # z between the dining hall and the kitchen
 const FAR := 14.0  # how far a wall can be from the cook
@@ -18,13 +19,11 @@ const BANDS := {"hall_far": 1.0, "hall_side": 1.0, "back": 1.8}  # how high the 
 const BAND_THICK := 0.045  # …and how far they stick out
 const CEILING := 2.99
 const REFUSED := 0.14  # a piece is held this far from the wall where it can't be, or what hangs there would hide it
-const OLD_DRAWING := Vector2(0.36, 0.46)  # those of dining_hall.gd, hidden behind what is hung there
-## What hangs on the walls already: which one, then from where to where along it, and in height.
+## What can't be covered on the walls: which one, then from where to where along it, and in height.
 const TAKEN := [
-	["hall_far", Rect2(-1.7, 1.2, 3.4, 1.4)], ["hall_far", Rect2(-3.25, 2.15, 0.5, 0.5)], ["hall_far", Rect2(1.8, 1.15, 1.3, 0.9)], ["hall_far", Rect2(-6.85, 0.0, 1.7, 2.4)],
+	["hall_far", Rect2(-6.85, 0.0, 1.7, 2.4)],
 	["hall_side", Rect2(-5.72, 1.28, 1.64, 1.14)], ["hall_side_right", Rect2(-11.22, 1.28, 1.64, 1.14)], ["hall_side_left", Rect2(-9.95, 0.0, 1.6, 2.4)],
-	["back", Rect2(-3.97, 2.0, 5.84, 1.0)], ["back", Rect2(2.45, 2.15, 0.5, 0.5)], ["back", Rect2(-4.0, 1.3, 3.1, 0.7)],
-	["right", Rect2(1.05, 1.1, 1.5, 1.04)], ["right", Rect2(3.0, 1.1, 0.4, 0.7)], ["right", Rect2(4.6, 2.35, 0.7, 0.5)],
+	["back", Rect2(-3.97, 2.0, 5.84, 1.0)], ["right", Rect2(4.6, 2.35, 0.7, 0.5)],
 	["left", Rect2(0.0, 0.0, 1.9, 2.2)], ["front", Rect2(4.05, 0.0, 1.9, 2.0)],
 ]
 ## Where the hall's own plant stands; layout.gd keeps the rest free.
@@ -33,6 +32,7 @@ const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 var game: Node
 var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away}
 var _nodes: Array = []  # the same, as shown
+var _fixtures := {}  # one of Config.FIXTURES -> {"node", "mount": from the wall to it, "body": for the crosshair, or null}
 var _held := -1
 var _from := []  # its place before
 var _is_paid := true
@@ -47,9 +47,135 @@ func _ready() -> void:
 	add_child(_mark)
 
 
+static func about(kind: String) -> Dictionary:
+	return Config.DECOR[kind] if Config.DECOR.has(kind) else Config.FIXTURES[kind]
+
+
+# --- What hangs there from the start ---
+
+## `node` is at its first place, in the full kitchen. `has_body`: the crosshair already sees it.
+func add_fixture(kind: String, node: Node3D, has_body: bool) -> void:
+	var at := _where(_home(kind))
+	var body: StaticBody3D = null
+	if not has_body:
+		body = StaticBody3D.new()
+		Blocks.shape(body, about(kind).size)
+		(body.get_child(0) as Node3D).position = _middle(kind)
+		add_child(body)
+	_fixtures[kind] = {"node": node, "mount": at.affine_inverse() * node.global_transform, "body": body}
+	_show_fixture(kind)
+
+
+## Its first place: that depends on the kitchen.
+func _home(kind: String) -> Array:
+	var walls := _wall_places()
+	match kind:
+		"menu":
+			return [0.0, 1.9, walls.hall_far, 0]
+		"notices":
+			return [2.45, 1.6, walls.hall_far, 0]
+		"clock_hall":
+			return [-3.0, 2.4, walls.hall_far, 0]
+		"clock_kitchen":
+			return [2.7, 2.4, walls.back, 2]
+		"rail":
+			return [-2.45, 1.65, walls.back - 0.02, 2]
+		"shelf":
+			return [walls.left, 1.69, 0.95, 1]
+		"order":
+			return [walls.right, 1.74, 1.8, 3]
+		"extinguisher":
+			return [walls.right, 1.3, 3.2, 3]
+	var at: Vector3 = Config.KITCHENS[game.layout.kitchen].recipes
+	return [walls.left, at.y, at.z, 1] if at.x < -6.9 else [at.x, at.y, walls.back - 0.05, 2]
+
+
+func _entry(kind: String) -> int:
+	return all.find_custom(func(piece): return piece.kind == kind)
+
+
+## Where it is now.
+func _fixture_place(kind: String) -> Array:
+	var i := _entry(kind)
+	return _home(kind) if i < 0 or all[i].place.is_empty() else all[i].place
+
+
+func show_fixtures() -> void:
+	for kind: String in _fixtures:
+		_show_fixture(kind)
+
+
+func _show_fixture(kind: String) -> void:
+	var it: Dictionary = _fixtures[kind]
+	var at := _where(_fixture_place(kind))
+	it.node.global_transform = at * it.mount
+	var is_held: bool = is_holding() and all[_held].kind == kind
+	if it.body != null:
+		it.body.transform = at
+		it.body.collision_layer = 1 if game.layout.editing and not is_held and it.node.is_visible_in_tree() else 0
+	elif it.get("is_solid", true) == is_held:  # its own body
+		it.is_solid = not is_held
+		for shape: CollisionShape3D in it.node.find_children("*", "CollisionShape3D", true, false):
+			shape.disabled = is_held
+	if it.get("in_hall", null) != (at.origin.z < HALL_FRONT):
+		it.in_hall = at.origin.z < HALL_FRONT
+		light(kind)
+
+
+## By the lamps of the room it is in. Again when it was drawn anew.
+func light(kind: String) -> void:
+	for piece: GeometryInstance3D in _fixtures[kind].node.find_children("*", "GeometryInstance3D", true, false) if _fixtures.has(kind) else []:
+		piece.layers = Lighting.HALL if _fixtures[kind].in_hall else Lighting.KITCHEN
+
+
+func _fixture_at(target: Node) -> String:
+	for kind: String in _fixtures if target != null else {}:
+		var it: Dictionary = _fixtures[kind]
+		if target == it.body or target == it.node or it.node.is_ancestor_of(target):
+			return kind
+	return ""
+
+
+## Not moved, and seen in this kitchen.
+func _fixtures_at_home() -> Array:
+	return _fixtures.keys().filter(func(kind): return _fixtures[kind].node.is_visible_in_tree() and (_entry(kind) < 0 or all[_entry(kind)].place.is_empty()))
+
+
+## The floor in front of what cooks use on a wall: nothing tall hides it.
+func in_front() -> Array:
+	return ["order", "extinguisher"].filter(func(kind): return _fixtures.has(kind)).map(func(kind: String) -> Rect2:
+		var at := _where(_fixture_place(kind))
+		var half: float = about(kind).size.x / 2.0
+		var from := at * Vector3(-half, 0, 0)
+		var to := at * Vector3(half, 0, 0.6)
+		return Rect2(from.x, from.z, to.x - from.x, to.z - from.z).abs())
+
+
+## All of them back to their first place, and what hangs there back to the shop.
+func send_home() -> void:
+	for i in range(all.size() - 1, -1, -1):
+		if i != _held and _fixtures.has(all[i].kind):
+			_remove(i)
+	show_fixtures()
+	for i in all.size():
+		if i != _held and not all[i].place.is_empty() and is_for_walls(all[i].kind) and _meets_fixture(i):
+			_put(i, [])
+
+
+func _remove(i: int) -> void:
+	_nodes.pop_at(i).queue_free()
+	all.remove_at(i)
+	if _held > i:
+		_held -= 1
+	hide_covered()
+	show_fixtures()
+
+
+# --- What was bought ---
+
 ## Shows these pieces instead of those there were. The held one stays in the hands, unless a friend took it.
 func show_all(pieces: Array) -> void:
-	pieces = pieces.filter(func(piece): return Config.DECOR.has(piece.kind))
+	pieces = pieces.filter(func(piece): return Config.DECOR.has(piece.kind) or _fixtures.has(piece.kind))
 	var new_one: String = all[_held].kind if is_holding() and not _is_paid else ""
 	if new_one != "":
 		put_back()
@@ -67,7 +193,7 @@ func show_all(pieces: Array) -> void:
 		elif all[i].place != pieces[i].place:
 			_put(i, pieces[i].place.duplicate())
 	_cut(pieces.size())
-	if new_one != "":
+	if new_one != "" and not (_fixtures.has(new_one) and _entry(new_one) >= 0):
 		take(new_one)
 
 
@@ -78,7 +204,8 @@ func _cut(n: int) -> void:
 	while all.size() > n:
 		all.pop_back()
 		_nodes.pop_back().queue_free()
-	_hide_old_drawings()
+	hide_covered()
+	show_fixtures()
 
 
 ## What is saved and sent: a held piece is still where it was, and one that is not paid is not there.
@@ -99,15 +226,17 @@ func _add(kind: String, place: Array) -> void:
 		i = _held
 		_held += 1
 	var body := StaticBody3D.new()
-	Blocks.shape(body, Config.DECOR[kind].size)
+	Blocks.shape(body, about(kind).size)
 	(body.get_child(0) as Node3D).position = _middle(kind)
 	var look := Shapes.pivot(body)
-	Look.build(kind, look)
-	Shapes.merge(look)
+	if not _fixtures.has(kind):
+		Look.build(kind, look)
+		Shapes.merge(look)
 	if _hangs(kind):  # so close to the ceiling lights, its shadow would cover the walls
 		for piece: GeometryInstance3D in look.find_children("*", "GeometryInstance3D", true, false):
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Look.add_life(kind, look)
+	if not _fixtures.has(kind):
+		Look.add_life(kind, look)
 	add_child(body)
 	all.insert(i, {"kind": kind, "place": []})
 	_nodes.insert(i, body)
@@ -116,7 +245,7 @@ func _add(kind: String, place: Array) -> void:
 
 ## The middle of its body: what stands on the floor starts there, the rest is centered on the wall.
 func _middle(kind: String) -> Vector3:
-	var size: Vector3 = Config.DECOR[kind].size
+	var size: Vector3 = about(kind).size
 	return Vector3(0, 0, size.z / 2.0) if is_for_walls(kind) else Vector3(0, -size.y / 2.0, 0) if _hangs(kind) else Vector3(0, size.y / 2.0, 0)
 
 
@@ -126,46 +255,60 @@ func _put(i: int, place: Array) -> void:
 	if not place.is_empty():
 		_nodes[i].transform = _where(place)
 	_make_solid(i)
-	_hide_old_drawings()
+	hide_covered()
+	if _fixtures.has(all[i].kind):
+		_show_fixture(all[i].kind)
 
 
 func _where(place: Array) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, place[3] * PI / 2.0), Vector3(place[0], place[1], place[2]))
 
 
-func _hide_old_drawings() -> void:
-	for drawing: Node3D in get_tree().get_nodes_in_group("old_drawings"):
-		var it := drawing.global_position
-		var area := Rect2(Vector2(it.z, it.y) - OLD_DRAWING / 2.0, OLD_DRAWING)
-		drawing.visible = not range(all.size()).any(func(i): return not all[i].place.is_empty() and is_for_walls(all[i].kind) and int(all[i].place[3]) % 2 == 1 and absf(all[i].place[0] - it.x) < 0.1 and area.intersects(_wall_area(i)))
+## The first drawings on the walls and the Christmas wreaths, while something hangs in their place.
+func hide_covered() -> void:
+	for piece: Node3D in get_tree().get_nodes_in_group("gives_way"):
+		var it := piece.global_position
+		var size: Vector2 = piece.get_meta("covers")
+		piece.visible = not range(all.size()).any(func(i):
+			if all[i].place.is_empty() or not is_for_walls(all[i].kind):
+				return false
+			var is_side: bool = int(all[i].place[3]) % 2 == 1
+			var area := Rect2(Vector2(it.z if is_side else it.x, it.y) - size / 2.0, size)
+			return absf(_depth(i) - (it.x if is_side else it.z)) < 0.1 and area.intersects(_wall_area(i)))
 
 
 ## Cooks walk on rugs and by pictures: those only have a body for the crosshair, while the kitchen is being arranged.
 func _make_solid(i: int) -> void:
 	var is_there: bool = i != _held and not all[i].place.is_empty()
-	_nodes[i].collision_layer = 1 if is_there and (_stands(all[i].kind) or game.layout.editing) else 0
+	_nodes[i].collision_layer = 1 if is_there and not _fixtures.has(all[i].kind) and (_stands(all[i].kind) or game.layout.editing) else 0
 
 
 func refresh() -> void:
 	for i in all.size():
 		_make_solid(i)
+	show_fixtures()
 
 
 func is_for_walls(kind: String) -> bool:
-	return Config.DECOR[kind].has("wall")
+	return about(kind).has("wall")
 
 
 ## On the floor, and not flat like a rug.
 func _stands(kind: String) -> bool:
-	return not is_for_walls(kind) and not _hangs(kind) and Config.DECOR[kind].size.y > 0.1
+	return not is_for_walls(kind) and not _hangs(kind) and about(kind).size.y > 0.1
 
 
 ## From the ceiling: over everything else.
 func _hangs(kind: String) -> bool:
-	return Config.DECOR[kind].has("ceiling")
+	return about(kind).has("ceiling")
 
 
 # --- The shop ---
+
+## How many were bought.
+func _bought() -> int:
+	return saved().filter(func(piece): return not _fixtures.has(piece.kind)).size()
+
 
 func how_many(kind: String) -> int:
 	return all.filter(func(piece): return piece.kind == kind).size()
@@ -173,7 +316,7 @@ func how_many(kind: String) -> int:
 
 ## One more, that waits in the shop.
 func store(kind: String) -> void:
-	if saved().size() < Config.DECOR_MAX:
+	if _bought() < Config.DECOR_MAX:
 		_add(kind, [])
 
 
@@ -183,14 +326,14 @@ func _put_away(kind: String) -> int:
 
 ## 0 for one that waits in the shop, -1 when there is no room for more.
 func price(kind: String) -> int:
-	return 0 if _put_away(kind) >= 0 else Config.DECOR[kind].price if all.size() < Config.DECOR_MAX else -1
+	return 0 if _put_away(kind) >= 0 or _fixtures.has(kind) else about(kind).price if _bought() < Config.DECOR_MAX else -1
 
 
 ## A piece from the shop, in the hands of this cook. It is paid once it has a place.
 func take(kind: String) -> void:
 	if is_holding() or price(kind) < 0 or game.layout.savings() < price(kind):
 		return
-	_is_paid = price(kind) == 0
+	_is_paid = _put_away(kind) >= 0
 	if not _is_paid:
 		_add(kind, [])
 	_hold(_put_away(kind))
@@ -206,19 +349,28 @@ func holds_for_walls() -> bool:
 	return is_holding() and is_for_walls(all[_held].kind)
 
 
-## The piece the crosshair is on; -1: none.
+## Is the crosshair on a piece?
+func finds(target: Node) -> bool:
+	return at(target) >= 0 or _fixture_at(target) != ""
+
+
+## The piece the crosshair is on; -1: none, or one that was never moved.
 func at(target: Node) -> int:
-	return _nodes.find(target) if target != null else -1
+	return -1 if target == null else _nodes.find(target) if _fixture_at(target) == "" else _entry(_fixture_at(target))
 
 
 func pick_up(target: Node) -> void:
-	_hold(at(target))
+	if at(target) >= 0:
+		_hold(at(target))
+	else:
+		take(_fixture_at(target))
 
 
 func _hold(i: int) -> void:
 	_held = i
 	_from = all[i].place.duplicate()
 	_make_solid(i)
+	show_fixtures()
 
 
 func turn() -> void:
@@ -242,9 +394,10 @@ func put_back() -> void:
 	if _is_paid:
 		_put(_held, _from)
 	else:
-		_nodes.pop_at(_held).queue_free()
-		all.remove_at(_held)
-		_hide_old_drawings()
+		var i := _held
+		_let_go()
+		_remove(i)
+		return
 	_let_go()
 
 
@@ -266,6 +419,13 @@ func move(i: int, kind: String, place: Array) -> bool:
 	if i < 0 or i >= all.size() or i == _held or all[i].kind != kind:
 		return false
 	var before: Array = all[i].place
+	if place.is_empty() and _fixtures.has(kind):  # back to its first place, if nothing hangs there now
+		all[i].place = _home(kind)
+		var is_free := not _meets_another(i)
+		all[i].place = before
+		if is_free:
+			_remove(i)
+		return is_free
 	_put(i, place)
 	if place.is_empty() or _has_room(i):
 		return true
@@ -275,16 +435,17 @@ func move(i: int, kind: String, place: Array) -> bool:
 
 ## Host: the same with one that is bought.
 func buy(kind: String, place: Array) -> bool:
-	if not Config.DECOR.has(kind) or saved().size() >= Config.DECOR_MAX or game.progress.savings < Config.DECOR[kind].price:
+	if _fixtures.has(kind) and is_holding() and not _is_paid and all[_held].kind == kind:  # the host was moving it too
+		put_back()
+	if _fixtures.has(kind) and _entry(kind) >= 0:
+		return false
+	if not (Config.DECOR.has(kind) or _fixtures.has(kind)) or not _fixtures.has(kind) and _bought() >= Config.DECOR_MAX or game.progress.savings < about(kind).price:
 		return false
 	_add(kind, place)
 	var i := _held - 1 if is_holding() and not _is_paid else all.size() - 1
 	if _has_room(i):
-		return game.progress.spend(Config.DECOR[kind].price)
-	all.remove_at(i)
-	_nodes.pop_at(i).queue_free()
-	if _held > i:
-		_held -= 1
+		return game.progress.spend(about(kind).price)
+	_remove(i)
 	return false
 
 
@@ -294,6 +455,8 @@ func _has_room(i: int) -> bool:
 
 
 func _meets_another(i: int) -> bool:
+	if is_for_walls(all[i].kind) and _meets_fixture(i):
+		return true
 	for k in all.size():
 		if k == i or k == _held or all[k].place.is_empty() or is_for_walls(all[k].kind) != is_for_walls(all[i].kind):
 			continue
@@ -305,6 +468,13 @@ func _meets_another(i: int) -> bool:
 	return false
 
 
+## One that was never moved.
+func _meets_fixture(i: int) -> bool:
+	return _fixtures_at_home().any(func(kind):
+		var home := _home(kind)
+		return kind != all[i].kind and home[3] == all[i].place[3] and absf(_depth_of(home) - _depth(i)) < TOUCH * 2.0 and _wall_area(i).intersects(_wall_area_of(kind, home)))
+
+
 func _let_go() -> void:
 	_held = -1
 	_is_paid = true
@@ -314,11 +484,11 @@ func _let_go() -> void:
 
 func prompt(target: Node) -> String:
 	if not is_holding():
-		return "E : déplacer : " + Config.DECOR[all[at(target)].kind].name
-	var it: Dictionary = Config.DECOR[all[_held].kind]
+		return "E : déplacer : " + about(all[at(target)].kind if at(target) >= 0 else _fixture_at(target)).name
+	var it: Dictionary = about(all[_held].kind)
 	if not fits():
 		return it.name
-	return "E : poser : %s" % it.name + ("" if _is_paid else " · %d %s" % [it.price, Config.COIN])
+	return "E : poser : %s" % it.name + ("" if _is_paid or it.price == 0 else " · %d %s" % [it.price, Config.COIN])
 
 
 ## Keeps the held piece where the cook looks from `eye`.
@@ -352,13 +522,13 @@ func _ceiling_spot(eye: Transform3D) -> Vector2:
 	var look := -eye.basis.z
 	if look.y <= 0.0:
 		return game.layout.floor_spot(eye, game.layout.HALL_REACH)
-	var up: float = CEILING - Config.DECOR[all[_held].kind].size.y / 2.0 - eye.origin.y
+	var up: float = CEILING - about(all[_held].kind).size.y / 2.0 - eye.origin.y
 	var flat := Vector2(look.x, look.z)
 	return Vector2(eye.origin.x, eye.origin.z) + flat.normalized() * minf(flat.length() * up / look.y, game.layout.HALL_REACH)
 
 
 func _follow_wall(eye: Transform3D) -> void:
-	var size: Vector3 = Config.DECOR[all[_held].kind].size
+	var size: Vector3 = about(all[_held].kind).size
 	var look := -eye.basis.z
 	var hit := _feel(eye.origin, eye.origin + look * FAR)
 	_wall = _wall_at(hit)
@@ -393,21 +563,21 @@ func _fits_floor() -> bool:
 	var in_hall := area.get_center().y < HALL_FRONT
 	if area.intersects(PLANT) or area.intersects(Config.buffet(game.layout.school, game.layout.hall_right()).robots):
 		return false
-	return game.layout.is_free(area, in_hall, Config.DECOR[kind].size.y) and (not in_hall or game.layout.kids_can_walk([_held, all[_held].place.duplicate()]))
+	return game.layout.is_free(area, in_hall, about(kind).size.y) and (not in_hall or game.layout.kids_can_walk([_held, all[_held].place.duplicate()]))
 
 
 func _fits_wall() -> bool:
 	if _wall == "":
 		return false
 	var area := _wall_area(_held)
-	for it: Array in TAKEN + [_recipes()]:
+	for it: Array in TAKEN:
 		if it[0] in [_wall, _wall_name()] and area.intersects(it[1]):
 			return false
 	if _meets_another(_held):
 		return false
 	# The wall must be behind all of it, with nothing against it there.
 	var it := _where(all[_held].place)
-	var half: Vector3 = Config.DECOR[all[_held].kind].size / 2.0
+	var half: Vector3 = about(all[_held].kind).size / 2.0
 	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		for y: float in [-1.0, 0.0, 1.0]:
 			var there := it * Vector3(x * half.x, y * half.y, FEEL)
@@ -450,14 +620,22 @@ func _wall_at(hit: Dictionary) -> String:
 
 ## How far along its axis the wall of a piece is.
 func _depth(i: int) -> float:
-	return all[i].place[2 if all[i].place[3] % 2 == 0 else 0]
+	return _depth_of(all[i].place)
+
+
+func _depth_of(place: Array) -> float:
+	return place[2 if place[3] % 2 == 0 else 0]
 
 
 ## What a piece covers, along the wall and in height.
 func _wall_area(i: int) -> Rect2:
-	var size: Vector3 = Config.DECOR[all[i].kind].size
-	var along: float = all[i].place[0 if all[i].place[3] % 2 == 0 else 2]
-	return Rect2(along - size.x / 2.0, all[i].place[1] - size.y / 2.0, size.x, size.y)
+	return _wall_area_of(all[i].kind, all[i].place)
+
+
+func _wall_area_of(kind: String, place: Array) -> Rect2:
+	var size: Vector3 = about(kind).size
+	var along: float = place[0 if place[3] % 2 == 0 else 2]
+	return Rect2(along - size.x / 2.0, place[1] - size.y / 2.0, size.x, size.y)
 
 
 func _area(i: int) -> Rect2:
@@ -465,7 +643,7 @@ func _area(i: int) -> Rect2:
 
 
 func _area_at(kind: String, spot: Vector2, turns: int) -> Rect2:
-	var size := Vector2(Config.DECOR[kind].size.x, Config.DECOR[kind].size.z)
+	var size := Vector2(about(kind).size.x, about(kind).size.z)
 	if turns % 2 == 1:
 		size = Vector2(size.y, size.x)
 	return Rect2(spot - size / 2.0, size)
@@ -477,12 +655,6 @@ func floor_taken() -> Array:
 
 
 # --- When the school changes ---
-
-## Where the board with the recipes hangs.
-func _recipes() -> Array:
-	var at: Vector3 = Config.KITCHENS[game.layout.kitchen].recipes
-	var on_left := at.x < -6.9
-	return ["left" if on_left else "back", Rect2((at.z if on_left else at.x) - 0.87, at.y - 0.6, 1.74, 1.2)]
 
 
 ## The right wall of the hall, or of the kitchen, moved, with what hangs on it.

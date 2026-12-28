@@ -181,6 +181,7 @@ func _listen() -> void:
 		game.stations[kind].add_child(wheels)
 		_carts[kind] = [wheels, game.stations[kind].position]
 	game.service.opened.connect(play.bind("school_bell", 0.7))
+	game.service.rang.connect(play.bind("school_bell", 0.7))
 	game.service.power_changed.connect(_on_power_changed)
 	game.service.strike_changed.connect(func():
 		if game.service.striking or game.service.started and not game.service.closing and game.service.strike != "":

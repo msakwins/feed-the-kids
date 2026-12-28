@@ -13,15 +13,19 @@ const Lighting = preload("res://src/world/lighting.gd")
 
 const TABLE := Vector3(2.4, 0.75, 0.9)
 const TABLE_PLACE := Vector3(0, 0, 2.2)
+const SINK := Vector3(1.42, 0.75, 0.92)
+const SINK_PLACE := Vector3(-6.54, 0, 0.95)
 const DEEP := 5.95  # z of the back wall everything here was made for
 const HOOD := -3.95  # x of its left end, over the grill
 const HOODS := {false: 3.0, true: 5.8}  # how long it is, in a small kitchen and in a deep one: over what cooks there
 const HOOD_SIZE := Vector2(0.26, 0.86)  # how high, how deep
 
 var table: Node3D
+var sink: Node3D
 var rail := WallWare.new()
 var shelf := WallWare.new()
-var _clock: Node3D
+var over_sink: Node3D  # the shelf and its shadow
+var clock: Node3D
 var _hoods := {}  # like HOODS
 var _back: Node3D  # what goes with the back wall
 var _extras: Node3D  # only once the kitchen has grown: at first, there is little in it
@@ -38,8 +42,8 @@ func _ready() -> void:
 	_utensil_rail()
 	_prep_table()
 	_wet_floor_sign()
-	_clock = Shapes.pivot(_back)
-	Props.clock(_clock, Vector3(2.7, 2.4, 5.95), PI)
+	clock = Shapes.pivot(_back, Vector3(2.7, 2.4, 5.95))
+	Props.clock(clock, Vector3.ZERO, PI)
 
 
 ## Slim, with a duct to the ceiling and a warm light under it.
@@ -65,7 +69,7 @@ func _build_hood(long: float) -> Node3D:
 func fit(right: float, back: float) -> void:
 	var is_deep := back >= DEEP
 	_back.position.z = back - DEEP
-	_clock.visible = is_deep
+	clock.visible = is_deep
 	_extras.visible = is_deep
 	_under_table.visible = is_deep
 	for deep: bool in _hoods:
@@ -80,14 +84,15 @@ func _left_wall(z: float) -> Node3D:
 
 
 func _sink() -> void:
-	_left_wall(0.95).add_child(Sink.new())
+	sink = _left_wall(0.95)
+	sink.add_child(Sink.new())
 
 
 func _wall_shelf() -> void:
-	var wall := _left_wall(0.95)
-	Shapes.wall_shadow(wall, Vector2(1.7, 0.05), Vector3(0.0, 1.582, -0.055), 0.12, 0.35)
+	over_sink = _left_wall(0.95)
+	Shapes.wall_shadow(over_sink, Vector2(1.7, 0.05), Vector3(0.0, 1.582, -0.055), 0.12, 0.35)
 	shelf.position = Vector3(0, 1.67, -0.03)
-	wall.add_child(shelf)
+	over_sink.add_child(shelf)
 	shelf.setup("shelf")
 
 
