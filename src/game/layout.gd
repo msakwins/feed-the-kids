@@ -63,7 +63,7 @@ var school := 0:  # how big, a number in Config.SCHOOLS
 		school = clampi(value, 0, Config.SCHOOLS.size() - 1)
 		_move_hall()
 		game.service.make_rules()
-## How big the kitchen is, a number in Config.KITCHENS.
+## How big the kitchen is, a number in Config.KITCHENS: the one of the school, but in the tests, where it has all the machines.
 var kitchen := Config.KITCHENS.size() - 1:
 	set(value):
 		if value != kitchen:
@@ -130,12 +130,12 @@ func add_styled(piece: String, it: Node3D) -> void:
 
 ## Puts everything where it was last time.
 func restore() -> void:
-	kitchen = Config.kitchen_at(game.service.tier, game.service.weeks)
 	var file := ConfigFile.new()
 	if file.load(_path()) == OK:
 		var had: int = clampi(file.get_value("kitchen", "tables", 0), 0, Config.TABLES.size())
 		first_tables = file.get_value("kitchen", "first_tables", -1)
-		school = maxi(file.get_value("kitchen", "school", 0), Config.SCHOOLS.find_custom(func(size): return size.tables >= had))
+		school = maxi(file.get_value("kitchen", "size", _size_before(file)), Config.SCHOOLS.find_custom(func(size): return size.tables >= had))
+		kitchen = school
 		tables = clampi(had, tables_owned(), tables_max())
 		game.robots.owned = file.get_value("kitchen", "robots", [])
 		Materials.repaint(file.get_value("kitchen", "colors", 0))
@@ -152,8 +152,16 @@ func restore() -> void:
 				_place(piece, _pieces[piece].home)
 		_untangle_tables()
 		_arranged()
+		if not file.has_section_key("kitchen", "size"):
+			save()
 	else:
 		_start_over()
+
+
+## The kitchen used to grow by itself, each week: a school from then has at least the size of its kitchen.
+func _size_before(file: ConfigFile) -> int:
+	var weeks := int(game.progress.next_day() / float(Config.DAYS.size()))
+	return clampi(maxi(file.get_value("kitchen", "school", 0), maxi(weeks, Config.school_for(game.service.tier))), 0, Config.SCHOOLS.size() - 1)
 
 
 ## The hall was arranged another way when this was saved: tables that ended up in one another all go home, and decor makes room.
@@ -172,7 +180,8 @@ func _path() -> String:
 ## The first kitchen: the small school, nothing bought, nothing moved.
 func _start_over() -> void:
 	first_tables = -1
-	school = 0
+	school = 0 if game.progress.is_empty() else _size_before(ConfigFile.new())
+	kitchen = school
 	tables = tables_owned()
 	game.robots.owned = []
 	_equip(_with_washer({}), {} if game.progress.is_empty() else Config.WARES_BEFORE)
@@ -480,7 +489,9 @@ func _make(change: Array) -> void:
 				for i in tables:
 					if _in_the_way("hall_%d" % i):
 						_place("hall_%d" % i, _pieces["hall_%d" % i].home)
-				game.decor.make_room(_buffet_floor())
+				_untangle_tables()
+				if not game.service.all_machines:
+					kitchen = school
 		["robot", var kind]:
 			if Config.ROBOTS.has(kind) and not game.robots.has(kind) and game.progress.spend(Config.ROBOTS[kind].price):
 				game.robots.owned = game.robots.owned + [kind]
@@ -973,7 +984,7 @@ func save() -> void:
 	file.set_value("kitchen", "styles", _styles)
 	file.set_value("kitchen", "first_tables", first_tables)
 	file.set_value("kitchen", "robots", game.robots.owned)
-	file.set_value("kitchen", "school", school)
+	file.set_value("kitchen", "size", school)
 	file.set_value("kitchen", "decor", game.decor.saved())
 	file.set_value("kitchen", "upgrades", upgrades)
 	file.set_value("kitchen", "wares", wares)

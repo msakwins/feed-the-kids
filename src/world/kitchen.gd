@@ -127,7 +127,7 @@ func _wet_floor_sign() -> void:
 			var text := Label3D.new()
 			text.text = "SOL\nGLISSANT"
 			text.font_size = 48
-			text.pixel_size = 0.0015
+			text.pixel_size = 0.00105
 			text.modulate = Palette.INK
 			text.position = Vector3(0, 0.05, -0.012)
 			text.rotation.y = PI

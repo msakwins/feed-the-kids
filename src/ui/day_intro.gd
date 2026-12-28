@@ -69,8 +69,6 @@ func open(level: int) -> void:
 	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
 	if game.service.has_new_machine():
 		fresh.append("machine")
-	if game.service.grows(level):
-		fresh.append("bigger")
 	_show(level, tier, fresh, dishes)
 	if game.network.online:
 		_show.rpc(level, tier, fresh, dishes)
@@ -135,7 +133,7 @@ func _build(level: int) -> void:
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var topics := Steps.topics(level)
 	var shop := topics.filter(func(what): return what == "shop")  # nothing to cook without it
-	var todo := _new.filter(func(what): return what in ["machine", "bigger"]) + shop + _dishes + topics.filter(func(what): return what != "shop")
+	var todo := _new.filter(func(what): return what == "machine") + shop + _dishes + topics.filter(func(what): return what != "shop")
 	for what: String in todo:
 		_tabs[what] = _tab(list, what, level > 0 and what in _new)
 		_tabs[what].custom_minimum_size.y = minf(TAB.y, (CARD.y - EDGE * 2.0) / todo.size() - 4.0)
@@ -155,8 +153,6 @@ func _build(level: int) -> void:
 func _name_of(what: String) -> Array:
 	if what == "machine":
 		return [Config.MACHINES[_tier].name, "at_" + Config.MACHINES[_tier].shown[0]]
-	if what == "bigger":
-		return ["Cuisine agrandie", "arrange"]
 	if Steps.TOPICS.has(what):
 		return Steps.TOPICS[what]
 	if what == "fresh_fries":
@@ -197,7 +193,7 @@ func _select(what: String) -> void:
 	for c in _page.get_children():
 		_page.remove_child(c)
 		c.queue_free()
-	var steps: Array = Steps.delivery(_tier) if what == "machine" else Steps.BIGGER if what == "bigger" else Steps.HOW[what]
+	var steps: Array = Steps.delivery(_tier) if what == "machine" else Steps.HOW[what]
 	var rows: Array = Steps.ROWS.get(steps.size(), [steps.size()])
 	_page.add_theme_constant_override("separation", 20)
 	var sizes: Array = TWO if rows == [2, 2] else THREE

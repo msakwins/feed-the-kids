@@ -36,9 +36,9 @@ const MACHINES := [
 	{"stars": 22, "kinds": ["oven"], "shown": ["oven"], "name": "Four"},
 ]
 const ALL_MACHINES := 4  # the last of them
-## The kitchen starts small. Its walls move back on the first three Mondays. `tier`: with that many of the MACHINES, it is at least that big;
+## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `tier`: from that one of the MACHINES on, a smaller kitchen has no room;
 ## `right`, `back`: x and z of these walls; `recipes`: where the board hangs, on the back wall or on the left one; `homes`: what has another place, x, z and quarter turns,
-## or x alone; `without`: the counters that are not there yet. `hall`, `tables`: the right wall and the tables of the small school's dining hall.
+## or x alone; `without`: the counters that are not there yet. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
 	{"tier": 0, "right": 3.2, "back": 3.6, "hall": 3.3, "tables": 2, "recipes": Vector3(-6.97, 1.6, -1.7), "without": ["counter_left", "counter_right"],
 		"homes": {"table": [-1.8, 0.45, 0], "counter_middle": [2.87, 1.25, 1], "freezer": [-0.3], "fryer": [1.0], "cutter": [-5.6]}},
@@ -307,17 +307,17 @@ const BUFFET := [
 const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
 const TROLLEYS := [Vector3(-4.3, 0.0, -10.9), Vector3(-3.1, 0.0, -10.9)]
 const TROLLEY_AREA := Vector2(0.8, 0.6)
-## Where tables stand at first. The first ones are there with the small school (KITCHENS); those after TABLES_OWNED have to be bought.
+## Where tables stand at first. The first ones are there with the small school (KITCHENS), two more with the next; those after TABLES_OWNED have to be bought.
 const TABLES := [Vector3(-0.6, 0.0, -6.9), Vector3(-0.6, 0.0, -9.6), Vector3(2.4, 0.0, -6.8), Vector3(2.4, 0.0, -9.6),
 	Vector3(5.2, 0.0, -6.8), Vector3(5.2, 0.0, -9.6), Vector3(8.0, 0.0, -6.8),
 	Vector3(8.0, 0.0, -9.6), Vector3(10.8, 0.0, -6.8), Vector3(10.8, 0.0, -9.6)]
 const TABLES_OWNED := 4
 const TABLE_PRICES := [60, 80, 100, 120, 140, 160]  # each one costs more
-## The school grows: room for more tables, and more kids. `right`: x of the hall's right wall.
+## The school grows: a bigger kitchen (KITCHENS), a bigger dining hall and more kids. `right`: x of the hall's right wall.
 const SCHOOLS := [
-	{"name": "Petite école", "price": 0, "right": 4.9, "tables": 4, "more_kids": 0, "max_kids": 34},
-	{"name": "École moyenne", "price": 300, "right": 9.8, "tables": 7, "more_kids": 6, "max_kids": 48},
-	{"name": "Grande école", "price": 500, "right": 12.6, "tables": 10, "more_kids": 12, "max_kids": 60},
+	{"name": "Petite école", "price": 0, "right": 4.9, "tables": 2, "kitchen": "Petite cuisine", "more_kids": 0, "max_kids": 18},
+	{"name": "École moyenne", "price": 200, "right": 9.8, "tables": 7, "kitchen": "Cuisine moyenne", "more_kids": 6, "max_kids": 48},
+	{"name": "Grande école", "price": 500, "right": 12.6, "tables": 10, "kitchen": "Grande cuisine", "more_kids": 12, "max_kids": 60},
 ]
 const BENCH_Z := 0.75  # benches, on both sides of a table
 const TABLE_TOP := 0.75
@@ -340,8 +340,9 @@ static func dishes_max(tier: int) -> int:
 	return 3 if tier == 0 else DISHES_MAX
 
 
-static func kitchen_at(tier: int, week: int) -> int:
-	return clampi(maxi(week, KITCHENS.rfind_custom(func(size): return size.tier <= tier)), 0, KITCHENS.size() - 1)
+## The smallest school whose kitchen has room for that one of the MACHINES.
+static func school_for(tier: int) -> int:
+	return KITCHENS.rfind_custom(func(size): return size.tier <= tier)
 
 
 ## Stars spent to unlock that one of the MACHINES.

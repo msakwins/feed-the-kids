@@ -147,6 +147,10 @@ func _path(parent: Node) -> void:
 		if i <= there:
 			foot.add_child(Icon.new("tick", 20))
 			continue
+		if i == there + 1 and _progress.can_unlock() and game.layout.school < Config.school_for(i):  # no room for it yet
+			foot.add_child(Icon.new("school", 24))
+			Kit.title(foot, Config.SCHOOLS[Config.school_for(i)].name, 15)
+			continue
 		foot.add_child(Icon.new("star", 20))
 		if i == there + 1:
 			var bar := Kit.bar(foot, Vector2(54, 10))

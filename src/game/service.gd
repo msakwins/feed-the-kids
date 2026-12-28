@@ -23,7 +23,7 @@ const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["weeks", "tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
+const SHARED := ["tier", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
 	"preparing", "closing", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
@@ -38,15 +38,8 @@ var tier := 0:
 	set(value):
 		if value != tier:
 			tier = value
-			_fit_kitchen()
 			_count_machines()
 			make_rules()
-## How many weeks this canteen has done.
-var weeks := 0:
-	set(value):
-		if value != weeks:
-			weeks = value
-			_fit_kitchen()
 ## The recipes that were won, dish -> day. null: all of them.
 var recipes = {}:
 	set(value):
@@ -117,11 +110,6 @@ var _breaks: Array = []  # when a machine will break down today
 var _strike_at := INF
 
 
-func _fit_kitchen() -> void:
-	if game != null and game.layout != null:
-		game.layout.kitchen = Config.kitchen_at(tier, weeks)
-
-
 func _count_machines() -> void:
 	var before := machines
 	machines = Config.machines_at(tier - 1 if boxed else tier)
@@ -174,7 +162,8 @@ func is_serving() -> bool:
 
 func start(index: int) -> void:
 	started = false
-	weeks = weeks_done()
+	if all_machines:  # they need all the room there is
+		game.layout.kitchen = Config.KITCHENS.size() - 1
 	tier = next_tier()
 	recipes = next_recipes()
 	boxed = has_new_machine() and not fast
@@ -216,8 +205,6 @@ func start(index: int) -> void:
 	preparing = not fast
 	runs += 1
 	began.emit()
-	if grows(level):
-		game.network.announce("Cuisine agrandie")
 
 
 ## Another day is being chosen: this one is given up.
@@ -263,17 +250,6 @@ func tick(delta: float) -> void:
 ## The machines of the day to come.
 func next_tier() -> int:
 	return Config.ALL_MACHINES if all_machines else game.progress.next_tier()
-
-
-func weeks_done() -> int:
-	return Config.KITCHENS.size() if all_machines else int(game.progress.next_day() / float(Config.DAYS.size()))
-
-
-## Is there more room from that day on? On Mondays, the first time it is played.
-func grows(day: int) -> bool:
-	if all_machines or day != game.progress.next_day() or day == 0 or day % Config.DAYS.size() != 0:
-		return false
-	return Config.kitchen_at(next_tier(), weeks_done()) > Config.kitchen_at(game.progress.tier, weeks_done() - 1)
 
 
 ## The recipes of the day to come.

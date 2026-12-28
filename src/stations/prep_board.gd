@@ -349,7 +349,7 @@ func _sprinkle() -> void:
 ## A hand full of cheese, shaken all over the dish.
 func _over_dish() -> Vector3:
 	var place := Vector3(0.17 * cos(_since * 8.0) - 0.03, top + 0.25 + 0.02 * sin(_since * 30.0), -0.06 + 0.08 * sin(_since * 8.0))
-	return place if _by_me else place * Vector3(0.6, 1, 0.6) + Vector3(-0.03, 0, -0.04)
+	return place if _by_me else place * Vector3(0.5, 1, 0.5) + Vector3(-0.12, -0.07, -0.01)  # beside of a friend's chin
 
 
 ## What is sprinkled covers the dish little by little.

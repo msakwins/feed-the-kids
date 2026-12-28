@@ -59,7 +59,7 @@ func close() -> void:
 
 
 func _can_open() -> bool:
-	return game.network.is_host() and not game.service.all_machines and game.level_screen.visible and game.progress.can_unlock()
+	return game.network.is_host() and not game.service.all_machines and game.level_screen.visible and game.progress.can_unlock() and game.layout.school >= Config.school_for(game.progress.unlocked + 1)
 
 
 @rpc("authority", "reliable")

@@ -126,10 +126,6 @@ static func topics(level: int) -> Array:
 	return TOPICS.keys().filter(func(topic): return TOPICS[topic][2] == level)
 
 
-## The kitchen has grown.
-const BIGGER := [["", "Plus de place\nen cuisine", "arrange"]]
-
-
 ## How a new machine comes in.
 static func delivery(tier: int) -> Array:
 	return [["", "Pousser le carton\nen cuisine", "dolly"], ["", "Déballer\nla machine", "at_" + Config.MACHINES[tier].shown[0]]]

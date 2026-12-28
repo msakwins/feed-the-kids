@@ -4,6 +4,7 @@ extends RefCounted
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Food = preload("res://src/art/food.gd")
+const Flags = preload("res://src/art/flags.gd")
 
 const BUN := Color(0.87, 0.58, 0.25)
 const INSIDE := Color(0.98, 0.86, 0.62)
@@ -12,7 +13,7 @@ const CHEESE := Color(1.0, 0.76, 0.2)
 const SALAD := Color(0.4, 0.64, 0.26)
 const SALAD_HEART := Color(0.62, 0.78, 0.4)
 const TOMATO := Color(0.89, 0.3, 0.21)
-const FLAG := [Color(0.29, 0.56, 0.84), Color(1.0, 0.98, 0.93), Color(0.89, 0.33, 0.25)]
+const FLAG := 1.0  # how wide
 const HIGH := 1.02  # where the top bun sits
 const FROM := 3.0  # it comes down from this much higher
 const SEEDS := 8
@@ -69,10 +70,8 @@ static func lid(parent: Node, r: float) -> Node3D:
 		grain.rotation = Vector3(0.7 * away * sin(a), a * 1.7, -0.7 * away * cos(a))
 	Shapes.merge(top, "lid|%.3f" % r)
 	var flag := Shapes.pivot(it, Vector3(0, r * 0.68, 0))
-	Shapes.cylinder(flag, r * 0.03, r * 0.95, Vector3(0, r * 0.45, 0), Palette.WOOD)
-	for i in 3:
-		Shapes.rbox(flag, Vector3(r * 0.6, r * 0.135, r * 0.03), Vector3(r * 0.32, r * (0.85 - i * 0.133), 0), FLAG[i], r * 0.008, "smooth")
-	Shapes.merge(flag, "flag|%.3f" % r)
+	Shapes.cylinder(Shapes.pivot(flag), r * 0.03, r * 1.15, Vector3(0, r * 0.55, 0), Palette.WOOD)
+	Flags.build(flag, "america", Vector3(r * FLAG / 2.0, r * 1.1, 0)).scale = Vector3.ONE * r * FLAG / Flags.LONGEST
 	return it
 
 

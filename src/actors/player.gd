@@ -60,6 +60,7 @@ const STRAINS_AT := Vector3(0, 0.92, -0.63)  # friends' cooks, who are small: th
 const BELLY := 0.27  # a friend's cook, from the middle to the front…
 const HEAD := 0.6  # …and up there: the peak of the cap
 const CLEAR := 0.1  # left for the handles and knobs of what is in front
+const THIN := 0.045  # nothing solid is thinner than that
 const STEPS_BACK := 0.8  # at most, for that
 const BROOM_BACK := 0.42  # less with a broom…
 const UPRIGHT := -0.72  # …which turns to stand upright
@@ -688,8 +689,9 @@ func _in_the_way(closer: float) -> float:
 	var wide := 0.2
 	if held.size != Vector3.ZERO:
 		var holds_at := _held_at()
-		for high: float in [held.position.y + 0.02, held.end.y]:
-			from_feet[clampf(holds_at.y + high, 0.15, 1.3)] = -holds_at.z - held.position.z
+		var steps := clampi(ceili(held.size.y / THIN), 1, 8)  # or the top of a table would be between two of them
+		for i in steps + 1:
+			from_feet[clampf(holds_at.y + lerpf(held.position.y + 0.01, held.end.y, i / float(steps)), 0.15, 1.3)] = -holds_at.z - held.position.z
 		wide = clampf(held.size.x / 2.0, 0.2, 0.3)
 	var space := get_world_3d().direct_space_state
 	var ahead := -global_basis.z

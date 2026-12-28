@@ -122,7 +122,7 @@ func _show_page(page: String) -> void:
 			for i in Config.SCHOOLS.size():
 				var school: Dictionary = Config.SCHOOLS[i]
 				var state := "Achetée" if i <= game.layout.school and i > 0 else "" if i <= game.layout.school else "price"
-				_thing("school_%d" % (i + 1), school.name, "%d tables" % school.tables, state, school.price,
+				_thing("school_%d" % (i + 1), school.name, "%s\n%d tables%s" % [school.kitchen, school.tables, " max" if i > 0 else ""], state, school.price,
 					i == game.layout.school + 1, func(): game.layout.buy_school())
 		"machines":
 			_machines()
