@@ -58,7 +58,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not _picking or game.unlock_screen.visible or game.pause_menu.visible:
+	if not visible or not _picking or game.pause_menu.visible:
 		return
 	if event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
 		_select(_current - 1)
@@ -81,12 +81,6 @@ func _open(with_stickers := true) -> VBoxContainer:
 
 
 # --- The level picker ---
-
-## Something was unlocked while it is on screen.
-func refresh() -> void:
-	if visible and _picking:
-		show_levels(_progress)
-
 
 func show_levels(progress: RefCounted) -> void:
 	_progress = progress
@@ -134,49 +128,22 @@ func _select(i: int) -> void:
 	_place_cards()
 
 
-## The machines: those that are there, those to choose from in shadow with the stars one of them takes, then locks with their day.
+## The machines: those that are there, then the others in shadow with what they cost in the shop.
 func _path(parent: Node) -> void:
 	var there: Array = ["grill"] + _progress.next_owned()
 	var row := Kit.row(parent, 16)
-	for i in Config.MACHINES.size() + 1:
+	for kind: String in there + Config.MACHINES.keys().filter(func(one): return not one in there):
 		var step := Kit.column(row, 5)
 		var card := Kit.card(step, Kit.CREAM.lightened(0.5), 16, Vector2(10, 5))
 		card.custom_minimum_size = PATH_CARD
-		var inside := Kit.row(card, 6)
 		var foot := Kit.row(step, 6)
 		foot.custom_minimum_size.y = 24
-		if i < there.size():
-			inside.add_child(Icon.new("at_" + there[i], 50))
-			foot.add_child(Icon.new("tick", 20))
-			continue
-		var price := Config.price_of(i - 1)
-		if i > there.size():
-			inside.add_child(Icon.new("lock", 28))
-			_when(foot, i)
-			continue
-		for kind: String in _progress.choices():
-			inside.add_child(Icon.new("next_" + kind, 50))
-		if _progress.can_unlock() and game.layout.school < Config.school_for(i):  # no room for it yet
-			foot.add_child(Icon.new("school", 24))
-			Kit.title(foot, Config.SCHOOLS[Config.school_for(i)].name, 15)
-			continue
-		if _progress.next_day() < Config.MACHINE_DAYS[i - 1]:
-			_when(foot, i)
-			continue
-		foot.add_child(Icon.new("star", 20))
-		var bar := Kit.bar(foot, Vector2(54, 10))
-		bar.add_theme_stylebox_override("fill", Kit.flat(Kit.DAYS[0], 5))
-		bar.max_value = price
-		bar.value = _progress.stars_left()
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		Kit.title(foot, "%d / %d" % [_progress.stars_left(), price], 15)
-		if game.unlock_screen.can_open():
-			_on_click(card, game.unlock_screen.open)
-
-
-## From which day on this machine can come.
-func _when(foot: Node, i: int) -> void:
-	Kit.title(foot, "Jour %d" % (Config.MACHINE_DAYS[i - 1] + 1), 15)
+		card.add_child(Icon.new(("at_" if kind in there else "next_") + kind, 50))
+		if kind in there:
+			foot.add_child(Icon.new("truck" if kind == _progress.coming else "tick", 20))
+		else:
+			foot.add_child(Icon.new("coin", 20))
+			Kit.title(foot, str(Config.MACHINE_PRICES[kind]), 15)
 
 
 func _on_click(it: Control, action: Callable) -> void:

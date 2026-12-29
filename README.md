@@ -31,7 +31,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 
 ## Common changes
 
-- **New machines:** `MACHINES` in `src/game/config.gd` says how many stars bring each one, and `EARLY_MENUS` what is cooked until then; the carton is `src/stations/big_box.gd` and `src/art/big_box.gd`.
+- **New machines:** `MACHINES` and `MACHINE_PRICES` in `src/game/config.gd` are what the shop sells, and `EARLY_MENUS` what is cooked until then; the carton is `src/stations/big_box.gd` and `src/art/big_box.gd`.
 - **How hard each day is:** `MENUS` in `src/game/config.gd` (which dishes, so how many machines and steps) and `DAYS` (kids, times).
 - **A new food:** add it to `FOODS` and `GOODS` in `src/game/menu.gd`, draw it in `src/art/food.gd` or `src/art/dishes.gd` (stews, bread, feasts),
   then add its raw and cooked forms to a machine's `recipes` and to `src/game/items.gd`.
@@ -82,7 +82,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Riding the flat trolley:** `src/stations/dolly.gd` (`ride`, `shove`) and "On the flat trolley" in `src/actors/player.gd`. Both trolleys are built on `wheeled.gd`. Two can ride, each on their `SEATS`, and someone pushes: E takes the handle, F climbs on.
 - **How cooks look:** the choices are in `src/game/cook_look.gd`, the shapes in `src/actors/cook_head.gd` and `cook_body.gd`, the screen in `src/ui/cook_screen.gd`.
 - **What each day brings:** the lists are in `src/game/gifts.gd`; clothes and furniture need a picture of the same name in `assets/pictures/`. At the end of the day, a shadow turns into it once the stars are lit (`src/ui/level_screen.gd`). The title of that page is `assets/pictures/title_end.svg`.
-- **What comes on which day:** in `src/game/config.gd`, `FROM_DAY` for troubles, `MACHINE_DAYS` for machines and `SHOP_DAYS` for what the shop sells later.
+- **What comes on which day:** in `src/game/config.gd`, `FROM_DAY` for troubles and `SHOP_DAYS` for what the shop sells later.
 - **Wooden furniture:** the styles players choose from are in `src/art/woodwork.gd`; those of the shelf above the sink in `src/art/kitchenware.gd`, with what the shop sells for the kitchen walls (the utensils are in `src/art/utensils.gd`).
 - **Water:** kids take a clean carafe from its rack (`src/stations/carafe_rack.gd`), fill it at the fountain and bring it to their table (`carafes` in `src/game/kids.gd`), `CARAFE` glasses in each. Cooks clear the empty ones, wash them in the sink and put them back; there are `CARAFES`.
 - **The start of the line:** a kid takes a tray, then cutlery, then a glass (`_help_themselves` in `src/game/kids.gd`; the movement is `take` in `src/actors/kid_body.gd`).
@@ -90,7 +90,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Stock:** what is left at the end of a day is kept for the next one (`stock` in `src/game/progress.gd`); any food of a recipe the machines allow can be ordered (`to_order` in `src/game/service.gd`), up to `STOCK_MAX` trays
 - **Walking:** `src/actors/walk_cycle.gd`; steps are as quick as it takes for feet not to slide (`TRAVEL` in `cook_body.gd`), and what the player feels is `STEP_DOWN`, `STEP_ASIDE` in `player.gd`
 - **The changing room:** `src/world/changing_room.gd`; its mirror (`src/stations/mirror.gd`) opens the screen where cooks dress.
-- **Keeping it light:** `src/art/settle.gd` joins still things into a few big shapes, saved by the bake command below. Whatever moves, hides or changes must be held in a script variable.
+- **Keeping it light:** `src/art/settle.gd` joins still things into a few big shapes, saved by the bake command below. Whatever moves, hides or changes must be held in a script variable. `tools/lighter.gd` gives what it saves simpler versions for when it is far.
 - **Burgers:** `src/art/burger.gd`; they are made on any counter, in any order (`src/game/burger_tray.gd`), or on the board (`src/stations/prep_board.gd`).
 - **Packages** (bags, tins, jars, cartons): `src/art/packs.gd`. Bake after changing one.
 - **The dark line** around what you look at: `src/game/pointer.gd` and `src/art/line*.gdshader`.

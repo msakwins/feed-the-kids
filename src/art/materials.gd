@@ -9,6 +9,7 @@ const Themes = preload("res://src/art/themes.gd")
 ## around the shape (spheres and lathes) instead of projected from the sides.
 const SURFACES := {
 	"smooth": [0.0, 0.8],  # clean paint, no texture
+	"clean": [0.0, 0.75],  # the same on food, which keeps its colours
 	"steel": [2.0, 0.75], "wood": [1.2, 0.85], "plaster": [0.7, 0.92], "ceiling": [1.0, 0.95],
 	"lino": [0.6, 0.88], "enamel": [1.6, 0.8], "grain": [3.0, 0.85], "cardboard": [3.0, 0.95],
 	"jute": [5.0, 0.95], "bread": [5.0, 0.9],
@@ -197,7 +198,7 @@ static func _make(color: Color, surface: String) -> StandardMaterial3D:
 	if surface == "smooth":
 		return m
 	m.roughness = look[1]
-	if surface in SMOOTH:
+	if surface in SMOOTH or surface == "clean":
 		return m
 	if surface.begins_with("face"):  # light wraps softly around it: a hard edge across a face looks dirty
 		m.disable_receive_shadows = true

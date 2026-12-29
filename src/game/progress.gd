@@ -15,7 +15,7 @@ var slot := 1  # which of the saves
 var best := {}  # level -> stars
 var savings := 0  # what the days earned, for the shop
 var owned := []  # those of Config.MACHINES that came, in that order
-var coming := ""  # the one paid with stars, which is on its way
+var coming := ""  # the one that was bought, which is on its way
 var known := []  # the dishes made so far
 var won := []  # the clothes and the furniture the days brought, see gifts.gd
 var recipes := {}  # dish -> the day that brought it
@@ -128,28 +128,14 @@ func stars() -> int:
 	return best.values().reduce(func(sum, got): return sum + got, 0)
 
 
-## Those not spent yet. A kitchen from before can have more machines than its stars would pay.
-func stars_left() -> int:
-	return maxi(0, stars() - Config.STARS[next_owned().size()])
-
-
 ## The machines of the next day.
 func next_owned() -> Array:
 	return owned + ([coming] if coming != "" else [])
 
 
-## The machines cooks can choose from next.
-func choices() -> Array:
-	return Config.MACHINES.keys().filter(func(kind): return not kind in next_owned()).slice(0, Config.CHOICES)
-
-
 ## One at a time: the next one waits for the last to be in the kitchen.
-func can_unlock() -> bool:
-	return coming == "" and not choices().is_empty() and stars() >= Config.STARS[owned.size() + 1] and next_day() >= Config.MACHINE_DAYS[owned.size()]
-
-
-func unlock(kind: String) -> bool:
-	if not can_unlock() or not kind in choices():
+func buy_machine(kind: String) -> bool:
+	if coming != "" or kind in owned or not spend(Config.MACHINE_PRICES[kind]):
 		return false
 	coming = kind
 	_save()

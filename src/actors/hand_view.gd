@@ -18,6 +18,7 @@ const Tableware = preload("res://src/art/tableware.gd")
 
 const Dishes = preload("res://src/art/dishes.gd")
 const Classics = preload("res://src/art/classics.gd")
+const BigDish = preload("res://src/art/big_dish.gd")
 const Carafe = preload("res://src/world/carafe.gd")
 const Packs = preload("res://src/art/packs.gd")
 const Burger = preload("res://src/art/burger.gd")
@@ -318,9 +319,7 @@ func _build(hand: Dictionary) -> void:
 		"carbonara":
 			_in_pan("carbonara", Food.PASTA_CREAM, 150, hand.n)
 		"mash":
-			_pan()
-			for i in mini(hand.n, Config.BATCH):
-				Food.mash(_items, Vector3(-0.144 + (i % 4) * 0.096, PAN_FLOOR, -0.062 + int(i / 4.0) * 0.124), 0.054)
+			_big_dish("mash", hand.n)
 		"cooked_broccoli":
 			_in_pan("broccoli", Food.BROCCOLI_DONE, 42, hand.n)
 		"cooked_peas":
@@ -418,10 +417,7 @@ func _build(hand: Dictionary) -> void:
 		"rubbish":
 			Rubbish.bag(_items, Vector3(0, -0.22, 0) if animated else Vector3.ZERO, 0.72 if animated else 0.9)
 		"lentil_dish", "couscous", "chili", "curry", "paella":
-			_pan()
-			var kind: String = "lentils" if hand.t == "lentil_dish" else hand.t
-			for i in mini(hand.n, Config.BATCH):
-				Dishes.stew(_items, Vector3(-0.144 + (i % 4) * 0.096, PAN_FLOOR, -0.066 + int(i / 4.0) * 0.132), kind, 0.062, i * 1.7)
+			_big_dish("lentils" if hand.t == "lentil_dish" else hand.t, hand.n)
 		"bread":
 			_in_pan("bread", Dishes.CRUMB, 34, hand.n)
 		"baguettes":
@@ -465,10 +461,7 @@ func _build(hand: Dictionary) -> void:
 		"raw_beef", "beef":
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Classics.beef(on, at + Vector3(0, 0.01, 0), Classics.BEEF_DONE if hand.t == "beef" else Classics.BEEF_RAW, 0.088).rotation.y = 0.4)
 		"beef_stew", "ratatouille":
-			_pan()
-			var make := Classics.beef_stew if hand.t == "beef_stew" else Classics.ratatouille
-			for i in mini(hand.n, Config.BATCH):
-				make.call(_items, Vector3(-0.144 + (i % 4) * 0.096, PAN_FLOOR, -0.066 + int(i / 4.0) * 0.132), 0.056, i * 1.7)
+			_big_dish("beef_carrots" if hand.t == "beef_stew" else hand.t, hand.n)
 		"raw_courgettes":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Classics.courgette(on, at, 0.15).rotation.y = PI / 2.0)
 		"raw_aubergines":
@@ -601,6 +594,12 @@ func _one_of_many(put: Callable, at: Vector3) -> void:
 func _in_pan(kind: String, color: Color, n: int, portions: int) -> void:
 	_pan()
 	Food.heap(_items, Vector3(0, PAN_FLOOR, 0), kind, color, n, PAN - Vector2.ONE * 0.03, false).show_part(portions / float(Config.BATCH))
+
+
+## The same with a dish from the pot, see big_dish.gd.
+func _big_dish(kind: String, portions: int) -> void:
+	_pan()
+	BigDish.new().fill(_items, Vector3(0, PAN_FLOOR, 0), kind, PAN - Vector2.ONE * 0.026, Config.BATCH, 0.046).show_part(minf(portions / float(Config.BATCH), 1.0))
 
 
 ## The pot from the stove, with its water until it is strained.

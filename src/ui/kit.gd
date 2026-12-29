@@ -352,18 +352,6 @@ static func overlay(parent: Node, color := DIM) -> VBoxContainer:
 	return centered(veil, 20)
 
 
-## A card in the middle of the screen, that pops up; returns the column to fill.
-static func pop_up(parent: Node, size: Vector2) -> VBoxContainer:
-	var it := chunky(overlay(parent), CREAM.lightened(0.5), 30, Vector2(28, 26))
-	it.custom_minimum_size = size
-	it.scale = Vector2.ZERO
-	(func() -> void:  # once everything has its size
-		it.pivot_offset = it.size / 2.0
-		it.scale = Vector2.ONE * 0.8
-		it.create_tween().tween_property(it, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)).call_deferred()
-	return column(it, 22)
-
-
 ## One of assets/pictures.
 static func photo(parent: Node, picture: String, size: Vector2) -> TextureRect:
 	var image := TextureRect.new()

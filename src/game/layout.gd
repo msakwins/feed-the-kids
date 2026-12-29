@@ -111,6 +111,7 @@ var _began := 0
 var _host_savings := 0  # for friends
 var _is_read := false  # what was saved: nothing is written over it before
 var _host_stars := 0
+var _host_coming := ""
 var _host_day := 0
 
 
@@ -281,11 +282,11 @@ func _path() -> String:
 ## The first kitchen: the small school, nothing bought, nothing moved.
 func _start_over() -> void:
 	first_tables = -1
-	school = 0 if game.progress.is_empty() else _size_before(ConfigFile.new())
+	school = Config.school_for(game.progress.next_owned().size())  # never more by itself, however many days were played
 	kitchen = school
 	tables = tables_owned()
 	game.robots.owned = []
-	_equip(_with_washer({}), {} if game.progress.is_empty() else Config.WARES_BEFORE)
+	_equip({}, {})
 	game.decor.show_all([])
 	Materials.repaint(0)
 	_paint_all({})
@@ -552,6 +553,25 @@ func is_for_sale(kind: String) -> bool:
 	return game.service.all_machines or today >= Config.SHOP_DAYS.get(kind, 0) or upgrades.get(kind, 0) > 0 or game.robots.has(kind)
 
 
+func buy_machine(kind: String) -> void:
+	ask(["machine", kind])
+
+
+## The machine that was bought, until the end of the day it comes on.
+func coming() -> String:
+	return game.progress.coming if game.network.is_host() else _host_coming
+
+
+## The machines that can be bought next.
+func new_machines() -> Array:
+	return Config.MACHINES.keys().filter(func(kind): return not kind in game.service.owned and kind != coming()).slice(0, Config.CHOICES)
+
+
+## Which of the SCHOOLS has room for one more machine.
+func school_for_next() -> int:
+	return Config.school_for(game.service.owned.size() + (0 if coming() in game.service.owned + [""] else 1) + 1)
+
+
 func buy_upgrade(kind: String) -> void:
 	ask(["upgrade", kind])
 
@@ -681,6 +701,9 @@ func _make(change: Array) -> void:
 		["robot", var kind]:
 			if Config.ROBOTS.has(kind) and not game.robots.has(kind) and is_for_sale(kind) and game.progress.spend(Config.ROBOTS[kind].price):
 				game.robots.owned = game.robots.owned + [kind]
+		["machine", var kind]:
+			if kind in new_machines() and not game.service.all_machines and school >= school_for_next():
+				game.progress.buy_machine(kind)
 		["upgrade", var kind]:
 			var next := next_of(Config.UPGRADES, upgrades, kind) if Config.UPGRADES.has(kind) else {}
 			if not next.is_empty() and is_for_sale(kind) and game.progress.spend(next.price):
@@ -1258,7 +1281,7 @@ func share() -> void:
 func _all() -> Dictionary:
 	return {"places": _places(), "worktop": game.worktop.saved(), "colors": Themes.chosen, "paints": _paints, "tables": tables, "styles": _styles, "robots": game.robots.owned,
 		"school": school, "kitchen": kitchen, "decor": game.decor.saved(), "savings": game.progress.savings,
-		"stars": game.progress.stars(), "day": game.progress.next_day(), "upgrades": upgrades, "wares": wares,
+		"stars": game.progress.stars(), "coming": game.progress.coming, "day": game.progress.next_day(), "upgrades": upgrades, "wares": wares,
 		"locked": Gifts.locked(game.progress, first_tables)}
 
 
@@ -1270,6 +1293,7 @@ func _receive(it: Dictionary) -> void:
 	_tried.clear()
 	_host_savings = it.savings
 	_host_stars = it.stars
+	_host_coming = it.coming
 	_host_day = it.day
 	_host_locked = it.locked
 	_equip(it.upgrades, it.wares)

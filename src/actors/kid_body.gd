@@ -508,7 +508,13 @@ func show_extras(extras: Array) -> void:
 	for piece in meal.extras.get_children():
 		piece.queue_free()
 	for i in extras.size():
-		Tableware.Food.helping(meal.extras, Vector3(0, 0, i * 0.095), extras[i]).scale *= 0.85
+		var one := Tableware.Food.helping(meal.extras, Vector3(0, 0, i * 0.095), extras[i])
+		one.scale *= 0.85
+		if extras[i] == "tart":  # its point toward the kid, smaller next to a starter
+			var long := 0.12 if extras.size() == 1 else 0.092
+			one.scale = Vector3.ONE * long
+			one.rotation.y = PI
+			one.position = Vector3(0, 0, i * 0.095 + long * (0.69 if extras.size() == 1 else 0.5))
 
 
 ## Which way the kid walks, or null when standing.

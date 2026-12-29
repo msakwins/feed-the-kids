@@ -306,8 +306,13 @@ func next_recipes() -> Variant:
 	return null if all_machines else game.progress.recipes.duplicate()
 
 
-func has_new_machine() -> bool:
+## With the day that is about to start.
+func brings_machine() -> bool:
 	return not all_machines and game.progress.coming != ""
+
+
+func has_new_machine() -> bool:  # not the one bought today, which comes tomorrow
+	return not all_machines and game.progress.coming != "" and game.progress.coming in owned
 
 
 func new_machine() -> String:

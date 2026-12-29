@@ -69,7 +69,7 @@ func open(level: int) -> void:
 	if level >= Config.FROM_DAY.toilets and not "toilets" in game.progress.known:
 		fresh.append("toilets")
 	var machine := ""
-	if game.service.has_new_machine():
+	if game.service.brings_machine():
 		fresh.append("machine")
 		machine = owned[-1]
 	_show(level, machine, fresh, dishes)

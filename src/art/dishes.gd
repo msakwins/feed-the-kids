@@ -34,6 +34,7 @@ const CORN := Color(1.0, 0.82, 0.32)
 
 ## What each stew lies on: [grain, its colour once served]
 const Burger = preload("res://src/art/burger.gd")
+const Rice = preload("res://src/art/rice.gd")
 
 const STEWS := {"lentils": ["raw_lentils", LENTILS], "couscous": ["semolina", SEMOLINA], "chili": ["red_beans", CHILI], "curry": ["raw_rice", RICE], "paella": ["raw_rice", SAFFRON]}
 ## The size of one grain for a mound of radius 1, and how many show.
@@ -91,7 +92,10 @@ static func _mound_mesh(grain: String) -> ArrayMesh:
 static func stew(parent: Node, pos: Vector3, kind: String, radius := 0.06, turned := 0.0) -> Node3D:
 	var whole := Shapes.pivot(parent, pos)
 	whole.rotation.y = turned
-	mound(whole, Vector3.ZERO, STEWS[kind][0], radius, STEWS[kind][1])
+	if STEWS[kind][0] == "raw_rice":
+		Rice.mound(whole, radius, STEWS[kind][1])
+	else:
+		mound(whole, Vector3.ZERO, STEWS[kind][0], radius, STEWS[kind][1])
 	var on := Shapes.pivot(whole, Vector3(0, radius * 0.4, 0))
 	on.scale = Vector3.ONE * radius / 0.06
 	match kind:
@@ -122,7 +126,7 @@ static func stew(parent: Node, pos: Vector3, kind: String, radius := 0.06, turne
 			for i in 2:
 				prawn(on, _around(i * PI + 0.5, 0.024, 0.009), 0.056).rotation.y = i * 2.4
 			for i in 7:
-				Shapes.sphere(on, 0.005, 0.01, _around(i * 0.9 + 0.2, 0.04, -0.008), PEAS_DONE)
+				Shapes.sphere(on, 0.005, 0.01, _around(i * 0.9 + 0.2, 0.04, -0.003), PEAS_DONE)
 			for i in 3:
 				Shapes.rbox(on, Vector3(0.028, 0.004, 0.006), _around(i * 2.1 + 1.3, 0.03, 0.0), TOMATO, 0.002).rotation.y = i * 1.4
 			_cube(on, 1, 0.008, CHICKEN_DONE, 0.018, 0.006)

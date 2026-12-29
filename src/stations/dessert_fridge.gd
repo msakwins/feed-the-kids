@@ -2,7 +2,9 @@ extends "res://src/stations/cold_shelf.gd"
 ## The glass fridge for the desserts, with its two doors: the easy one on the two lower shelves, the cooked one above.
 
 const ROWS := 4
-const IN_A_ROW := 8
+const IN_A_ROW := 8  # two behind each other, four times
+const COLUMNS := [-0.51, -0.195, 0.195, 0.51]  # two behind each door, clear of its frame
+const LINES := [-0.135, 0.16]  # the front one first
 const FIRST := 0.42
 const APART := 0.285
 const DOOR := Vector2(0.675, 1.14)
@@ -108,7 +110,9 @@ func _update_look() -> void:
 			_pieces[i] = null
 		if _places[i] != "":
 			_pieces[i] = Settle.copy(_contents, spots[i], "helping|" + _places[i], Food.helping.bind(Vector3.ZERO, _places[i]))
-			_pieces[i].scale *= _helping_scale()
+			_pieces[i].scale *= _helping_scale() * (1.45 if _places[i] == "galette" else 1.0)  # as big as a slice of tart
+			if _places[i] == "tart":  # its point toward the kids
+				_pieces[i].rotation.y = PI + 0.45
 
 
 func _build() -> void:
@@ -148,15 +152,15 @@ func _shelf_y(row: int) -> float:
 
 
 func _helping_scale() -> float:
-	return 1.25
+	return 1.85
 
 
-## In two lines, one behind the gaps of the other.
+## The front of a shelf first, then behind it.
 func _spots() -> Array:
 	var out := []
 	for row in range(ROWS - 1, -1, -1):
 		for i in IN_A_ROW:
-			out.append(Vector3((i - 3.5) * 0.162, _shelf_y(row), front + 0.2 + (i % 2) * 0.2))
+			out.append(Vector3(COLUMNS[i % 4], _shelf_y(row), LINES[int(i / 4.0)]))
 	return out
 
 

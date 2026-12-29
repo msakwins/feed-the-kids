@@ -71,7 +71,7 @@ func _card(parent: Node, slot: int, save: Progress) -> void:
 	var day := Calendar.day(save.next_day())
 	Kit.title(page, "Semaine %d, %s" % [day.week, day.day.to_lower()], 21)
 	var counts := Kit.row(page, 8)
-	for count: Array in [["star", save.stars_left()], ["coin", save.savings]]:
+	for count: Array in [["star", save.stars()], ["coin", save.savings]]:
 		counts.add_child(Icon.new(count[0], 30))
 		Kit.title(counts, str(count[1]), 21)
 	var machines := Kit.row(page, 6)

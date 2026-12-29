@@ -65,6 +65,7 @@ const PIZZA_CHEESE := "pizza_cheese"
 const GRATIN_TOP := "gratin_top"
 const GRATIN_SPOT := "gratin_spot"
 const OWN := "own_color"  # what keeps its colour in the oven, until it burns
+const BROWNS := "browns_to"  # what is raw in its own colours, and how they change once it is baked
 const GRATIN_MELTED := "gratin_melted"  # only there once the oven did something
 const MELTS := 0.3  # when
 
@@ -630,6 +631,8 @@ static func bake_pizza(slice: Node3D, baked: float) -> void:
 			piece.visible = baked > MELTS
 		if piece.has_meta(OWN):
 			piece.material_override = Materials.of(Materials.snapped_color((piece.get_meta(OWN) as Color).lerp(BURNT, burnt)))
+		elif piece.has_meta(BROWNS):
+			piece.material_override = Materials.of(Materials.snapped_color(Color.WHITE.lerp(piece.get_meta(BROWNS), minf(baked, 1.0)).lerp(BURNT, burnt)), "clean")
 		elif piece.is_in_group(PIZZA_DOUGH):
 			piece.material_override = Materials.of(Materials.snapped_color(dough), "bread")
 		elif piece.is_in_group(PIZZA_CHEESE):
@@ -674,7 +677,7 @@ static func helping(parent: Node, pos: Vector3, food: String) -> Node3D:
 			return plate
 		"burger":
 			return load("res://src/art/burger.gd").whole(parent, pos, 0.056)
-		"lasagna", "hachis", "dauphinois", "tartiflette":
+		"lasagna", "hachis", "dauphinois":
 			return portion(parent, pos, food)
 		"mash":
 			return mash(parent, pos)

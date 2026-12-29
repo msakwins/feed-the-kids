@@ -6,6 +6,7 @@ extends "res://src/stations/station.gd"
 const Menu = preload("res://src/game/menu.gd")
 
 const Dishes = preload("res://src/art/dishes.gd")
+const BigDish = preload("res://src/art/big_dish.gd")
 
 const FLOOR := -0.012  # how deep the pan is, from the middle of the station
 const WALL := 0.02
@@ -17,12 +18,12 @@ const LOOSE := {"fries": [230, Food.FRIES_DONE], "carrots": [330, Food.CARROT_DO
 const APART := 5  # pictures between two foods that are made ready: together, they would be felt
 
 var _index := 0
-var _made := {}  # food of today -> [all of it, its loose heap or null, its pieces], hidden until it is brought
+var _made := {}  # food of today -> [all of it, its heap or big dish or null, its pieces], hidden until it is brought
 var _wait := 0
 var _holds := ""  # the last food put in it
 var _filled_with := ""
 var _contents: Node3D
-var _heap: Food.Heap  # for loose food; the rest is laid out piece by piece in `units`
+var _heap: Node3D  # loose food, or one big dish; the rest is laid out piece by piece in `units`
 
 
 func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
@@ -169,12 +170,14 @@ func _fill() -> void:
 func _make(what: String) -> void:
 	var all := Shapes.pivot(_contents)
 	all.visible = false
-	var heap: Food.Heap = null
+	var heap: Node3D = null
 	var pieces: Array[Node3D] = []
 	if what in LOOSE:
 		var look: Array = LOOSE[what]
 		var room := Vector2(size.x, size.z) - Vector2.ONE * (WALL * 2.0 + 0.01)
 		heap = Food.heap(all, Vector3.ZERO, what, look[1], look[0], room, false)
+	elif what in BigDish.KINDS:
+		heap = BigDish.new().fill(all, Vector3.ZERO, what, Vector2(size.x, size.z) - Vector2.ONE * (WALL * 2.0 + 0.004), Config.DISH_MAX, top - FLOOR - 0.014)
 	else:
 		for i in Config.DISH_MAX:
 			var at := Vector3(-0.27 + (i % 4) * 0.18, 0.003, -0.21 + int(i / 4.0) * 0.14)
@@ -192,8 +195,6 @@ func _unit(all: Node3D, what: String, at: Vector3, i: int) -> Node3D:
 			var leg := Food.drumstick(all, at + Vector3(0, 0.03, 0), Food.CHICKEN_DONE, 0.155)
 			leg.rotation.y = 0.4 if i % 2 == 0 else 0.4 + PI
 			return leg
-		"mash":
-			return Food.mash(all, at, 0.078)
 		"lasagna", "hachis", "dauphinois", "tartiflette":  # one big gratin, cut into squares
 			return Food.portion(all, Vector3(at.x * 0.98, at.y, at.z), what, Vector2(0.17, 0.134))
 		"pizza":  # every other slice points the other way, so they fit
