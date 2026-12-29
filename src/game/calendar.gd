@@ -49,7 +49,7 @@ static func strike_options(level: int, owned: Array = Config.MACHINES.keys(), re
 		had.append_array(Menu.foods(day(before, 0, owned, recipes)))
 	return Config.STRIKE_FOR.filter(func(food):
 		var then := on_strike(day(level, 0, owned, recipes), food)
-		return food in had and (food != "fries" or then.mains.any(func(main): return not main in Menu.STARCHY)) and Menu.foods(then).size() <= Config.dishes_max(owned) and not Menu.is_too_much(then))
+		return food in had and (food != "fries" or _fried(then).size() == 1 and then.mains.any(func(main): return not main in Menu.STARCHY)) and Menu.foods(then).size() <= Config.dishes_max(owned) and not Menu.is_too_much(then))
 
 
 ## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
@@ -67,9 +67,11 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 		menu.without = _not_sold(menu, owned)
 	out.merge(menu if recipes == null else _with(recipes, menu, level, owned))
 	out.desserts = _two_desserts(out.dessert, level, owned, recipes)
+	_fry_less(out, fresh, level, owned, recipes)
 	_fit(out, fresh)
 	if level == Config.FROM_DAY.allergies and not has_all:
 		_give_choice(out, owned, fresh)
+	_with_vegetable(out, fresh, level, owned)
 	out.bread = "cutter" in owned and level >= Config.FROM_DAY.bread and Menu.foods(out).size() < Config.DISHES_MAX and not Menu.is_too_much(_and_bread(out))
 	out.week = week + 1
 	out.picnic = level % Config.PICNIC_EVERY == Config.FROM_DAY.picnic % Config.PICNIC_EVERY and level >= Config.FROM_DAY.picnic
@@ -155,6 +157,65 @@ static func _choose_vegetable(day: Dictionary, fresh: String, known: Array, leve
 		return
 	var others: Array = day.sides.filter(func(side): return not side in Config.VEGETABLES)
 	day.sides = ([one] + others).slice(0, maxi(1, Config.dishes_max(owned) - day.mains.size()))
+
+
+static func _fried(day: Dictionary) -> Array:
+	return Menu.FRIED.filter(func(food): return food in day.mains + day.sides + day.desserts)
+
+
+## Only one fried thing a day: the recipe of the day before, or what the feast is for, or the first of Menu.FRIED.
+static func _fry_less(day: Dictionary, fresh: String, level: int, owned: Array, recipes: Variant) -> void:
+	var fried := _fried(day)
+	if fried.size() < 2:
+		return
+	var stays: String = fresh if fresh in fried else "donuts" if day.dessert == "donuts" and day.has("flags") else fried[0]
+	var too_many := func(food): return food in fried and food != stays
+	if day.mains.any(too_many):
+		day.mains = day.mains.filter(func(main): return not too_many.call(main))
+		if day.mains.all(func(main): return main in Menu.MEATLESS):
+			day.mains.push_front("chicken" if "oven" in owned else "steak")
+		if not day.has("flags"):
+			day.title = Menu.FOODS[day.mains[0]].menu
+	if too_many.call("fries") and "fries" in day.sides:
+		day.sides = day.sides.filter(func(side): return side != "fries")
+		if "peeler" in owned and not "mash" in day.sides and day.mains.any(func(main): return not main in Menu.STARCHY + Menu.ALONE):
+			day.sides.append("mash")
+		if day.sides.is_empty():
+			day.sides = [_vegetable(level)]
+		if "rites" in day.title:
+			day.title = Menu.FOODS[day.mains[0]].menu
+	if too_many.call("donuts"):
+		var others := EVERY_DAY.filter(func(dish): return dish != "donuts" and Gifts.can_make(dish, owned) and (recipes == null or dish in recipes))
+		day.desserts = Menu.EASY_DESSERTS if others.is_empty() else [Menu.EASY_DESSERTS[level % 2], others[level % others.size()]]
+		day.dessert = day.desserts[0]
+
+
+static func _vegetable(level: int) -> String:
+	return ["beans", "broccoli", "peas"][level % 3]
+
+
+## Every day has one: as a starter, beside a main dish, or in it.
+static func _with_vegetable(day: Dictionary, fresh: String, level: int, owned: Array) -> void:
+	if (day.mains + day.sides + [day.starter]).any(func(food): return food in Config.VEGETABLES + ["beef_carrots", "burger"]):
+		return
+	var sides: Array = day.sides
+	day.sides = [_vegetable(level)] + sides
+	if Menu.foods(day).size() > Config.dishes_max(owned) or Menu.is_too_much(day):
+		day.sides = [_vegetable(level)] + sides.slice(0, -1)
+	_easy_desserts(day, fresh)
+	if Menu.is_too_much(day) and day.starter != fresh:
+		day.starter = ""
+	if Menu.is_too_much(day) and day.mains.size() > 2:
+		day.mains = day.mains.filter(func(main): return main in [day.mains[0], day.mains[-1], fresh])
+	if Menu.is_too_much(day) and day.mains[-1] != fresh:
+		day.mains = day.mains.slice(0, -1) + ["omelette"]
+	if Menu.is_too_much(day) and day.mains.size() > 2:  # fish waits for another Friday
+		day.mains = day.mains.slice(1)
+		day.title = Menu.FOODS[day.mains[0]].menu
+	if Menu.is_too_much(day) and not day.mains[0] in [fresh, "fish"]:
+		day.erase("flags")
+		day.mains = ["steak"] + day.mains.slice(1)
+		day.title = Menu.FOODS.steak.menu
 
 
 ## An easy one, then one to cook, as soon as they know a recipe. `dessert`: the one of the menu.

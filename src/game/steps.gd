@@ -64,7 +64,6 @@ const HOW := {
 	"water": [["", "Éponger\nles flaques", "puddle"], ["", "Changer\nla bonbonne", "bottle"], ["", "Laver les carafes\ndans l'évier", "carafe"]],
 	# What comes later in the year.
 	"rubbish": [["bin", "Sortir le sac\nde la poubelle"], ["", "Jeter le sac\nprès du camion", "truck"]],
-	"traits": [["", "Les pressés\nattendent moins", "trait_hurried"], ["", "Les gourmands\nse resservent", "trait_hungry"], ["", "Les indécis\nchangent d'avis", "trait_undecided"], ["", "Les polis laissent\nun pourboire", "trait_polite"]],
 	"messes": [["", "Un enfant glisse\navec son plateau", "trait_clumsy"], ["", "Prendre le balai\nau local électrique", "broom"], ["", "Balayer\nla salle", "mess"], ["", "Éponger\nla cuisine", "puddle"]],
 	"allergies": [["", "L'aliment barré\nest interdit", "allergy"], ["dish", "Servir\nautre chose"], ["bin", "Jeter une assiette\nmal servie"]],
 	"picnic": [["", "Prendre\nun sac", "bag"], ["dish", "Mettre les plats\ndans le sac"], ["", "Donner le sac\nà l'enfant", "kid"]],
@@ -125,7 +124,7 @@ const IN_SHORT := {
 }
 ## Not dishes: their name, icon, and the day they are explained.
 const TOPICS := {"shop": ["Commander", "truck", 0], "serve": ["Servir", "plate", 0], "wash": ["Vaisselle", "wash", 0], "water": ["Eau", "carafe", 0],
-	"traits": ["Caractères", "kid", Config.FROM_DAY.traits], "messes": ["Ménage", "broom", Config.FROM_DAY.messes], "rubbish": ["Poubelle", "rubbish", Config.FROM_DAY.rubbish], "allergies": ["Allergies", "allergy", Config.FROM_DAY.allergies],
+	"messes": ["Ménage", "broom", Config.FROM_DAY.messes], "rubbish": ["Poubelle", "rubbish", Config.FROM_DAY.rubbish], "allergies": ["Allergies", "allergy", Config.FROM_DAY.allergies],
 	"picnic": ["Pique-nique", "bag", Config.FROM_DAY.picnic],
 	"power": ["Courant", "power", Config.FROM_DAY.power], "cuts": ["Bobos", "plaster", Config.FROM_DAY.cuts], "fights": ["Bagarres", "fight", Config.FROM_DAY.fights],
 	"strike": ["Grève", "strike", Config.FROM_DAY.strike],

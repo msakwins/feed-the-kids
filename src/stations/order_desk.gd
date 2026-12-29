@@ -40,6 +40,7 @@ func outlined() -> Array:
 func _build() -> void:
 	var floor_there := Shapes.pivot(self, Vector3(0, -top, -front))
 	Desk.build(floor_there)
+	Shapes.wall_shadow(floor_there, Vector2(0.4, 0.26), Vector3(0.08, 0.98, 0.004), 0.22, 0.3).rotation.y = PI  # behind the screen
 	var chair := Shapes.pivot(floor_there, CHAIR)
 	chair.rotation.y = CHAIR_TURNED
 	Desk.chair(chair)

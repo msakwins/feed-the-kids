@@ -35,6 +35,8 @@ var _twins := {}  # peer -> [their body in the mirror, what it wears, its steps]
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	process_priority = 100  # after the stations: they show themselves when they change
 	_furnish(self)
 	_walls()
 	_doorway()

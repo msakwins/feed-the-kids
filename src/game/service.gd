@@ -26,7 +26,7 @@ const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "extras",
+const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "seconds", "missed", "mistakes", "extras",
 	"preparing", "closing", "bell_rang", "stars", "earned", "clean", "gift", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
@@ -84,6 +84,7 @@ var first_kid_in := 0.0:
 		if comes:
 			opened.emit()
 var served := 0
+var seconds := 0  # second plates that were right
 var missed := 0
 var mistakes := 0  # kids sent off with a wrong or empty plate
 var extras := 0  # starters and desserts taken
@@ -220,6 +221,7 @@ func start(index: int) -> void:
 		station.reset()
 	deliveries.clear()
 	served = 0
+	seconds = 0
 	missed = 0
 	mistakes = 0
 	extras = 0
@@ -330,7 +332,9 @@ func meal_served(kid: Node3D, share := 1.0) -> int:
 	var is_right := share == 1.0
 	if not is_right:
 		mistakes += 1
-	elif not kid.had_seconds:
+	elif kid.had_seconds:
+		seconds += 1
+	else:
 		served += 1
 	var paid := floori(Config.MEAL_PRICE * share)
 	if is_right and kid.character == Characters.POLITE:
@@ -346,7 +350,9 @@ func meal_served(kid: Node3D, share := 1.0) -> int:
 func meal_lost(kid: Node3D) -> void:
 	if not kid.was_right:
 		mistakes -= 1
-	elif not kid.had_seconds:
+	elif kid.had_seconds:
+		seconds -= 1
+	else:
 		served -= 1
 	takings -= kid.paid
 	game.network.announce("Plateau renversé · -%d %s" % [kid.paid, Config.COIN])

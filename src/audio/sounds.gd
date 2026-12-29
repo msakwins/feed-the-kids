@@ -398,7 +398,7 @@ func _watch_cook(cook: Node3D, delta: float) -> void:
 
 func _count() -> Dictionary:
 	var service: Node = game.service
-	return {"served": service.served, "extras": service.extras, "missed": service.missed + service.mistakes, "vans": service.deliveries.size(), "over": service.over or service.closing, "open": service.started and not service.preparing}
+	return {"served": service.served + service.seconds, "extras": service.extras, "missed": service.missed + service.mistakes, "vans": service.deliveries.size(), "over": service.over or service.closing, "open": service.started and not service.preparing}
 
 
 func _watch_service() -> void:

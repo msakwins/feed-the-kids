@@ -69,7 +69,7 @@ static func computer(parent: Node3D) -> MeshInstance3D:
 	_plate(head, Vector3(0.58, 0.42, 0.03), Vector3(0, 0, -0.118), FACE, 0.085, 0.012)
 	Shapes.sphere(head, 0.012, 0.016, Vector3(-0.225, -0.175, -0.134), Palette.YELLOW, "smooth")
 	for i in 5:
-		Shapes.rbox(head, Vector3(0.016, 0.006, 0.09), Vector3((i - 2) * 0.036, 0.236, 0.02), FRAME, 0.003, "smooth").rotation.x = 0.16
+		Shapes.rbox(head, Vector3(0.016, 0.006, 0.055), Vector3((i - 2) * 0.036, 0.249, -0.045), FRAME, 0.003, "smooth")
 	_plate(head, Vector3(SCREEN.x + 0.03, SCREEN.y + 0.03, 0.02), Vector3(0, 0.022, -0.13), FRAME, 0.045, 0.006, "smooth")
 	return _plate(head, Vector3(SCREEN.x, SCREEN.y, 0.02), Vector3(0, 0.022, -0.134), Palette.PAPER, 0.035, 0.008, "smooth")
 
@@ -90,7 +90,7 @@ static func _shell() -> ArrayMesh:
 	const WIDE := Vector2(0.33, 0.25)  # half
 	const CORNER := 0.11
 	const BACK := 0.58  # its size there
-	const DEEP := 0.12  # it stays clear of the wall
+	const DEEP := 0.04  # it stays well clear of the wall, and is seen to
 	var rings := []  # [half its size, corner, z]
 	for i in 6:
 		var a := i / 5.0 * PI / 2.0
