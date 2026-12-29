@@ -58,7 +58,7 @@ const FOODS := {
 ## What is ordered, for free. One of anything is always enough for one tray of the recipe (`Config.BATCH` helpings).
 ## Meat, fruit and vegetables are counted one by one. The rest comes in bags, jars… (`unit`), each one
 ## enough for `per` helpings: they are counted in bags everywhere on screen, and in helpings in the stock.
-## `times`: how many times one dish takes it (a galette has pastry under and over).
+## `times`: the dishes that take it more than once, and how many times (a galette has pastry under and over).
 ## What is put away stays for the next days (progress.gd).
 const GOODS := {
 	"raw_steak": {"name": "Steaks", "words": "steaks crus"},
@@ -95,7 +95,7 @@ const GOODS := {
 	"curry_sauce": {"name": "Sauce curry", "unit": "pot", "of": "de sauce curry", "per": 8},
 	"prawns": {"name": "Crevettes", "unit": "sac", "of": "de crevettes", "per": 8},
 	"baguettes": {"name": "Baguettes", "unit": "baguette", "of": "", "per": 4},
-	"pastry": {"name": "Pâte feuilletée", "unit": "paquet", "of": "de pâte feuilletée", "per": 8, "times": 2},
+	"pastry": {"name": "Pâte feuilletée", "unit": "paquet", "of": "de pâte feuilletée", "per": 8, "times": {"galette": 2}},
 	"milk": {"name": "Lait", "unit": "brique", "of": "de lait", "per": 8},
 	"butter": {"name": "Beurre", "unit": "plaquette", "of": "de beurre", "per": 8},
 	"almonds": {"name": "Amandes", "unit": "sachet", "of": "d'amandes", "per": 8},
@@ -203,9 +203,10 @@ static func _choose(some: Array, day: Dictionary) -> String:
 	return favourite if favourite in some and randf() < Config.STRIKE_FANS else some.pick_random()
 
 
-## How much comes at once: enough for one tray of the recipe.
-static func lot(good: String) -> int:
-	return Config.BATCH * GOODS[good].get("times", 1)
+## How much comes at once: enough for one tray of the recipe, eight helpings. `foods`: all that is served.
+static func lot(good: String, foods: Array) -> int:
+	var times: Dictionary = GOODS[good].get("times", {})
+	return Config.BATCH * foods.map(func(food): return times.get(food, 1)).reduce(func(most, n): return maxi(most, n), 1)
 
 
 ## How many helpings fit in one crate.
@@ -228,16 +229,16 @@ static func words(good: String, helpings: int) -> String:
 
 
 ## What its card in the shop says: "Sac de farine x1", "Steaks x8".
-static func lot_name(good: String) -> String:
+static func lot_name(good: String, foods: Array) -> String:
 	if not GOODS[good].has("per"):
-		return "%s x%d" % [GOODS[good].name, lot(good)]
-	var some := words(good, lot(good)).split(" ", true, 1)  # "1", "sac de farine"
+		return "%s x%d" % [GOODS[good].name, lot(good, foods)]
+	var some := words(good, lot(good, foods)).split(" ", true, 1)  # "1", "sac de farine"
 	return "%s x%s" % [some[1].left(1).to_upper() + some[1].substr(1), some[0]]
 
 
 ## The same without its pack, where there is little room: "Farine x1".
-static func short_name(good: String) -> String:
-	return "%s x%d" % [GOODS[good].name, units(good, lot(good)) if GOODS[good].has("per") else lot(good)]
+static func short_name(good: String, foods: Array) -> String:
+	return "%s x%d" % [GOODS[good].name, units(good, lot(good, foods)) if GOODS[good].has("per") else lot(good, foods)]
 
 
 ## Empty: the first day of a kitchen.

@@ -20,6 +20,8 @@ func has_choice() -> bool:
 func _sets() -> Array:
 	if _piece() == "":
 		return Themes.ALL.map(func(colors): return [colors[Palette.CUPBOARD], colors[Palette.SAGE]])
+	if game.layout.has_looks(_piece()):
+		return game.layout.looks_for(_piece())[0]
 	if game.layout.has_styles(_piece()):
 		return game.layout.dots_of(_piece())
 	return Themes.PAINTS.map(func(color): return [color, color])
@@ -33,7 +35,7 @@ func _process(_delta: float) -> void:
 	if not game.layout.editing:
 		return
 	var piece := _piece()
-	var now := [_sets(), Themes.chosen if piece == "" else game.layout.styles_there(piece).find(game.layout.style_of(piece)) if game.layout.has_styles(piece) else game.layout.paint_of(piece)]
+	var now := [_sets(), Themes.chosen if piece == "" else game.layout.looks_for(piece)[1] if game.layout.has_looks(piece) else game.layout.styles_there(piece).find(game.layout.style_of(piece)) if game.layout.has_styles(piece) else game.layout.paint_of(piece)]
 	if _shown != now:
 		_shown = now
 		custom_minimum_size = Vector2(STEP * now[0].size(), RADIUS * 3.6)

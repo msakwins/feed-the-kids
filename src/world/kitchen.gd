@@ -1,5 +1,5 @@
 extends Node3D
-## Kitchen decor around the stations: hood, sink, shelves.
+## Kitchen decor around the stations: sink, shelves.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Crate = preload("res://src/art/crate.gd")
@@ -14,45 +14,24 @@ const Lighting = preload("res://src/world/lighting.gd")
 const SINK := Vector3(1.42, 0.75, 0.92)
 const SINK_PLACE := Vector3(-6.54, 0, -0.1)
 const DEEP := 5.95  # z of the back wall everything here was made for
-const HOOD := -3.95  # x of its left end, over the grill
-const HOODS := {false: 3.0, true: 5.8}  # how long it is, in a small kitchen and in a deep one: over what cooks there
-const HOOD_SIZE := Vector2(0.26, 0.86)  # how high, how deep
+const LAMP := {false: -2.45, true: -1.05}  # x of the warm light over what cooks, in a small kitchen and in a deep one
 
 var sink: Node3D
 var shelf := WallWare.new()
 var over_sink: Node3D  # the shelf and its shadow
 var clock: Node3D
-var _hoods := {}  # like HOODS
+var _lamp: Node3D  # over what cooks
 var _back: Node3D  # what goes with the back wall
 
 
 func _ready() -> void:
 	_back = Shapes.pivot(self)
-	for is_deep: bool in HOODS:
-		_hoods[is_deep] = _build_hood(HOODS[is_deep])
+	_lamp = Shapes.pivot(_back)
+	Lighting.lamp(_lamp, Vector3(0, 1.75, 5.4), 0.22, 3.0, Color(1.0, 0.9, 0.75))
 	_sink()
 	_wall_shelf()
 	clock = Shapes.pivot(_back, Vector3(2.7, 2.08, 5.95))
 	Props.clock(clock, Vector3.ZERO, PI)
-
-
-## Slim, with a duct to the ceiling and a warm light under it.
-func _build_hood(long: float) -> Node3D:
-	var all := Shapes.pivot(_back, Vector3(HOOD + long / 2.0, 0, 0))
-	Shapes.wall_shadow(all, Vector2(long, 0.3), Vector3(0, 2.02, 5.985), 0.3, 0.35)
-	var high := HOOD_SIZE.x
-	var deep := HOOD_SIZE.y
-	var hood := Shapes.pivot(all, Vector3(0, 2.15, 5.98 - deep / 2.0))
-	Shapes.rbox(hood, Vector3(long, high, deep), Vector3.ZERO, Palette.STEEL, 0.03)
-	Shapes.rbox(hood, Vector3(long - 0.1, 0.03, deep - 0.1), Vector3(0, -high / 2.0 - 0.01, 0), Palette.STEEL_DARK, 0.01)
-	var filters := roundi(long / 0.56)
-	for i in filters:
-		Shapes.rbox(hood, Vector3(0.45, 0.012, deep - 0.3), Vector3((i - (filters - 1) / 2.0) * 0.54, -high / 2.0 - 0.03, 0.05), Palette.STEEL_DARK.darkened(0.15), 0.004)
-	Shapes.rbox(hood, Vector3(0.6, 0.76, 0.42), Vector3(0, high / 2.0 + 0.36, 0.2), Palette.STEEL, 0.02)
-	Shapes.rbox(hood, Vector3(long + 0.04, 0.06, deep + 0.04), Vector3(0, 0.03 - high / 2.0, 0), Palette.STEEL.lightened(0.3), 0.025, "steel")
-	Shapes.rbox(hood, Vector3(long + 0.02, 0.03, deep + 0.02), Vector3(0, high / 2.0 - 0.06, 0), Palette.TERRACOTTA, 0.014, "enamel")
-	Lighting.lamp(all, Vector3(0, 1.75, 5.4), 0.22, 3.0, Color(1.0, 0.9, 0.75))
-	return all
 
 
 ## After the walls moved: `back` is z of the one behind.
@@ -60,8 +39,7 @@ func fit(right: float, back: float) -> void:
 	var is_deep := back >= DEEP
 	_back.position.z = back - DEEP
 	clock.visible = is_deep
-	for deep: bool in _hoods:
-		_hoods[deep].visible = deep == is_deep
+	_lamp.position.x = LAMP[is_deep]
 
 
 ## Against the left wall: here x runs along the wall and z = 0 is the wall itself.

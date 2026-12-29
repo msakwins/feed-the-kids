@@ -147,7 +147,6 @@ func _kitchen(to: Node3D, walls: Vector2) -> void:
 	Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(right - 0.1, HIGH, back), Vector3.FORWARD)
 	Christmas.garland(to, Vector3(LEFT, HIGH, back), Vector3(LEFT, HIGH, -2.7), Vector3.RIGHT)
 	Christmas.garland(to, Vector3(right - 0.08, HIGH, back), Vector3(right - 0.08, HIGH, -0.9), Vector3.LEFT)
-	Christmas.garland(to, Vector3(-3.9, 1.99, 5.07), Vector3(1.8, 1.99, 5.07), Vector3.FORWARD, 0.12)  # under the hood
 	_wreaths.append([Vector3(right - 0.06, 1.95, 4.15), -PI / 2.0, 0.2])
 
 

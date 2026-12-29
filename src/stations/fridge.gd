@@ -4,6 +4,7 @@ extends "res://src/stations/stock_station.gd"
 const ROOM := 0.15  # around the door, for who stands there
 const DOOR_BOTTOM := -0.6
 const DOOR_TOP := 0.8
+const OPEN := 1.7  # how far the door turns
 const WALL := 0.06
 const BOX := Vector3(0.48, 0.18, 0.46)
 
@@ -58,23 +59,24 @@ func _shelf_y(row: int) -> float:
 
 func _build_door() -> void:
 	var height := DOOR_TOP - DOOR_BOTTOM
-	_hinge = Shapes.pivot(self, Vector3(-size.x / 2.0, 0, front - 0.035))
-	var door := Shapes.pivot(_hinge, Vector3(size.x / 2.0, 0, 0.0))
+	# On the right: the way to the truck is on the left.
+	_hinge = Shapes.pivot(self, Vector3(size.x / 2.0, 0, front - 0.035))
+	var door := Shapes.pivot(_hinge, Vector3(-size.x / 2.0, 0, 0.0))
 	# Two doors that swing as one, on a dark seal.
 	const SPLIT := 0.25
 	Shapes.rbox(door, Vector3(size.x - 0.03, height - 0.02, 0.03), Vector3(0, (DOOR_TOP + DOOR_BOTTOM) / 2.0, 0.012), Palette.CHINA, 0.01)
 	for part: Vector2 in [Vector2(DOOR_BOTTOM, SPLIT - 0.008), Vector2(SPLIT + 0.008, DOOR_TOP)]:
 		Shapes.rbox(door, Vector3(size.x, part.y - part.x, 0.11), Vector3(0, (part.x + part.y) / 2.0, -0.035), Palette.SAGE, 0.053, "enamel")
 	for y: float in [SPLIT]:  # hinge
-		Shapes.cylinder(door, 0.018, 0.07, Vector3(-size.x / 2.0 + 0.012, y, -0.045), Palette.STEEL.lightened(0.2), "steel")
+		Shapes.cylinder(door, 0.018, 0.07, Vector3(size.x / 2.0 - 0.012, y, -0.045), Palette.STEEL.lightened(0.2), "steel")
 	Fittings.badge(door, Vector3(0.0, 0.7, -0.092), Palette.TERRACOTTA)
 	var face := -0.092
 	for bar: Vector2 in [Vector2(0.55, 0.4), Vector2(-0.06, 0.36)]:  # height and length of the handles
-		Fittings.handle(door, Vector3(size.x / 2.0 - 0.11, bar.x, face - 0.004), bar.y, true, Palette.CREAM.lightened(0.3), 0.022)
+		Fittings.handle(door, Vector3(-size.x / 2.0 + 0.11, bar.x, face - 0.004), bar.y, true, Palette.CREAM.lightened(0.3), 0.022)
 	# A drawing, held by a magnet.
-	Shapes.rbox(door, Vector3(0.24, 0.2, 0.005), Vector3(-0.34, -0.3, face), Color.WHITE, 0.002).rotation.z = 0.08
-	Fittings.picture(door, "kid", Vector3(-0.34, -0.31, face - 0.005), 0.15)
-	for magnet: Array in [[Vector2(-0.35, -0.2), Palette.BLUE]]:
+	Shapes.rbox(door, Vector3(0.24, 0.2, 0.005), Vector3(0.34, -0.3, face), Color.WHITE, 0.002).rotation.z = 0.08
+	Fittings.picture(door, "kid", Vector3(0.34, -0.31, face - 0.005), 0.15)
+	for magnet: Array in [[Vector2(0.33, -0.2), Palette.BLUE]]:
 		Shapes.sphere(door, 0.028, 0.03, Vector3(magnet[0].x, magnet[0].y, face - 0.006), magnet[1])
 
 
@@ -93,7 +95,7 @@ func _box_shelves() -> BoxShelves:
 
 func _show_door(share: float) -> void:
 	_shelves.visible = share > 0.0
-	_hinge.rotation.y = 1.9 * share
+	_hinge.rotation.y = -OPEN * share
 
 
 ## Does a cook stand where the door swings? Then it waits, open.
@@ -109,4 +111,4 @@ func lets_heads_in() -> float:
 
 
 func sticks_out(x: float) -> float:
-	return swept(size.x, _hinge.rotation.y, x + size.x / 2.0)
+	return swept(size.x, -_hinge.rotation.y, size.x / 2.0 - x)

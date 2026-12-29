@@ -1,5 +1,5 @@
 extends "res://src/stations/station.gd"
-## The "Manuel de cuisine", a blue binder on a small shelf in the stock room. E opens it (src/ui/handbook.gd).
+## The "Manuel de cuisine", a blue binder on a small shelf in the electrical room, by the desk. E opens it (src/ui/handbook.gd).
 
 const Kit = preload("res://src/ui/kit.gd")
 

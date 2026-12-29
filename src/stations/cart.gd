@@ -104,7 +104,7 @@ func words_to_take(hand, what: String) -> String:
 	var box := _crate_looked_at(what)
 	if box >= 0:
 		return "Prendre · " + Menu.GOODS[crates[box][0]].name if hand == null else ""
-	var ready := _looked_at(what)
+	var ready := _looked_at(what if hand == null else hand.t)
 	return "Prendre · " + Items.CARDS[ready][1] if ready != "" and (hand == null or hand.t == ready and hand.n < Config.BATCH) else ""
 
 
@@ -116,7 +116,7 @@ func hand_over(hand, what: String) -> Dictionary:
 		_uses += 1
 		refresh()
 		return {"t": "crate", "good": crate[0], "n": crate[1]}
-	var ready := _looked_at(what)
+	var ready := _looked_at(what if hand == null else hand.t)  # more of the same, whatever is next to it
 	var n := mini(carried[ready], Config.BATCH - (0 if hand == null else hand.n))
 	take(ready, n)
 	return {"t": ready, "n": n}

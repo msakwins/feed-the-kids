@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Escape menu, on every page once in a kitchen: resume, restart, pick another service, options, the first screen, quit.
-## Solo pauses the game; online the others keep playing, so it only covers this screen.
+## Alone, the game stops, even when friends could still come; with them the others keep playing, so it only covers this screen.
 
 const Kit = preload("res://src/ui/kit.gd")
 const Controls = preload("res://src/game/controls.gd")
@@ -59,9 +59,15 @@ func open() -> void:
 	_restart.visible = game.network.is_host() and game.service.started
 	_levels.visible = game.network.is_host() and not game.level_screen.visible
 	_invite.visible = game.network.is_host() and game.network.online
-	get_tree().paused = not game.network.online
+	get_tree().paused = game.network.is_alone()
 	get_viewport().gui_release_focus()  # Enter must not press a button of the page behind
 	Controls.free_mouse()
+
+
+## A friend can come or leave meanwhile.
+func _process(_delta: float) -> void:
+	if visible:
+		get_tree().paused = game.network.is_alone()
 
 
 func close() -> void:

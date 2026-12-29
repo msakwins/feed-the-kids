@@ -1,6 +1,6 @@
 extends CanvasLayer
-## The "Manuel de cuisine" of the stock room: a binder with a page for each dish and each machine, those that are still
-## locked too. Tabs on the right, names on the left. The service goes on behind it.
+## The "Manuel de cuisine" of the electrical room: a binder with a page for each dish that can be made and for each machine.
+## Tabs on the right, names on the left. The service goes on behind it.
 
 const Controls = preload("res://src/game/controls.gd")
 const Icon = preload("res://src/ui/icon.gd")
@@ -87,9 +87,22 @@ func open() -> void:
 	if not _built:
 		_build()
 	get_viewport().gui_release_focus()
+	_show_tabs()
 	_open_part(_part)
 	visible = true
 	Controls.free_mouse()
+
+
+## Without those that have no page yet.
+func _show_tabs() -> void:
+	var at := TABS
+	for part: String in _tabs:
+		_tabs[part].visible = not Pages.pages(part, game).is_empty()
+		_tabs[part].position = at
+		if _tabs[part].visible:
+			at.y += TAB.y + TAB_GAP
+	if not _tabs[_part].visible:
+		_part = _tabs.keys()[0]
 
 
 func close() -> void:
@@ -122,7 +135,7 @@ func _open_part(part: String) -> void:
 		_lines[page] = _line(page)
 	_list_scroll.scroll_vertical = 0
 	Kit.Soft.appear(_list)
-	_open_page(_chosen.get(part, pages[0]))
+	_open_page(_chosen[part] if _chosen.get(part, "") in pages else pages[0])
 	_show_line.call_deferred(_lines[_chosen[part]])
 
 
@@ -149,7 +162,7 @@ func _open_page(page: String) -> void:
 	else:
 		var kept := Pages.kept(page, game)
 		var things := _grid(_scroll(_page, Rect2(below.position, below.size + Vector2(14, 0))), 2 if kept.is_empty() else 3, 11)
-		for it: Array in Pages.MAKES.get(page, []):
+		for it: Array in Pages.made(page, game):
 			if page == "mixer":
 				_mix(things, it)
 			else:

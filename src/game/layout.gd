@@ -77,7 +77,7 @@ var editing := false
 
 var _pieces := {}  # name -> {"size", "home", "place", "nodes", "at_home"}; a place is [x, z, quarter turns]
 var _paints := {}  # name -> its own colour, a number in themes.gd
-var _styled := {}  # name -> what has `set_style` and STYLES: the hall's tables, the shelves, the utensils
+var _styled := {}  # name -> what has `set_style` and STYLES: the hall's tables, the counters, the shelves, the utensils
 var _styles := {}  # name -> its style, a number in its STYLES
 var upgrades := {}  # machine -> how many times it was improved, see Config.UPGRADES
 var wares := {}  # what was bought of Config.WARES -> how many times
@@ -528,7 +528,12 @@ func _stock_free() -> Array:
 
 
 func _room_of(piece: String) -> Rect2:
-	return _yard() if _in_yard(piece) else _stock_room() if _in_stock(piece) else room(_in_hall(piece))
+	return _yard() if _in_yard(piece) else _stock_room() if _in_stock(piece) else room(true).merge(_line()) if piece in HALL_THINGS else room(_in_hall(piece))
+
+
+## Along the serving counter. No table there, but the starters and the desserts can stand beside where kids wait.
+func _line() -> Rect2:
+	return HALL_LINE.grow_side(SIDE_RIGHT, hall_right() - HALL_RIGHT)
 
 
 func _name(piece: String) -> String:
@@ -994,7 +999,7 @@ func _set_solid(piece: String, solid: bool) -> void:
 ## C: the next colour of the piece the crosshair is on, or of the whole kitchen.
 func _next_color(target: Node) -> void:
 	var piece := aimed(target)
-	var number: int = _next_style(piece) if has_styles(piece) else Themes.chosen + 1 if piece == "" else paint_of(piece) + 1
+	var number: int = _next_style(piece) if has_styles(piece) else Themes.chosen + 1 if piece == "" else look_of(piece) + 1 if _is_counter(piece) else paint_of(piece) + 1
 	if not game.network.is_host():
 		_color(piece, number)  # at once, or a second press would ask for the same
 	ask(["colors", piece, number])
@@ -1005,6 +1010,8 @@ func _color(piece: String, number: int) -> void:
 		_set_style(piece, number)
 	elif piece == "":
 		Materials.repaint(number)
+	elif _is_counter(piece) and _pieces.has(piece):
+		_set_look(piece, number)
 	elif _pieces.has(piece) or game.worktop.has(piece):
 		_paint(piece, number)
 
@@ -1066,13 +1073,37 @@ func choose_tables(style: int) -> void:
 	save()
 
 
+## Counters have styles and colours, see look_of.
 func has_styles(piece: String) -> bool:
-	return _styled.has(piece)
+	return _styled.has(piece) and not _is_counter(piece)
 
 
 ## The two colours that stand for each of the styles that are there.
 func dots_of(piece: String) -> Array:
 	return styles_there(piece).map(func(i): return _styled[piece].STYLES[i]).map(func(style): return style.dots if style.has("dots") else [style.color, style.second])
+
+
+## A counter comes in each style with the colours of the kitchen, then in the first style with each paint, then in the next.
+func look_of(counter: String) -> int:
+	var styles: int = _styled[counter].STYLES.size()
+	return style_of(counter) if paint_of(counter) < 0 else styles + style_of(counter) * Themes.PAINTS.size() + paint_of(counter)
+
+
+func _set_look(counter: String, number: int) -> void:
+	var styles: int = _styled[counter].STYLES.size()
+	number = posmod(number, styles * (1 + Themes.PAINTS.size()))
+	_paint(counter, posmod(number - styles, Themes.PAINTS.size()) if number >= styles else -1)
+	_set_style(counter, int((number - styles) / float(Themes.PAINTS.size())) if number >= styles else number)
+
+
+## What there is to choose from for a counter: [two colours for each, which one it has].
+func looks_for(counter: String) -> Array:
+	var plain: Array = _styled[counter].STYLES.map(func(style): return [Themes.now(style.color), Themes.now(style.second)])
+	return [plain + Themes.PAINTS.map(func(color): return [color, color]), style_of(counter) if paint_of(counter) < 0 else plain.size() + paint_of(counter)]
+
+
+func has_looks(piece: String) -> bool:
+	return _is_counter(piece)
 
 
 func style_of(piece: String) -> int:
@@ -1083,6 +1114,8 @@ func _set_style(piece: String, style: int) -> void:
 	if style != style_of(piece):
 		_styles[piece] = clampi(style, 0, _styled[piece].STYLES.size() - 1)
 		_styled[piece].set_style(_styles[piece])
+		if _is_counter(piece):  # made anew
+			_paint(piece, paint_of(piece))
 
 
 func _style_all(styles: Dictionary) -> void:
@@ -1323,8 +1356,7 @@ func what_stands() -> Array:
 ## Each room, and where nothing more can stand in it, besides what this cook holds. Cooks are not looked at.
 func floors() -> Array:
 	var there: Array = _pieces.keys().filter(func(piece): return piece != _held and _pieces[piece].nodes[0][0].visible).map(_footprint) + game.decor.floor_taken()
-	var line := HALL_LINE.grow_side(SIDE_RIGHT, hall_right() - HALL_RIGHT)
-	return [[room(false), _keep_free(false) + there], [room(true).merge(line), _keep_free(true) + there + [line]], [_yard(), game.canteen.hall.playground.keep_free() + there], [_stock_room(), _stock_free() + there]]
+	return [[room(false), _keep_free(false) + there], [room(true).merge(_line()), _keep_free(true) + there + ([] if _held in HALL_THINGS else [_line()])], [_yard(), game.canteen.hall.playground.keep_free() + there], [_stock_room(), _stock_free() + there]]
 
 
 ## For decor of this height.

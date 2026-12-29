@@ -22,7 +22,6 @@ const REFUSED := 0.14  # a piece is held this far from the wall where it can't b
 ## What can't be covered on the walls: which one, then from where to where along it, and in height.
 const TAKEN := [
 	["hall_far", Rect2(-6.85, 0.0, 1.7, 2.4)],
-	["back", Rect2(-3.97, 2.0, 5.84, 1.0)],
 	["left", Rect2(-1.0, 0.0, 1.7, 2.2)], ["left", Rect2(-2.85, 0.0, 1.27, 2.6)],
 ]
 ## The right wall of the hall: the doorway of the toilets, and the painting.

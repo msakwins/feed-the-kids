@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 		card.stock.add_theme_color_override("font_color", Kit.RED if service.stock[good] == 0 and good in service.goods() else Kit.INK)
 		card.truck.visible = coming > 0
 		card.coming.text = "x%d" % Menu.units(good, coming) if coming > 0 else ""
-		card.count.text = "x%d" % Menu.units(good, n * Menu.lot(good)) if n > 0 else "0"
+		card.count.text = "x%d" % Menu.units(good, n * Menu.lot(good, service.all_foods())) if n > 0 else "0"
 		card.count.add_theme_color_override("font_color", Kit.GREEN.darkened(0.25) if n > 0 else Kit.SOFT_INK)
 		card.less.disabled = n == 0
 		card.more.disabled = n >= service.room_in_truck(good)
@@ -139,7 +139,7 @@ func _build_card(good: String) -> Dictionary:
 	Kit.inset(top, Color(0.9, 0.94, 0.88), 16, Vector2(8, 8)).add_child(Icon.new(good, 60 if _grid.columns < 5 else 46))
 	var words := Kit.column(top, 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var title := Kit.label(words, Menu.lot_name(good) if _grid.columns < 5 else Menu.short_name(good), 17, Kit.SOFT_INK, true)
+	var title := Kit.label(words, Menu.lot_name(good, game.service.all_foods()) if _grid.columns < 5 else Menu.short_name(good, game.service.all_foods()), 17, Kit.SOFT_INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var left := Kit.row(words, 8)
 	left.alignment = BoxContainer.ALIGNMENT_BEGIN

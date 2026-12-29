@@ -11,6 +11,7 @@ const Surroundings = preload("res://src/art/surroundings.gd")
 const Settle = preload("res://src/art/settle.gd")
 
 const WALL := -10.9  # x of the building, seen from outside
+const SHED := Rect2(-11.8, -4.75, 0.83, 3.6)  # the electrical room, which goes farther out: x and z
 const MIDDLE := Vector3(-14.95, 0, 3.15)
 const AREA := Rect2(-19.2, 0.55, 8.3, 5.7)  # where cooks can go: x and z
 const LANE := 2.65  # z of the truck
@@ -107,9 +108,16 @@ func _ground(season: int) -> void:
 func _building(season: int) -> void:
 	var x := WALL - MIDDLE.x - 0.12  # clear of the rooms behind
 	var door := [LANE - MIDDLE.z - 0.9, LANE - MIDDLE.z + 0.9]
-	for part: Array in [[-34.0, door[0], 0.0], [door[1], 20.0, 0.0], [door[0], door[1], 2.24]]:  # along z, and from which height
+	var shed := Rect2(SHED.position - Vector2(MIDDLE.x, MIDDLE.z), SHED.size)
+	for part: Array in [[-34.0, shed.position.y, 0.0], [shed.end.y, door[0], 0.0], [door[1], 20.0, 0.0], [door[0], door[1], 2.24]]:  # along z, and from which height
 		_slab(Vector3(0.1, 3.3 - part[2], part[1] - part[0]), Vector3(x, (3.3 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL, "plaster")
-	_slab(Vector3(0.34, 0.14, 54.0), Vector3(x, 3.33, -7.0), Seasons.SNOW if season == Seasons.WINTER else Palette.BRICK)
+	var middle := shed.get_center()
+	_slab(Vector3(0.1, 3.3, shed.size.y), Vector3(shed.position.x + 0.05, 1.65, middle.y), Palette.HALL_WALL, "plaster")
+	for z: float in [shed.position.y + 0.05, shed.end.y - 0.05]:
+		_slab(Vector3(shed.size.x - 0.1, 3.3, 0.1), Vector3(middle.x + 0.05, 1.65, z), Palette.HALL_WALL, "plaster")
+	var roof: Color = Seasons.SNOW if season == Seasons.WINTER else Palette.BRICK
+	_slab(Vector3(0.34, 0.14, 54.0), Vector3(x, 3.33, -7.0), roof)
+	_slab(Vector3(shed.size.x + 0.12, 0.13, shed.size.y + 0.24), Vector3(middle.x - 0.06, 3.325, middle.y), roof)
 
 
 func _walls(season: int) -> void:

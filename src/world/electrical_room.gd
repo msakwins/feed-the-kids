@@ -1,6 +1,6 @@
 extends Node3D
 ## The electrical room, behind the left wall of the kitchen, on the right when coming in from the dining hall: the breakers, and what
-## cleans, heals and repairs. The desk to order from, the breaker box, the broom, the medikit and the wrench are stations.
+## cleans, heals and repairs. The desk to order from, the breaker box, the broom, the medikit, the wrench and the handbook are stations.
 ## Built to the right of its way in, then turned round: in the canteen, x and z are the opposite of those here.
 
 const Shapes = preload("res://src/art/shapes.gd")

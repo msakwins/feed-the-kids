@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-29.53"
+const VERSION := "2026-12-30.54"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -204,7 +204,7 @@ const STOCK_MAX := 8  # trays' worth of each food the kitchen keeps, from one da
 const CRATE := 8  # how many fit in one, for what is counted one by one…
 const BAGS_IN_A_CRATE := 6  # …and for what comes in bags
 const DELIVERY_TIME := 9.0  # and the truck needs a few seconds to park
-const BIN_HOLDS := 12  # trays emptied and things thrown away, before the bag has to go out
+const BIN_HOLDS := 24  # trays emptied and things thrown away, before the bag has to go out
 
 const BATCH := 8  # how much a cook carries at once, and what a machine takes until the shop improves it
 const DISH_MAX := 16

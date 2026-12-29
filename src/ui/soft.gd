@@ -82,14 +82,21 @@ static func _leave(parent: CanvasLayer) -> void:
 static func glide(it: Control, share := 1.0) -> void:
 	_stop(it, "soft_glide")
 	it.modulate.a = 0.0
-	it.position.y = GLIDE * share
+	_lower(GLIDE * share, it)
 	for i in 2:
 		await it.get_tree().process_frame
 		if not is_instance_valid(it) or not it.is_inside_tree():
 			return
 	var tween := _new_tween(it, "glide").set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(it, "modulate:a", 1.0, ENTERS * 0.8)
-	tween.tween_property(it, "position:y", 0.0, ENTERS)
+	tween.tween_method(_lower.bind(it), GLIDE * share, 0.0, ENTERS)
+
+
+## `it` fills the screen. Its place can't be set instead: it would keep the size it had before its first layout, and what
+## it shows would stand too low.
+static func _lower(by: float, it: Control) -> void:
+	it.offset_top = by
+	it.offset_bottom = by
 
 
 ## For what is in a list, which can't move: another tab, another day.

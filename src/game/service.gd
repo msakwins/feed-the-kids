@@ -736,7 +736,7 @@ func room_in_truck(good: String) -> int:
 	for d in deliveries:
 		if d[0] == good:
 			n += d[2]
-	var lot := float(Menu.lot(good))
+	var lot := float(Menu.lot(good, all_foods()))
 	return maxi(0, mini(Config.TRAYS_MAX - ceili(n / lot), Config.STOCK_MAX - ceili((stock[good] + on_the_way(good)) / lot)))
 
 
@@ -765,7 +765,7 @@ func order(boxes: Dictionary) -> void:
 	if not is_serving() or wanted.is_empty():
 		return
 	for good: String in wanted:
-		deliveries.append([good, Config.DELIVERY_TIME, wanted[good] * Menu.lot(good)])
+		deliveries.append([good, Config.DELIVERY_TIME, wanted[good] * Menu.lot(good, all_foods())])
 
 
 # --- Snapshots: host -> friends ---

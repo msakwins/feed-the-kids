@@ -45,6 +45,7 @@ var _outside := ""  # a server to write to, for the door to stay open
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS  # friends can come during a pause
 	add_child(_meeting)
 	add_child(_mailbox)
 	_mailbox.heard.connect(_on_note)
@@ -313,6 +314,11 @@ func my_id() -> int:
 	return multiplayer.get_unique_id()
 
 
+## Nobody else in this kitchen.
+func is_alone() -> bool:
+	return is_host() and players.size() <= 1
+
+
 func is_host() -> bool:
 	return multiplayer.is_server()
 
@@ -373,6 +379,7 @@ func _spawn_player(id: int) -> void:
 	var p: CharacterBody3D = Player.new()
 	p.peer_id = id
 	p.is_local = id == my_id()
+	p.process_mode = PROCESS_MODE_PAUSABLE
 	p.game = game
 	p.clothes = Settings.cook if p.is_local else _looks.get(id, CookLook.of_number(id))
 	p.name = "Cook%d" % id

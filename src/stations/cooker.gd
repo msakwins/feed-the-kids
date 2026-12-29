@@ -29,7 +29,7 @@ var fire_size := 1.0  # …and how big they are
 var sign_above := 0.0  # more room under what floats over it, for what stands on it: nothing of the machine is behind it
 
 var what := ""  # what went in
-var is_kept := false  # done, and turned off: it does not burn
+var is_kept := false  # done, and turned off by a cook or by the robot: it does not burn
 var broken := 0  # turns of the wrench it still needs; 0 = it works
 var batches := {}  # what goes in -> its eight pieces, for machines where it shows
 var _lamp: MeshInstance3D
@@ -126,7 +126,17 @@ func has_to_stay() -> bool:
 	return false
 
 
-## Host: the robot turns it off, and what is done waits there.
+## Done, and still on fire: a cook can turn it off with the second key.
+func can_be_shut() -> bool:
+	return state == "ready" and can_burn() and works()
+
+
+func shut() -> void:
+	if can_be_shut():
+		turn_off()
+
+
+## Host: what is done waits there.
 func turn_off() -> void:
 	is_kept = true
 	refresh()
@@ -361,7 +371,7 @@ func _output() -> Dictionary:
 
 
 func _look() -> Array:
-	return [state, what, count, int(timer * 4.0) if state == "cooking" else 0, holds(), game.service.has_power(kind), broken]
+	return [state, what, count, int(timer * 4.0) if state == "cooking" else 0, holds(), game.service.has_power(kind), broken, is_kept]
 
 
 func _update_look() -> void:

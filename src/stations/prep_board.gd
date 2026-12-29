@@ -59,7 +59,8 @@ const CUT_WORDS := {"baked_pizza": "couper la pizza", "baked_galette": "couper l
 	"onions": "couper les oignons", "peppers": "couper les poivrons", "tomatoes": "couper les tomates", "raw_courgettes": "couper les courgettes", "dough": "découper les beignets"}
 
 var _dish := ""  # what is being made
-var _step := 0  # how many of its ingredients are there
+var _step := 0  # how many of its ingredients are there…
+var _amounts := []  # …and how much of each
 var _in := []  # which ones, for burgers: they go in any order
 var _made: Node3D
 var _tops: Array[Node3D] = []  # of the burgers
@@ -101,6 +102,7 @@ func refresh() -> void:
 func reset() -> void:
 	_dish = ""
 	_step = 0
+	_amounts = []
 	_in = []
 	super()
 
@@ -125,6 +127,8 @@ func prompt(hand) -> String:
 	var dish := _dish_for(hand)
 	if dish == "burger":
 		return BurgerTray.words(hand, {"n": Config.BATCH if _in.is_empty() else count})
+	if _missing(hand) >= 0:
+		return "E : " + RECIPES[_dish][_missing(hand)][1] + _how_much(_amounts[_missing(hand)] + hand.n)
 	if dish != "":
 		return "E : " + RECIPES[dish][_step][1] + _how_much(hand.n)
 	if Items.is_type(hand, "ham") and state == "making" and RECIPES.has(_dish) and (RECIPES[_dish][_step][0] == "diced_ham" or _step == 1 and RECIPES[_dish][0][0] == "pastry" and "quiche" in today()):
@@ -138,10 +142,16 @@ func prompt(hand) -> String:
 	return "%s · %d / %d" % [Menu.FOODS[_dish].menu, _step, BurgerTray.all().size() if _dish == "burger" else RECIPES[_dish].size()]
 
 
-## A dish takes a whole batch of everything; with less, it makes fewer helpings.
+## A dish takes a whole batch of everything; with less, it makes fewer helpings, unless the rest comes before the last ingredient.
 func _how_much(n: int) -> String:
-	var whole := Config.BATCH if _step == 0 else count
-	return " · %d / %d" % [n, whole] if n < whole else ""
+	return " · %d / %d" % [n, Config.BATCH] if n < Config.BATCH else ""
+
+
+## Which of the ingredients that are there what is held is the rest of, -1 = none.
+func _missing(hand) -> int:
+	if state != "making" or hand == null or not RECIPES.has(_dish) or RECIPES[_dish][_step][0] == hand.t:
+		return -1
+	return range(_step).find_custom(func(i): return RECIPES[_dish][i][0] == hand.t and _amounts[i] < Config.BATCH)
 
 
 func _use(peer: int, hand) -> void:
@@ -172,9 +182,15 @@ func _use(peer: int, hand) -> void:
 			elif hand == null and state == "making" and _dish == "burger":
 				game.hands.give(peer, _tray())
 				_clear()
+			elif _missing(hand) >= 0:
+				var i := _missing(hand)
+				_amounts[i] = mini(Config.BATCH, _amounts[i] + hand.n)
+				count = _amounts.min()
+				game.hands.empty(peer)
 			elif _dish_for(hand) != "":
 				_dish = _dish_for(hand)
-				count = hand.n if _step == 0 else mini(count, hand.n)
+				_amounts = (_amounts if _step > 0 else []) + [hand.n]
+				count = _amounts.min()
 				_step += 1
 				state = "making" if _step < RECIPES[_dish].size() else "sliced" if NO_OVEN.has(_dish) else "raw"
 				game.hands.empty(peer)
@@ -183,6 +199,7 @@ func _use(peer: int, hand) -> void:
 func _clear() -> void:
 	_dish = ""
 	_step = 0
+	_amounts = []
 	_in = []
 	state = "idle"
 	count = 0
@@ -233,11 +250,11 @@ func needs() -> Array:
 		dish = ""
 	if dish == "burger":
 		return BurgerTray.needs(_tray())
-	return range(RECIPES[dish].size()).map(func(i): return [RECIPES[dish][i][0], state == "making" and i < _step]) if dish != "" else []
+	return range(RECIPES[dish].size()).map(func(i): return [RECIPES[dish][i][0], state == "making" and i < _step and _amounts[i] >= _amounts.max()]) if dish != "" else []
 
 
 func snapshot() -> Array:
-	return super() + [_dish, _step, _in]
+	return super() + [_dish, _step, _in, _amounts]
 
 
 func apply_snapshot(data: Array) -> void:
@@ -245,6 +262,7 @@ func apply_snapshot(data: Array) -> void:
 	_dish = data[4]
 	_step = data[5]
 	_in = data[6]
+	_amounts = data[7]
 
 
 func _build() -> void:
@@ -279,7 +297,7 @@ func _build_knife() -> void:
 
 
 func _look() -> Array:
-	return [state, _dish, _step, _in.duplicate(), count if _dish == "burger" else 0]
+	return [state, _dish, _step, _in.duplicate(), count if _dish in ["burger", "croque"] else 0]
 
 
 func _update_look() -> void:

@@ -434,11 +434,19 @@ func can_mount() -> bool:
 ## What the second key does with what they look at, "" = nothing special.
 func second_prompt() -> String:
 	var off := _words_to_unload()
-	return off if off != "" else "Fermer" if _open_door() != "" else "Monter" if can_mount() else ""
+	return off if off != "" else "Éteindre" if _hot() != "" else "Fermer" if _open_door() != "" else "Monter" if can_mount() else ""
 
 
 func _can_use_second() -> bool:
 	return game.is_loaded and not is_down and _toy == null and game.service.started and not game.layout.editing and not rides()
+
+
+## The machine they look at, when what is done in it would burn, or "".
+func _hot() -> String:
+	if not _can_use_second() or game.hands.pushes_cart(peer_id) or _sprays():
+		return ""
+	var l := look()
+	return l.station.kind if l.has("station") and l.station.has_method("can_be_shut") and l.station.can_be_shut() else ""
 
 
 ## The fridge or the freezer they look at, when its door is open, or "".
@@ -447,6 +455,15 @@ func _open_door() -> String:
 		return ""
 	var l := look()
 	return l.station.kind if l.has("station") and l.station.has_method("is_open") and l.station.is_open() else ""
+
+
+## With something in their hands, in front of a trolley: the key that takes things off it never throws them.
+func _faces_trolley() -> bool:
+	var hand = game.hands.of(peer_id)
+	if hand == null or game.layout.editing or game.hands.pushes_cart(peer_id) or _sprays():
+		return false
+	var l := look()
+	return l.has("station") and l.station.kind in Items.CARTS
 
 
 ## Off the trolley they look at, "" = nothing.
@@ -790,11 +807,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _words_to_unload() != "":
 			var l := look()
 			game.hands.request_unload(l.station.kind, l.good)
+		elif _hot() != "":
+			game.hands.request_shut(_hot())
 		elif _open_door() != "":
 			game.hands.request_shut(_open_door())
 		elif rides() or can_mount():
 			_mount_asked = true
-		else:
+		elif not _faces_trolley():
 			_throw_ahead()
 
 

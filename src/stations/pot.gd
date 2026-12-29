@@ -55,7 +55,8 @@ const COLORS := {
 }
 
 var _afloat := []  # [a piece in the water, its place, what it is]
-var _added: Array = []  # what went in after the first thing
+var _added: Array = []  # what went in after the first thing…
+var _got := {}  # …and how many of each: cooks may bring them in several times
 var _additions := {}  # what can be added -> its pieces
 var _card: FloatCard  # what the dish needs
 var _stirred := 0.0  # seconds since a cook did
@@ -83,13 +84,36 @@ func _init() -> void:
 
 
 func start_batch(put: String, n: int) -> void:
-	_added = []
+	_forget()
 	super(put, n)
 
 
 func load_up(put: String, n: int) -> void:
-	_added = []
+	_forget()
 	super(put, n)
+
+
+## Nothing was added.
+func _forget() -> void:
+	_added = []
+	_got = {}
+
+
+func _add(hand: Dictionary, most: int) -> void:
+	if not hand.t in _added:
+		_added = _added + [hand.t]
+	_got[hand.t] = mini(most, _got.get(hand.t, 0) + hand.n)
+
+
+## How many helpings there is enough of everything for.
+func _whole() -> int:
+	return _added.map(func(thing): return _got[thing]).reduce(func(least, n): return mini(least, n), count)
+
+
+## How many of these there will be with what is held, when that is not all.
+func _how_many(hand: Dictionary, most: int) -> String:
+	var n: int = hand.n + (count if hand.t == what else _got.get(hand.t, 0))
+	return " · %d / %d" % [n, most] if n < most else ""
 
 
 ## What is finished with something else comes from cooks who carry eight helpings.
@@ -118,7 +142,11 @@ func _mix() -> String:
 
 
 func _joins(hand) -> bool:
-	return state == "loaded" and hand != null and count <= Config.BATCH and hand.t != what and not hand.t in _added and not _mixes([what, hand.t] + _added).is_empty()
+	if state != "loaded" or hand == null or count > Config.BATCH:
+		return false
+	if hand.t == what:
+		return count < Config.BATCH and (not _added.is_empty() or not _is_enough()) and not _mixes([what] + _added).is_empty()
+	return _got.get(hand.t, 0) < Config.BATCH and not _mixes([what, hand.t] + _added).is_empty()
 
 
 ## Is what went in first a dish already, or part of another one?
@@ -136,8 +164,10 @@ func _put_in(peer: int, hand: Dictionary) -> void:
 	if not _joins(hand):
 		super(peer, hand)
 		return
-	_added = _added + [hand.t]
-	count = mini(count, hand.n)
+	if hand.t == what:
+		count = mini(Config.BATCH, count + hand.n)
+	else:
+		_add(hand, Config.BATCH)
 	game.hands.empty(peer)
 
 
@@ -169,7 +199,7 @@ func _is_strainable() -> bool:
 
 
 func reset() -> void:
-	_added = []
+	_forget()
 	super()
 
 
@@ -183,9 +213,13 @@ func prompt(hand) -> String:
 	if state == "loaded" and broken == 0 and not _adds(hand) and not _is_enough():
 		var dishes := _mixes([what] + _added)
 		return "" if dishes.is_empty() else "%s · %d / %d" % [Menu.FOODS[Menu.served_as(dishes[0])].menu, _added.size() + 1, MIXES[dishes[0]].size()] if dishes.size() == 1 else "Ajouter le reste"
-	if not _is_unfinished():
-		return super(hand)
-	return "E : " + WORDS.get(hand.t, "verser la sauce") if _goes_in(hand) else ""
+	if _joins(hand):
+		return "E : ajouter" + _how_many(hand, Config.BATCH)
+	if _goes_in(hand):
+		return "E : " + WORDS.get(hand.t, "verser la sauce") + _how_many(hand, count)
+	if _is_unfinished():
+		return ""
+	return super(hand) + (" · %d / %d" % [_whole(), count] if hand == null and state == "ready" and _whole() < count else "")
 
 
 func _use(peer: int, hand) -> void:
@@ -195,7 +229,7 @@ func _use(peer: int, hand) -> void:
 			count = hand.n
 			state = "ready"
 			timer = 0.0
-			_added = []
+			_forget()
 			game.hands.empty(peer)
 		return
 	if hand == null and _is_strainable():
@@ -209,13 +243,12 @@ func _use(peer: int, hand) -> void:
 		return
 	if state == "loaded" and not Items.is_type(hand, "wrench") and not _adds(hand) and not _is_enough():
 		return
-	if not _is_unfinished():
-		super(peer, hand)
-	elif _goes_in(hand):
-		_added = _added + [hand.t]
-		count = mini(count, hand.n)
+	if _goes_in(hand):
+		_add(hand, count)
 		game.hands.empty(peer)
 		timer = 0.0
+	elif not _is_unfinished():
+		super(peer, hand)
 
 
 func _on_used() -> void:
@@ -228,13 +261,25 @@ func _is_unfinished() -> bool:
 	return state == "ready" and recipes.get(what, "-") == "" and _dish() == ""
 
 
+## All in, but not enough of everything for all that is in the pot.
+func _is_short() -> bool:
+	return state == "ready" and _whole() < count and recipes.get(what, "-") == ""
+
+
+## Before it starts: how many it makes.
+func _how_full() -> String:
+	if _added.is_empty():
+		return super()
+	return " · %d / %d" % [_whole(), Config.BATCH] if _whole() < Config.BATCH else ""
+
+
 ## [ingredient, is it in?] once something must be added, and only one dish can come out.
 func needs() -> Array:
 	if state == "loaded":
 		var mixes := _mixes([what] + _added)
 		return MIXES[mixes[0]].map(func(thing): return [thing, thing == what or thing in _added]) if mixes.size() == 1 else []
-	var dishes := _possible() if _is_unfinished() else []
-	return DISHES[dishes[0]].map(func(thing): return [thing, thing == what or thing in _added]) if dishes.size() == 1 else []
+	var dishes := _possible() if _is_unfinished() or _is_short() else []
+	return DISHES[dishes[0]].map(func(thing): return [thing, thing == what or _got.get(thing, 0) >= count]) if dishes.size() == 1 else []
 
 
 ## Today's dishes that can still come out of what is in the pot.
@@ -245,7 +290,7 @@ func _possible() -> Array:
 
 ## Sauces are made here: those that are bought go in lasagna and on pizzas.
 func _goes_in(hand) -> bool:
-	return hand != null and not hand.t in _added and not (hand.t in ["ragu", "sauce"] and Items.is_good(hand)) and _possible().any(func(dish): return hand.t in DISHES[dish].slice(1))
+	return state == "ready" and hand != null and _got.get(hand.t, 0) < count and not (hand.t in ["ragu", "sauce"] and Items.is_good(hand)) and _possible().any(func(dish): return hand.t in DISHES[dish].slice(1))
 
 
 ## What is made of all that is in ("" = not finished).
@@ -258,8 +303,8 @@ func _dish() -> String:
 
 func _output() -> Dictionary:
 	if _mix() != "":
-		return {"t": _mix(), "n": count}
-	return {"t": _dish(), "n": count} if recipes[what] == "" else super()
+		return {"t": _mix(), "n": _whole()}
+	return {"t": _dish(), "n": _whole()} if recipes[what] == "" else super()
 
 
 func _was_to_be() -> String:
@@ -269,16 +314,17 @@ func _was_to_be() -> String:
 
 
 func _look() -> Array:
-	return super() + [_added]
+	return super() + [_added, _got.duplicate()]
 
 
 func snapshot() -> Array:
-	return super() + [_added]
+	return super() + [_added, _got]
 
 
 func apply_snapshot(data: Array) -> void:
 	super(data)
 	_added = data[7]
+	_got = data[8]
 
 
 func _build() -> void:

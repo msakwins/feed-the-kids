@@ -115,7 +115,6 @@ const STATIONS := [
 	["pantry_2", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(10.8, 0.83, 0.35), Color.TRANSPARENT, FROM_RIGHT],
 	["pantry_3", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(9.97, 0.83, -2.58), Color.TRANSPARENT, PI],
 	["cart", Cart, Vector3(0.6, 0.95, 0.85), Vector3(7.85, 0.5, 0.4), Color.TRANSPARENT],
-	["handbook", Handbook, Vector3(0.46, 0.46, 0.18), Vector3(8.5, 1.42, -2.76), Color.TRANSPARENT, PI],  # over the empty crates of stock_room.gd
 	# In the delivery bay.
 	["dolly", Dolly, Vector3(Dolly.WIDE, 0.48, Dolly.LONG), Vector3(-9.3, 0.24, 2.65), Color.TRANSPARENT],
 	["big_box", BigBoxStation, BigBox.SIZE, Vector3(-9.3, 0.655, 2.65), Color.TRANSPARENT],
@@ -133,6 +132,7 @@ const STATIONS := [
 	["broom", Hook, Vector3(0.4, 1.7, 0.2), Vector3(-9.0, 0.87, -4.25), Color.TRANSPARENT, PI],
 	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(-8.1, 1.25, -4.23), Color.TRANSPARENT, PI],
 	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(-9.55, 1.27, -4.23), Color.TRANSPARENT, PI],
+	["handbook", Handbook, Vector3(0.46, 0.46, 0.18), Vector3(-10.25, 1.42, -4.26), Color.TRANSPARENT, PI],
 	# In the dining hall. The first two are where Config.BUFFET says.
 	["cold_0", StarterShelves, Vector3(1.0, 1.1, 0.6), Vector3(0, 0.55, 0), Color.TRANSPARENT],
 	["cold_1", DessertFridge, Vector3(1.5, 1.75, 0.75), Vector3(0, 0.875, 0), Color.TRANSPARENT],
@@ -164,9 +164,9 @@ const COUNTERS := [Vector3(-1.05, 0.36, 2.2), Vector3(-0.35, 0.36, 2.2), Vector3
 ## What hangs on the right wall of the kitchen.
 const ON_THE_SIDE := ["extinguisher"]
 ## In the electrical room.
-const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench"]
+const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench", "handbook"]
 ## What goes with the stock room, besides its shelves (layout.gd).
-const IN_STOCK := ["cart", "handbook"]
+const IN_STOCK := ["cart"]
 const BACK_WALL := ["fridge", "grill", "fryer", "pot", "freezer", "oven"]
 ## Cooks can move these and the counters (layout.gd).
 const MOVABLE := BACK_WALL + ["bin", "dishwasher"] + Pantry.SHELVES
@@ -374,6 +374,7 @@ func _add_counter(called: String) -> void:
 	add_child(counter)
 	_counters[called] = counter
 	game.layout.add(called, WorkCounter.SIZE, counter.position, 0.0, [counter])
+	game.layout.add_styled(called, counter)
 
 
 func counter(called: String) -> WorkCounter:
