@@ -564,7 +564,9 @@ func coming() -> String:
 
 ## The machines that can be bought next.
 func new_machines() -> Array:
-	return Config.MACHINES.keys().filter(func(kind): return not kind in game.service.owned and kind != coming()).slice(0, Config.CHOICES)
+	if Config.WITH_STARS.any(func(kind): return not kind in game.service.owned):
+		return []
+	return Config.MACHINE_PRICES.keys().filter(func(kind): return not kind in game.service.owned and kind != coming())
 
 
 ## Which of the SCHOOLS has room for one more machine.

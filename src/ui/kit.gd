@@ -22,6 +22,7 @@ const DAYS := [Color(0.94, 0.69, 0.31), Color(0.29, 0.67, 0.59), Color(0.94, 0.4
 
 const KeyStyle = preload("res://src/ui/key_style.gd")
 const Icon = preload("res://src/ui/icon.gd")
+const Soft = preload("res://src/ui/soft.gd")
 const LOGO := preload("res://assets/pictures/title.png")
 const LOGO_BOARD := preload("res://assets/pictures/title_board.png")
 const TITLE_FONT := preload("res://assets/fonts/title.tres")
@@ -157,16 +158,9 @@ static func button(parent: Node, text: String, color: Color, action: Callable, w
 	b.add_theme_stylebox_override("focus", focus)
 	if action.is_valid():
 		b.pressed.connect(action)
-	b.mouse_entered.connect(_grow.bind(b, 1.035))
-	b.mouse_exited.connect(_grow.bind(b, 1.0))
+	Soft.button(b)
 	parent.add_child(b)
 	return b
-
-
-## A button swells a little under the mouse.
-static func _grow(b: Button, to: float) -> void:
-	b.pivot_offset = b.size / 2.0
-	b.create_tween().tween_property(b, "scale", Vector2.ONE * (to if not b.disabled else 1.0), 0.1)
 
 
 ## A place to type.
@@ -233,6 +227,7 @@ static func choice(parent: Node, names: Array, chosen: int, on_change: Callable)
 		title(part, names[i], 17)
 		part.mouse_filter = Control.MOUSE_FILTER_STOP
 		part.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		Soft.pressable(part)
 		part.gui_input.connect(func(event: InputEvent):
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 				show.call(i)
@@ -349,7 +344,9 @@ static func overlay(parent: Node, color := DIM) -> VBoxContainer:
 	veil.color = color
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(veil)
-	return centered(veil, 20)
+	var inside := centered(veil, 20)
+	Soft.card(parent, veil, inside.get_parent())
+	return inside
 
 
 ## One of assets/pictures.
@@ -369,7 +366,9 @@ static func photo(parent: Node, picture: String, size: Vector2) -> TextureRect:
 static func screen(parent: Node, gap := 16, with_stickers := true) -> VBoxContainer:
 	var backdrop := preload("res://src/ui/backdrop.gd").new(with_stickers)
 	parent.add_child(backdrop)
-	return centered(backdrop, gap)
+	var inside := centered(backdrop, gap)
+	Soft.page(parent, backdrop, inside.get_parent())
+	return inside
 
 
 ## A column in the middle of `parent`.

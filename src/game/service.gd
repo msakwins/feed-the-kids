@@ -15,6 +15,7 @@ const Seasons = preload("res://src/art/seasons.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Steps = preload("res://src/game/steps.gd")
 const Gifts = preload("res://src/game/gifts.gd")
+const Items = preload("res://src/game/items.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Characters = preload("res://src/game/characters.gd")
 ## What the host sends to friends, besides the stations, the kids and the hands.
@@ -26,7 +27,7 @@ const LINE := 3  # nobody else comes while that many wait, plus one for each coo
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
 const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "extras",
-	"preparing", "closing", "all_gone", "bell_rang", "stars", "earned", "clean", "gift", "takings", "stock", "deliveries", "powered", "strike", "striking"]
+	"preparing", "closing", "bell_rang", "stars", "earned", "clean", "gift", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
 var level := 0:
@@ -65,7 +66,6 @@ var runs := 0  # goes up each time a service starts, even in the middle of anoth
 var started := false
 ## Before the day starts: no clock, no kids and nothing to cook, cooks build and shop. They start it together.
 var preparing := false
-var all_gone := false  # …no kid is left at all: cooks may end the day when they like
 var closing := false  # nobody is left to serve: the clock is stopped, cooks clean…
 ## …then the bell rings, and they stay for as long as they like: the day ends once they all say so.
 var bell_rang := false:
@@ -233,7 +233,6 @@ func start(index: int) -> void:
 	_spawn_in = 0.2 if fast else Config.FIRST_KID * pace().every
 	first_kid_in = 0.0
 	closing = false
-	all_gone = false
 	bell_rang = false
 	powered = true
 	_cuts = _plan("power")
@@ -253,7 +252,6 @@ func stop() -> void:
 	started = false
 	preparing = false
 	closing = false
-	all_gone = false
 	bell_rang = false
 	over = false
 	striking = false
@@ -392,6 +390,7 @@ func pay_back_meal() -> void:
 ## The last kid is gone from the line, or time is up. The others finish their meal, and cooks can clean.
 func close() -> void:
 	closing = true
+	game.everyone.ask()  # they may end the day from now on, even while kids eat
 	_tidy_for = 0.0
 	_closed_for = 0.0
 	striking = false
@@ -406,12 +405,7 @@ func _tick_tidying(delta: float) -> void:
 	_closed_for += delta
 	if game.kids.is_empty():
 		_tidy_for += delta
-		if not all_gone:
-			game.everyone.ask()
-			all_gone = true
 	if fast or _tidy_for >= Config.TIDY_TIME or _closed_for >= Config.TIDY_MAX:
-		if not all_gone:
-			game.everyone.ask()
 		bell_rang = true
 
 
@@ -424,7 +418,6 @@ func finish() -> void:
 		takings += bonus
 	started = false
 	closing = false
-	all_gone = false
 	bell_rang = false
 	preparing = false
 	powered = true
@@ -646,7 +639,7 @@ func in_crates(good: String) -> int:
 	var n := 0
 	if not game.is_loaded:
 		return n
-	for crate: Array in game.stations.truck.all_crates() + game.stations.drop_off.crates + game.stations.dolly.crates:
+	for crate: Array in game.stations.truck.all_crates() + game.stations.drop_off.crates + Items.CARTS.reduce(func(some, cart): return some + game.stations[cart].all_crates(), []):
 		if crate[0] == good:
 			n += crate[1]
 	for hand: Dictionary in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):

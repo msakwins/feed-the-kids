@@ -138,7 +138,7 @@ func _put_crate(good: String, n: int, place: int) -> void:
 # --- What a cook does ---
 
 func prompt(hand) -> String:
-	if Items.is_type(hand, "cart"):
+	if Items.is_type(hand, "cart") and _incoming(hand).is_empty():
 		var dessert := _dessert(aimed)
 		return "E : charger " + Menu.words(dessert, _to_load(dessert)) if dessert != "" else ""
 	var coming := _incoming(hand)
@@ -157,7 +157,7 @@ func prompt(hand) -> String:
 func _use(peer: int, hand) -> void:
 	var store := _store_of()
 	var place := _place_of(asked)
-	if Items.is_type(hand, "cart"):
+	if Items.is_type(hand, "cart") and _incoming(hand).is_empty():
 		var dessert := _dessert(asked)
 		if dessert != "":
 			game.service.stock[dessert] -= game.stations.cart.add(dessert, _to_load(dessert))
@@ -169,7 +169,7 @@ func _use(peer: int, hand) -> void:
 		if hand.t == "crate":
 			game.hands.empty(peer)
 		else:
-			game.stations.dolly.take_off(coming)
+			game.stations[hand.t].take_off(coming)
 		store._put_crate(coming[0], coming[1], place)
 	elif can_browse(hand):
 		var good := _good_at(asked)
@@ -196,12 +196,12 @@ func _swaps(hand, good: String) -> bool:
 	return good != "" and good != hand.t and stock(good) > 0
 
 
-## The crate a cook brings, in their hands or on the flat trolley: [good, how many], or [].
+## The crate a cook brings, in their hands or on a trolley: [good, how many], or [].
 func _incoming(hand) -> Array:
 	if Items.is_type(hand, "crate"):
 		return [hand.good, hand.n] if hand.good in holds else []
-	if Items.is_type(hand, "dolly"):
-		var some: Array = game.stations.dolly.crates.filter(func(crate): return crate[0] in holds)
+	if hand != null and hand.t in Items.CARTS:
+		var some: Array = game.stations[hand.t].all_crates().filter(func(crate): return crate[0] in holds)
 		return [] if some.is_empty() else some.back()
 	return []
 

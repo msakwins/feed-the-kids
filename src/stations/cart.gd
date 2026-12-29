@@ -1,10 +1,17 @@
 extends "res://src/stations/wheeled.gd"
-## The trolley that brings starters and desserts to the cold display.
+## The trolley that brings starters and desserts to the cold display. A shelf without any takes two crates instead.
 
 const Menu = preload("res://src/game/menu.gd")
+const Crate = preload("res://src/art/crate.gd")
 
 const SHELVES := [0.31, -0.02, -0.34]  # the starters above, then the two desserts
 
+const CRATE := "crate "  # and its number: what the crosshair is on
+const ON_TOP := [4, 5, 2, 3, 0, 1]  # which place gets a crate first: the lowest shelf
+
+var crates := [[], [], [], [], [], []]  # two on each shelf, [good, how many] or []
+var _boxes: Node3D
+var _upper: CollisionShape3D  # of the crates on the highest shelf: cooks aim at them too
 var carried := {}  # what is on it -> how many, at most Config.DISH_MAX on each shelf
 var _laid := []  # on each shelf, what is on each place
 var _pieces := []
@@ -21,7 +28,52 @@ func _init() -> void:
 
 func reset() -> void:
 	carried = {}
+	crates = [[], [], [], [], [], []]
 	super()
+
+
+# --- Crates ---
+
+func all_crates() -> Array:
+	return crates.filter(func(crate): return not crate.is_empty())
+
+
+## A crate of today's cold food is opened, any other one stays shut.
+func _opens(hand) -> bool:
+	return super(hand) and room_for(hand.good) > 0
+
+
+func _free_places() -> Array:
+	var today := _today()
+	return ON_TOP.filter(func(i): return crates[i].is_empty() and _on_shelf(today[int(i / 2.0)]).is_empty())
+
+
+func room() -> int:
+	return _free_places().size()
+
+
+func put_on(crate: Array) -> void:
+	crates[_free_places()[0]] = crate
+	_uses += 1
+	refresh()
+
+
+func take_off(crate: Array) -> void:
+	crates[crates.rfind(crate)] = []
+	_uses += 1
+	refresh()
+
+
+func _has_crates(shelf: int) -> bool:
+	return not (crates[shelf * 2].is_empty() and crates[shelf * 2 + 1].is_empty())
+
+
+## From its middle.
+static func _crate_at(i: int) -> Vector3:
+	return Vector3(0, SHELVES[int(i / 2.0)] + 0.013, -0.187 if i % 2 == 0 else 0.187)
+
+
+# --- Starters and desserts ---
 
 
 ## Takes what fits from `n` things; returns how many that is.
@@ -35,9 +87,10 @@ func add(food: String, n: int) -> int:
 
 ## How many more it takes. 0 when it is not for today.
 func room_for(food: String) -> int:
-	for some: Array in _today():
-		if food in some:
-			return Config.DISH_MAX - _on_shelf(some).size()
+	var today := _today()
+	for shelf in today.size():
+		if food in today[shelf]:
+			return 0 if _has_crates(shelf) else Config.DISH_MAX - _on_shelf(today[shelf]).size()
 	return 0
 
 
@@ -48,15 +101,33 @@ func take(food: String, n: int) -> void:
 
 
 func words_to_take(hand, what: String) -> String:
+	var box := _crate_looked_at(what)
+	if box >= 0:
+		return "Prendre · " + Menu.GOODS[crates[box][0]].name if hand == null else ""
 	var ready := _looked_at(what)
 	return "Prendre · " + Items.CARDS[ready][1] if ready != "" and (hand == null or hand.t == ready and hand.n < Config.BATCH) else ""
 
 
 func hand_over(hand, what: String) -> Dictionary:
+	var box := _crate_looked_at(what)
+	if box >= 0:
+		var crate: Array = crates[box]
+		crates[box] = []
+		_uses += 1
+		refresh()
+		return {"t": "crate", "good": crate[0], "n": crate[1]}
 	var ready := _looked_at(what)
 	var n := mini(carried[ready], Config.BATCH - (0 if hand == null else hand.n))
 	take(ready, n)
 	return {"t": ready, "n": n}
+
+
+## Its number, or -1. When they look at nothing, food comes first.
+func _crate_looked_at(what: String) -> int:
+	if what.begins_with(CRATE):
+		var i := what.trim_prefix(CRATE).to_int()
+		return i if i >= 0 and i < crates.size() and not crates[i].is_empty() else -1
+	return crates.find_custom(func(crate): return not crate.is_empty()) if _looked_at(what) == "" else -1
 
 
 ## That, or else the first thing there is.
@@ -75,13 +146,18 @@ func look_in(eye: Vector3, way: Vector3, _hand) -> String:
 			if away < near:
 				near = away
 				out = _laid[shelf][i]
+	for i in crates.size():
+		var at := to_global(_crate_at(i) + Vector3(0, Crate.SIZE.y / 2.0, 0)) - eye
+		if not crates[i].is_empty() and at.cross(way.normalized()).length() < near:
+			near = at.cross(way.normalized()).length()
+			out = CRATE + str(i)
 	return out
 
 
 func prompt(hand) -> String:
 	if hand == null:
 		return "E : pousser le chariot"
-	return "E : poser sur le chariot" if room_for(hand.t) > 0 else ""
+	return "E : poser sur le chariot" if room_for(hand.t) > 0 or hand.t == "crate" and room() > 0 else ""
 
 
 func _use(peer: int, hand) -> void:
@@ -89,6 +165,10 @@ func _use(peer: int, hand) -> void:
 		return
 	if hand == null:
 		game.hands.give(peer, {"t": kind})
+	elif hand.t == "crate":
+		if room() > 0:
+			put_on([hand.good, hand.n])
+			game.hands.empty(peer)
 	elif room_for(hand.t) > 0:
 		hand.n -= add(hand.t, hand.n)
 		if hand.n <= 0:
@@ -114,12 +194,13 @@ func _at(shelf: int, i: int) -> Vector3:
 
 
 func snapshot() -> Array:
-	return super() + [carried]
+	return super() + [carried, crates]
 
 
 func apply_snapshot(data: Array) -> void:
 	super(data)
 	carried = data[6]
+	crates = data[7]
 
 
 ## Three shelves between four posts, a push bar on the cook's side, wheels.
@@ -141,13 +222,23 @@ func _build() -> void:
 		Shapes.sphere(self, 0.026, 0.052, end, Palette.MUSTARD)
 	Shapes.cylinder(self, 0.02, size.x - 0.06, Vector3(0, bar.y, bar.z), Palette.MUSTARD).rotation.z = PI / 2.0
 	_on_shelves = Shapes.pivot(self)
+	_boxes = Shapes.pivot(self)
+	_upper = CollisionShape3D.new()
+	_upper.shape = BoxShape3D.new()
+	_upper.shape.size = Vector3(Crate.SIZE.x, Crate.SIZE.y, Crate.SIZE.z * 2.0)
+	_upper.position = Vector3(0, SHELVES[0] + 0.013 + Crate.SIZE.y / 2.0, 0)
+	_upper.disabled = true
+	add_child(_upper)
 
 
 func _look() -> Array:
-	return [_today(), carried.duplicate()]
+	return [_today(), carried.duplicate(), crates.duplicate()]
 
 
 func _update_look() -> void:
+	_upper.disabled = not _has_crates(0)
+	Crate.pile(_boxes, crates, func(i: int) -> Array:
+		return [_crate_at(i), 0.0])
 	var today := _today()
 	for shelf in SHELVES.size():
 		var now := _on_shelf(today[shelf])

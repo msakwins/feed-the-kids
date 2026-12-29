@@ -182,6 +182,7 @@ func _tab(parent: Node, what: String, is_new: bool) -> PanelContainer:
 		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tab.mouse_filter = Control.MOUSE_FILTER_STOP
 	tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	Kit.Soft.pressable(tab)
 	tab.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed:
 			_select(what))

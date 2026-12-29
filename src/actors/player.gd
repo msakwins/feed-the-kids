@@ -29,6 +29,8 @@ const SPRINT_WIDER := 7.0  # degrees added to the view in a run
 const ACCELERATION := 30.0  # they get going in a step…
 const STOPPING := 40.0  # …and stop a little quicker
 const FLOOR_BELOW := 0.1  # what is hit lower than this, and flat, is the floor
+const NEAR_FIRE := 0.5  # how close to the flames is good enough, in metres…
+const FIRE_REACH := 3.2  # …and from how far
 const SPRAY_AGAIN := 0.2  # how often the others hear that the extinguisher still blows
 const SPRAYS_AT := 1.7  # metres ahead of the eyes, when there is no fire there
 const NOZZLE := Vector3(0.14, -0.22, -0.5)  # from the eyes
@@ -1024,21 +1026,41 @@ func _keep_spraying() -> void:
 		_spray()
 
 
+## The machine on fire they aim at, or null: its flames count as much as the machine under them.
+func _fire_ahead() -> Node3D:
+	var eye := _camera.global_position
+	var way := -_camera.global_basis.z
+	var best: Node3D = null
+	var near := NEAR_FIRE
+	for station: Node3D in game.stations.values():
+		if station.state != "fire":
+			continue
+		var low: Vector3 = station.to_global(station.fire_at) - eye
+		if low.length() > FIRE_REACH or low.dot(way) < 0.0:
+			continue
+		for high: float in [-0.5, 0.0, 0.35, 0.7]:
+			var away := (low + Vector3(0, high, 0)).cross(way).length()
+			if away < near:
+				near = away
+				best = station
+	return best
+
+
 func _faces_fire() -> bool:
-	var station: Node = look().get("station")
-	return station != null and station.state == "fire"
+	return _fire_ahead() != null
 
 
 func _spray() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _sprayed >= SPRAY_AGAIN:
 		_sprayed = now
-		if _faces_fire():
-			game.hands.request_interact(look().station.kind, "")
+		var fire := _fire_ahead()
+		if fire != null:
+			game.hands.request_interact(fire.kind, "")
 		var from := _camera.global_transform * NOZZLE
 		var to := _camera.global_transform * Vector3(0, 0, -SPRAYS_AT)
-		if _faces_fire():
-			to = look().station.to_global(look().station.fire_at)
+		if fire != null:
+			to = fire.to_global(fire.fire_at)
 		game.hands.request_spray(from, to - from)
 
 
@@ -1050,7 +1072,7 @@ func _cart_goes_to(l: Dictionary) -> bool:
 ## Do the dirty trays they look at go on the trolley they push?
 func _loads_trays(l: Dictionary) -> bool:
 	var cart: Node3D = game.hands.pushed_by(peer_id)
-	return cart != null and cart.kind in Items.TRAY_CARTS and l.has("drop") and game.hands.drops.has(l.drop) and game.hands.drops[l.drop].h.t == "dirty" and cart.count < Config.TROLLEY_MAX
+	return cart != null and cart.kind in Items.TRAY_CARTS and l.has("drop") and game.hands.drops.has(l.drop) and game.hands.drops[l.drop].h.t == "dirty" and cart.count < Config.TROLLEY_MAX and cart.crates.is_empty()
 
 
 ## The text under the crosshair.
@@ -1060,6 +1082,8 @@ func prompt() -> String:
 	if _toy != null:
 		return ""
 	var hand = game.hands.of(peer_id)
+	if _sprays() and _faces_fire():
+		return "E : éteindre"
 	var l := look()
 	if _loads_trays(l):
 		return "E : charger les plateaux"

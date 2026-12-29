@@ -61,9 +61,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _show(tab: String) -> void:
+	var is_other := tab != _tab
 	_tab = tab
 	_waiting = ""
 	_build()
+	for part in _content.get_children().slice(1) if is_other else []:  # below the tabs
+		Kit.Soft.appear(part)
 
 
 func _wait_for(action: String) -> void:

@@ -63,7 +63,6 @@ func _use(peer: int, hand) -> void:
 		game.hands.empty(peer)
 
 
-## How many more crates it takes.
 func room() -> int:
 	return HOLDS - crates.size() if riders.is_empty() and not game.stations.big_box.is_here() else 0
 
@@ -74,15 +73,10 @@ func put_on(crate: Array) -> void:
 	refresh()
 
 
-## Takes away the crates of these goods.
-func unload(goods: Array) -> Array:
-	var out := crates.filter(func(crate): return crate[0] in goods)
-	crates = crates.filter(func(crate): return not crate[0] in goods)
-	refresh()
-	return out
+func all_crates() -> Array:
+	return crates
 
 
-## Takes away one of its crates.
 func take_off(crate: Array) -> void:
 	crates.remove_at(crates.rfind(crate))
 	_uses += 1

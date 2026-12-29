@@ -54,6 +54,7 @@ const Fountain = preload("res://src/stations/fountain.gd")
 const CarafeRack = preload("res://src/stations/carafe_rack.gd")
 const Breaker = preload("res://src/stations/breaker.gd")
 const ToiletSupply = preload("res://src/stations/toilet_supply.gd")
+const CabinDoor = preload("res://src/stations/cabin_door.gd")
 const ToiletRefills = preload("res://src/stations/toilet_refills.gd")
 const Hook = preload("res://src/stations/hook.gd")
 const WitchHats = preload("res://src/stations/witch_hats.gd")
@@ -80,7 +81,7 @@ const STATIONS := [
 	# Along the back, from left to right: meat, vegetables, pizza, then fries and fish
 	# (fridge next to the grill, freezer next to the fryer).
 	["fridge", Fridge, Vector3(1.2, 1.68, 0.85), Vector3(-4.6, 0.84, 5.4), Color.TRANSPARENT],
-	["grill", Grill, Vector3(2.0, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
+	["grill", Grill, Vector3(1.12, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
 	["pot", Pot, Vector3(0.8, 0.72, 0.9), Vector3(-1.35, 0.36, 5.4), Palette.CREAM],
 	["oven", Oven, Vector3(1.1, 1.24, 0.9), Vector3(-0.3, 0.62, 5.4), Color.TRANSPARENT],
 	["fryer", Fryer, Vector3(1.4, 0.72, 0.9), Vector3(1.05, 0.36, 5.4), Color.TRANSPARENT],
@@ -135,6 +136,8 @@ const STATIONS := [
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.WATER + Vector3(0, 0.425, 0.425), Color.TRANSPARENT, FROM_LEFT],
 	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.WATER + Vector3(0, 0.4, -0.295), Palette.CREAM, FROM_LEFT],
 	# In the kids' toilets, which say where (toilets.gd).
+	["cabin_1", CabinDoor, Vector3(0.05, 1.59, 1.19), Vector3(0, 0.9, -5), Color.TRANSPARENT],
+	["cabin_2", CabinDoor, Vector3(0.05, 1.59, 1.19), Vector3(0, 0.9, -5), Color.TRANSPARENT],
 	["paper_1", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
 	["paper_2", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
 	["soap", ToiletSupply, Vector3(0.18, 0.3, 0.12), Vector3(0, 0.92, -5), Color.TRANSPARENT],

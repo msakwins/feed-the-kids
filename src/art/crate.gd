@@ -59,7 +59,7 @@ static func _rows(good: String) -> Vector2i:
 	return ROWS.get(good, BAGS if Menu.GOODS[good].has("per") else Vector2i(4, 2))
 
 
-## Shows these crates, each [good, how many], under `parent`, and only touches those that changed.
+## Shows these crates, each [good, how many] or [] for a free place, under `parent`, and only touches those that changed.
 ## `place`: number -> [the middle of its underside, how it is turned].
 static func pile(parent: Node3D, crates: Array, place: Callable) -> void:
 	var there := {}  # number -> its crate
@@ -71,7 +71,7 @@ static func pile(parent: Node3D, crates: Array, place: Callable) -> void:
 			parent.remove_child(old)
 			old.queue_free()
 	for i in crates.size():
-		if there.has(i):
+		if there.has(i) or crates[i].is_empty():
 			continue
 		var at: Array = place.call(i)
 		var it := build(parent, at[0], crates[i][0], at[1], crates[i][1])

@@ -58,7 +58,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not _picking or game.pause_menu.visible:
+	if not visible or not _picking or game.unlock_screen.visible or game.pause_menu.visible:
 		return
 	if event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
 		_select(_current - 1)
@@ -128,7 +128,13 @@ func _select(i: int) -> void:
 	_place_cards()
 
 
-## The machines: those that are there, then the others in shadow with what they cost in the shop.
+## Something was unlocked while it is on screen.
+func refresh() -> void:
+	if visible and _picking:
+		show_levels(_progress)
+
+
+## The machines: those that are there, then the others in shadow with the stars or the coins they take.
 func _path(parent: Node) -> void:
 	var there: Array = ["grill"] + _progress.next_owned()
 	var row := Kit.row(parent, 16)
@@ -141,6 +147,11 @@ func _path(parent: Node) -> void:
 		card.add_child(Icon.new(("at_" if kind in there else "next_") + kind, 50))
 		if kind in there:
 			foot.add_child(Icon.new("truck" if kind == _progress.coming else "tick", 20))
+		elif kind in Config.WITH_STARS:
+			foot.add_child(Icon.new("star", 20))
+			Kit.title(foot, "%d / %d" % [mini(_progress.stars_left(), Config.STARS_FOR_ONE), Config.STARS_FOR_ONE], 15)
+			if game.unlock_screen.can_open():
+				_on_click(card, game.unlock_screen.open)
 		else:
 			foot.add_child(Icon.new("coin", 20))
 			Kit.title(foot, str(Config.MACHINE_PRICES[kind]), 15)
@@ -149,6 +160,7 @@ func _path(parent: Node) -> void:
 func _on_click(it: Control, action: Callable) -> void:
 	it.mouse_filter = Control.MOUSE_FILTER_STOP
 	it.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	Kit.Soft.pressable(it)
 	it.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			action.call_deferred())

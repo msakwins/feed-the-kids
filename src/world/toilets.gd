@@ -33,6 +33,8 @@ const GAP := 0.1  # under the doors
 const OPEN := PI / 2.0
 const AHEAD := 1.72  # how far from a cabin kids turn: past its door
 const SWINGS := 8.0  # radians a second
+const COOK := 0.39  # from the middle of a cook to a door that stops against them…
+const STEPS_BACK := 2.6  # …and how fast they step back from one that opens, in metres a second
 const COMES := 1.98  # how far from its cabin a kid is when its door opens…
 const CLEAR := 0.55  # …and how far past it, when it shuts again
 const SINKS := -1.85  # x of the cupboard
@@ -70,6 +72,10 @@ func _ready() -> void:
 	plant.scale = Vector3.ONE * 0.85
 	Decor.build("ficus", plant)
 	Lighting.lamp(self, Vector3(-2.2, 2.3, 1.8), 0.5, 5.0, Lighting.WARM)
+
+
+func _door(i: int) -> Node3D:
+	return game.stations.get("cabin_%d" % (i + 1))
 
 
 ## `right`: x of the wall it is behind.
@@ -126,20 +132,53 @@ func _middle(i: int) -> float:
 
 func _process(delta: float) -> void:
 	for i in _doors.size():
+		var door := _door(i)
+		if door == null:
+			return
 		var kid := who_is_in(i)
 		if kid != null:
 			_was_in[i] = kid.kid_id
+			if game.network.is_host():
+				door.state = "idle"  # they shut it, and leave it shut
 		_keeps_out[i].collision_layer = 1 if kid != null else 0
-		_doors[i].rotation.y = move_toward(_doors[i].rotation.y, OPEN if kid == null and _lets_by(i) else 0.0, SWINGS * delta)
+		_swing(i, OPEN if kid == null and (door.state == "open" or _lets_by(i)) else 0.0, delta)
+		door.transform = transform * _doors[i].transform * Transform3D(Basis.IDENTITY, _door_middle())
 
 
-## Does a door open, with nobody inside: for the kid who goes in or comes out, and for a cook? Shut the rest of the time.
+## Does a kid open it, to go in or to come out?
 func _lets_by(i: int) -> bool:
-	var there := func(who: Node3D, far: float) -> bool:
-		var at: Vector3 = transform.affine_inverse() * who.position
-		return at.x < CABINS + far and at.x > FAR and absf(at.z - _middle(i)) < CABIN / 2.0
-	return game.kids.get_children().any(func(kid): return kid.state == "to_toilets" and there.call(kid, COMES) or kid.state == "to_sink" and kid.kid_id == _was_in[i] and (transform.affine_inverse() * kid.position).z < _middle(i) + CABIN / 2.0 + CLEAR) \
-		or game.network.players.values().any(func(cook): return there.call(cook, COMES))
+	var home := transform.affine_inverse()
+	return game.kids.get_children().any(func(kid):
+		var at: Vector3 = home * kid.position
+		if kid.state == "to_toilets":
+			return at.x < CABINS + COMES and at.x > FAR and absf(at.z - _middle(i)) < CABIN / 2.0
+		return kid.state == "to_sink" and kid.kid_id == _was_in[i] and at.z < _middle(i) + CABIN / 2.0 + CLEAR)
+
+
+## A door never goes through a cook: it stops against them, and who is in the way of one that opens steps back.
+func _swing(i: int, to: float, delta: float) -> void:
+	var from: float = _doors[i].rotation.y
+	if from == to:
+		return
+	var next := move_toward(from, to, SWINGS * delta)
+	for cook: Node3D in game.network.players.values():
+		var at: Vector3 = transform.affine_inverse() * cook.position - _doors[i].position
+		var far := Vector2(at.x, at.z).length()
+		if far > DOOR_WIDE + COOK:
+			continue
+		var there := atan2(at.x, at.z)
+		var half := asin(minf(1.0, COOK / maxf(far, 0.01)))
+		if to > from and there > from and there - half < next:
+			next = maxf(from, there - half)
+			if cook == game.network.local_player:
+				cook.move_and_collide(transform.basis * Vector3(STEPS_BACK * delta, 0, 0))
+		elif to < from and there < from and there + half > next:
+			next = minf(from, there + half)
+	_doors[i].rotation.y = next
+
+
+func _door_middle() -> Vector3:
+	return Vector3(0, GAP + (CABIN_HIGH - GAP - 0.05) / 2.0, DOOR_WIDE / 2.0)
 
 
 ## The kid in a cabin, or null. In every game.
@@ -214,7 +253,7 @@ func _board(key: String, size: Vector2, corners: Vector2, thick: float) -> Array
 	for i in 13:
 		var a := PI / 2.0 * i / 12.0
 		line.append(Vector2(corners.x - corners.x * sin(a), size.y - corners.x + corners.x * cos(a)))
-	return Shapes.slab("wc_" + key, line, thick, 0.012)
+	return Shapes.slab("wc_%s%s" % [key, size], line, thick, 0.012)
 
 
 ## Two panels, a toilet, and a door. The paper is a station.
@@ -225,18 +264,21 @@ func _cabin(z: float) -> void:
 			Shapes.cylinder(self, 0.022, 0.12, Vector3(FAR + 0.25, 0.06, side), Palette.STEEL, "enamel")
 			Blocks.barrier(self, Vector3(CABINS - FAR, CABIN_HIGH, 0.06), Vector3((FAR + CABINS) / 2.0, CABIN_HIGH / 2.0, side))
 		Shapes.rbox(self, Vector3(0.065, CABIN_HIGH, 0.065), Vector3(CABINS - 0.01, CABIN_HIGH / 2.0, side), Palette.WOOD, 0.02, "wood")
-	var hinge := Shapes.pivot(self, Vector3(CABINS + 0.03, 0, z + 0.03))
+	_doors.append(Shapes.pivot(self, Vector3(CABINS + 0.03, 0, z + 0.03)))
+	_keeps_out.append(Blocks.barrier(self, Vector3(0.36, CABIN_HIGH, CABIN), Vector3(CABINS + 0.18, CABIN_HIGH / 2.0, z + CABIN / 2.0)))
+	_toilet(Vector3(FAR + 0.05, 0.02, z + CABIN / 2.0))
+	Blocks.barrier(self, Vector3(0.67, 0.8, 0.42), Vector3(FAR + 0.39, 0.4, z + CABIN / 2.0))
+
+
+## What cabin_door.gd shows: its middle is at 0.
+func build_door(to: Node3D) -> void:
+	var hinge := Shapes.pivot(to, -_door_middle())
 	var door := Shapes.part(hinge, _board("door", Vector2(DOOR_WIDE, CABIN_HIGH - GAP - 0.05), Vector2(0.05, 0.22), 0.04), Vector3(0, GAP, 0), Palette.COUNTER_BLUE, "enamel")
 	door.rotation.y = -PI / 2.0
 	for y: float in [0.32, 1.42]:
 		Shapes.cylinder(hinge, 0.018, 0.07, Vector3(0, y, 0.0), Palette.STEEL, "enamel")
 	for face: float in [-1.0, 1.0]:
 		Shapes.sphere(hinge, 0.024, 0.048, Vector3(face * 0.036, 0.72, DOOR_WIDE - 0.09), Palette.COTTON, "smooth")
-	_doors.append(hinge)
-	_keeps_out.append(Blocks.barrier(self, Vector3(0.36, CABIN_HIGH, CABIN), Vector3(CABINS + 0.18, CABIN_HIGH / 2.0, z + CABIN / 2.0)))
-	Blocks.barrier(hinge, Vector3(0.05, CABIN_HIGH, DOOR_WIDE), Vector3(0, CABIN_HIGH / 2.0, DOOR_WIDE / 2.0))
-	_toilet(Vector3(FAR + 0.05, 0.02, z + CABIN / 2.0))
-	Blocks.barrier(self, Vector3(0.67, 0.8, 0.42), Vector3(FAR + 0.39, 0.4, z + CABIN / 2.0))
 
 
 func _toilet(at: Vector3) -> void:

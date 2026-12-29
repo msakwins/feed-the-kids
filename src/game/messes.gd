@@ -1,7 +1,7 @@
 extends Node3D
 ## Food dropped on the floor. Nobody sits by it, kids walk slowly through it
 ## and may fall with their meal (kids.gd), and cooks slip on it, until one of them sweeps it with the broom.
-## In the kitchen, machines drip, and something spills now and then, anywhere, once cooks have cooked something: those spills grow until someone mops them. They slow cooks down, and
+## In the kitchen, oil and water end up in front of the machine or the sink that was just used: those spills grow until someone mops them. They slow cooks down, and
 ## the biggest make them fall.
 ## The host decides; friends get the list in the snapshots.
 
@@ -29,8 +29,6 @@ var game: Node
 var all := {}  # id -> where
 var spills := {}  # id -> [where, how big (1 to Config.SPILL_BIG), "oil" or "water"]
 var _grows_in := {}  # id -> seconds before it grows (host)
-var _next_spill := 0.0  # seconds (host)
-var _has_cooked := false  # has a machine been used today? (host)
 var _nodes := {}
 var _next := 1
 
@@ -39,8 +37,6 @@ func reset() -> void:
 	all.clear()
 	spills.clear()
 	_grows_in.clear()
-	_has_cooked = false
-	_next_spill = _between(Config.SPILL_EVERY) * game.service.pace().every / game.service.often("spills")
 
 
 ## Host only. Returns its id, or 0 when the floor is dirty enough.
@@ -65,18 +61,17 @@ func spill(at: Vector3, kind: String) -> void:
 		_next += 1
 
 
+## Host only. What was just used at `at`, in front of it, may have left some on the floor.
+func drip(at: Vector3, machine: String) -> void:
+	if game.service.happens("spills") and randf() < Config.DRIP_CHANCE * game.service.often("spills"):
+		spill_near(at, Config.DRIP_FAR, Config.DRIPS[machine])
+
+
 ## Host only. Somewhere free, no farther than `far`; nothing when the floor is crowded there.
 func spill_near(at: Vector3, far: float, kind: String) -> void:
 	for i in TRIES:
 		var way := Vector2.from_angle(randf() * TAU) * far * sqrt(randf())
 		if _spill_if_free(Vector2(at.x, at.z) + way, kind):
-			return
-
-
-func _spill_anywhere() -> void:
-	var room: Rect2 = game.layout.room(false)
-	for i in TRIES:
-		if _spill_if_free(room.position + room.size * Vector2(randf(), randf()), COLORS.keys().pick_random()):
 			return
 
 
@@ -156,12 +151,6 @@ func _process(delta: float) -> void:
 			_grows_in[id] -= delta
 			if _grows_in[id] <= 0.0:
 				_grow(id)
-		_has_cooked = _has_cooked or game.stations.values().any(func(station): return station.state in ["cooking", "ready", "burnt"])
-		if _has_cooked and game.service.happens("spills") and not game.service.preparing and not game.service.closing:
-			_next_spill -= delta
-			if _next_spill <= 0.0:
-				_next_spill = _between(Config.SPILL_EVERY) * game.service.pace().every / game.service.often("spills")
-				_spill_anywhere()
 	for id in _nodes.keys():
 		if not all.has(id) and not spills.has(id):
 			_clear(_nodes[id])

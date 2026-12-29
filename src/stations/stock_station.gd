@@ -28,7 +28,7 @@ var _cards := []  # …and for each, its card and its number
 
 func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 	super(station_kind, the_game, box)
-	takes.append("dolly")
+	takes = Items.CARTS
 
 
 func today() -> Array:
@@ -54,7 +54,7 @@ func stock(good: String) -> int:
 
 
 func prompt(hand) -> String:
-	if Items.is_type(hand, "crate") or Items.is_type(hand, "dolly"):
+	if hand != null and (hand.t == "crate" or hand.t in Items.CARTS):
 		return _prompt_to_store(hand)
 	if _is_shut() and hand == null:
 		return "E : ouvrir"
@@ -185,14 +185,14 @@ func _show_door(_share: float) -> void:
 	pass
 
 
-## What came in crates goes here, from the flat trolley or carried.
+## What came in crates goes here, from a trolley or carried.
 func _store(peer: int, hand) -> bool:
 	var came := []
 	if Items.is_type(hand, "crate") and hand.good in holds:
 		came = [[hand.good, hand.n]]
 		game.hands.empty(peer)
-	elif Items.is_type(hand, "dolly"):
-		came = game.stations.dolly.unload(holds)
+	elif hand != null and hand.t in Items.CARTS:
+		came = game.stations[hand.t].unload(holds)
 	for crate: Array in came:
 		game.service.stock[crate[0]] += crate[1]
 	return not came.is_empty()
@@ -201,7 +201,7 @@ func _store(peer: int, hand) -> bool:
 func _prompt_to_store(hand) -> String:
 	if hand.t == "crate":
 		return "E : ranger la caisse" if hand.good in holds else ""
-	var n: int = game.stations.dolly.crates.filter(func(crate): return crate[0] in holds).size()
+	var n: int = game.stations[hand.t].all_crates().filter(func(crate): return crate[0] in holds).size()
 	return "E : ranger %d caisse%s" % [n, "s" if n > 1 else ""] if n > 0 else ""
 
 

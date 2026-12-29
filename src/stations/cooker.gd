@@ -222,7 +222,7 @@ func prompt(hand) -> String:
 		"cooking":
 			return "En panne" if broken > 0 else ""
 		"ready":
-			return "E : " + take_text if hand == null else ""
+			return "E : " + take_text if hand == null or _tops_up(hand) else ""
 		"burnt":
 			return "E : retirer (brûlé)" if hand == null else ""
 		"fire":
@@ -248,12 +248,13 @@ func _use(peer: int, hand) -> void:
 				state = "cooking"
 				timer = 0.0
 		"ready", "burnt":
-			if hand == null:
+			if hand == null or _tops_up(hand):
 				var all := count
+				var had: int = 0 if hand == null else hand.n
 				if state == "ready":  # a cook carries only so many: the rest waits
-					count = mini(count, Config.BATCH)
+					count = mini(count, Config.BATCH - had) + had
 				game.hands.give(peer, {"t": "burnt", "n": count, "of": _was_to_be()} if state == "burnt" else _output())
-				count = all - count
+				count = all - (count - had)
 				if count == 0:
 					state = "idle"
 				_drip()
@@ -289,8 +290,13 @@ func _how_full() -> String:
 
 ## Oil or water may end up on the floor, somewhere around.
 func _drip() -> void:
-	if Config.DRIPS.has(kind) and game.service.happens("spills") and randf() < Config.DRIP_CHANCE:
-		game.messes.spill_near(to_global(Vector3(0, 0, front - 0.6)), Config.DRIP_FAR, Config.DRIPS[kind])
+	if Config.DRIPS.has(kind):
+		game.messes.drip(to_global(Vector3(0, 0, front - 0.6)), kind)
+
+
+## Can what is ready go with what is held?
+func _tops_up(_hand) -> bool:
+	return false
 
 
 ## Can what is held go in?

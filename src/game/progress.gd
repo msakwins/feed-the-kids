@@ -128,6 +128,32 @@ func stars() -> int:
 	return best.values().reduce(func(sum, got): return sum + got, 0)
 
 
+## Those not spent yet on Config.WITH_STARS. A kitchen from before can have more of them than its stars would pay.
+func stars_left() -> int:
+	return maxi(0, stars() - Config.STARS_FOR_ONE * _unlocked())
+
+
+func _unlocked() -> int:
+	return Config.WITH_STARS.size() - choices().size()
+
+
+## The machines cooks can still unlock.
+func choices() -> Array:
+	return Config.WITH_STARS.filter(func(kind): return not kind in next_owned())
+
+
+func can_unlock() -> bool:
+	return coming == "" and not choices().is_empty() and stars_left() >= Config.STARS_FOR_ONE and next_day() >= Config.STARS_FROM[_unlocked()]
+
+
+func unlock(kind: String) -> bool:
+	if not can_unlock() or not kind in choices():
+		return false
+	coming = kind
+	_save()
+	return true
+
+
 ## The machines of the next day.
 func next_owned() -> Array:
 	return owned + ([coming] if coming != "" else [])
@@ -135,7 +161,7 @@ func next_owned() -> Array:
 
 ## One at a time: the next one waits for the last to be in the kitchen.
 func buy_machine(kind: String) -> bool:
-	if coming != "" or kind in owned or not spend(Config.MACHINE_PRICES[kind]):
+	if coming != "" or kind in owned or not Config.MACHINE_PRICES.has(kind) or not spend(Config.MACHINE_PRICES[kind]):
 		return false
 	coming = kind
 	_save()

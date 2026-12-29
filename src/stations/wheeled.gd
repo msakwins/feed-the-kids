@@ -37,6 +37,35 @@ func words_to_take(_hand, _what: String) -> String:
 	return ""
 
 
+# --- Crates on it: each kind of trolley says where they go ---
+
+## All of them, each [good, how many].
+func all_crates() -> Array:
+	return []
+
+
+## How many more crates it takes.
+func room() -> int:
+	return 0
+
+
+func put_on(_crate: Array) -> void:
+	pass
+
+
+## Takes away one of its crates.
+func take_off(_crate: Array) -> void:
+	pass
+
+
+## Takes away the crates of these goods.
+func unload(goods: Array) -> Array:
+	var out := all_crates().filter(func(crate): return crate[0] in goods)
+	for crate: Array in out:
+		take_off(crate)
+	return out
+
+
 ## The same thing, in their hands (host).
 func hand_over(_hand, _what: String) -> Dictionary:
 	return {}

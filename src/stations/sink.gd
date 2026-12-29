@@ -132,6 +132,7 @@ func _process(delta: float) -> void:
 	if not game.network.is_host():
 		return
 	if state == "straining" and timer >= Config.STRAIN_TIME:
+		game.messes.drip(stand(), kind)
 		state = "idle"
 		timer = 0.0
 	elif state == "scrubbing" and timer >= Config.PLATE_WASH:
@@ -139,8 +140,11 @@ func _process(delta: float) -> void:
 		timer = 0.0
 		plates -= 1
 		game.stations.drainer.add_plate()
+		if plates == 0:
+			game.messes.drip(stand(), kind)
 		refresh()
 	elif state == "washing" and timer >= Config.CARAFE_WASH * count:
+		game.messes.drip(stand(), kind)
 		state = "washed"
 		timer = 0.0
 

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-29.49"
+const VERSION := "2026-12-29.50"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -27,10 +27,12 @@ const CHRISTMAS := [Color(0.82, 0.3, 0.3), Color(0.3, 0.56, 0.38), Color(0.97, 0
 
 ## What every kitchen has from the first day.
 const FIRST_MACHINES := ["grill", "fridge", "pantry", "pot", "freezer"]
-## The others are bought in the shop, one at a time: it sells the first CHOICES of these that a kitchen does not have (EARLY_MENUS has the menus for these). The next day, the truck brings it in a big box (big_box.gd).
+## The first of the others are never sold: they are unlocked with stars (unlock_screen.gd). Once a kitchen has these, the shop sells the rest, one at a time (EARLY_MENUS has the menus for these). The next day, the truck brings it in a big box (big_box.gd).
 const MACHINES := {"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four"}
-const CHOICES := 2
-const MACHINE_PRICES := {"fryer": 120, "cutter": 120, "peeler": 80, "oven": 180}
+const WITH_STARS := ["fryer", "cutter"]
+const STARS_FOR_ONE := 2
+const STARS_FROM := [2, 4]  # the first one can come on that day, the next one…
+const MACHINE_PRICES := {"peeler": 80, "oven": 180}
 ## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `machines`: from that many of the MACHINES on, a smaller kitchen has no room;
 ## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
@@ -220,8 +222,8 @@ const UPGRADES := {
 	"dishwasher": {"name": "Lave-vaisselle", "to_buy": true, "levels": [
 		{"price": 100, "text": "8 assiettes d'un coup", "was": "Évier", "now": "Lave-vaisselle"}]},
 	"grill": {"name": "Plaque", "levels": [
-		{"price": 80, "holds": 12, "text": "Plus de steaks à la fois", "was": "8 steaks", "now": "12 steaks"},
-		{"price": 160, "holds": 16, "text": "Plus de steaks à la fois", "was": "12 steaks", "now": "16 steaks"}]},
+		{"price": 80, "holds": 8, "text": "Plus de steaks à la fois", "was": "4 steaks", "now": "8 steaks"},
+		{"price": 160, "holds": 8, "time": 5.0, "text": "Cuisson plus rapide", "was": "8 s", "now": "5 s"}]},
 	"pot": {"name": "Marmite", "levels": [
 		{"price": 80, "holds": 12, "text": "Plus de portions à la fois", "was": "8 portions", "now": "12 portions"},
 		{"price": 160, "holds": 16, "text": "Plus de portions à la fois", "was": "12 portions", "now": "16 portions"}]},
@@ -345,10 +347,9 @@ const MESSES_MAX := 5
 const SPILLS_MAX := 2  # on the kitchen's floor
 const SPILL_BIG := 3  # the biggest size: cooks fall in it
 const SPILL_GROWS := Vector2(25.0, 55.0)  # seconds before one gets bigger, the least and the most
-const SPILL_EVERY := Vector2(70.0, 180.0)  # between two that come out of nowhere, anywhere
-const DRIP_FAR := 1.8  # how far from the machine a drip can end up
-const DRIP_CHANCE := 0.08  # each time a wet machine is filled or emptied
-const DRIPS := {"fryer": "oil", "pot": "water", "dishwasher": "water"}
+const DRIP_FAR := 0.6  # how far from the front of the machine a drip can end up
+const DRIP_CHANCE := 0.12  # each time a wet machine is filled or emptied, or something is washed or strained
+const DRIPS := {"fryer": "oil", "pot": "water", "dishwasher": "water", "sink": "water"}
 const MESS_CHANCE := 0.06  # for a kid who is not clumsy
 const SLIP_CHANCE := 0.5  # a kid who carries a meal through food or water on the floor falls and loses it, once at most
 const SLIP_CLUMSY := 0.9  # the same, for those who are clumsy or in a hurry

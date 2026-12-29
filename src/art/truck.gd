@@ -84,8 +84,12 @@ static func _front(to: Node3D) -> void:
 
 
 static func _wheels(to: Node3D) -> void:
-	_arch(to, AXLES[0], WIDE - 0.02, YELLOW.darkened(0.08))
-	_arch(to, AXLES[1], WIDE + 0.06, WHITE.darkened(0.12))
+	_arch(to, Vector2(0, AXLES[0]), WIDE - 0.02, YELLOW.darkened(0.08))
+	for side: float in [-1.0, 1.0]:  # against the walls of the box: crates stand between them
+		_arch(to, Vector2(side * (WIDE / 2.0 - 0.0475), AXLES[1]), 0.155, WHITE.darkened(0.12))
+		var inside := Shapes.pivot(to, Vector3(side * 0.722, 0.3, AXLES[1]))
+		inside.rotation.y = PI / 2.0
+		_side(inside, "shut", range(21).map(func(i): return Vector2.from_angle(-0.12 + i * (PI + 0.24) / 20.0) * 0.43), 0.012, 0.003, WHITE.darkened(0.05))
 	var r := 0.3
 	var tyre := Shapes.lathe(PackedVector2Array([Vector2(0, 0.1), Vector2(r * 0.72, 0.1), Vector2(r * 0.95, 0.08), Vector2(r, 0.04), Vector2(r, -0.04), Vector2(r * 0.95, -0.08), Vector2(r * 0.72, -0.1), Vector2(0, -0.1)]))
 	for side: float in [-1.0, 1.0]:
@@ -100,9 +104,9 @@ static func _wheels(to: Node3D) -> void:
 				Shapes.sphere(to, 0.018, 0.036, Vector3(side * (WIDE / 2.0 + 0.033 + out), r + sin(a) * 0.1, z + cos(a) * 0.1), Palette.STEEL_DARK, "smooth")
 
 
-## A dark well for a pair of wheels, with a rim around it.
-static func _arch(to: Node3D, z: float, wide: float, color: Color) -> void:
-	var it := Shapes.pivot(to, Vector3(0, 0.3, z))
+## A dark well for wheels, with a rim around it. `at`: its middle, x and z.
+static func _arch(to: Node3D, at: Vector2, wide: float, color: Color) -> void:
+	var it := Shapes.pivot(to, Vector3(at.x, 0.3, at.y))
 	it.rotation.y = PI / 2.0
 	var r := 0.37
 	var well := []

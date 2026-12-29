@@ -34,6 +34,7 @@ const Hud = preload("res://src/ui/hud.gd")
 const SavesScreen = preload("res://src/ui/saves_screen.gd")
 const MainMenu = preload("res://src/ui/main_menu.gd")
 const LevelScreen = preload("res://src/ui/level_screen.gd")
+const UnlockScreen = preload("res://src/ui/unlock_screen.gd")
 const Robots = preload("res://src/game/robots.gd")
 const Inspector = preload("res://src/game/inspector.gd")
 const DayIntro = preload("res://src/ui/day_intro.gd")
@@ -81,6 +82,7 @@ var hud: CanvasLayer
 var main_menu: CanvasLayer
 var saves_screen: CanvasLayer
 var level_screen: CanvasLayer
+var unlock_screen: CanvasLayer
 var hall_choice: CanvasLayer
 var day_intro: CanvasLayer
 var shop_screen: CanvasLayer
@@ -129,6 +131,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	hud = _part(Hud, "Hud")
 	level_screen = _part(LevelScreen, "LevelScreen")
+	unlock_screen = _part(UnlockScreen, "UnlockScreen")
 	hall_choice = _part(HallChoice, "HallChoice")
 	day_intro = _part(DayIntro, "DayIntro")
 	shop_screen = _part(ShopScreen, "ShopScreen")
@@ -149,6 +152,7 @@ func _ready() -> void:
 	service.all_machines = options.autostart
 	service.began.connect(_on_service_began)
 	level_screen.chosen.connect(_introduce_day)
+	unlock_screen.closed.connect(level_screen.refresh)
 	hall_choice.chosen.connect(func(): _introduce_day(_next_level))
 	hall_choice.back.connect(show_level_screen)
 	everyone.agreed.connect(_go_on)
@@ -212,7 +216,7 @@ func on_a_screen() -> bool:
 
 
 func _screens_open() -> Array:
-	return [main_menu, level_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
+	return [main_menu, level_screen, unlock_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
 
 
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).
@@ -249,7 +253,7 @@ func _keys() -> void:
 
 ## Does the day wait for the cooks: to open the canteen, or to end?
 func is_waiting_for_all() -> bool:
-	return service.started and (service.preparing or service.all_gone or service.bell_rang)
+	return service.started and (service.preparing or service.closing)
 
 
 ## Host: every cook is ready.
@@ -258,7 +262,7 @@ func _go_on() -> void:
 		service.start(day_intro.chosen_day())
 	elif service.started and service.preparing:
 		service.open_doors()
-	elif service.started and (service.all_gone or service.bell_rang):
+	elif service.started and service.closing:
 		service.finish()
 
 
@@ -281,6 +285,7 @@ func _on_service_began() -> void:
 		everyone.ask()
 	order_screen.visible = false
 	level_screen.close()
+	unlock_screen.close()
 	hall_choice.close()
 	day_intro.close()
 	shop_screen.close()
@@ -366,6 +371,7 @@ func show_level_screen() -> void:
 		service.stop()
 	day_intro.close()
 	level_screen.show_levels(progress)
+	unlock_screen.offer()
 
 
 func _apply_options() -> void:

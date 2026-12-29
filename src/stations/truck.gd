@@ -31,7 +31,7 @@ var _parts := []
 
 
 func _init() -> void:
-	takes = ["dolly"]
+	takes = Items.CARTS
 
 
 func reset() -> void:
@@ -76,7 +76,7 @@ func prompt(hand) -> String:
 		return "E : prendre la caisse · %s" % Menu.GOODS[crates.back()[0]].name
 	if Items.is_type(hand, "crate") and crates.size() < HOLDS:
 		return "E : poser"
-	var n := mini(crates.size(), game.stations.dolly.room()) if Items.is_type(hand, "dolly") else 0
+	var n := mini(crates.size(), game.stations[hand.t].room()) if hand != null and hand.t in Items.CARTS else 0
 	return "E : charger %d caisse%s" % [n, "s" if n > 1 else ""] if n > 0 else ""
 
 
@@ -90,9 +90,9 @@ func _use(peer: int, hand) -> void:
 		crates.append([hand.good, hand.n])
 		_rows = maxi(_rows, _rows_for(crates.size()))
 		game.hands.empty(peer)
-	elif Items.is_type(hand, "dolly"):
-		while not crates.is_empty() and game.stations.dolly.room() > 0:
-			game.stations.dolly.put_on(crates.pop_back())
+	elif hand != null and hand.t in Items.CARTS:
+		while not crates.is_empty() and game.stations[hand.t].room() > 0:
+			game.stations[hand.t].put_on(crates.pop_back())
 
 
 static func _rows_for(n: int) -> int:

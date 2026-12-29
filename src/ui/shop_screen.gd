@@ -109,6 +109,7 @@ func _tab(parent: Node, page: String) -> PanelContainer:
 	Kit.title(row, PAGES[page][0], 21)
 	tab.mouse_filter = Control.MOUSE_FILTER_STOP
 	tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	Kit.Soft.pressable(tab)
 	tab.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed:
 			_show_page(page))
@@ -118,6 +119,7 @@ func _tab(parent: Node, page: String) -> PanelContainer:
 func _show_page(page: String) -> void:
 	if page != _page:
 		_scroll.scroll_vertical = 0
+		Kit.Soft.appear(_things)
 	_page = page
 	_is_old = false
 	_savings.text = str(game.layout.savings())
@@ -166,7 +168,7 @@ func _machines() -> void:
 
 ## One of the MACHINES that is not in the kitchen, nor in today's truck.
 func _is_new(kind: String) -> bool:
-	return kind in game.layout.new_machines() or Config.MACHINES.has(kind) and kind == game.layout.coming() and not kind in game.service.owned
+	return kind in game.layout.new_machines() or Config.MACHINE_PRICES.has(kind) and kind == game.layout.coming() and not kind in game.service.owned
 
 
 func _machine_card(parent: Node, kind: String) -> void:

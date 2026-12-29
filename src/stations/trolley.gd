@@ -2,12 +2,19 @@ extends "res://src/stations/wheeled.gd"
 ## A big trolley in the hall where kids slide in their used trays. Cooks push it to
 ## the kitchen, empty the trays one by one over the bin, load the dishwasher, and bring it back.
 ## Kids use it wherever it stands in the hall. While it is full or away, they leave their trays on the tables.
+## Without trays, it takes crates instead, one on the other.
 
 const Playground = preload("res://src/world/playground.gd")
 const Messes = preload("res://src/game/messes.gd")
+const Menu = preload("res://src/game/menu.gd")
+const Crate = preload("res://src/art/crate.gd")
+
+const CRATES := 3
 
 var scraped := 0  # how many trays have no leftovers any more
+var crates := []  # each one [good, how many]
 var _food: Array[Node3D] = []  # the leftovers on each tray
+var _boxes: Node3D
 
 
 func _init() -> void:
@@ -17,7 +24,34 @@ func _init() -> void:
 
 func reset() -> void:
 	scraped = 0
+	crates = []
 	super()
+
+
+# --- Crates ---
+
+func all_crates() -> Array:
+	return crates
+
+
+## None while a kid brings a tray.
+func room() -> int:
+	return 0 if count > 0 or not used_today() or game.kids.get_children().any(func(kid): return kid.state == "to_" + kind) else CRATES - crates.size()
+
+
+func put_on(crate: Array) -> void:
+	crates.append(crate)
+	_uses += 1
+	refresh()
+
+
+func take_off(crate: Array) -> void:
+	crates.remove_at(crates.rfind(crate))
+	_uses += 1
+	refresh()
+
+
+# --- Trays ---
 
 
 ## The second one comes from the shop.
@@ -26,7 +60,7 @@ func used_today() -> bool:
 
 
 func is_here() -> bool:
-	return visible and pusher() == null and position.z < Messes.KITCHEN and not Playground.holds(position)
+	return visible and crates.is_empty() and pusher() == null and position.z < Messes.KITCHEN and not Playground.holds(position)
 
 
 func has_room() -> bool:
@@ -41,7 +75,7 @@ func add_tray() -> void:
 
 ## Those of a table, from who pushes it. False: no room.
 func load_trays(trays: Dictionary) -> bool:
-	if count + trays.n > Config.TROLLEY_MAX:
+	if count + trays.n > Config.TROLLEY_MAX or not crates.is_empty():
 		return false
 	count += trays.n
 	scraped += trays.n - trays.w
@@ -69,10 +103,16 @@ func take(most: int) -> Dictionary:
 
 
 func words_to_take(hand, _what: String) -> String:
+	if not crates.is_empty():
+		return "Prendre · " + Menu.GOODS[crates[-1][0]].name if hand == null else ""
 	return "Prendre les plateaux" if count > 0 and (hand == null or Items.is_type(hand, "dirty") and hand.n < Config.BATCH) else ""
 
 
 func hand_over(hand, _what: String) -> Dictionary:
+	if not crates.is_empty():
+		var crate: Array = crates[-1]
+		take_off(crate)
+		return {"t": "crate", "good": crate[0], "n": crate[1]}
 	return take(Config.BATCH - (0 if hand == null else hand.n))
 
 
@@ -83,7 +123,11 @@ func to_scrape() -> int:
 func prompt(hand) -> String:
 	if hand == null:
 		return "E : pousser le chariot"
-	return "E : poser sur le chariot" if Items.is_type(hand, "dirty") and count < Config.TROLLEY_MAX else ""
+	return "E : poser sur le chariot" if _takes_trays(hand) or hand.t == "crate" and room() > 0 else ""
+
+
+func _takes_trays(hand) -> bool:
+	return Items.is_type(hand, "dirty") and count < Config.TROLLEY_MAX and crates.is_empty()
 
 
 func _use(peer: int, hand) -> void:
@@ -91,7 +135,10 @@ func _use(peer: int, hand) -> void:
 		return
 	if hand == null:
 		game.hands.give(peer, {"t": kind})
-	elif Items.is_type(hand, "dirty"):
+	elif hand.t == "crate" and room() > 0:
+		put_on([hand.good, hand.n])
+		game.hands.empty(peer)
+	elif _takes_trays(hand):
 		var n := mini(hand.n, Config.TROLLEY_MAX - count)
 		var unscraped := mini(n, hand.w)
 		count += n
@@ -103,22 +150,25 @@ func _use(peer: int, hand) -> void:
 
 
 func snapshot() -> Array:
-	return super() + [scraped]
+	return super() + [scraped, crates]
 
 
 func apply_snapshot(data: Array) -> void:
 	super(data)
 	scraped = data[6]
+	crates = data[7]
 
 
 func _look() -> Array:
-	return [count, scraped]
+	return [count, scraped, crates.duplicate()]
 
 
 func _update_look() -> void:
 	super()
 	for i in _food.size():
 		_food[i].visible = i >= scraped
+	Crate.pile(_boxes, crates, func(i: int) -> Array:
+		return [Vector3(0, -0.503 + i * Crate.SIZE.y, 0), [0.04, -0.05, 0.03][i]])
 
 
 func _build() -> void:
@@ -129,6 +179,7 @@ func _build() -> void:
 	for y: float in [-0.52, 0.62]:
 		Shapes.rbox(self, Vector3(0.8, 0.03, 0.58), Vector3(0, y, 0), Palette.STEEL, 0.008)
 	Shapes.cylinder(self, 0.016, 0.76, Vector3(0, bar.y, bar.z), Palette.MUSTARD).rotation.z = PI / 2.0
+	_boxes = Shapes.pivot(self)
 	for i in Config.TROLLEY_MAX:
 		var y := -0.42 + i * 0.17
 		for x: float in [-0.36, 0.36]:  # the rails a tray slides on

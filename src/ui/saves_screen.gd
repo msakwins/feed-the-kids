@@ -94,6 +94,7 @@ func _empty_card(parent: Node, slot: int) -> void:
 	Kit.title(page, "Nouvelle partie", 21)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	Kit.Soft.pressable(card)
 	card.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_choose_level.call_deferred(slot, _show))

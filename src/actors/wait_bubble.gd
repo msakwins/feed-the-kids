@@ -159,7 +159,9 @@ func show_wait(left: float, smile: float, delta: float) -> void:
 
 
 func _no_shadows(node: Node) -> void:
-	if node is GeometryInstance3D:
+	if node is GeometryInstance3D and node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+		node.visible = false  # only there for its shadow, it would show
+	elif node is GeometryInstance3D:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():
 		_no_shadows(child)
