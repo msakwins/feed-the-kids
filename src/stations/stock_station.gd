@@ -198,6 +198,20 @@ func _store(peer: int, hand) -> bool:
 	return not came.is_empty()
 
 
+## Where the robot brings this.
+func shelf_for(_good: String) -> Node3D:
+	return self
+
+
+## Host: the robot puts a crate away.
+func put_away(good: String, n: int) -> void:
+	if has_door:
+		state = "open"
+		_alone = 0.0
+	game.service.stock[good] += n
+	refresh()
+
+
 func _prompt_to_store(hand) -> String:
 	if hand.t == "crate":
 		return "E : ranger la caisse" if hand.good in holds else ""

@@ -15,6 +15,7 @@ const Controls = preload("res://src/game/controls.gd")
 const Settings = preload("res://src/game/settings.gd")
 const EnterArrow = preload("res://src/ui/enter_arrow.gd")
 const HeldCard = preload("res://src/ui/held_card.gd")
+const Inventory = preload("res://src/ui/inventory.gd")
 
 const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
@@ -23,11 +24,14 @@ const ENTER := "Entrée"  # the key drawn with its arrow
 const HURRY_TIME := 30  # seconds left when the clock turns red
 const FEW := 4  # left when a tile turns orange, or a single bag
 const PROMPT_BELOW := 290  # from the middle of the screen: clear of what the cook looks at
+const PER_ROW := 7  # ingredients, up to the clock
 const TILE := Vector2(54, 72)
+const OVER_INVENTORY := 236  # where the messages are then, from the bottom
 const BLUE_CARD := Color(0.87, 0.93, 0.96)  # what gets washed
 
 var game: Node
 var message: RichLine
+var inventory: Inventory
 var _message_left := 0.0
 
 var _play: Control  # everything that only makes sense during a service
@@ -39,7 +43,7 @@ var _missed: Label
 var _money: Label
 var _purse: Control
 var _savings: Label
-var _list: HBoxContainer
+var _list: GridContainer
 var _stock := {}  # good -> its tile: {"look", "count", "truck", "eta"}
 var _plates: Label  # clean ones
 var _glasses: Label
@@ -81,6 +85,7 @@ func _ready() -> void:
 	_build_aim()
 	_build_keys()
 	_build_bottom()
+	_build_inventory()
 	_center = _pill(_anchored(self, Control.PRESET_CENTER_TOP, 26), 24)
 	_colors = Kit.chunky(_anchored(self, Control.PRESET_CENTER_TOP, 150), Kit.CREAM, 20, Vector2(12, 0))
 	_swatches = Swatches.new()
@@ -107,10 +112,13 @@ func update(delta: float) -> void:
 		_show_service(service)
 	_purse.visible = game.layout.editing and not menu_open
 	_building.visible = _purse.visible
+	inventory.visible = _purse.visible and not game.on_a_screen()
+	_bottom.offset_bottom = -OVER_INVENTORY if inventory.visible else -18
+	_bottom.offset_top = _bottom.offset_bottom
 	_savings.text = str(game.layout.savings())
 	_colors.visible = game.layout.editing and _swatches.has_choice() and not game.decor.is_holding()
 	_show_keys("" if menu_open or not game.in_game else _arranging() if game.layout.editing else _playing_with() if service.started else "choice" if game.network.is_host() else "waiting")
-	_next_text.text = "" if menu_open or game.order_screen.visible or game.shop_screen.visible or not game.layout.editing and not game.is_waiting_for_all() else "Retour en cuisine" if game.layout.editing else "Commencer la journée" if service.preparing else "Finir la journée"
+	_next_text.text = "" if menu_open or game.order_screen.visible or game.handbook.visible or game.shop_screen.visible or game.layout.editing or not game.is_waiting_for_all() else "Commencer la journée" if service.preparing else "Finir la journée"
 	_next.visible = _next_text.text != ""
 	_message_left -= delta
 	if _message_left <= 0.0:
@@ -120,7 +128,6 @@ func update(delta: float) -> void:
 	if not menu_open and game.in_game and game.network.online and game.network.is_host() and not service.started and not service.over:
 		_lobby.text = "Cuisiniers · %d" % game.network.players.size()
 	_ready_top.visible = game.layout.editing and game.everyone.count.y > 1
-	_ready_next.on = not game.layout.editing
 	var hand = game.hands.of(game.network.my_id())
 	_held.show_hand(null if menu_open else hand)
 	var cook: Node3D = game.network.local_player
@@ -236,7 +243,11 @@ func _fill_list(goods: Array) -> void:
 func _build_stock() -> void:
 	var left := Kit.column(_play, 34)  # room for the trucks
 	left.position = Vector2(18, 16)
-	_list = Kit.row(left, 6)
+	_list = GridContainer.new()
+	_list.columns = PER_ROW
+	_list.add_theme_constant_override("h_separation", 6)
+	_list.add_theme_constant_override("v_separation", 30)
+	left.add_child(_list)
 	_list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var dishes := Kit.chunky(left, BLUE_CARD, 18, Vector2(14, 5))
 	dishes.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -304,6 +315,17 @@ func _build_sign(parent: Node) -> void:
 	Kit.title(row, "Aménagement", 24, Color.WHITE)
 
 
+func _build_inventory() -> void:
+	inventory = Inventory.new()
+	inventory.game = game
+	add_child(inventory)
+	inventory.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	inventory.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	inventory.offset_left = 24
+	inventory.offset_top = -22
+	inventory.offset_bottom = -22
+
+
 ## The controls, in a see-through panel in the bottom right corner.
 func _build_keys() -> void:
 	_keys = Kit.card(self, Color(Kit.INK, 0.28), 16, Vector2(14, 10))
@@ -330,14 +352,18 @@ func _playing_with() -> String:
 	var cook: Node3D = game.network.local_player
 	if cook != null and game.service.preparing and not cook.rides() and cook.toy() == null and not game.hands.pushes_cart(cook.peer_id):
 		return "before"
+	if cook != null and not game.layout.new_ones().is_empty() and not cook.rides() and cook.toy() == null and not game.hands.pushes_cart(cook.peer_id):
+		return "new " + game.layout.new_ones()[0]
 	return "play" if cook == null else "ride" if cook.rides() else "toy" if cook.toy() != null else _pushing(game.hands.pushed_by(cook.peer_id))
 
 
 func _arranging() -> String:
 	if game.decor.is_holding():
-		return "picture" if game.decor.holds_for_walls() else "decor"
+		return ("picture" if game.decor.holds_for_walls() else "decor") + (" store" if game.decor.is_paid() else "")
+	if game.layout.is_carrying():
+		return "held" + (" store" if game.layout.can_store() else "")
 	var piece: String = game.layout.aimed(game.network.local_player.target())
-	return "floor" if piece.begins_with("floor_") else "style" if game.layout.has_styles(piece) else "kitchen"
+	return "floor" if piece.begins_with("floor_") or piece.begins_with("walls_") else "style" if game.layout.has_styles(piece) else "kitchen"
 
 
 func _pushing(cart: Node3D) -> String:
@@ -373,16 +399,21 @@ func _show_keys(what: String) -> void:
 
 func _keys_to_show() -> Array:
 	var act := Controls.name_of("interact") + " ou clic"
-	match _keys_for:
+	var store := [[Controls.name_of("throw"), "Ranger"]] if _keys_for.ends_with(" store") else []
+	if _keys_for.begins_with("new "):
+		return [[act, "Agir"], [Controls.name_of("arrange"), "Placer · " + game.hud.inventory.name_of(_keys_for.trim_prefix("new "))], ["Échap", "Pause"]]
+	var choose := [["Molette", "Choisir"], [Controls.name_of("category"), "Catégorie"], [Controls.name_of("throw"), "Prendre"], ["Retour arrière", "Tout remettre"], [ENTER, "Retour"]]
+	match _keys_for.trim_suffix(" store"):
 		"decor":
-			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Ranger"], [ENTER, "Retour"]]
+			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"]] + store + [[ENTER, "Retour"]]
 		"picture":
-			return [[act, "Poser"], [Controls.name_of("colors"), "Ranger"], [ENTER, "Retour"]]
+			return [[act, "Poser"]] + store + [[ENTER, "Retour"]]
+		"held":
+			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Couleur"]] + store + [[ENTER, "Retour"]]
 		"kitchen", "style":
-			return [[act, "Déplacer"], [Controls.name_of("restart"), "Tourner"], [Controls.name_of("colors"), "Style" if _keys_for == "style" else "Couleur"],
-				["Retour arrière", "Tout remettre"], [ENTER, "Retour"]]
+			return [[act, "Déplacer"], [Controls.name_of("colors"), "Style" if _keys_for == "style" else "Couleur"]] + choose
 		"floor":
-			return [[Controls.name_of("colors"), "Style"], ["Retour arrière", "Tout remettre"], [ENTER, "Retour"]]
+			return [[Controls.name_of("colors"), "Style"]] + choose
 		"push":
 			return [[act, "Lâcher"]]
 		"push_full":

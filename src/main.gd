@@ -45,6 +45,7 @@ const WarmUp = preload("res://src/game/warm_up.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const Settle = preload("res://src/art/settle.gd")
 const OrderScreen = preload("res://src/ui/order_screen.gd")
+const Handbook = preload("res://src/ui/handbook.gd")
 const Guide = preload("res://src/world/guide.gd")
 const Sounds = preload("res://src/audio/sounds.gd")
 const OptionsScreen = preload("res://src/ui/options_screen.gd")
@@ -92,6 +93,7 @@ var friends_screen: CanvasLayer
 var join_screen: CanvasLayer
 var cook_screen: CanvasLayer
 var order_screen: CanvasLayer
+var handbook: CanvasLayer
 var _from_shop := false  # this cook is placing what they just bought
 var sounds: Node
 
@@ -144,6 +146,7 @@ func _ready() -> void:
 	join_screen = _part(JoinScreen, "JoinScreen")
 	cook_screen = _part(CookScreen, "CookScreen")
 	order_screen = _part(OrderScreen, "OrderScreen")
+	handbook = _part(Handbook, "Handbook")
 	_part(Guide, "Guide")
 	_part(Pointer, "Pointer")
 
@@ -216,7 +219,13 @@ func on_a_screen() -> bool:
 
 
 func _screens_open() -> Array:
-	return [main_menu, level_screen, unlock_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
+	return [main_menu, level_screen, unlock_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen, handbook].filter(func(screen): return screen.visible)
+
+
+## The wheel goes through the inventory.
+func _input(event: InputEvent) -> void:
+	if is_loaded and layout.editing and hud.inventory.visible and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		hud.inventory.step(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 
 
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).
@@ -239,6 +248,8 @@ func _keys() -> void:
 			_open_shop()
 		elif service.preparing and Input.is_action_just_pressed("arrange"):
 			_arrange_kitchen()
+		elif Input.is_action_just_pressed("arrange") and not layout.new_ones().is_empty():
+			arrange_with(func(): layout.take_out(layout.new_ones()[0]))
 		return
 	if not network.is_host() or level_screen.visible or day_intro.visible:
 		return
@@ -284,6 +295,7 @@ func _on_service_began() -> void:
 	if network.is_host():
 		everyone.ask()
 	order_screen.visible = false
+	handbook.visible = false
 	level_screen.close()
 	unlock_screen.close()
 	hall_choice.close()
@@ -339,7 +351,7 @@ func _free_hands() -> void:
 		hands.request_let_go()
 
 
-## From the shop: the cook carries what `take` puts in their hands to its place.
+## From the shop, or a new machine during the day: the cook carries what `take` puts in their hands to its place.
 func arrange_with(take: Callable) -> void:
 	_arrange_kitchen()
 	_from_shop = true
@@ -401,7 +413,7 @@ func _show_sample_food() -> void:
 			["pizza", "oven", "raw_pizza"], ["carrots", "pot", "peeled_carrots"], ["beans", "pot", "raw_beans"],
 			["chicken", "oven", "raw_chicken"], ["lasagna", "oven", "raw_lasagna"], ["hachis", "oven", "raw_hachis"], ["pasta", "pot", "raw_pasta"],
 			["mash", "pot", "peeled"], ["broccoli", "pot", "raw_broccoli"], ["peas", "pot", "raw_peas"],
-			["omelette", "grill", "eggs"], ["dauphinois", "oven", "raw_dauphinois"], ["lentils", "pot", "raw_lentils"], ["couscous", "pot", "semolina"],
+			["omelette", "grill", "beaten_eggs"], ["dauphinois", "oven", "raw_dauphinois"], ["lentils", "pot", "raw_lentils"], ["couscous", "pot", "semolina"],
 			["chili", "pot", "red_beans"], ["curry", "pot", "raw_rice"], ["paella", "pot", "raw_rice"],
 			["croque", "oven", "raw_croque"], ["quiche", "oven", "raw_quiche"], ["tartiflette", "oven", "raw_tartiflette"], ["cordon", "fryer", "raw_cordon"]]:
 		if start[0] in service.foods():

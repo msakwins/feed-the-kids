@@ -54,8 +54,8 @@ static func strike_options(level: int, owned: Array = Config.MACHINES.keys(), re
 
 ## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
 ## `owned`: which of Config.MACHINES there are. `recipes`: those that were won, null for all of them.
-## `difficulty`: a number in Config.DIFFICULTIES.
-static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), recipes: Variant = null, difficulty := Config.NORMAL) -> Dictionary:
+## `difficulty`: a number in Config.DIFFICULTIES. `alone`: for a single cook, there is less of everything.
+static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), recipes: Variant = null, difficulty := Config.NORMAL, alone := false) -> Dictionary:
 	var week := int(level / float(Config.DAYS.size()))
 	var out: Dictionary = Config.DAYS[level % Config.DAYS.size()].duplicate()
 	var has_all := owned.size() == Config.MACHINES.size()
@@ -80,10 +80,11 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 	var size: Dictionary = Config.SCHOOLS[school]
 	var usual: int = out.kids + week * Config.MORE_KIDS
 	var pace: Dictionary = Config.DIFFICULTIES[difficulty]
-	out.kids = mini(roundi(mini(usual + size.more_kids, size.max_kids) * pace.kids), size.max_kids)
-	out.every = maxf(4.5, out.every * pow(0.92, week)) * pace.every
+	out.kids = mini(roundi(mini(usual + size.more_kids, size.max_kids) * (maxf(Config.KIDS_LEAST, pace.kids * Config.ALONE.kids) if alone else pace.kids)), size.max_kids)
+	var every: float = pace.every * (Config.ALONE.every if alone else 1.0)
+	out.every = maxf(4.5, out.every * pow(0.92, week)) * every
 	out.patience = maxf(45.0, out.patience * pow(0.95, week)) * pace.patience
-	out.time = (Config.BASE_TIME + out.kids * Config.TIME_PER_KID) * maxf(1.0, pace.every)
+	out.time = (Config.BASE_TIME + out.kids * Config.TIME_PER_KID) * maxf(1.0, every)
 	out.stars = pace.stars.map(func(share): return ceili(out.kids * share))
 	return out
 

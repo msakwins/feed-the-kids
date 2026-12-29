@@ -6,8 +6,8 @@ const Config = preload("res://src/game/config.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const WorkCounter = preload("res://src/world/work_counter.gd")
 
-const NAMES := {"prep_board": "planche", "cutter": "découpeuse", "peeler": "éplucheuse"}
-const HOMES := {"prep_board": ["counter_2", 0], "cutter": ["counter_3", 0], "peeler": ["counter_4", 0]}  # which counter, quarter turns
+const NAMES := {"prep_board": "planche", "mixer": "batteur", "cutter": "découpeuse", "peeler": "éplucheuse"}
+const HOMES := {"mixer": ["counter_1", 0], "prep_board": ["counter_2", 0], "cutter": ["counter_3", 0], "peeler": ["counter_4", 0]}  # which counter, quarter turns
 const REACH := 3.6  # metres
 const AIMS := 0.45  # how far from the crosshair a counter can be
 const AHEAD := 1.1  # where it is held, while the cook looks at no free counter
@@ -42,6 +42,16 @@ func at(target: Node) -> String:
 
 func _is_there(kind: String) -> bool:
 	return game.stations.has(kind) and game.stations[kind].visible
+
+
+## How many there can be on one day, once the kitchen has `owned` machines.
+func most(owned: Array) -> int:
+	return NAMES.keys().filter(func(kind): return not Config.MACHINES.has(kind) or kind in owned).size()
+
+
+## How many of the counters they take.
+func how_many() -> int:
+	return NAMES.keys().filter(_is_there).size()
 
 
 # --- Where they are ---
@@ -124,11 +134,25 @@ func is_holding() -> bool:
 	return _held != ""
 
 
+func holds(kind: String) -> bool:
+	return _held == kind
+
+
+## From the inventory?
+func holds_new() -> bool:
+	return _held in game.layout.stored
+
+
 func pick_up(target: Node) -> void:
-	_held = at(target)
+	take(at(target))
+
+
+func take(kind: String) -> void:
+	_held = kind
 	_from = _places.get(_held, HOMES[_held])
 	_turns = _from[1]
 	_to = []
+	game.stations[_held].refresh()
 	_set_solid(_held, false)
 
 
@@ -184,14 +208,17 @@ func put_back() -> void:
 	_held = ""
 	_mark.visible = false
 	_set_solid(kind, true)
+	game.stations[kind].refresh()
 	settle()
 
 
-## Host: a cook puts one there, if nothing came meanwhile.
-func move(kind: String, place: Array) -> void:
-	if has(kind) and kind != _held and place.size() == 2 and _is_free(place, kind):
-		_places[kind] = place
-		settle()
+## Host: a cook puts one there, if nothing came meanwhile. Returns whether it is there.
+func move(kind: String, place: Array) -> bool:
+	if not has(kind) or kind == _held or place.size() != 2 or not _is_free(place, kind):
+		return false
+	_places[kind] = place
+	settle()
+	return true
 
 
 func _set_solid(kind: String, solid: bool) -> void:

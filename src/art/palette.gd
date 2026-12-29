@@ -9,10 +9,12 @@ const HALL_BAND := Color(0.52, 0.7, 0.66)
 const HALL_FLOOR := Color(0.79, 0.64, 0.49)
 const CEILING := Color(0.87, 0.84, 0.8)
 const CUPBOARD := Color(0.44, 0.58, 0.58)  # the counters cooks work on
+const FRAME := Color(0.6, 0.5, 0.72)  # the legs of those counters; no colour of its own, see themes.gd
 const WORKTOP := Color(0.62, 0.57, 0.52)
 const KNOB := Color(0.45, 0.38, 0.36)
 const COUNTER_BLUE := Color(0.53, 0.67, 0.7)  # counters, and what washes: sink, dishwasher
 const WOOD := Color(0.86, 0.68, 0.48)
+const OAK := Color(0.76, 0.56, 0.36)
 
 # Machines and tools. They share one off-white, and each zone of the
 # kitchen has one muted colour, all about as strong as each other.

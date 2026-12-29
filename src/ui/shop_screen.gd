@@ -281,7 +281,6 @@ func _page_of(kind: String) -> String:
 	return "walls" if game.decor.is_for_walls(kind) or Config.DECOR[kind].has("ceiling") else "floor"
 
 
-## One that was put away is free.
 func _decor(kind: String) -> void:
 	var price: int = game.decor.price(kind)
 	var owned: int = game.decor.how_many(kind)
@@ -320,7 +319,7 @@ func _thing(picture: String, title: String, detail: String, state: String, price
 
 
 func _buy_button(parent: Node, price: int, buy: Callable) -> Button:
-	var button := Kit.button(parent, "Poser" if price == 0 else str(price) if price > 0 else "Complet", Kit.MAIN, buy, 150.0, "coin" if price > 0 else "")
+	var button := Kit.button(parent, str(price) if price > 0 else "Complet", Kit.MAIN, buy, 150.0, "coin" if price > 0 else "")
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = game.layout.savings() < price
 	return button

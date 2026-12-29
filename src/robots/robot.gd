@@ -1,5 +1,5 @@
 extends Node3D
-## A robot on wheels: it drives around furniture and cooks. What it does is in sweeper.gd and carrier.gd.
+## A robot on wheels: it drives around furniture and cooks. What each one does is in its own file: sweeper.gd, washer.gd…
 ## The host drives it; friends' games follow the snapshots. Like the kids, it faces +z.
 
 const Shapes = preload("res://src/art/shapes.gd")
@@ -7,21 +7,30 @@ const Palette = preload("res://src/art/palette.gd")
 const Config = preload("res://src/game/config.gd")
 const Items = preload("res://src/game/items.gd")
 const Messes = preload("res://src/game/messes.gd")
+const Ways = preload("res://src/game/ways.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 
 const SPEED := 1.0
+const RESTS := 0.2  # seconds between two looks around, when there is nothing to do
 const BODY := Color(0.8, 0.75, 0.67)
 const TEAL := Color(0.27, 0.5, 0.55)
 const GLASS := Color(0.17, 0.2, 0.27)
 const EYE := Color(0.62, 0.93, 0.88)
 const ROOM := 0.65  # how close to a cook it stops…
+const BY_TABLE := 1.45  # from its middle: past the benches
 const PATIENCE := 1.5  # …for this many seconds at most
 
 var game: Node
 var home := Vector3.ZERO
+var home_yaw := 0.0
+var speed := SPEED
 var is_working := false  # at what it came for
 var _path: Array[Vector3] = []
 var _waited := 0.0
+var _left := 0.0  # seconds of work left
+var _rest := 0.0
+var _went := false  # somewhere, today
+var _yaw := 0.0  # which way it turns once it stopped
 var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
 
@@ -29,9 +38,23 @@ var _net_yaw := 0.0
 func reset() -> void:
 	is_working = false
 	_path.clear()
+	_left = 0.0
+	_rest = 0.0
+	_went = false
+	stand_home()
+
+
+func stand_home() -> void:
 	position = home
+	_yaw = home_yaw
 	_net_pos = home
-	rotation.y = 0.0
+	_net_yaw = home_yaw
+	rotation.y = home_yaw
+
+
+## Did it not start anything yet?
+func is_resting() -> bool:
+	return game.network.is_host() and _path.is_empty() and not is_working and not _went
 
 
 ## Host only, when it stands still: decide what is next.
@@ -39,25 +62,63 @@ func _think(_delta: float) -> void:
 	pass
 
 
+## Where it can drive.
+func _ways() -> Ways:
+	return game.robots.ways()
+
+
 func go(to: Vector3) -> void:
 	is_working = false
-	_path = game.robots.ways().route(position, to)
+	_went = true
+	_path = _ways().route(position, to)
 
 
 ## Can it stop close enough to clean this, or to take it?
 func can_reach(at: Vector3) -> bool:
-	return game.robots.ways().route(position, at)[-1].distance_to(Vector3(at.x, 0, at.z)) < Config.ROBOT_REACH
+	return _ways().route(position, at)[-1].distance_to(Vector3(at.x, 0, at.z)) < Config.ROBOT_REACH
 
 
 func is_at(at: Vector3) -> bool:
 	return _path.is_empty() and Vector2(position.x - at.x, position.z - at.z).length() < Config.ROBOT_REACH
 
 
+## Where to stand in front of a station, or Vector3.INF when there is no way to it.
+func before(it: Node3D, far := 0.85) -> Vector3:
+	return _closest_to(it.global_position - it.global_basis.z.normalized() * far)
+
+
+## The same beside a table.
+func beside(at: Vector3) -> Vector3:
+	var best := Vector3.INF
+	for way in 8:
+		var there := at + Vector3(BY_TABLE, 0, 0).rotated(Vector3.UP, way * PI / 4.0)
+		if (not best.is_finite() or there.distance_to(position) < best.distance_to(position)) and _ways().leads(position, there):
+			best = there
+	return best
+
+
+func _closest_to(wanted: Vector3, reach := 0.75) -> Vector3:
+	var there: Vector3 = _ways().route(position, wanted)[-1]
+	return there if Vector2(there.x - wanted.x, there.z - wanted.z).length() < reach and _ways().leads(position, there) else Vector3.INF
+
+
+func is_by(place: Vector3) -> bool:
+	return _path.is_empty() and Vector2(position.x - place.x, position.z - place.z).length() < 0.3
+
+
+func look_at_place(at: Vector3) -> void:
+	_yaw = atan2(at.x - position.x, at.z - position.z)
+
+
+func is_turned() -> bool:
+	return absf(angle_difference(rotation.y, _yaw)) < 0.25
+
+
 func go_home() -> void:
 	if Vector2(position.x - home.x, position.z - home.z).length() > 0.3:
 		go(home)
 	else:
-		_turn(0.0, 0.05)
+		_yaw = home_yaw
 
 
 func _process(delta: float) -> void:
@@ -68,7 +129,12 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, _net_yaw, minf(1.0, 10.0 * delta))
 	elif game.service.started:
 		if _path.is_empty():
-			_think(delta)
+			_rest -= delta
+			if is_working or _rest <= 0.0:
+				_rest = RESTS
+				_think(delta)
+			if _path.is_empty():
+				_turn(_yaw, delta * 6.0)
 		else:
 			_drive(delta)
 
@@ -87,7 +153,7 @@ func _drive(delta: float) -> void:
 	if not _is_someone_ahead(way.normalized()):
 		_waited = 0.0
 	if absf(angle_difference(rotation.y, facing)) < 0.6:
-		position += way.limit_length(SPEED * delta)
+		position += way.limit_length(speed * delta)
 	position.y = Blocks.KITCHEN_FLOOR if position.z > Messes.KITCHEN else Blocks.HALL_FLOOR
 
 
@@ -119,6 +185,35 @@ func _face(at: Vector3, screen: Vector3, apart: float, tall: float) -> void:
 	Shapes.rbox(self, screen, at, GLASS, minf(screen.y, screen.z) * 0.45, "smooth")
 	for x: float in [-1.0, 1.0]:
 		Shapes.rbox(self, Vector3(0.024, tall, 0.012), at + Vector3(x * apart, 0.002, screen.z / 2.0), EYE, 0.0055, "smooth")
+
+
+func _wheels(x: float, r := 0.09, z := 0.0) -> void:
+	for side: float in [-1.0, 1.0]:
+		for wheel: Array in [[r, 0.07, Palette.DARK], [r * 0.5, 0.082, Palette.YELLOW]]:
+			Shapes.cylinder(self, wheel[0], wheel[1], Vector3(side * x, r, z), wheel[2]).rotation.z = PI / 2.0
+
+
+func _arm(from: Vector3, elbow: Vector3, hand: Vector3) -> void:
+	Shapes.sphere(self, 0.036, 0.072, from, Palette.DARK, "smooth")
+	Shapes.rod(self, from, elbow, 0.02, Palette.DARK)
+	Shapes.sphere(self, 0.024, 0.048, elbow, Palette.DARK, "smooth")
+	Shapes.rod(self, elbow, hand, 0.02, Palette.DARK)
+	Shapes.sphere(self, 0.036, 0.072, hand, Palette.YELLOW, "smooth")
+
+
+func _antenna(at: Vector3) -> void:
+	Shapes.rod(self, at, at + Vector3(0, 0.07, 0), 0.008, Palette.DARK)
+	Shapes.sphere(self, 0.02, 0.04, at + Vector3(0, 0.08, 0), Palette.YELLOW, "smooth")
+
+
+## All that was built so far becomes one piece, with its shadow.
+func _settle() -> void:
+	var still := Shapes.pivot(self)
+	for piece in get_children():
+		if piece != still:
+			piece.reparent(still, false)
+	Shapes.merge(still)
+	Shapes.shadow(self, Vector2(0.4, 0.36), Vector3(0, 0.003, 0), 0.12, 0.4)
 
 
 static func round_shape(points: Array) -> ArrayMesh:

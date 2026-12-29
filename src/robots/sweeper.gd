@@ -1,7 +1,6 @@
 extends "res://src/robots/robot.gd"
 ## The cleaning robot: low and round. It goes to the closest food, spill or puddle, and cleans it.
 
-var _left := 0.0  # seconds before it is clean
 var _brushes: Array[Node3D] = []
 
 

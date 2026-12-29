@@ -37,7 +37,7 @@ const DOORS := ["cold_1", "oven"]  # those that open when they are used
 const TRUCK := {"coming": "truck", "leaving": "truck_go"}
 ## When a batch starts, and while it cooks.
 const STARTS := {"grill": "sizzle_in", "fryer": "sizzle_in", "pot": "splash"}
-const WORKING := {"grill": "sizzle", "fryer": "fry", "pot": "boil", "oven": "oven", "dishwasher": "wash", "peeler": "peel"}
+const WORKING := {"grill": "sizzle", "fryer": "fry", "pot": "boil", "oven": "oven", "dishwasher": "wash", "peeler": "peel", "mixer": "peel"}
 const LEAVES := 1.5  # metres a second upward: a jump, not a step
 const STANDS := 0.3
 const LANDED := 0.03  # seconds without rising or falling
@@ -202,6 +202,8 @@ func _process(delta: float) -> void:
 		_watch_wheels(kind, delta)
 	for peer: int in game.network.players:
 		_watch_cook(game.network.players[peer], delta)
+	if _blowing.has(game.robots.firefighter()):
+		_watch_extinguisher(game.robots.firefighter(), delta)
 	_watch_service()
 	_watch_tunes(delta)
 
@@ -244,13 +246,18 @@ func spray(at: Vector3) -> void:
 	for peer: int in game.network.players:
 		var cook: Node3D = game.network.players[peer]
 		if Items.is_type(game.hands.of(peer), "extinguisher") and cook.global_position.distance_to(at) < BLOWS_AT:
-			if not _blowing.has(cook):
-				var player := _player_3d(0.0)
-				player.process_mode = PROCESS_MODE_PAUSABLE
-				_start(player, cook, "spray")
-				_blowing[cook] = [player, 0.0]
-			_blowing[cook][1] = BLOWS
+			blow(cook)
 			return
+
+
+## Goes on blowing for a moment. `who`: a cook or a robot.
+func blow(who: Node3D) -> void:
+	if not _blowing.has(who):
+		var player := _player_3d(0.0)
+		player.process_mode = PROCESS_MODE_PAUSABLE
+		_start(player, who, "spray")
+		_blowing[who] = [player, 0.0]
+	_blowing[who][1] = BLOWS
 
 
 func _watch_extinguisher(cook: Node3D, delta: float) -> void:

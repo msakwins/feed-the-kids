@@ -61,13 +61,6 @@ func _takes(hand: Dictionary) -> bool:
 	return Items.is_unscraped(hand) or _has_meal(hand) or not hand.t in KEEP
 
 
-## The robot emptied a tray here.
-func scraped_one() -> void:
-	count = mini(count + 1, Config.BIN_HOLDS)
-	_uses += 1
-	refresh()
-
-
 ## The trolley of dirty trays a cook pushes here, or null.
 func _trays(hand) -> Node3D:
 	return game.stations[hand.t] if hand != null and hand.t in Items.TRAY_CARTS else null

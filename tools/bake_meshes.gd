@@ -13,6 +13,7 @@ const Packs = preload("res://src/art/packs.gd")
 const GameSettings = preload("res://src/game/settings.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Menu = preload("res://src/game/menu.gd")
+const Items = preload("res://src/game/items.gd")
 
 const Characters = preload("res://src/game/characters.gd")
 const Tableware = preload("res://src/art/tableware.gd")
@@ -60,7 +61,8 @@ func _bake() -> void:
 			var cook := CookBody.new()
 			root.add_child(cook)
 			cook.build(CookLook.checked({"hat": hat, "hair": hair, "apron": hair % 2, "face": (hat + hair) % CookLook.CHOICES.face, "outfit": (hat * CookLook.CHOICES.hair + hair) % CookLook.CHOICES.outfit}))
-	Crate.build(root, Vector3.ZERO, "raw_steak")
+	for good: String in Menu.GOODS:
+		Crate.build(root, Vector3.ZERO, good)
 	for good: String in Packs.KINDS:
 		Packs.build(root, good)
 	for food: String in Menu.FOODS.keys().slice(0, Menu.FOODS.keys().find("bread") + 1):  # in the trays of the counter
@@ -69,6 +71,10 @@ func _bake() -> void:
 		var held := HandView.new()
 		root.add_child(held)
 		held.show_hand({"t": Menu.FOODS[food].ready, "n": 8})
+	for thing: String in Items.CARDS:
+		var held := HandView.new()
+		root.add_child(held)
+		held.show_hand({"t": thing, "n": 8})
 	for piece: String in ["hall_0", "pantry", "shelf"]:
 		for style in main.layout.dots_of(piece).size():
 			main.layout._styled[piece].set_style(style)

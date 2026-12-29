@@ -14,6 +14,7 @@ const KEYS := {
 	"restart": [KEY_R],
 	"colors": [KEY_C],
 	"reset_kitchen": [KEY_BACKSPACE],
+	"category": [KEY_TAB],
 	"shop": [KEY_B],
 	"arrange": [KEY_T],
 	"start": [KEY_ENTER, KEY_KP_ENTER],
@@ -24,7 +25,7 @@ const CHANGEABLE := {
 	"sprint": "Courir", "jump": "Sauter", "interact": "Agir", "throw": "Lancer", "restart": "Tourner un meuble", "colors": "Changer les couleurs",
 	"shop": "Boutique", "arrange": "Aménager la cuisine",
 }
-const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_META]
+const RESERVED := [KEY_ESCAPE, KEY_TAB, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_META]
 const NAMES := {
 	KEY_SHIFT: "Maj", KEY_SPACE: "Espace", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab", KEY_CAPSLOCK: "Verr. maj",
 	KEY_UP: "Haut", KEY_DOWN: "Bas", KEY_LEFT: "Gauche", KEY_RIGHT: "Droite", KEY_DELETE: "Suppr", KEY_INSERT: "Inser",

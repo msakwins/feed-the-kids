@@ -7,6 +7,7 @@ extends RefCounted
 const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
+const Together = preload("res://src/game/together.gd")
 
 const NAMES := {
 	"steaks": "%d steaks cuits",
@@ -36,6 +37,12 @@ const NAMES := {
 	"cut_courgettes": "%d courgettes coupées", "cut_aubergines": "%d aubergines coupées", "cut_tomatoes": "%d portions de tomates coupées", "ratatouille": "%d portions de ratatouille",
 	"soup": "%d bols de soupe", "boiled_eggs": "%d œufs durs", "egg_mayo": "%d œufs mayonnaise", "cut_apples": "%d pommes coupées", "peeled_apples": "%d pommes épluchées",
 	"raw_tart": "une tarte à mettre au four", "tart": "%d parts de tarte", "melted_chocolate": "du chocolat fondu", "mousse": "%d mousses au chocolat", "compote": "%d compotes",
+	"boiled_potatoes": "%d pommes de terre cuites", "beaten_eggs": "des œufs battus", "batter": "de la pâte à crêpes", "dough": "de la pâte à beignets", "frangipane": "de la frangipane", "white_sauce": "de la sauce blanche", "pizza_dough": "de la pâte à pizza",
+	"raw_steak": "%d steaks crus", "raw_fish": "%d poissons panés crus", "fried_fish": "%d poissons panés sans citron", "herb_chicken": "%d cuisses de poulet aux herbes",
+	"plain_beans": "%d portions de haricots verts", "plain_peas": "%d portions de petits pois", "plain_broccoli": "%d portions de brocolis", "plain_carrots": "%d portions de carottes",
+	"ragu": "de la sauce bolognaise", "sauce": "de la sauce tomate", "carbo": "de la sauce carbonara", "cut_onions": "%d oignons coupés", "cut_peppers": "%d poivrons coupés",
+	"cut_cucumbers": "%d concombres coupés", "shredded_carrots": "%d portions de carottes râpées", "plain_crepes": "%d crêpes sans sucre", "raw_donuts": "%d beignets crus", "plain_donuts": "%d beignets sans sucre",
+	"grilled_bacon": "%d portions de lardons grillés", "log_batter": "de la pâte à biscuit", "sponge": "le biscuit", "raw_log": "la bûche à couper",
 	"toilet_paper": "le papier toilette", "soap": "le savon",
 	"cart": "le chariot", "dolly": "le chariot", "trolley_1": "le chariot", "trolley_2": "le chariot", "crate": "la caisse", "broom": "le balai", "medikit": "la trousse de secours", "extinguisher": "l'extincteur", "wrench": "la clé plate", "rubbish": "le sac-poubelle",
 	"clean": "%d assiettes et verres propres", "used_carafe": "%d carafes à laver", "clean_carafe": "%d carafes propres", "burnt": "nourriture brûlée (poubelle)",
@@ -44,8 +51,10 @@ const NAMES := {
 ## The card at the bottom of the screen: type -> [picture, name, how it is].
 const CARDS := {
 	"raw_steak": ["raw_steak", "Steaks", "crus"], "steaks": ["steaks", "Steaks", "cuits"],
-	"raw_fish": ["raw_fish", "Poisson pané", "cru"], "cooked_fish": ["cooked_fish", "Poisson pané", "cuit"],
-	"raw_chicken": ["raw_chicken", "Poulet", "cru"], "roast_chicken": ["roast_chicken", "Poulet", "rôti"],
+	"raw_fish": ["raw_fish", "Poisson pané", "cru"], "fried_fish": ["fried_fish", "Poisson pané", "sans citron"], "cooked_fish": ["cooked_fish", "Poisson pané", "cuit"], "fillets": ["fillets", "Poisson", "cru"], "breadcrumbs": ["breadcrumbs", "Chapelure", ""], "lemons": ["lemons", "Citrons", ""],
+	"onions": ["onions", "Oignons", "entiers"], "cut_onions": ["cut_onions", "Oignons", "coupés"], "peppers": ["peppers", "Poivrons", "entiers"], "cut_peppers": ["cut_peppers", "Poivrons", "coupés"],
+	"garlic": ["garlic", "Ail", ""], "herbs": ["herbs", "Herbes", ""], "bacon": ["bacon", "Lardons", "crus"], "grilled_bacon": ["grilled_bacon", "Lardons", "grillés"],
+	"raw_chicken": ["raw_chicken", "Poulet", "cru"], "herb_chicken": ["herb_chicken", "Poulet", "aux herbes"], "roast_chicken": ["roast_chicken", "Poulet", "rôti"],
 	"flour": ["flour", "Farine", ""], "sauce": ["sauce", "Sauce tomate", ""], "cheese": ["cheese", "Fromage", "entier"], "grated_cheese": ["grated_cheese", "Fromage", "coupé"],
 	"raw_pizza": ["raw_pizza", "Pizza", "crue"], "baked_pizza": ["pizza", "Pizza", "à couper"], "slices": ["slices", "Pizza", "en parts"],
 	"raw_pasta": ["raw_pasta", "Pâtes", "crues"], "boiled_pasta": ["boiled_pasta", "Pâtes", "à égoutter"], "drained_pasta": ["boiled_pasta", "Pâtes", "égouttées"], "ragu": ["ragu", "Sauce bolognaise", ""], "carbo": ["carbo", "Sauce carbonara", ""],
@@ -55,11 +64,11 @@ const CARDS := {
 	"raw_fries": ["raw_fries", "Frites", "surgelées"], "fries": ["fries", "Frites", "cuites"], "mash": ["mash", "Purée", ""],
 	"raw_potatoes": ["raw_potatoes", "Pommes de terre", ""], "peeled": ["peeled", "Pommes de terre", "épluchées"],
 	"raw_carrots": ["raw_carrots", "Carottes", ""], "peeled_carrots": ["peeled_carrots", "Carottes", "épluchées"],
-	"cooked_carrots": ["raw_carrots", "Carottes", "cuites"], "grated_carrots": ["grated_carrots", "Carottes", "râpées"],
-	"raw_beans": ["raw_beans", "Haricots verts", "surgelés"], "cooked_beans": ["raw_beans", "Haricots verts", "cuits"],
-	"raw_broccoli": ["raw_broccoli", "Brocolis", "surgelés"], "cooked_broccoli": ["raw_broccoli", "Brocolis", "cuits"],
-	"raw_peas": ["raw_peas", "Petits pois", "surgelés"], "cooked_peas": ["raw_peas", "Petits pois", "cuits"],
-	"raw_cucumbers": ["raw_cucumbers", "Concombres", "entiers"], "cucumbers": ["raw_cucumbers", "Concombres", "en salade"],
+	"plain_carrots": ["bowl_carrots", "Carottes", "sans beurre"], "cooked_carrots": ["raw_carrots", "Carottes", "au beurre"], "shredded_carrots": ["grated_carrots", "Carottes", "sans citron"], "grated_carrots": ["grated_carrots", "Carottes", "râpées"],
+	"raw_beans": ["raw_beans", "Haricots verts", "surgelés"], "plain_beans": ["bowl_beans", "Haricots verts", "sans beurre"], "cooked_beans": ["raw_beans", "Haricots verts", "au beurre"],
+	"raw_broccoli": ["raw_broccoli", "Brocolis", "surgelés"], "plain_broccoli": ["bowl_broccoli", "Brocolis", "sans beurre"], "cooked_broccoli": ["raw_broccoli", "Brocolis", "au beurre"],
+	"raw_peas": ["raw_peas", "Petits pois", "surgelés"], "plain_peas": ["bowl_peas", "Petits pois", "sans beurre"], "cooked_peas": ["raw_peas", "Petits pois", "au beurre"],
+	"raw_cucumbers": ["raw_cucumbers", "Concombres", "entiers"], "cut_cucumbers": ["bowl_cucumbers", "Concombres", "coupés"], "cucumbers": ["raw_cucumbers", "Concombres", "en salade"],
 	"eggs": ["eggs", "Œufs", ""], "omelettes": ["omelettes", "Omelettes", ""],
 	"buns": ["buns", "Pains à burger", ""], "salad": ["salad", "Salade", ""], "tomatoes": ["tomatoes", "Tomates", ""], "burgers": ["burgers", "Burgers", ""],
 	"cream": ["cream", "Crème", ""], "raw_dauphinois": ["raw_dauphinois", "Gratin dauphinois", "cru"], "dauphinois": ["dauphinois", "Gratin dauphinois", "en parts"],
@@ -73,9 +82,11 @@ const CARDS := {
 	"baguettes": ["baguettes", "Baguettes", "entières"], "bread": ["bread", "Pain", "en tranches"],
 	"pastry": ["pastry", "Pâte feuilletée", ""], "frangipane": ["frangipane", "Frangipane", ""],
 	"raw_galette": ["raw_galette", "Galette des rois", "crue"], "baked_galette": ["galette", "Galette des rois", "à couper"], "galette_slices": ["galette_slices", "Galette des rois", "en parts"],
-	"batter": ["batter", "Pâte à crêpes", ""], "crepes": ["crepes", "Crêpes", "au sucre"],
-	"dough": ["dough", "Pâte à beignets", ""], "donuts": ["donuts", "Beignets", ""],
-	"raw_log": ["raw_log", "Bûche de Noël", "à couper"], "log_slices": ["log_slices", "Bûche de Noël", "en parts"],
+	"milk": ["milk", "Lait", ""], "butter": ["butter", "Beurre", ""], "almonds": ["almonds", "Amandes", ""], "boiled_potatoes": ["boiled_potatoes", "Pommes de terre", "cuites"], "beaten_eggs": ["beaten_eggs", "Œufs", "battus"],
+	"white_sauce": ["white_sauce", "Sauce blanche", ""], "pizza_dough": ["pizza_dough", "Pâte à pizza", ""],
+	"batter": ["batter", "Pâte à crêpes", ""], "plain_crepes": ["plain_crepes", "Crêpes", "sans sucre"], "crepes": ["crepes", "Crêpes", "au sucre"],
+	"dough": ["dough", "Pâte à beignets", ""], "raw_donuts": ["raw_donuts", "Beignets", "crus"], "plain_donuts": ["plain_donuts", "Beignets", "sans sucre"], "donuts": ["donuts", "Beignets", "au sucre"],
+	"log_batter": ["log_batter", "Pâte à biscuit", ""], "sponge": ["sponge", "Biscuit", "cuit"], "raw_log": ["raw_log", "Bûche de Noël", "à couper"], "log_slices": ["log_slices", "Bûche de Noël", "en parts"],
 	"yogurt": ["yogurt", "Yaourts", ""], "apples": ["apples", "Pommes", ""], "oranges": ["oranges", "Oranges", ""], "pears": ["pears", "Poires", ""],
 	"toast": ["toast", "Pain de mie", ""], "ham": ["ham", "Jambon", ""], "diced_ham": ["diced_ham", "Jambon", "coupé"],
 	"raw_croque": ["raw_croque", "Croque-monsieur", "crus"], "croques": ["croques", "Croque-monsieur", ""],
@@ -102,7 +113,7 @@ const TOOLS := ["broom", "medikit", "extinguisher", "wrench"]
 const FOR_TOILETS := ["toilet_paper", "soap"]
 const POTS := ["boiled_pasta", "drained_pasta"]  # the whole pot, off the stove (pot.gd)
 const CARAFES := ["used_carafe", "clean_carafe"]
-const ONE := ["raw_pizza", "baked_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "raw_croque", "raw_quiche", "raw_tartiflette", "raw_tart", "burnt", "rubbish"] + CARTS + TOOLS + FOR_TOILETS  # never counted
+const ONE := ["raw_pizza", "baked_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "raw_croque", "raw_quiche", "raw_tartiflette", "raw_tart", "log_batter", "sponge", "raw_log", "burnt", "rubbish"] + CARTS + TOOLS + FOR_TOILETS  # never counted
 
 
 static func new_plate(foods := []) -> Dictionary:
@@ -166,6 +177,8 @@ static func card(hand: Dictionary) -> Array:
 			return [inside[0], inside[1], "en caisse", Menu.units(hand.good, hand.n)]
 		"burger_tray":
 			return ["burgers", "Burgers", "à fermer" if BurgerTray.is_full(hand) else "à finir", hand.n]
+		Together.STARTED:
+			return [icon_of(hand.of), CARDS[hand.of][1], "à finir", hand.n]
 	var look: Array = CARDS[hand.t]
 	if hand.t == "raw_fries" and hand.get("fresh", false):
 		look = ["fries", "Frites maison", "crues"]
@@ -193,6 +206,8 @@ static func describe(hand: Dictionary) -> String:
 			return "l'assiette"
 		"bag":
 			return "le sac"
+		Together.STARTED:
+			return "la préparation"
 		"raw_fries":
 			return "%d portions de frites fraîches" % hand.n if hand.get("fresh", false) else Menu.words(hand.t, hand.n)
 		"dirty":

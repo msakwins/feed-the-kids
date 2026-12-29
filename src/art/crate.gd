@@ -20,9 +20,9 @@ const VEGETABLES := ["raw_potatoes", "raw_carrots"]
 ## Pieces across and deep in a full one. The others: 4 and 2, or this for bags and jars.
 const BAGS := Vector2i(3, 2)
 const ROWS := {
-	"raw_fish": Vector2i(2, 4), "raw_chicken": Vector2i(2, 4), "raw_sausage": Vector2i(2, 4), "raw_merguez": Vector2i(2, 4),
+	"fillets": Vector2i(2, 4), "raw_chicken": Vector2i(2, 4), "raw_sausage": Vector2i(2, 4), "raw_merguez": Vector2i(2, 4),
 	"raw_cucumbers": Vector2i(2, 4), "raw_courgettes": Vector2i(2, 4), "raw_aubergines": Vector2i(2, 4), "ham": Vector2i(2, 3), "chocolate": Vector2i(2, 3),
-	"baguettes": Vector2i(2, 3), "pastry": Vector2i(2, 3), "raw_log": Vector2i(2, 3),
+	"baguettes": Vector2i(2, 3), "pastry": Vector2i(2, 3), "herbs": Vector2i(2, 3), "bacon": Vector2i(2, 2),
 }
 const LOOSE := 1.4  # small ones stay together: this much room for one, at most
 const TIGHT := 0.8  # how small what is too big gets: beyond that, it lies on its neighbours

@@ -13,7 +13,7 @@ const KITCHEN := [CREAM, CREAM_AND_BLUE, WOOD]
 const STOCK := [CREAM_AND_BLUE, WOOD, CREAM]
 const POWER := [WOOD, CREAM, CREAM_AND_BLUE]
 const HALL := [
-	WOOD,
+	{"look": preload("res://src/art/floors/wide_planks.gdshader"), "dots": WOOD.dots},
 	{"look": preload("res://src/art/floors/squares.gdshader"), "dots": [Color(0.93, 0.88, 0.8), Color(0.86, 0.79, 0.69)]},
 	{"look": preload("res://src/art/floors/terracotta.gdshader"), "dots": [Color(0.84, 0.56, 0.42), Color(0.76, 0.47, 0.34)]},
 ]

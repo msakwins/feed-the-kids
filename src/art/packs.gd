@@ -9,6 +9,8 @@ const Dishes = preload("res://src/art/dishes.gd")
 
 const FILM := Color(0.55, 0.78, 1.0)  # of frozen food
 const COW := Color(0.31, 0.19, 0.27)  # the dark of her coat: her face is on the milk
+const BUTTER := Color(1.0, 0.85, 0.42)
+const ALMOND := Color(0.72, 0.45, 0.24)
 ## What is inside -> [its pack, its colour, the colour of the food].
 const KINDS := {
 	"flour": ["paper", Palette.BLUE, Palette.MUSTARD],
@@ -17,12 +19,13 @@ const KINDS := {
 	"raw_fries": ["film", FILM, Palette.PAPER], "raw_beans": ["film", FILM, Palette.PAPER], "raw_broccoli": ["film", FILM, Palette.PAPER],
 	"raw_peas": ["film", FILM, Palette.PAPER], "prawns": ["film", FILM, Palette.PAPER],
 	"sauce": ["tin", Food.TOMATO, Palette.STEEL], "ragu": ["jar", Palette.YELLOW, Food.RAGU], "curry_sauce": ["jar", Palette.RED, Dishes.CURRY],
-	"carbo": ["carton", Food.BACON, Palette.BLUE], "cream": ["carton", COW, Palette.BLUE], "batter": ["carton", Palette.YELLOW, Palette.YELLOW],
+	"milk": ["carton", COW, Palette.BLUE], "cream": ["carton", Color(0.56, 0.74, 0.9), Palette.BLUE], "butter": ["block", Palette.BLUE, BUTTER],
 	"mayo": ["jar", Palette.BLUE, Color(1.0, 0.92, 0.62)], "sugar": ["paper", Color(0.95, 0.6, 0.6), Palette.CHINA],
-	"frangipane": ["tub", Palette.MUSTARD, Dishes.FRANGIPANE],
+	"almonds": ["film", Palette.MUSTARD, Palette.PAPER], "breadcrumbs": ["paper", Palette.ORANGE, Palette.MUSTARD],
+	"bacon": ["punnet", Food.BACON, Palette.PAPER],
 }
 ## How small each pack is on the shelves, and whether it lies on its back there.
-const STORED := {"paper": 0.62, "film": 0.62, "tin": 0.55, "jar": 0.57, "carton": 0.52, "tub": 0.54}
+const STORED := {"paper": 0.62, "film": 0.62, "tin": 0.55, "jar": 0.57, "carton": 0.52, "block": 0.6, "punnet": 0.62}
 const HELD := 0.7  # …and in the hands of a cook: hardly bigger, or it would seem to grow
 const LYING := ["paper", "film"]
 const FROZEN := ["raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns"]  # in packets that fill their box
@@ -42,7 +45,7 @@ static func _build(parent: Node, good: String) -> void:
 	var look: Array = KINDS[good]
 	match look[0]:
 		"paper":
-			_paper_bag(parent, look[1], look[2], good == "sugar")
+			_paper_bag(parent, look[1], look[2], good)
 		"film":
 			_film_bag(parent, good, look[1], look[2])
 		"tin":
@@ -51,8 +54,10 @@ static func _build(parent: Node, good: String) -> void:
 			_jar(parent, look[1], look[2])
 		"carton":
 			_carton(parent, look[1], look[2])
-		"tub":
-			_tub(parent, look[1], look[2])
+		"block":
+			_block(parent, look[1], look[2])
+		"punnet":
+			_punnet(parent, look[1])
 
 
 ## The same, in the hands of a cook.
@@ -73,12 +78,17 @@ static func stored(parent: Node, good: String) -> void:
 
 
 ## Flat at the bottom, its top folded over twice. Ears of wheat on it, or sugar cubes.
-static func _paper_bag(parent: Node, band: Color, wheat: Color, has_cubes := false) -> void:
+static func _paper_bag(parent: Node, band: Color, wheat: Color, good := "flour") -> void:
 	var levels := [[-0.16, 0.0, 0.0], [-0.16, 0.108, 0.058], [-0.156, 0.114, 0.063], [-0.08, 0.119, 0.069], [0.02, 0.12, 0.07], [0.075, 0.117, 0.062], [0.115, 0.115, 0.04], [0.135, 0.114, 0.022], [0.15, 0.114, 0.018], [0.15, 0.0, 0.0]]
 	Shapes.part(parent, Shapes.sack("paper_bag", levels, 6.0), Vector3.ZERO, Palette.PAPER, "fabric")
 	Shapes.rbox(parent, Vector3(0.232, 0.042, 0.046), Vector3(0, 0.142, 0.006), Palette.PAPER.darkened(0.05), 0.012, "fabric")
 	Shapes.part(parent, Shapes.sack("paper_band", [[-0.085, 0.1205, 0.0705], [-0.03, 0.1225, 0.0725], [0.03, 0.1225, 0.0722], [0.052, 0.1205, 0.068]], 6.0), Vector3.ZERO, band)
-	if has_cubes:
+	if good == "breadcrumbs":
+		for i in 11:
+			var crumb := Shapes.sphere(parent, 0.0062 + 0.0022 * (i % 3), 0.0124 + 0.0044 * (i % 3), Vector3(0.017 * sqrt(i) * cos(i * 2.4), -0.017 + 0.0145 * sqrt(i) * sin(i * 2.4), 0.0725), Palette.PAPER)
+			crumb.scale.z = 0.5
+		return
+	if good == "sugar":
 		for i in 3:
 			var cube := Shapes.rbox(parent, Vector3(0.036, 0.036, 0.012), Vector3([-0.024, 0.024, 0.001][i], -0.042 if i < 2 else -0.001, 0.073), wheat, 0.005)
 			cube.rotation.z = [0.08, -0.1, 0.2][i]
@@ -117,6 +127,11 @@ static func _film_bag(parent: Node, good: String, film: Color, label: Color) -> 
 		"prawns":
 			for i in 2:
 				Dishes.prawn(food, Vector3((i - 0.5) * 0.056, 0.004, 0.012 * (i - 0.5)), 0.062)
+		"almonds":
+			for i in 9:
+				var nut := Shapes.sphere(food, 0.5, 1.0, Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * 0.0145 * sqrt(i) + Vector3(0, 0.01, 0), ALMOND, "smooth")
+				nut.scale = Vector3(0.02, 0.016, 0.034)
+				nut.rotation.y = i * 1.9
 		_:
 			var served: Color = {"raw_lentils": Dishes.LENTILS, "semolina": Dishes.SEMOLINA, "red_beans": Dishes.KIDNEY, "raw_rice": Dishes.RICE}[good]
 			Dishes.mound(food, Vector3.ZERO, good, 0.05, served)
@@ -187,11 +202,26 @@ static func _spot(parent: Node, around: float, half: Vector2, y: float, color: C
 	Shapes.part(parent, Shapes.printed(around, half, turn), Vector3(0, y, 0), color)
 
 
-static func _tub(parent: Node, band: Color, inside: Color) -> void:
-	bowl(parent, 0.15, 0.12, Palette.CHINA)
-	Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0.142, 0.02), Vector2(0.144, 0.018), Vector2(0.1355, -0.026), Vector2(0.1325, -0.028)]), 64), Vector3.ZERO, band)
-	var line := PackedVector2Array([Vector2(0, 0.062), Vector2(0.012, 0.058), Vector2(0.03, 0.05), Vector2(0.044, 0.054), Vector2(0.06, 0.046), Vector2(0.078, 0.05), Vector2(0.096, 0.042), Vector2(0.115, 0.045), Vector2(0.138, 0.036), Vector2(0, 0.036)])
-	Shapes.part(parent, Shapes.lathe(line, 48), Vector3.ZERO, inside)
+## A pat half out of its paper.
+static func _block(parent: Node, band: Color, inside: Color) -> void:
+	Shapes.rbox(parent, Vector3(0.27, 0.1, 0.14), Vector3.ZERO, inside, 0.014, "smooth")
+	Shapes.rbox(parent, Vector3(0.17, 0.108, 0.148), Vector3(-0.054, 0, 0), Palette.PAPER, 0.012, "fabric")
+	Shapes.rbox(parent, Vector3(0.09, 0.111, 0.151), Vector3(-0.062, 0, 0), band, 0.012)
+	for i in 6:  # where it was torn
+		Shapes.rbox(parent, Vector3(0.03, 0.109, 0.02), Vector3(0.029 + 0.006 * (i % 2), 0, (i - 2.5) * 0.0245), Palette.PAPER, 0.006, "fabric").rotation.y = 0.4 * (1 if i % 2 else -1)
+
+
+## Meat in a white tray, a band of paper across it.
+static func _punnet(parent: Node, band: Color) -> void:
+	Shapes.rbox(parent, Vector3(0.28, 0.02, 0.2), Vector3(0, -0.03, 0), Palette.CHINA, 0.01)
+	Shapes.frame(parent, Vector2(0.29, 0.21), -0.036, 0.014, 0.05, Palette.CHINA)
+	for i in 60:
+		var at := Vector3((i % 10 - 4.5) * 0.025, -0.008 + 0.012 * ((i * 7) % 3), (int(i / 10.0) - 2.5) * 0.029)
+		Shapes.rbox(parent, Vector3(0.027, 0.02, 0.022), at, Color(0.98, 0.72, 0.68) if i % 3 else Food.BACON, 0.006).rotation.y = i * 1.7
+	for side: float in [-1.0, 1.0]:
+		Shapes.rbox(parent, Vector3(0.075, 0.056, 0.006), Vector3(0, -0.008, side * 0.108), band, 0.002)
+	Shapes.rbox(parent, Vector3(0.075, 0.006, 0.218), Vector3(0, 0.022, 0), band, 0.002)
+	Shapes.rbox(parent, Vector3(0.05, 0.007, 0.1), Vector3(0, 0.0225, 0), Palette.PAPER, 0.002)
 
 
 ## A round bowl with a thick edge, hollow. Its middle is at half its height.

@@ -205,3 +205,7 @@ func _unit(all: Node3D, what: String, at: Vector3, i: int) -> Node3D:
 		"steak":
 			return Food.patty(all, at + Vector3(0, 0.02, 0), Food.STEAK_DONE, 0.067)
 	return Dishes.in_dish(all, at, what, i)
+
+
+func cooks_or_serves() -> bool:
+	return true

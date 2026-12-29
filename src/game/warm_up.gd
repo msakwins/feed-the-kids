@@ -48,6 +48,7 @@ func run() -> void:
 	for what: String in Items.CARDS:
 		if not what in Items.CARTS:
 			await _hold({"t": what, "n": 8, "w": 8})
+	await _hold({"t": "burnt", "of": "roast_chicken", "n": 8})
 	for food: String in Menu.FOODS:
 		await _hold({"t": "plate", "on": [food]})
 		await _hold({"t": "bag", "on": [food]})

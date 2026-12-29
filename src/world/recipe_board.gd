@@ -50,7 +50,7 @@ func _write(dish: String, y: float, apart: float, px: float) -> void:
 	for i in line.size() + 1:
 		var x := ROOM.x / 2.0 - (i + 0.5) * apart
 		var is_last := i == line.size()
-		var machine: bool = not is_last and line[i] in Steps.UNLOCKED + ["prep_board", "sink"]
+		var machine: bool = not is_last and line[i] in Steps.UNLOCKED + ["prep_board", "mixer", "sink"]
 		Fittings.picture(_lines, _dish_icon(dish) if is_last else "at_" + line[i] if machine else Items.icon_of(line[i]), Vector3(x, y, 0), px)
 		if machine or is_last:
 			var arrow := Label3D.new()

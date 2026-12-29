@@ -34,6 +34,8 @@ const Dishwasher = preload("res://src/stations/dishwasher.gd")
 const Bin = preload("res://src/stations/bin.gd")
 const BagPile = preload("res://src/stations/bag_pile.gd")
 const OrderDesk = preload("res://src/stations/order_desk.gd")
+const Mixer = preload("res://src/stations/mixer.gd")
+const Handbook = preload("res://src/stations/handbook.gd")
 const Pot = preload("res://src/stations/pot.gd")
 const Oven = preload("res://src/stations/oven.gd")
 const PrepBoard = preload("res://src/stations/prep_board.gd")
@@ -62,6 +64,7 @@ const Drainer = preload("res://src/stations/drainer.gd")
 const Mirror = preload("res://src/stations/mirror.gd")
 const TruckStation = preload("res://src/stations/truck.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
+const WallLook = preload("res://src/world/wall_look.gd")
 const Playground = preload("res://src/world/playground.gd")
 const Roundabout = preload("res://src/playground/roundabout.gd")
 const Slide = preload("res://src/playground/slide.gd")
@@ -95,6 +98,7 @@ const STATIONS := [
 	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(5.17, 1.3, 3.2), Color.TRANSPARENT, FROM_RIGHT],
 	# On the counters: worktop.gd says where.
 	["prep_board", PrepBoard, Vector3(0.6, 0.04, 0.66), Vector3.UP, Color.TRANSPARENT],
+	["mixer", Mixer, Vector3(0.44, 0.6, 0.62), Vector3.UP, Color.TRANSPARENT],
 	["cutter", Cutter, Vector3(0.56, 0.16, 0.62), Vector3.UP, Color.TRANSPARENT],
 	["peeler", Peeler, Vector3(0.6, 0.18, 0.62), Vector3.UP, Color.TRANSPARENT],
 	# On the counter.
@@ -111,6 +115,7 @@ const STATIONS := [
 	["pantry_2", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(10.8, 0.83, 0.35), Color.TRANSPARENT, FROM_RIGHT],
 	["pantry_3", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(9.97, 0.83, -2.58), Color.TRANSPARENT, PI],
 	["cart", Cart, Vector3(0.6, 0.95, 0.85), Vector3(7.85, 0.5, 0.4), Color.TRANSPARENT],
+	["handbook", Handbook, Vector3(0.46, 0.46, 0.18), Vector3(8.5, 1.42, -2.76), Color.TRANSPARENT, PI],  # over the empty crates of stock_room.gd
 	# In the delivery bay.
 	["dolly", Dolly, Vector3(Dolly.WIDE, 0.48, Dolly.LONG), Vector3(-9.3, 0.24, 2.65), Color.TRANSPARENT],
 	["big_box", BigBoxStation, BigBox.SIZE, Vector3(-9.3, 0.655, 2.65), Color.TRANSPARENT],
@@ -136,8 +141,8 @@ const STATIONS := [
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.WATER + Vector3(0, 0.425, 0.425), Color.TRANSPARENT, FROM_LEFT],
 	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.WATER + Vector3(0, 0.4, -0.295), Palette.CREAM, FROM_LEFT],
 	# In the kids' toilets, which say where (toilets.gd).
-	["cabin_1", CabinDoor, Vector3(0.05, 1.59, 1.19), Vector3(0, 0.9, -5), Color.TRANSPARENT],
-	["cabin_2", CabinDoor, Vector3(0.05, 1.59, 1.19), Vector3(0, 0.9, -5), Color.TRANSPARENT],
+	["cabin_1", CabinDoor, Vector3(0.05, 1.81, 1.34), Vector3(0, 1.01, -5), Color.TRANSPARENT],
+	["cabin_2", CabinDoor, Vector3(0.05, 1.81, 1.34), Vector3(0, 1.01, -5), Color.TRANSPARENT],
 	["paper_1", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
 	["paper_2", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
 	["soap", ToiletSupply, Vector3(0.18, 0.3, 0.12), Vector3(0, 0.92, -5), Color.TRANSPARENT],
@@ -161,7 +166,7 @@ const ON_THE_SIDE := ["extinguisher"]
 ## In the electrical room.
 const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench"]
 ## What goes with the stock room, besides its shelves (layout.gd).
-const IN_STOCK := ["cart"]
+const IN_STOCK := ["cart", "handbook"]
 const BACK_WALL := ["fridge", "grill", "fryer", "pot", "freezer", "oven"]
 ## Cooks can move these and the counters (layout.gd).
 const MOVABLE := BACK_WALL + ["bin", "dishwasher"] + Pantry.SHELVES
@@ -170,6 +175,8 @@ const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 var game: Node
 var hall: DiningHall
 var secret_room := SecretRoom.new()
+var _kitchen_walls := WallLook.new("walls_kitchen", WallLook.TILED, WallLook.KITCHEN)
+var hall_walls := WallLook.new("walls_hall", WallLook.DRAWN, WallLook.HALL)
 var floor_look := FloorLook.new(FloorLook.HALL)  # the floor of the dining hall…
 var _kitchen_floor := FloorLook.new(FloorLook.KITCHEN)  # …of the kitchen, and of the rooms on its left…
 var _stock_floor := FloorLook.new(FloorLook.STOCK)  # …of the stock room…
@@ -272,6 +279,8 @@ func _build_side(right: float, back: float) -> void:
 		remove_child(_side)
 		_side.queue_free()
 	_side = KitchenSide.new()
+	_side.wall_look = _kitchen_walls
+	_side.hall_look = hall_walls
 	add_child(_side)
 	_side.build(right, back)
 
@@ -402,7 +411,7 @@ func _add_station(s: Array) -> void:
 func _build_floors_and_ceiling() -> void:
 	var ceiling := Blocks.solid(self, Vector3(14.6, 0.2, 18.6), Vector3(0, 3.1, -3), Palette.CEILING)
 	(ceiling.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for each: Array in [["floor_hall", floor_look], ["floor_kitchen", _kitchen_floor], ["floor_stock", _stock_floor], ["floor_power", _power_floor]]:
+	for each: Array in [["floor_hall", floor_look], ["floor_kitchen", _kitchen_floor], ["floor_stock", _stock_floor], ["floor_power", _power_floor], ["walls_kitchen", _kitchen_walls], ["walls_hall", hall_walls]]:
 		add_child(each[1])
 		game.layout.add_styled(each[0], each[1])
 	var under := Blocks.solid(self, Vector3(14, 0.2, 18), Vector3(0, -0.1, -3), Palette.HALL_FLOOR)
@@ -413,17 +422,17 @@ func _build_floors_and_ceiling() -> void:
 
 func _build_walls() -> void:
 	# The back and right walls of the kitchen are in kitchen_side.gd. The far wall of the hall is in playground_door.gd, its right one, which has a secret, in hall_side.gd.
-	Blocks.solid(self, Vector3(0.3, 3, 9.3), Vector3(-7.15, 1.5, -7.65), Palette.HALL_WALL)
+	hall_walls.wall(self, Vector3(0.3, 3, 9.3), Vector3(-7.15, 1.5, -7.65))
 	# The doorways to the electrical room and to the delivery bay.
 	var power := Vector2(-ElectricalRoom.DOORWAY.x - ElectricalRoom.DOORWAY.y / 2.0, -ElectricalRoom.DOORWAY.x + ElectricalRoom.DOORWAY.y / 2.0)
 	var bay := Vector2(DeliveryBay.DOORWAY.x - DeliveryBay.DOORWAY.y / 2.0, DeliveryBay.DOORWAY.x + DeliveryBay.DOORWAY.y / 2.0)
 	for part: Array in [[-3.0, power.x, 0.0], [power.y, bay.x, 0.0], [power.x, power.y, ElectricalRoom.DOOR_HEIGHT], [bay.y, 6.3, 0.0], [bay.x, bay.y, DeliveryBay.DOOR_HEIGHT]]:  # along z, and from which height
-		Blocks.solid(self, Vector3(0.3, 3.0 - part[2], part[1] - part[0]), Vector3(-7.15, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.KITCHEN_WALL)
+		_kitchen_walls.wall(self, Vector3(0.3, 3.0 - part[2], part[1] - part[0]), Vector3(-7.15, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0))
 	# The middle wall, open above the counter, with a wide doorway on the left:
 	# cooks go through it to clear the tables. Its hall side is apricot.
 	for w: Array in [[Vector2(0.6, 3), Vector2(-4.3, 1.5)], [Vector2(2.4, 0.7), Vector2(-5.8, 2.65)], [Vector2(3, 3), Vector2(5.5, 1.5)]]:
-		Blocks.solid(self, Vector3(w[0].x, w[0].y, 0.3), Vector3(w[1].x, w[1].y, -3), Palette.KITCHEN_WALL)
-		Blocks.look(self, Vector3(w[0].x, w[0].y, 0.02), Vector3(w[1].x, w[1].y, -3.155), Palette.HALL_WALL)
+		_kitchen_walls.wall(self, Vector3(w[0].x, w[0].y, 0.3), Vector3(w[1].x, w[1].y, -3))
+		hall_walls.face(self, Vector3(w[0].x, w[0].y, 0.02), Vector3(w[1].x, w[1].y, -3.155))
 	for x: float in [-6.95, -4.65]:
 		Blocks.look(self, Vector3(0.1, 2.3, 0.36), Vector3(x, 1.15, -3), Palette.WOOD)
 	Blocks.look(self, Vector3(2.4, 0.1, 0.36), Vector3(-5.8, 2.3, -3), Palette.WOOD)

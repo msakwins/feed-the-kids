@@ -6,6 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Config = preload("res://src/game/config.gd")
+const WallLook = preload("res://src/world/wall_look.gd")
 
 const WALL := -12.0  # z of its inner face
 const THICK := 0.3
@@ -18,6 +19,7 @@ const OPENS_FOR_COOKS := 1.9  # …and a cook, who is quicker
 const FRAME := Palette.HALL_BAND
 
 var game: Node
+var walls: WallLook
 var _doors: Array[Node3D] = []
 var _open := 0.0
 
@@ -34,11 +36,9 @@ func _build_wall() -> void:
 	var from := MIDDLE - WIDE / 2.0
 	var to := MIDDLE + WIDE / 2.0
 	var z := WALL - THICK / 2.0
-	Blocks.solid(self, Vector3(from + 7.3, 3, THICK), Vector3((from - 7.3) / 2.0, 1.5, z), Palette.HALL_WALL)
-	Blocks.solid(self, Vector3(7.0 - to, 3, THICK), Vector3((7.0 + to) / 2.0, 1.5, z), Palette.HALL_WALL)
-	_flat(self, Vector3(WIDE, 3.0 - HIGH, THICK), Vector3(MIDDLE, (3.0 + HIGH) / 2.0, z), Palette.HALL_WALL)
-	Blocks.look(self, Vector3(from + 6.98, 1.0, 0.05), Vector3((from - 6.98) / 2.0, 0.5, WALL + 0.02), Palette.HALL_BAND)
-	Blocks.look(self, Vector3(6.8 - to, 1.0, 0.05), Vector3((6.8 + to) / 2.0, 0.5, WALL + 0.02), Palette.HALL_BAND)
+	walls.wall(self, Vector3(from + 7.3, 3, THICK), Vector3((from - 7.3) / 2.0, 1.5, z))
+	walls.wall(self, Vector3(7.0 - to, 3, THICK), Vector3((7.0 + to) / 2.0, 1.5, z))
+	walls.face(self, Vector3(WIDE, 3.0 - HIGH, THICK), Vector3(MIDDLE, (3.0 + HIGH) / 2.0, z))
 
 
 func _build_frame() -> void:

@@ -10,7 +10,6 @@ const HOPS_EVERY := 1.6  # seconds
 
 var game: Node
 var place := 44.0  # how wide each one is
-var on := true
 var also: Control  # hops too: the button to press
 var _seen := []
 var _mine: Control
@@ -26,7 +25,7 @@ func _init(px := 44.0) -> void:
 
 func _process(delta: float) -> void:
 	var cooks: Array = game.everyone.cooks()
-	visible = on and cooks.size() > 1
+	visible = cooks.size() > 1
 	if cooks != _seen:
 		_seen = cooks
 		_lay_out()

@@ -13,6 +13,7 @@ const ALL := [
 		Palette.MUSTARD: Color(0.9, 0.62, 0.15),
 		Palette.COUNTER_BLUE: Color(0.26, 0.48, 0.72),
 		Palette.CUPBOARD: Color(0.2, 0.41, 0.68),
+		Palette.FRAME: Color(0.89, 0.85, 0.77),
 		Palette.DEEP_BLUE: Color(0.2, 0.4, 0.67),
 		Palette.CORAL: Color(0.88, 0.35, 0.24),
 		Palette.WORKTOP: Color(0.74, 0.62, 0.48),
@@ -37,7 +38,7 @@ const PAINTS := [
 	Color(0.26, 0.47, 0.71),  # blue
 ]
 ## What gets that paint on them.
-const PAINTED := [Palette.TERRACOTTA, Palette.SAGE, Palette.MUSTARD, Palette.COUNTER_BLUE, Palette.CUPBOARD, Palette.DEEP_BLUE]
+const PAINTED := [Palette.TERRACOTTA, Palette.SAGE, Palette.MUSTARD, Palette.COUNTER_BLUE, Palette.CUPBOARD, Palette.FRAME, Palette.DEEP_BLUE]
 const NEAR := 0.004  # two colours this close are the same
 const FAR := 0.62  # beyond, a tint is too close to white or black to tell its role
 

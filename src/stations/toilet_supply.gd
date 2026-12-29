@@ -51,6 +51,13 @@ func _use(peer: int, hand) -> void:
 		game.hands.empty(peer)
 
 
+## Host: the robot does it.
+func fill_up() -> void:
+	count = holds()
+	_uses += 1
+	refresh()
+
+
 func _what() -> String:
 	return "soap" if _is_soap else "paper"
 

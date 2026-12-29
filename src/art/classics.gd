@@ -4,7 +4,7 @@ extends "res://src/art/dishes.gd"
 
 const Sculpt = preload("res://src/art/sculpt.gd")
 
-const HAM := Color(0.95, 0.6, 0.58)
+const MARKET := "res://src/art/market.gd"
 const HAM_FAT := Color(0.98, 0.83, 0.79)
 const BEEF_RAW := Color(0.79, 0.29, 0.27)
 const BEEF_DONE := Color(0.47, 0.27, 0.17)
@@ -26,6 +26,9 @@ const CORDON_DONE := Color(0.8, 0.5, 0.2)
 const MELT := Color(1.0, 0.83, 0.42)
 const BROWN := Color(0.87, 0.55, 0.22)
 const TART_HALF := 0.42  # half the angle of a slice alone on a plate
+const BACON_RAW := Color(0.98, 0.68, 0.64)
+const BACON_DONE := Color(0.8, 0.38, 0.28)
+const SPONGE := Color(1.0, 0.86, 0.5)
 const PINK := Color(0.95, 0.6, 0.6)  # on the bags of sugar
 
 
@@ -741,6 +744,30 @@ static func mixing_bowl(parent: Node, pos: Vector3, layers: int) -> Node3D:
 	return it
 
 
+## What comes out of the mixer (mixer.gd), and its colour.
+const MIXED := {"beaten_eggs": Color(1.0, 0.8, 0.33), "batter": Color(0.99, 0.88, 0.62), "dough": Color(0.96, 0.85, 0.62), "mash": Color(1.0, 0.83, 0.46), "pizza_dough": Color(0.92, 0.79, 0.57), "white_sauce": WHITE_SAUCE, "frangipane": Color(0.96, 0.82, 0.48),
+	"log_batter": SPONGE, "ragu": Color(0.62, 0.22, 0.13), "sauce": TOMATO, "carbo": Color(1.0, 0.92, 0.68)}
+
+
+## A big bowl of it.
+static func mixed_bowl(parent: Node, pos: Vector3, what: String) -> Node3D:
+	var it := Shapes.pivot(parent, pos)
+	var color: Color = MIXED[what]
+	load("res://src/art/packs.gd").bowl(it, 0.2, 0.11, Palette.CHINA)
+	Shapes.ring(it, 0.183, 0.1955, Vector3(0, 0.024, 0), Color(0.16, 0.5, 0.8))  # as on the bowl of the mixer
+	if what == "pizza_dough":
+		Shapes.sphere(it, 0.142, 0.25, Vector3(0, 0.05, 0), color, "smooth")
+		return it
+	Shapes.cylinder(it, 0.18, 0.012, Vector3(0, 0.02, 0), color)
+	for i in 2:
+		Shapes.ring(it, 0.05 + 0.055 * i, 0.06 + 0.055 * i, Vector3(0, 0.0275, 0), color.lightened(0.3))
+	if what in ["ragu", "carbo"]:  # meat in it
+		for i in 18:
+			var bit := Shapes.rbox(it, Vector3(0.026, 0.016, 0.02), Vector3(sin(i * 2.4), 0, cos(i * 2.4)) * 0.036 * sqrt(i + 0.6) + Vector3(0, 0.028, 0), BEEF_DONE if what == "ragu" else BACON_DONE.lightened(0.12), 0.006)
+			bit.rotation.y = i * 1.3
+	return it
+
+
 ## Apple, with a little cinnamon and a fan of three slices.
 static func compote(parent: Node, pos: Vector3) -> Node3D:
 	const SLICE := 0.0165
@@ -822,6 +849,18 @@ static func good(n: Node3D, what: String) -> void:
 			ham(n, Vector3.ZERO, 0.19)
 		"chocolate":
 			chocolate(n, Vector3.ZERO, 0.17)
+		"onions":
+			load(MARKET).onion(n, Vector3.ZERO, 0.043)
+		"peppers":
+			load(MARKET).pepper(n, Vector3.ZERO, 0.046)
+		"lemons":
+			load(MARKET).lemon(n, Vector3.ZERO, 0.037)
+		"garlic":
+			load(MARKET).garlic(n, Vector3.ZERO, 0.055)
+		"herbs":
+			load(MARKET).herbs(n, Vector3(0, -0.02, 0), 0.2)
+		"fillets":
+			load(MARKET).fillet(n, Vector3.ZERO, 0.17)
 		_:
 			load("res://src/art/packs.gd").stored(n, what)
 
@@ -835,6 +874,10 @@ static func carried(parent: Node, what: String) -> void:
 			ham(parent, Vector3(0, 0.02, 0), 0.29)
 		"chocolate":
 			chocolate(parent, Vector3(0, 0.01, 0), 0.26)
+		"garlic":
+			load(MARKET).garlic(parent, Vector3(0, 0.02, 0), 0.075)
+		"herbs":
+			load(MARKET).herbs(parent, Vector3(0, 0, 0), 0.3)
 
 
 # --- Where it goes ---

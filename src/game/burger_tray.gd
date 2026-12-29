@@ -5,7 +5,7 @@ extends RefCounted
 
 const Burger = preload("res://src/art/burger.gd")
 
-const PARTS := {"buns": "poser les pains", "steaks": "poser les steaks", "grated_cheese": "mettre le fromage", "salad": "ajouter la salade", "tomatoes": "ajouter les tomates"}
+const PARTS := {"buns": "poser les pains", "steaks": "poser les steaks", "grated_cheese": "mettre le fromage", "salad": "ajouter la salade", "cut_tomatoes": "ajouter les tomates"}
 
 
 static var with_cheese := true:  # today

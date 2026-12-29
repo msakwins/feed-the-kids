@@ -10,7 +10,7 @@ const Woodwork = preload("res://src/art/woodwork.gd")
 const STYLES := Woodwork.STYLES
 const Crate = preload("res://src/art/crate.gd")
 
-const GOODS := ["flour", "sauce", "raw_pasta", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "oranges", "pears", "raw_potatoes", "raw_carrots", "raw_courgettes", "raw_aubergines", "toast", "sugar", "chocolate"]
+const GOODS := ["flour", "sauce", "raw_pasta", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "oranges", "pears", "raw_potatoes", "raw_carrots", "raw_courgettes", "raw_aubergines", "toast", "sugar", "chocolate", "almonds", "onions", "peppers", "lemons", "garlic", "breadcrumbs"]
 const DESSERTS := ["yogurt", "apples", "oranges", "pears"]
 const LEVELS := 4  # the last one is the top
 const IN_A_ROW := 4
@@ -133,6 +133,21 @@ func _put_crate(good: String, n: int, place: int) -> void:
 	if here >= 0:
 		boxes[here] = [good, n]
 	settle(here)
+
+
+## The one with a free place.
+func shelf_for(_good: String) -> Node3D:
+	var store := _store_of()
+	for i: int in store.boxes.size():
+		var number := int(i / float(PLACES))
+		if store.boxes[i].is_empty() and _is_there(number):
+			return game.stations[SHELVES[number]]
+	return self
+
+
+func put_away(good: String, n: int) -> void:
+	_store_of()._put_crate(good, n, -1)
+	_show_all()
 
 
 # --- What a cook does ---

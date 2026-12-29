@@ -27,6 +27,7 @@ const CREPE := Color(0.87, 0.6, 0.29)
 const DOUGH_RAW := Color(0.92, 0.8, 0.57)
 const DONUT := Color(0.8, 0.5, 0.22)
 const CRUMB := Color(0.88, 0.71, 0.48)
+const GLAZED := 0.2  # how golden a galette is with egg on it, not baked yet
 const FRANGIPANE := Color(0.96, 0.82, 0.48)
 const CREAM := Color(1.0, 0.96, 0.87)
 const CHOCOLATE := Color(0.4, 0.24, 0.17)
@@ -155,6 +156,14 @@ static func bit(parent: Node, pos: Vector3, thing: String) -> Node3D:
 			return prawn(parent, pos, 0.075)
 		"roast_chicken":
 			return Shapes.rbox(parent, Vector3(0.05, 0.03, 0.04), pos, CHICKEN_DONE, 0.012, "bread")
+		"cut_onions":
+			var ring: MeshInstance3D = load(CLASSICS).moon_piece(parent, pos, 0.036)
+			ring.material_override = Materials.of(Color(0.99, 0.94, 0.9))
+			return ring
+		"cut_courgettes":
+			return load(CLASSICS).round_pile(parent, pos, "courgette", 2, 0.03, 1)
+		"cut_peppers":
+			return Shapes.rbox(parent, Vector3(0.05, 0.012, 0.014), pos, Color(0.88, 0.27, 0.2), 0.005)
 	return Shapes.rbox(parent, Vector3(0.035, 0.02, 0.028), pos, STEAK_DONE, 0.009)
 
 
@@ -237,7 +246,7 @@ static func folded_crepe(parent: Node, pos: Vector3, radius := 0.095) -> Node3D:
 ## What cooks there: `put` = the raw thing.
 static func on_grill(parent: Node, pos: Vector3, put: String) -> Node3D:
 	match put:
-		"eggs":
+		"beaten_eggs":
 			return omelette(parent, pos, EGG_RAW, 0.19)
 		"raw_sausage":
 			return sausage(parent, pos, SAUSAGE_RAW, 0.175)
@@ -245,6 +254,12 @@ static func on_grill(parent: Node, pos: Vector3, put: String) -> Node3D:
 			return sausage(parent, pos, MERGUEZ_RAW, 0.19, 0.72)
 		"raw_beef":
 			return load(CLASSICS).beef(parent, pos + Vector3(0, 0.012, 0), load(CLASSICS).BEEF_RAW, 0.13)
+		"bacon":
+			var bits := Shapes.pivot(parent, pos)
+			for i in 14:
+				var one := _plain(Shapes.rbox(bits, Vector3(0.026, 0.017, 0.02), Vector3(sin(i * 2.4), 0, cos(i * 2.4)) * 0.026 * sqrt(i) + Vector3(0, 0.002, 0), load(CLASSICS).BACON_RAW, 0.005), 0.12 * (i % 3) - 0.12)
+				one.rotation.y = i * 1.3
+			return bits
 	return crepe(parent, pos, BATTER, 0.135)
 
 
@@ -485,18 +500,13 @@ static func good_sample(n: Node3D, good: String) -> void:
 		"raw_sausage", "raw_merguez":
 			for i in 3:
 				sausage(n, Vector3(0, 0, (i - 1) * 0.045), SAUSAGE_RAW if good == "raw_sausage" else MERGUEZ_RAW, 0.17)
-		"cream", "batter", "frangipane", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce":
+		"cream", "milk", "butter", "almonds", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce":
 			load("res://src/art/packs.gd").stored(n, good)
 		"baguettes":
 			for i in 2:
 				baguette(n, Vector3(0, 0, (i - 0.5) * 0.07), 0.23)
 		"pastry":
 			_roll(n, 0.19, 0.036)
-		"dough":
-			for i in 4:
-				donut(n, Vector3(0.035 * (-1 if i % 2 else 1), 0, 0.035 * (-1 if i < 2 else 1)), 0.034, DOUGH_RAW, false)
-		"raw_log":
-			log_cake(n, Vector3.ZERO, 0.22)
 		_:
 			load(CLASSICS).good(n, good)
 

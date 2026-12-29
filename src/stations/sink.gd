@@ -17,6 +17,7 @@ const STAND := 0.76  # where a cook strains, in front of its middle…
 const OVER := Vector3(0, 0.27, -0.13)  # …and where they hold the pot
 
 var plates := 0  # dirty ones in it
+var _by_robot := false
 var _pile: Array[Node3D] = []
 var _heap: Node3D  # all of them, with their shadow
 var _soiled: Node3D  # the one that is washed, before…
@@ -42,14 +43,12 @@ func room() -> int:
 	return 0 if state in ["washing", "washed"] else Config.SINK_MAX - plates
 
 
-## The robot puts some in. Returns how many.
-func fill(most: int) -> int:
-	var n := mini(most, room())
-	if n > 0:
-		plates += n
-		_uses += 1
-		refresh()
-	return n
+## Host: the robot washes one. Nothing falls on the floor.
+func wash_one() -> void:
+	state = "scrubbing"
+	timer = 0.0
+	_by_robot = true
+	refresh()
 
 
 func takes_plates(hand) -> bool:
@@ -95,6 +94,7 @@ func _use(peer: int, hand) -> void:
 		if game.stations.drainer.has_room():
 			state = "scrubbing"
 			timer = 0.0
+			_by_robot = false
 	elif state == "idle" and Items.is_type(hand, "boiled_pasta"):
 		state = "straining"
 		timer = 0.0
@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 		timer = 0.0
 		plates -= 1
 		game.stations.drainer.add_plate()
-		if plates == 0:
+		if plates == 0 and not _by_robot:
 			game.messes.drip(stand(), kind)
 		refresh()
 	elif state == "washing" and timer >= Config.CARAFE_WASH * count:

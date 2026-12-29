@@ -5,10 +5,14 @@ const HALL := Rect2(-6.8, -11.8, 19.2, 8.2)  # x and z, once the school is big
 const CELL := 0.2
 const BODY := 0.18  # half of a kid's shoulders
 const LOOK := 0.1  # how closely a shortcut is checked
+const CORNER := 0.9  # metres it is worth to go for a corner instead of along a wall
+const CORNER_FAR := 9.0
+const GO_BY := 4  # free cells beside a place in a corner
 const SEARCH := 12  # cells around a taken place, to find a free one
 
 var _grid := AStarGrid2D.new()
 var _area: Rect2
+var _parked: Array[Vector2i] = []
 
 
 func _init(area := HALL) -> void:
@@ -39,6 +43,62 @@ func block(is_taken: Callable) -> void:
 	for x in _grid.region.size.x:
 		for y in _grid.region.size.y:
 			_grid.set_point_solid(Vector2i(x, y), is_taken.call(_at(Vector2i(x, y))))
+
+
+## What can be pushed away, where it is now, on top of the rest: [its place, its size, how far from it to stay].
+func park(things: Array) -> void:
+	for cell in _parked:
+		_grid.set_point_solid(cell, false)
+	_parked.clear()
+	for it: Array in things:
+		var half: Vector2 = Vector2(it[1].x, it[1].z) / 2.0 + Vector2.ONE * it[2]
+		var back: Transform3D = it[0].affine_inverse()
+		var middle := _cell(Vector2(it[0].origin.x, it[0].origin.z))
+		var far: int = ceili(half.length() / CELL)
+		for x in range(-far, far + 1):
+			for y in range(-far, far + 1):
+				var cell := middle + Vector2i(x, y)
+				if not _is_free(cell):
+					continue
+				var at: Vector3 = back * (_at(cell) + Vector3(0, it[0].origin.y, 0))
+				if absf(at.x) < half.x and absf(at.z) < half.y:
+					_grid.set_point_solid(cell)
+					_parked.append(cell)
+
+
+## A free place in a corner or along a wall, not in a narrow passage, close to `to`: [it, which way to face], or [].
+func corner(to: Vector3, is_good: Callable) -> Array:
+	var best := []
+	var most := -INF
+	for x in _grid.region.size.x:
+		for y in _grid.region.size.y:
+			var cell := Vector2i(x, y)
+			if not _is_free(cell):
+				continue
+			var at := _at(cell)
+			var away := Vector2(at.x - to.x, at.z - to.z).length()
+			if away > CORNER_FAR or CORNER * 2.0 - away < most:
+				continue
+			var sides: Array = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way): return not _is_free(cell + way))
+			var beside: int = sides.count(true)
+			if beside == 0 or sides[0] and not _is_open(cell, Vector2i.RIGHT) or sides[1] and not _is_open(cell, Vector2i.LEFT) or sides[2] and not _is_open(cell, Vector2i.DOWN) or sides[3] and not _is_open(cell, Vector2i.UP):
+				continue
+			var good := beside * CORNER - away
+			if good > most and is_good.call(at):
+				most = good
+				best = [at, PI / 2.0 if sides[0] else -PI / 2.0 if sides[1] else 0.0 if sides[2] else PI]
+	return best
+
+
+## Can others still go by?
+func _is_open(cell: Vector2i, way: Vector2i) -> bool:
+	return range(1, GO_BY + 1).all(func(i): return _is_free(cell + way * i))
+
+
+## Is there a way to exactly there?
+func leads(from: Vector3, to: Vector3) -> bool:
+	var goal := _cell(Vector2(to.x, to.z))
+	return _is_free(goal) and not _grid.get_id_path(_free_near(from), goal).is_empty()
 
 
 ## The corners of the shortest way, without `from`. Ends next to `to` when

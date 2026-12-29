@@ -24,17 +24,14 @@ var over_sink: Node3D  # the shelf and its shadow
 var clock: Node3D
 var _hoods := {}  # like HOODS
 var _back: Node3D  # what goes with the back wall
-var _extras: Node3D  # only once the kitchen has grown: at first, there is little in it
 
 
 func _ready() -> void:
 	_back = Shapes.pivot(self)
-	_extras = Shapes.pivot(self)
 	for is_deep: bool in HOODS:
 		_hoods[is_deep] = _build_hood(HOODS[is_deep])
 	_sink()
 	_wall_shelf()
-	_wet_floor_sign()
 	clock = Shapes.pivot(_back, Vector3(2.7, 2.08, 5.95))
 	Props.clock(clock, Vector3.ZERO, PI)
 
@@ -63,7 +60,6 @@ func fit(right: float, back: float) -> void:
 	var is_deep := back >= DEEP
 	_back.position.z = back - DEEP
 	clock.visible = is_deep
-	_extras.visible = is_deep
 	for deep: bool in _hoods:
 		_hoods[deep].visible = deep == is_deep
 
@@ -85,22 +81,3 @@ func _wall_shelf() -> void:
 	Shapes.wall_shadow(over_sink, Vector2(1.7, 0.05), Vector3(0.0, 1.582, -0.055), 0.12, 0.35)
 	shelf.position = Vector3(0, 1.67, -0.03)
 	over_sink.add_child(shelf)
-
-
-## A yellow folding sign near the sink.
-func _wet_floor_sign() -> void:
-	var sign_root := Shapes.pivot(_extras, Vector3(-5.5, 0, 0.35))
-	sign_root.rotation.y = 0.5
-	for side: float in [-1.0, 1.0]:
-		var leg := Shapes.rbox(sign_root, Vector3(0.28, 0.6, 0.015), Vector3(0, 0.29, side * 0.08), Palette.MUSTARD, 0.01)
-		leg.rotation.x = -side * 0.25
-		if side < 0.0:
-			var text := Label3D.new()
-			text.text = "SOL\nGLISSANT"
-			text.font_size = 48
-			text.pixel_size = 0.00105
-			text.modulate = Palette.INK
-			text.position = Vector3(0, 0.05, -0.012)
-			text.rotation.y = PI
-			leg.add_child(text)
-

@@ -9,8 +9,8 @@ const Classics = preload("res://src/art/classics.gd")
 
 ## what is on it -> [colour raw, colour cooked]
 const COLORS := {
-	"raw_steak": [Food.STEAK_RAW, Food.STEAK_DONE], "eggs": [Dishes.EGG_RAW, Dishes.OMELETTE],
-	"raw_sausage": [Dishes.SAUSAGE_RAW, Dishes.SAUSAGE], "raw_merguez": [Dishes.MERGUEZ_RAW, Dishes.MERGUEZ], "batter": [Dishes.BATTER, Dishes.CREPE],
+	"raw_steak": [Food.STEAK_RAW, Food.STEAK_DONE], "beaten_eggs": [Dishes.EGG_RAW, Dishes.OMELETTE],
+	"raw_sausage": [Dishes.SAUSAGE_RAW, Dishes.SAUSAGE], "raw_merguez": [Dishes.MERGUEZ_RAW, Dishes.MERGUEZ], "batter": [Dishes.BATTER, Dishes.CREPE], "bacon": [Classics.BACON_RAW, Classics.BACON_DONE],
 	"raw_beef": [Classics.BEEF_RAW, Classics.BEEF_DONE],
 }
 const HOLDS := 4
@@ -36,7 +36,7 @@ var _sizes := {}  # of each piece, when it has a pan of its own
 
 
 func _init() -> void:
-	recipes = {"raw_steak": "steaks", "eggs": "omelettes", "raw_sausage": "sausages", "raw_merguez": "merguez", "batter": "crepes", "raw_beef": "beef"}
+	recipes = {"raw_steak": "steaks", "beaten_eggs": "omelettes", "raw_sausage": "sausages", "raw_merguez": "merguez", "batter": "plain_crepes", "bacon": "grilled_bacon", "raw_beef": "beef"}
 	cook_time = 8.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.48, 0)
@@ -82,7 +82,7 @@ func _build() -> void:
 	for i in MOST:
 		steaks.append(Food.patty(self, _place(i), Food.STEAK_RAW, 0.11))
 	batches = {"raw_steak": steaks}
-	for put: String in ["eggs", "raw_sausage", "raw_merguez", "batter", "raw_beef"]:
+	for put: String in ["beaten_eggs", "raw_sausage", "raw_merguez", "batter", "raw_beef", "bacon"]:
 		var pieces: Array[Node3D] = []
 		for i in MOST:
 			pieces.append(Dishes.on_grill(self, _place(i), put))
@@ -123,7 +123,7 @@ func _update_look() -> void:
 	if not COLORS.has(what):
 		return
 	for piece in units:
-		Food.paint(piece, Food.cooking_color(COLORS[what][0], COLORS[what][1], state, progress()))
+		Food.cook(piece, COLORS[what][0], COLORS[what][1], state, progress())
 
 
 func _on_used() -> void:

@@ -153,6 +153,7 @@ func _unlock(machine: String) -> void:
 	_celebrate(machine, game.progress.stars_left())
 	if game.network.online:
 		_celebrate.rpc(machine, game.progress.stars_left())
+		game.layout.share()  # friends know what comes
 
 
 ## The others fade, the chosen one swells.

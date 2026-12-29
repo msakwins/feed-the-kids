@@ -443,6 +443,22 @@ func _bring_water(kid: Node3D) -> void:
 	_start_eating(kid, seat)
 
 
+## Tables whose carafe is empty, or has `low` glasses left at most.
+func thirsty_tables(low: int) -> Array:
+	return range(mini(_tables.size(), carafes.size())).filter(func(i): return carafes[i] > 0 and carafes[i] <= low or carafes[i] == NONE and game.hands.drops.has(_used.get(i, 0)))
+
+
+func table_at(i: int) -> Vector3:
+	return _tables[i].global_position
+
+
+## Host: the robot fills it.
+func fill_carafe(i: int) -> void:
+	game.hands.drops.erase(_used.get(i, 0))
+	_used.erase(i)
+	carafes[i] = Config.CARAFE
+
+
 func _start_eating(kid: Node3D, seat: Dictionary) -> void:
 	if carafes[seat.table] > 0:
 		carafes[seat.table] -= 1
@@ -577,7 +593,7 @@ func _finish_meal(kid: Node3D) -> void:
 	seat.kid = 0
 	if seats.is_clean(seat.table, game.hands.drops, game.messes.all):
 		game.service.ate_at_clean_table()
-	if _surprises("messes") and (kid.character == Characters.CLUMSY or randf() < Config.MESS_CHANCE):
+	if _surprises("messes") and (kid.character == Characters.CLUMSY or randf() < Config.MESS_CHANCE * game.service.trouble()):
 		seat.mess = game.messes.add(Seats.floor_spot(seat))
 	if kid.character == Characters.HUNGRY and not kid.had_seconds and game.service.is_serving():
 		_walk(kid, "back_in_line", way_out)
@@ -657,13 +673,18 @@ func _drop_on_trolley(kid: Node3D) -> void:
 
 ## Off they go, some by the toilets when a cabin is free.
 func _head_out(kid: Node3D, way_out := []) -> void:
-	var free := range(2).filter(func(i): return not get_children().any(func(other): return other.state in IN_CABIN and other.cabin == i))
+	var free := range(2).filter(func(i): return not get_children().any(func(other): return other.state in IN_CABIN and other.cabin == i) and game.robots.cabin() != i)
 	if not game.service.surprises or not kid.has_eaten or free.is_empty() or randf() >= Config.TOILET_CHANCE:
 		_walk(kid, "leaving", way_out + [Config.ENTRANCE], 0.0, OUT)
 		return
 	kid.cabin = free.pick_random()
 	_walk(kid, "to_toilets", way_out + [_toilets().outside()])
 	kid.go_on([_toilets().inside()] + _toilets().to_cabin(kid.cabin))
+
+
+## Is a kid in it, on the way there or just out?
+func is_cabin_taken(i: int) -> bool:
+	return get_children().any(func(kid): return (kid.state in IN_CABIN or kid.state == "to_sink") and kid.cabin == i)
 
 
 func _toilets() -> Node3D:
@@ -679,7 +700,7 @@ func _shut_door(kid: Node3D) -> void:
 ## They wait for the door to open.
 func _leave_cabin(kid: Node3D) -> void:
 	_use_up(kid, "paper_%d" % (kid.cabin + 1))
-	if _surprises("messes") and randf() < Config.TOILET_MESS:
+	if _surprises("messes") and randf() < Config.TOILET_MESS * game.service.trouble():
 		game.messes.add(_toilets().by_cabin(kid.cabin))
 	kid.go("to_sink", _toilets().to_sink(kid.cabin))
 	kid.facing = -PI / 2.0
@@ -704,7 +725,7 @@ func _leave_toilets(kid: Node3D) -> void:
 	var is_dirty: bool = game.messes.all.values().any(func(at): return _toilets().holds(at))
 	if not kid.lacked and not is_dirty:
 		game.service.ate_at_clean_table()
-	if _surprises("messes") and randf() < Config.TOILET_MESS:
+	if _surprises("messes") and randf() < Config.TOILET_MESS * game.service.trouble():
 		game.messes.add(_toilets().by_sink())
 	kid.go("leaving", [_toilets().inside(), _toilets().outside()] + ways.route(_toilets().outside(), Config.ENTRANCE) + [Config.DOORSTEP, OUT])
 

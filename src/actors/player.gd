@@ -7,6 +7,7 @@ const Config = preload("res://src/game/config.gd")
 const Settings = preload("res://src/game/settings.gd")
 const Items = preload("res://src/game/items.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
+const Together = preload("res://src/game/together.gd")
 const CookBody = preload("res://src/actors/cook_body.gd")
 const HandView = preload("res://src/actors/hand_view.gd")
 const GlassView = preload("res://src/actors/glass_view.gd")
@@ -305,7 +306,7 @@ func _physics_process(delta: float) -> void:
 
 ## Where the keys send them.
 func _walks() -> Vector2:
-	if not game.in_game or game.order_screen.visible or game.shop_screen.visible or game.day_intro.visible:
+	if not game.in_game or game.order_screen.visible or game.handbook.visible or game.shop_screen.visible or game.day_intro.visible:
 		return Vector2.ZERO
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 
@@ -1090,11 +1091,13 @@ func prompt() -> String:
 	if game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):
 		return "E : lâcher le chariot"
 	if l.has("station"):
-		return l.station.prompt_for(hand)
+		var words: String = l.station.prompt_for(hand)
+		return words if words != "" or hand == null or not l.station.cooks_or_serves() else Together.left(hand, game.service.all_foods())
 	if l.has("drop") and game.hands.drops.has(l.drop):
 		var thing: Dictionary = game.hands.drops[l.drop].h
-		if not game.hands.joined(l.drop, hand).is_empty():
-			return BurgerTray.words(hand, thing)
+		var both: Dictionary = game.hands.joined(l.drop, hand)
+		if not both.is_empty():
+			return BurgerTray.words(Together.unpacked(hand), thing) if both.t == "burger_tray" else Together.words(hand)
 		if hand == null and BurgerTray.is_full(thing):
 			return "E : fermer les burgers"
 		if Items.is_type(hand, "cheese") and Items.is_type(thing, "burger_tray") and not "grated_cheese" in thing.in:

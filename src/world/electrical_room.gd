@@ -14,8 +14,8 @@ const LEFT := 7.0  # x of the kitchen's wall
 const RIGHT := 11.4
 const FRONT := 1.45  # along z: the changing room is behind this wall
 const BACK := 4.35
-const DOORWAY := Vector2(2.2, 1.1)  # middle and width, along z
-const DOOR_HEIGHT := 2.1
+const DOORWAY := Vector2(2.2, 1.25)  # middle and width, along z
+const DOOR_HEIGHT := 2.26
 const WALL := Color(0.83, 0.78, 0.66)
 
 
@@ -56,9 +56,9 @@ func _doorway() -> void:
 		Blocks.look(self, Vector3(0.36, DOOR_HEIGHT, 0.09), Vector3(7.15, DOOR_HEIGHT / 2.0, DOORWAY.x + side * (DOORWAY.y / 2.0 - 0.03)), Palette.WOOD)
 	Blocks.look(self, Vector3(0.36, 0.09, DOORWAY.y), Vector3(7.15, DOOR_HEIGHT, DOORWAY.x), Palette.WOOD)
 	# The sign over the door, seen from the kitchen.
-	var plate := Shapes.pivot(self, Vector3(6.985, 2.29, DOORWAY.x))
+	var plate := Shapes.pivot(self, Vector3(6.985, 2.42, DOORWAY.x))
 	plate.rotation.y = PI / 2.0
-	plate.scale = Vector3.ONE * 0.7  # under the garlands
+	plate.scale = Vector3.ONE * 0.52  # under the garlands
 	Shapes.rbox(plate, Vector3(0.34, 0.34, 0.02), Vector3.ZERO, Palette.YELLOW, 0.05, "enamel")
 	Fittings.picture(plate, "power", Vector3(0, 0, -0.014), 0.27)
 

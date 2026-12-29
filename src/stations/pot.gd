@@ -24,9 +24,9 @@ const SAUCES := {"ragu": Food.RAGU, "sauce": Food.TOMATO, "carbo": Food.PASTA_CR
 ## then the rest, in any order, once it is cooked.
 const DISHES := {
 	"bolognese": [STRAINED, "ragu"], "napolitana": [STRAINED, "sauce"], "carbonara": [STRAINED, "carbo"],
-	"lentil_dish": ["raw_lentils", "sausages"],
-	"couscous": ["semolina", "merguez"], "chili": ["red_beans", "steaks"],
-	"curry": ["raw_rice", "roast_chicken", "curry_sauce"], "paella": ["raw_rice", "roast_chicken", "prawns"],
+	"lentil_dish": ["raw_lentils", "sausages", "cut_onions"],
+	"couscous": ["semolina", "merguez", "cut_courgettes"], "chili": ["red_beans", "steaks", "cut_onions"],
+	"curry": ["raw_rice", "roast_chicken", "cut_onions", "curry_sauce"], "paella": ["raw_rice", "roast_chicken", "cut_peppers", "prawns"],
 }
 ## What goes in together, in any order, before it cooks.
 const MIXES := {
@@ -39,7 +39,9 @@ const WATER_COLOR := Color(0.55, 0.76, 0.84)
 const WATER_LIGHT := Color(0.9, 0.97, 1.0)
 const WITH_CREAM := Color(0.97, 0.95, 0.9)
 ## What to say when it goes in; the others are poured.
-const WORDS := {"sausages": "ajouter les saucisses", "merguez": "ajouter les merguez", "steaks": "émietter les steaks", "roast_chicken": "ajouter le poulet", "prawns": "ajouter les crevettes"}
+const WORDS := {"sausages": "ajouter les saucisses", "merguez": "ajouter les merguez", "steaks": "émietter les steaks", "roast_chicken": "ajouter le poulet", "prawns": "ajouter les crevettes",
+	"cut_onions": "ajouter les oignons", "cut_courgettes": "ajouter les courgettes", "cut_peppers": "ajouter les poivrons"}
+const ADDED_AT := {"prawns": 0.33, "cut_onions": 0.66, "cut_courgettes": 0.5, "cut_peppers": 0.66}
 ## What changes the colour of all that is in the pot.
 const TINTS := {"curry_sauce": Dishes.CURRY, "steaks": Dishes.CHILI, "ragu": Food.PASTA_SAUCED, "sauce": Food.PASTA_TOMATO, "carbo": Food.PASTA_CREAM}
 ## what is in -> [colour raw, colour cooked]
@@ -70,7 +72,7 @@ var _flames: Array[Node3D] = []
 
 
 func _init() -> void:
-	recipes = {"raw_beans": "cooked_beans", "peeled_carrots": "cooked_carrots", "peeled": "mash", "raw_broccoli": "cooked_broccoli", "raw_peas": "cooked_peas", "raw_pasta": "boiled_pasta", STRAINED: "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": "", "eggs": "boiled_eggs", "chocolate": "melted_chocolate"}
+	recipes = {"raw_beans": "plain_beans", "peeled_carrots": "plain_carrots", "peeled": "boiled_potatoes", "raw_broccoli": "plain_broccoli", "raw_peas": "plain_peas", "raw_pasta": "boiled_pasta", STRAINED: "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": "", "eggs": "boiled_eggs", "chocolate": "melted_chocolate"}
 	cook_time = 7.0
 	burn_time = 18.0
 	sign_above = 0.4
@@ -123,7 +125,7 @@ func _joins(hand) -> bool:
 func _is_enough() -> bool:
 	if not _added.is_empty() or not recipes.has(what):
 		return _mix() != ""
-	return _mixes([what]).is_empty() or recipes[what] in _today() or what == "peeled" and "hachis" in game.service.foods()
+	return _mixes([what]).is_empty() or recipes[what] in _today() or Menu.ONLY_FOR.has(recipes[what]) and Menu.is_of_use(recipes[what], game.service.rules())
 
 
 func _adds(hand) -> bool:
@@ -141,7 +143,7 @@ func _put_in(peer: int, hand: Dictionary) -> void:
 
 ## What today's dishes are called once ready.
 func _today() -> Array:
-	return (game.service.foods() + Menu.cold(game.service.rules())).filter(func(food): return food != "").map(func(food): return Menu.FOODS[food].ready)
+	return game.service.all_foods().filter(func(food): return food != "").map(func(food): return Menu.FOODS[food].ready)
 
 
 ## In the hands of a cook, or put down somewhere.
@@ -156,6 +158,10 @@ func can_burn() -> bool:
 
 func is_on() -> bool:
 	return super() and not _is_away() and what != STRAINED
+
+
+func has_to_stay() -> bool:
+	return true
 
 
 func _is_strainable() -> bool:
@@ -237,8 +243,9 @@ func _possible() -> Array:
 	return DISHES.keys().filter(func(dish): return dish in ready and DISHES[dish][0] == what and _added.all(func(thing): return thing in DISHES[dish]))
 
 
+## Sauces are made here: those that are bought go in lasagna and on pizzas.
 func _goes_in(hand) -> bool:
-	return hand != null and not hand.t in _added and _possible().any(func(dish): return hand.t in DISHES[dish].slice(1))
+	return hand != null and not hand.t in _added and not (hand.t in ["ragu", "sauce"] and Items.is_good(hand)) and _possible().any(func(dish): return hand.t in DISHES[dish].slice(1))
 
 
 ## What is made of all that is in ("" = not finished).
@@ -271,7 +278,7 @@ func snapshot() -> Array:
 
 func apply_snapshot(data: Array) -> void:
 	super(data)
-	_added = data[6]
+	_added = data[7]
 
 
 func _build() -> void:
@@ -349,7 +356,7 @@ func _build() -> void:
 	for thing: String in WORDS:
 		_additions[thing] = Shapes.pivot(self, Vector3(0, top + WATER + 0.018, 0))
 		for i in 6:
-			var a := (i + 0.5 * (WORDS.keys().find(thing) % 2)) * TAU / 6.0  # chicken and prawns take turns
+			var a: float = (i + ADDED_AT.get(thing, 0.0)) * TAU / 6.0  # they take turns
 			Dishes.bit(_additions[thing], Vector3(cos(a), 0, sin(a)) * 0.13, thing).rotation.y = a * 1.7
 
 
@@ -406,7 +413,7 @@ func _update_look() -> void:
 		var cooked: Color = COLORS[thing][1]
 		for more: String in _added:
 			cooked = TINTS.get(more, cooked)
-		Food.paint(each[0], Food.cooking_color(COLORS[thing][0], cooked, state, progress()))
+		Food.cook(each[0], COLORS[thing][0], cooked, state, progress())
 	var turns_into: Array = LIQUIDS.get(_mix() if _mix() != "" else recipes.get(what, ""), [])
 	var share := progress() if state != "idle" else 0.0
 	for each: Array in _afloat:  # the fuller, the bigger; some of it melts
@@ -430,7 +437,7 @@ func _share_water() -> void:
 	_afloat.clear()
 	if state == "idle":
 		return
-	var things := ([what] + (_added if _added.all(func(thing): return batches.has(thing)) or MIXES.values().any(func(mix): return what in mix) else [])).filter(func(thing): return batches.has(thing))
+	var things := ([what] + (_added if MIXES.values().any(func(mix): return what in mix) else [])).filter(func(thing): return batches.has(thing))
 	for k in things.size():
 		var pieces: Array = batches[things[k]]
 		for i in pieces.size():

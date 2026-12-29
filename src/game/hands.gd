@@ -8,12 +8,13 @@ const Blocks = preload("res://src/world/blocks.gd")
 const Messes = preload("res://src/game/messes.gd")
 const HandView = preload("res://src/actors/hand_view.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
+const Together = preload("res://src/game/together.gd")
 const FloatCard = preload("res://src/stations/float_card.gd")
 const Jet = preload("res://src/art/jet.gd")
 
 const DROP_FAR := 0.75  # how far in front of a cook who falls
 const DROP_ROOM := 0.3  # between it and a wall or furniture
-const CARD_ABOVE := 0.3  # over a tray of burgers
+const CARD_ABOVE := 0.3  # over what still needs something
 const ON_TRAY := 0.4  # how close to it a throw lands
 const CARD_ZOOM := 0.6  # closer than over a machine, so smaller
 const READS := 2.4  # how close a cook reads it
@@ -28,7 +29,7 @@ const SPOT_REACH := 0.8  # how far from the crosshair a free spot can be
 var game: Node
 var held := {}  # peer id -> hand (see items.gd), absent = empty hands
 var spots := {}  # where cooks can put things down -> which way they lie, see work_counter.gd
-var drops := {}  # id -> {"h": hand, "p": Vector3}, and "robot" when the tray robot carries it
+var drops := {}  # id -> {"h": hand, "p": Vector3}, and "robot" when the cook robot carries it
 var drop_nodes := {}  # id -> what shows it, in every game
 const JET := 3.0  # metres at most, from the extinguisher to what it blows on
 var _jets := {}  # cook -> what comes out of their extinguisher
@@ -80,9 +81,18 @@ func free_spot(point: Vector3):
 	return best
 
 
-## What lies there and what is brought, as one tray of burgers, or {} (see burger_tray.gd).
+## Those with nothing on them.
+func free_spots() -> Array:
+	return spots.keys().filter(func(spot): return not drops.values().any(func(drop): return drop.p.distance_to(spot) < 0.05))
+
+
+## What lies there and what is brought, put together, or {} (see burger_tray.gd and together.gd).
 func joined(id: int, hand) -> Dictionary:
-	return BurgerTray.join(drops[id].h, hand) if drops.has(id) and "burger" in game.service.foods() else {}
+	if not drops.has(id):
+		return {}
+	hand = Together.unpacked(hand)
+	var tray := BurgerTray.join(drops[id].h, hand) if "burger" in game.service.foods() else {}
+	return tray if not tray.is_empty() else Together.join(drops[id].h, hand, game.service.all_foods())
 
 
 ## Host: a counter went somewhere else, with what lies on it.
@@ -104,10 +114,10 @@ func put_down(hand: Dictionary, point: Vector3) -> int:
 	return _next_drop - 1
 
 
-## Thrown onto burgers that need it.
+## Thrown onto what needs it.
 func land_on_tray(hand: Dictionary, at: Vector3) -> bool:
 	for id: int in drops:
-		if drops[id].p.distance_to(at) < ON_TRAY and not joined(id, hand).is_empty():
+		if hand.t != "crate" and drops[id].p.distance_to(at) < ON_TRAY and not joined(id, hand).is_empty():
 			drops[id].h = joined(id, hand)
 			return true
 	return false
@@ -384,7 +394,10 @@ func _pick(id: int) -> void:
 	if not tray.is_empty():
 		did(peer, "put", "", drops[id].p)
 		drops[id].h = tray
-		empty(peer)
+		if hand.t == "crate" and hand.n > Config.BATCH:
+			give(peer, {"t": "crate", "good": hand.good, "n": hand.n - Config.BATCH})
+		else:
+			empty(peer)
 		return
 	if hand == null and BurgerTray.is_full(drops[id].h):
 		did(peer, "put", "", drops[id].p)
@@ -515,7 +528,7 @@ func show_all() -> void:
 		drop_nodes[id].position = game.layout.carried(drops[id].p)
 		drop_nodes[id].rotation.y = drops[id].get("yaw", _yaw_at(drops[id].p))
 		if drops[id].has("robot"):
-			drop_nodes[id].global_transform = game.robots.carrier().rack.global_transform
+			drop_nodes[id].global_transform = game.robots.saver().rack.global_transform
 		if not drop_nodes[id].get_meta("view").shows(drops[id].h):
 			_lay_flat(drop_nodes[id], drops[id].h)
 	_show_needs()
@@ -532,20 +545,26 @@ func _lay_flat(node: StaticBody3D, hand: Dictionary) -> void:
 	shape.position = Vector3(room.get_center().x, shape.shape.size.y / 2.0, room.get_center().z)
 
 
-## What the closest tray of burgers still needs.
+## What the closest of those that need something still needs.
 func _show_needs() -> void:
 	var cook: Node3D = game.network.local_player
 	var best := 0
-	if cook != null and game.service.started and "burger" in game.service.foods():
+	if cook != null and game.service.started:
 		for id: int in drops:
-			var there := BurgerTray.parts(drops[id].h)
-			if (drops[id].h.t == "burger_tray" or "buns" in there) and there.size() < BurgerTray.all().size() and drops[id].p.distance_to(cook.position) < (READS if best == 0 else drops[best].p.distance_to(cook.position)):
+			if drops[id].p.distance_to(cook.position) < (READS if best == 0 else drops[best].p.distance_to(cook.position)) and needs_of(drops[id].h).any(func(need): return not need[1]):
 				best = id
 	if best == 0:
 		_card.visible = false
 		return
 	_card.position = drops[best].p + Vector3(0, CARD_ABOVE, 0)
-	_card.show_needs(BurgerTray.needs(drops[best].h), drops[best].h.n)
+	_card.show_needs(needs_of(drops[best].h), drops[best].h.n)
+
+
+## [ingredient, is it in?] for what lies on a counter, [] when nothing more goes with it.
+func needs_of(hand: Dictionary) -> Array:
+	if "burger" in game.service.foods() and (hand.t == "burger_tray" or hand.t == "buns"):
+		return BurgerTray.needs(hand)
+	return Together.needs(hand, game.service.all_foods())
 
 
 func _yaw_at(point: Vector3) -> float:

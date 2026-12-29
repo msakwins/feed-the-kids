@@ -127,8 +127,8 @@ func _doorway() -> void:
 	for side: float in [-1.0, 1.0]:
 		Blocks.look(self, Vector3(0.09, DeliveryBay.DOOR_HEIGHT, 0.36), Vector3(door.x + side * (door.y / 2.0 - 0.04), DeliveryBay.DOOR_HEIGHT / 2.0, z), Palette.WOOD)
 	Blocks.look(self, Vector3(door.y, 0.09, 0.36), Vector3(door.x, DeliveryBay.DOOR_HEIGHT, z), Palette.WOOD)
-	_sign(Vector3(door.x, 2.62, DeliveryBay.FRONT + 0.015), PI)
-	_sign(Vector3(-6.985, 2.62, DeliveryBay.DOORWAY.x), -PI / 2.0)
+	_sign(Vector3(door.x, 2.74, DeliveryBay.FRONT + 0.015), PI)
+	_sign(Vector3(-6.985, 2.74, DeliveryBay.DOORWAY.x), -PI / 2.0)
 
 
 func _sign(at: Vector3, turned: float) -> void:

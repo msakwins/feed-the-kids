@@ -51,6 +51,13 @@ func _use(peer: int, hand) -> void:
 			game.stations[hand.t].put_on(crates.pop_back())
 
 
+## Host: the robot takes the last crate that `is_good`.
+func give_one(is_good: Callable) -> Array:
+	var it: Array = crates.pop_at(crates.rfind_custom(is_good))
+	refresh()
+	return it
+
+
 func snapshot() -> Array:
 	return super() + [crates]
 

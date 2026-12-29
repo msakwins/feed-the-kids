@@ -200,7 +200,7 @@ func broken_turns() -> int:
 
 ## Machines come with the first day that needs them, then stay.
 func used_today() -> bool:
-	return not kind in Steps.UNLOCKED or kind in game.service.machines
+	return not kind in Steps.UNLOCKED or kind in game.service.machines and (game.layout == null or not game.layout.is_away(kind))
 
 
 ## What gets the line of who looks here (pointer.gd).
@@ -379,3 +379,8 @@ func take_one() -> bool:
 	count -= 1
 	refresh()
 	return true
+
+
+## Is it for food that is ready to go in, so that what is missing should be said?
+func cooks_or_serves() -> bool:
+	return false

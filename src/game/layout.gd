@@ -3,6 +3,8 @@ extends Node3D
 ## move them (`begin`): aim, E to pick one up, R to turn it, E to put it down,
 ## and C for another colour: of the piece the crosshair is on, or of the whole kitchen.
 ## Wooden furniture and utensils get another style instead (woodwork.gd, kitchenware.gd).
+## What stands nowhere is in the inventory (ui/inventory.gd): decor, and what is in `stored`: tables, counters, and new machines,
+## which cooks can also place during the day.
 ## A table or a counter from the shop comes held (`bring_table`, `bring_counter`): E puts it down and pays, Enter gives up.
 ## Decor is moved the same way, but takes no colour: C puts it away (decor.gd).
 ## How big the school is also belongs here: the dining hall grows with it.
@@ -21,6 +23,7 @@ const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -12.0, 1.9, 2.3), R
 # In front of the toilets and of the painting (its middle is at z = 0 here): x is from the right wall.
 const BY_TOILETS := Rect2(-0.7, -10.1, 0.7, 1.5)
 const BY_PAINTING := Rect2(-1.0, -0.7, 1.0, 1.4)
+const NEW_ONES := ["fryer", "cutter", "peeler", "oven", "dishwasher"]  # machines that come later: cooks choose where they go
 const HALL_THINGS := ["water", "cold_0", "cold_1"]  # besides its tables
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
 ## What each piece is called on screen.
@@ -40,6 +43,7 @@ const STOCK := Rect2(0.33, -2.84, 3.75, 5.68)
 const STOCK_FREE := [Rect2(0.33, -2.6, 0.85, 1.9), Rect2(0.55, -0.05, 0.6, 0.9), Rect2(1.2, -2.8, 0.6, 0.42), Rect2(3.1, 1.75, 0.9, 0.9)]
 ## The counters and tables of the first versions, for the kitchens saved then: where they stood in each kitchen, and how far
 ## from their middle today's counters go, along x or along z.
+const BAY_FREE := [Rect2(-10.6, 1.4, 1.0, 2.4), Rect2(-8.0, 0.9, 1.0, 1.9), Rect2(-8.8, 0.9, 1.5, 0.9)]  # the doors of the delivery bay
 const PAIR := [Vector3(-0.35, 0, 0), Vector3(0.35, 0, 0)]
 const OLD_COUNTERS := {
 	"table": [[[-2.2, 0.45, 0], [-0.72, 1.95, 0], [-0.72, 2.2, 0]], PAIR],
@@ -78,6 +82,7 @@ var _styles := {}  # name -> its style, a number in its STYLES
 var upgrades := {}  # machine -> how many times it was improved, see Config.UPGRADES
 var wares := {}  # what was bought of Config.WARES -> how many times
 var tables := Config.TABLES_OWNED  # how many the hall has
+var stored: Array = []  # the tables, the counters and the new machines that stand nowhere
 var _hall_tables: Array[HallTable] = []
 var school := 0:  # how big, a number in Config.SCHOOLS
 	set(value):
@@ -206,6 +211,7 @@ func restore() -> void:
 		if had > tables:  # bought when this school had room for more
 			game.progress.refund(range(maxi(tables, Config.TABLES_OWNED), had).reduce(func(sum, i): return sum + Config.TABLE_PRICES[i - Config.TABLES_OWNED], 0))
 			save.call_deferred()
+		stored = file.get_value("kitchen", "stored", []).filter(func(piece): return piece in NEW_ONES or _is_counter(piece) or _is_table(piece) and int(piece) < tables)
 		game.robots.owned = file.get_value("kitchen", "robots", [])
 		Materials.repaint(file.get_value("kitchen", "colors", 0))
 		_paint_all(file.get_value("kitchen", "paints", {}))
@@ -215,6 +221,7 @@ func restore() -> void:
 		game.decor.fit(kitchen_right(), false)
 		game.decor.fit_back(kitchen_back())
 		game.decor.fit(hall_right(), true)
+		game.decor.lie_flat()
 		var places: Dictionary = file.get_value("kitchen", "places", {})
 		var is_old := not file.has_section_key("kitchen", "worktop")
 		if is_old:
@@ -224,6 +231,7 @@ func restore() -> void:
 		for piece: String in _pieces:
 			if _in_the_way(piece) or not _room_of(piece).grow(0.2).encloses(_footprint(piece)):  # saved before this way or this wall existed
 				_place(piece, _pieces[piece].home)
+		_bring_counter(game.progress.owned)
 		_untangle_counters()
 		_untangle_tables()
 		_arranged()
@@ -255,9 +263,9 @@ func _with_small_counters(places: Dictionary) -> Dictionary:
 
 ## Counters that ended up in something else find another place.
 func _untangle_counters() -> void:
-	for i in how_many("counters"):
-		if not _has_place("counter_%d" % (i + 1)):
-			_find_place("counter_%d" % (i + 1))
+	for piece: String in _counters_there():
+		if not _has_place(piece):
+			_find_place(piece)
 
 
 ## The kitchen used to grow by itself, each week: a school from then has at least the size of its kitchen.
@@ -268,7 +276,7 @@ func _size_before(file: ConfigFile) -> int:
 
 ## The hall was arranged another way when this was saved: tables that ended up in one another all go home, and decor makes room.
 func _untangle_tables() -> void:
-	var there := range(tables).map(func(i): return "hall_%d" % i)
+	var there := _tables_there()
 	if there.any(func(piece): return there.any(func(other): return piece < other and _footprint(piece).grow(-0.02).intersects(_footprint(other)))):
 		for piece: String in there:
 			_place(piece, _pieces[piece].home)
@@ -285,6 +293,7 @@ func _start_over() -> void:
 	school = Config.school_for(game.progress.next_owned().size())  # never more by itself, however many days were played
 	kitchen = school
 	tables = tables_owned()
+	stored = []
 	game.robots.owned = []
 	_equip({}, {})
 	game.decor.show_all([])
@@ -313,6 +322,7 @@ func end() -> void:
 	editing = false
 	game.decor.refresh()
 	_arranged()
+	game.robots.look_again()
 	if game.network.is_host():
 		save()
 
@@ -329,11 +339,20 @@ func keys(target: Node) -> bool:
 	if game.decor.is_holding():
 		if Input.is_action_just_pressed("restart"):
 			game.decor.turn()
-		elif Input.is_action_just_pressed("colors"):
+		elif Input.is_action_just_pressed("throw"):
 			game.decor.put_away()
 	elif game.worktop.is_holding():
 		if Input.is_action_just_pressed("restart"):
 			game.worktop.turn()
+		elif Input.is_action_just_pressed("throw") and can_store():
+			game.worktop.put_back()
+	elif Input.is_action_just_pressed("throw"):
+		if _held == "":
+			game.hud.inventory.take()
+		elif can_store():
+			_store()
+	elif Input.is_action_just_pressed("category"):
+		game.hud.inventory.next_kind()
 	elif Input.is_action_just_pressed("restart") and _held != "":
 		var place: Array = _pieces[_held].place
 		_place(_held, [place[0], place[1], (place[2] + 1) % 4])
@@ -493,6 +512,17 @@ func _stock_room() -> Rect2:
 	return Rect2(STOCK.position + Vector2(kitchen_right(), 0), STOCK.size)
 
 
+## In the stock room, or in its door.
+func is_by_stock(at: Vector3) -> bool:
+	var here := Vector2(at.x, at.z)
+	return _stock_room().has_point(here) or here.x < _stock_room().position.x and here.y > PASSAGE.position.y and here.y < PASSAGE.end.y
+
+
+## Where cooks come through a door.
+func is_passage(at: Vector3) -> bool:
+	return at.x > kitchen_right() - 0.1 or (KEEP_FREE + [Rect2(PASSAGE.position + Vector2(kitchen_right(), 0), PASSAGE.size)] + BAY_FREE).any(func(area): return area.has_point(Vector2(at.x, at.z)))
+
+
 func _stock_free() -> Array:
 	return STOCK_FREE.map(func(area): return Rect2(area.position + Vector2(kitchen_right(), 0), area.size))
 
@@ -595,7 +625,7 @@ func how_many(ware: String) -> int:
 
 ## Where plates are washed: by hand, until the shop brings the machine.
 func washer() -> String:
-	return "dishwasher" if game.service.all_machines or upgrades.get("dishwasher", 0) > 0 else "sink"
+	return "dishwasher" if (game.service.all_machines or upgrades.get("dishwasher", 0) > 0) and not is_away("dishwasher") else "sink"
 
 
 ## `saved`: what was bought. The canteens that opened when the dishwasher was there from the start keep it.
@@ -626,7 +656,7 @@ func ask(change: Array) -> void:
 @rpc("any_peer", "reliable")
 func _ask(change: Array) -> void:
 	var is_before_a_day: bool = game.service.preparing or not game.service.started
-	if is_before_a_day and not change.is_empty():
+	if not change.is_empty() and (is_before_a_day or change[0] in ["piece", "worktop"] and change[1] in stored):
 		_do(change)
 	save()  # when it could not be done, that game sees it
 
@@ -638,18 +668,18 @@ func _do(change: Array) -> void:
 	_make(change)
 	for piece: String in _pieces:
 		var place := _rests_at(piece)
-		if place != before[piece] and _in_kitchen(piece):
+		if place != before[piece] and _in_kitchen(piece) and not place.is_empty() and not before[piece].is_empty():
 			game.hands.move_drops(_floor_at(piece, before[piece]), _transform_at(before[piece]), _transform_at(place))
 
 
-## Where it stands for everyone: a held piece has not moved yet.
+## Where it stands for everyone: a held piece has not moved yet, and what is stored is nowhere.
 func _rests_at(piece: String) -> Array:
-	return _held_from if piece == _held else _pieces[piece].place
+	return [] if piece in stored else _held_from if piece == _held else _pieces[piece].place
 
 
 ## Where what lies at `point` is seen, while this cook moves what is under it.
 func carried(point: Vector3) -> Vector3:
-	if _held == "" or not _in_kitchen(_held) or not Hands.lies_on(point, _floor_at(_held, _held_from)):
+	if _held == "" or _held in stored or not _in_kitchen(_held) or not Hands.lies_on(point, _floor_at(_held, _held_from)):
 		return point
 	return _transform_at(_pieces[_held].place) * (_transform_at(_held_from).affine_inverse() * point)
 
@@ -663,6 +693,15 @@ func _make(change: Array) -> void:
 				_place(piece, place)
 				if not _has_place(piece) or not _room_of(piece).grow(0.2).encloses(_footprint(piece)):
 					_place(piece, before)
+				elif piece in stored:
+					stored.erase(piece)
+					_show_counters()
+					_show_machines()
+		["store", var piece]:
+			if _pieces.has(piece) and piece != _held and _may_store(piece):
+				stored.append(piece)
+				_show_counters()
+				game.worktop.settle()
 		["table", _, var place]:
 			var price := table_price()
 			if price > 0 and savings() >= price:
@@ -687,7 +726,9 @@ func _make(change: Array) -> void:
 				else:
 					_place(piece, _pieces[piece].home)
 		["worktop", var kind, var place]:
-			game.worktop.move(kind, place)
+			if game.worktop.move(kind, place) and kind in stored:
+				stored.erase(kind)
+				_show_machines()
 		["school"]:
 			if school + 1 < Config.SCHOOLS.size() and game.progress.spend(Config.SCHOOLS[school + 1].price):
 				var wall := hall_right()
@@ -711,7 +752,7 @@ func _make(change: Array) -> void:
 			if not next.is_empty() and is_for_sale(kind) and game.progress.spend(next.price):
 				_equip(upgrades.merged({kind: upgrades.get(kind, 0) + 1}, true), wares)
 				if Config.UPGRADES[kind].has("to_buy"):
-					welcome([kind])
+					put_away(kind)
 		["ware", var kind]:
 			var next := next_of(Config.WARES, wares, kind) if Config.WARES.has(kind) else {}
 			if not next.is_empty() and stars() >= next.stars and game.progress.spend(next.price):
@@ -739,7 +780,7 @@ func _send_home() -> void:
 	_apply({})
 	game.worktop.show_all({})
 	_untangle_counters()
-	if range(how_many("counters")).any(func(i): return not _has_place("counter_%d" % (i + 1))):
+	if _counters_there().any(func(piece): return not _has_place(piece)):
 		_apply(before)
 		game.worktop.show_all(on_top)
 
@@ -775,7 +816,7 @@ func bring_counter() -> void:
 		_set_solid(_held, false)
 
 
-## What is held goes back where it was, or to the shop.
+## What is held goes back where it was, to the inventory or to the shop.
 func _put_back() -> void:
 	if _held == "":
 		return
@@ -784,20 +825,117 @@ func _put_back() -> void:
 	_buying = false
 	_show_tables()
 	_show_counters()
+	_show_machines()
+
+
+func _show_machines() -> void:
+	for kind: String in NEW_ONES:
+		game.stations[kind].refresh()
+	game.worktop.settle()
 
 
 func _show_counters() -> void:
+	var there := _counters_there()
 	for i: int in Config.WARES.counters.count + Config.WARES.counters.levels.size():
 		var piece := "counter_%d" % (i + 1)
-		_pieces[piece].nodes[0][0].visible = i < how_many("counters") or piece == _held
-		_set_solid(piece, i < how_many("counters") and piece != _held)
+		_pieces[piece].nodes[0][0].visible = piece in there or piece == _held
+		_set_solid(piece, piece in there and piece != _held)
 
 
 func _show_tables() -> void:
+	var there := _tables_there()
 	for i in _hall_tables.size():
 		if _held != "hall_%d" % i:
-			_hall_tables[i].visible = i < tables
-			_set_solid("hall_%d" % i, i < tables)
+			_hall_tables[i].visible = "hall_%d" % i in there
+			_set_solid("hall_%d" % i, _hall_tables[i].visible)
+
+
+# --- The inventory ---
+
+## Is this machine there, and in no hands?
+func is_away(kind: String) -> bool:
+	return kind in stored and kind != _held and not game.worktop.holds(kind)
+
+
+## Host: a new machine waits there until a cook places it.
+func put_away(kind: String) -> void:
+	if not kind in stored:
+		stored.append(kind)
+	_bring_counter(game.service.owned + [kind])
+	_show_machines()
+	game.network.announce("Inventaire · " + game.hud.inventory.name_of(kind))
+
+
+## With all the small machines that `owned` ones can make, there must be a counter left to put things on: one more waits in the inventory.
+func _bring_counter(owned: Array) -> void:
+	if how_many("counters") > game.worktop.most(owned):
+		return
+	stored.append("counter_%d" % (how_many("counters") + 1))
+	_equip(upgrades, wares.merged({"counters": wares.get("counters", 0) + 1}, true))
+
+
+## The new machines that wait.
+func new_ones() -> Array:
+	return NEW_ONES.filter(func(kind): return is_away(kind) and (kind == "dishwasher" or kind in game.service.machines))
+
+func _counters_there() -> Array:
+	return range(how_many("counters")).map(func(i): return "counter_%d" % (i + 1)).filter(func(piece): return not piece in stored)
+
+
+func _tables_there() -> Array:
+	return range(tables).map(func(i): return "hall_%d" % i).filter(func(piece): return not piece in stored)
+
+
+## [what, how many] for all that can be taken out of it, besides what this cook holds.
+func waiting() -> Array:
+	var out := new_ones().map(func(kind): return [kind, 1])
+	for what: String in ["table", "counters"]:
+		out.append([what, _stored(what).size()])
+	for kind: String in Config.DECOR:
+		out.append([kind, game.decor.how_many_wait(kind)])
+	return out.filter(func(it): return it[1] > 0)
+
+
+func _stored(what: String) -> Array:
+	return stored.filter(func(piece): return piece != _held and (_is_table(piece) if what == "table" else _is_counter(piece)))
+
+
+## Can what this cook holds go there?
+func can_store() -> bool:
+	return game.worktop.holds_new() or _held != "" and not _buying and (_held in stored or _may_store(_held))
+
+
+## One table stays, and a counter for each small machine. Nothing lies on what goes.
+func _may_store(piece: String) -> bool:
+	var there := _tables_there() if _is_table(piece) else _counters_there() if _is_counter(piece) else []
+	return piece in there and there.size() > (1 if _is_table(piece) else game.worktop.most(game.service.owned)) and not game.hands.drops.values().any(func(drop): return Hands.lies_on(drop.p, _floor_at(piece, _rests_at(piece))))
+
+
+func _store() -> void:
+	var piece := _held
+	_put_back()
+	if not piece in stored:
+		ask(["store", piece])
+
+
+## In the hands of this cook: it leaves the inventory once it has a place.
+func take_out(what: String) -> void:
+	if is_carrying():
+		return
+	if Config.DECOR.has(what):
+		game.decor.take_out(what)
+	elif game.worktop.has(what):
+		game.worktop.take(what)
+	elif what in NEW_ONES:
+		_held = what
+		_held_from = _pieces[what].place
+		game.stations[what].refresh()
+		_set_solid(what, false)
+	elif not _stored(what).is_empty():
+		_held = _stored(what)[-1]
+		_held_from = _pieces[_held].place
+		_pieces[_held].nodes[0][0].visible = true
+		_set_solid(_held, false)
 
 
 ## The floor under the tables, a held one too, the trolleys, the decor, and what is behind the right wall.
@@ -904,7 +1042,7 @@ func gift_here(gift: Array) -> Array:
 	return ["tables", 1 - (first_tables if first_tables >= 0 else style_of("hall_0"))] if gift[0] == "tables" else gift
 
 
-## Host: new decor waits in the shop, for free.
+## Host: new decor waits in the inventory.
 func unpack(kinds: Array) -> void:
 	for kind: String in kinds:
 		game.decor.store(kind)
@@ -1101,9 +1239,10 @@ func _refresh_decor() -> void:
 		game.season_decor.refresh()
 
 
-## New machines: something may already stand where they go. Then they take the first
+## Machines that are there at once, not in the inventory: something may already stand where they go. Then they take the first
 ## free place along the back, or their own, and what stood there goes back to its first one.
 func welcome(kinds: Array) -> void:
+	kinds = kinds.filter(func(kind): return not kind in stored)
 	for piece: String in kinds:
 		if game.worktop.has(piece):
 			game.stations[piece].refresh()
@@ -1246,7 +1385,7 @@ func _apply(places: Dictionary) -> void:
 func _arranged() -> void:
 	_show_tables()
 	game.canteen.list_spots()
-	game.kids.furnish(_hall_tables.slice(0, tables), _hall_floor())
+	game.kids.furnish(_hall_tables.filter(func(table): return "hall_%d" % _hall_tables.find(table) in _tables_there()), _hall_floor())
 	if game.canteen.hall != null:
 		game.canteen.hall.playground.arranged(Playground.GAMES.keys().filter(func(piece): return _pieces.has(piece) and _pieces[piece].nodes[0][0].visible and piece != _held).map(_footprint), _pieces.has("goal") and _rests_at("goal") == _pieces.goal.home)
 
@@ -1262,6 +1401,7 @@ func save() -> void:
 	file.set_value("kitchen", "colors", Themes.chosen)
 	file.set_value("kitchen", "paints", _paints)
 	file.set_value("kitchen", "tables", tables)
+	file.set_value("kitchen", "stored", stored)
 	file.set_value("kitchen", "styles", _styles)
 	file.set_value("kitchen", "first_tables", first_tables)
 	file.set_value("kitchen", "robots", game.robots.owned)
@@ -1281,7 +1421,7 @@ func share() -> void:
 
 
 func _all() -> Dictionary:
-	return {"places": _places(), "worktop": game.worktop.saved(), "colors": Themes.chosen, "paints": _paints, "tables": tables, "styles": _styles, "robots": game.robots.owned,
+	return {"places": _places(), "worktop": game.worktop.saved(), "colors": Themes.chosen, "paints": _paints, "tables": tables, "stored": stored, "styles": _styles, "robots": game.robots.owned,
 		"school": school, "kitchen": kitchen, "decor": game.decor.saved(), "savings": game.progress.savings,
 		"stars": game.progress.stars(), "coming": game.progress.coming, "day": game.progress.next_day(), "upgrades": upgrades, "wares": wares,
 		"locked": Gifts.locked(game.progress, first_tables)}
@@ -1298,6 +1438,7 @@ func _receive(it: Dictionary) -> void:
 	_host_coming = it.coming
 	_host_day = it.day
 	_host_locked = it.locked
+	stored = it.stored
 	_equip(it.upgrades, it.wares)
 	tables = it.tables
 	school = it.school

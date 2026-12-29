@@ -106,7 +106,7 @@ static func hold_near(node: Node) -> void:
 static func _nearer(m: Material) -> Material:
 	if m == null:
 		return null
-	if m is ShaderMaterial and m.shader.resource_path.ends_with("liquid.gdshader"):  # each has its own already
+	if m is ShaderMaterial and m.shader.resource_path.get_file() in ["liquid.gdshader", "burnt.gdshader"]:  # each has its own already
 		m.set_shader_parameter("nearer", NEARER)
 		return m
 	var key := "near|%d" % m.get_instance_id()

@@ -4,6 +4,7 @@ extends RefCounted
 const Shapes = preload("res://src/art/shapes.gd")
 const GratinDish = preload("res://src/art/gratin_dish.gd")
 const Steak = preload("res://src/art/steak.gd")
+const Burnt = preload("res://src/art/burnt.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Heap = preload("res://src/art/heap.gd")
@@ -50,7 +51,7 @@ const BROCCOLI_DONE := Color(0.3, 0.58, 0.22)
 const PEAS_RAW := Color(0.68, 0.84, 0.5)
 const PEAS_DONE := Color(0.48, 0.74, 0.26)
 ## Frozen goods -> the colour on their bag.
-const FROZEN := {"raw_fries": FRIES_RAW, "raw_beans": BEANS_RAW, "raw_broccoli": BROCCOLI_DONE, "raw_peas": PEAS_DONE, "prawns": Color(0.98, 0.58, 0.42), "raw_log": Color(0.4, 0.24, 0.17)}
+const FROZEN := {"raw_fries": FRIES_RAW, "raw_beans": BEANS_RAW, "raw_broccoli": BROCCOLI_DONE, "raw_peas": PEAS_DONE, "prawns": Color(0.98, 0.58, 0.42)}
 
 const CLASSICS := "res://src/art/classics.gd"
 const SLICES := 8  # in a pizza
@@ -74,25 +75,16 @@ static var _sticks := {}
 
 ## Recolours food already in the scene: a steak browning, fries turning golden…
 static func paint(food: Node3D, color: Color) -> void:
+	Burnt.undo(food)
 	for node in [food] + food.get_children():
 		if node.is_in_group(MEAT):
-			Steak.cook(node, inverse_lerp(STEAK_RAW.r, STEAK_DONE.r, color.r), color.is_equal_approx(BURNT))
+			Steak.cook(node, inverse_lerp(STEAK_RAW.r, STEAK_DONE.r, color.r), false)
 		elif node.is_in_group(POTATO):
 			node.material_override = Materials.of(Materials.snapped_color(color.lightened(0.06)), "peeled" if color.r > 0.9 else "potato")
 		elif node.is_in_group(FRY):
 			node.material_override = Materials.of(Materials.shaded(color, node.get_meta("shade")))
 		elif node.is_in_group(PLAIN):
 			node.material_override = Materials.of(Materials.snapped_color(Materials.shaded(color, node.get_meta("shade", 0.0))), node.get_meta("surface", ""))
-
-
-## All black: also what does not change colour while cooking.
-static func burn(food: Node3D) -> void:
-	paint(food, BURNT)
-	for node: Node3D in food.find_children("*", "Node3D", true, false):
-		if [MEAT, POTATO, FRY, PLAIN].any(func(group): return node.is_in_group(group)):
-			paint(node, BURNT)
-		elif node is MeshInstance3D and not node.get_active_material(0) is ShaderMaterial:  # those are shadows
-			node.material_override = Materials.of(BURNT)
 
 
 ## A steak haché of rough minced beef, with grill marks once it is cooked.
@@ -160,6 +152,10 @@ static func heap(parent: Node, pos: Vector3, kind: String, color: Color, n: int,
 			piece = {"mesh": load(CLASSICS).moon(), "turn": Basis.from_scale(Vector3.ONE * 0.036), "half": 0.028, "thick": 0.014, "roll": 0.5}
 		"ham":
 			piece = {"mesh": Shapes.rounded_box(Vector3(0.022, 0.016, 0.019), 0.004, 2), "turn": Basis.IDENTITY, "half": 0.011, "thick": 0.019, "roll": 0.6}
+		"onion":
+			piece = {"mesh": load(CLASSICS).moon(), "turn": Basis.from_scale(Vector3(0.034, 0.022, 0.028)), "half": 0.026, "thick": 0.01, "roll": 0.6}
+		"pepper":
+			piece = {"mesh": fry_stick(0.055, 2), "turn": Basis(Vector3.BACK, PI / 2.0), "half": 0.026, "thick": 0.014, "roll": 0.5}
 	var pile := Heap.new()
 	pile.position = pos
 	parent.add_child(pile)
@@ -369,7 +365,21 @@ static func gratin(parent: Node, pos: Vector3, kind: String, size: Vector2, laye
 			continue
 		for k in 12:  # bits of meat in the sauce
 			Shapes.sphere(dish, 0.014, 0.014, Vector3(room.x * 0.42 * sin(k * 2.4), 0.056, room.y * 0.42 * cos(k * 3.7)), Materials.shaded(RAGU, 0.14 * sin(k * 1.7)))
-	if layers >= 3:
+	if layers == WITH_WHITE:
+		var line := PackedVector2Array()  # spread with a spoon, the meat still seen around it
+		for k in 72:
+			var way := Vector2.from_angle(TAU * k / 72.0)
+			var square := way / pow(pow(absf(way.x), 5.0) + pow(absf(way.y), 5.0), 0.2)  # nearly the shape of the dish
+			line.append(square * room * (0.43 + 0.018 * sin(k * TAU / 72.0 * 7.0) + 0.012 * sin(k * TAU / 72.0 * 11.0 + 1.0)))
+		Shapes.part(dish, Shapes.slab("white_sauce_%.3f_%.3f" % [room.x, room.y], line, 0.02, 0.008), Vector3(0, 0.056, 0), WHITE_SAUCE, "smooth").rotation.x = -PI / 2.0
+		for k in 3:  # where the spoon went
+			var last := Vector3.ZERO
+			for j in 13:
+				var at := Vector3((j / 12.0 - 0.5) * room.x * 0.66, 0.0665, (k - 1) * room.y * 0.25 + sin(j * 0.9 + k) * room.y * 0.035)
+				if j > 0:
+					Shapes.rod(dish, last, at, 0.004, WHITE_SAUCE.darkened(0.1))
+				last = at
+	if layers == 3:
 		var melted := Shapes.rbox(dish, Vector3(room.x, 0.014, room.y), Vector3(0, 0.058, 0), CHEESE_DONE, 0.006)
 		melted.add_to_group(GRATIN_TOP)
 		var crust := Shapes.part(dish, GratinDish.crust(room), Vector3(0, 0.064, 0), DOUGH)
@@ -574,6 +584,12 @@ static func _plain(piece: MeshInstance3D, shade: float, surface := "") -> MeshIn
 
 ## One slice, its point at the origin and its crust toward +z.
 ## `layers`: 1 = dough, 2 = with sauce, 3 = with cheese, tomato and basil.
+const HAM := Color(0.95, 0.6, 0.58)
+const WITH_HAM := 4  # `layers` of a pizza that waits for its cheese…
+const WITH_WHITE := 4  # …and of lasagna, their white sauce on
+const WHITE_SAUCE := Color(0.93, 0.83, 0.64)
+
+
 static func pizza_slice(parent: Node, pos: Vector3, radius: float, layers := 3, baked := 1.0) -> Node3D:
 	const ANGLE := TAU / SLICES
 	var slice := Shapes.pivot(parent, pos)
@@ -582,7 +598,11 @@ static func pizza_slice(parent: Node, pos: Vector3, radius: float, layers := 3, 
 	Shapes.part(slice, _crust_mesh(ANGLE), Vector3.ZERO, DOUGH).add_to_group(PIZZA_DOUGH)
 	if layers >= 2:
 		Shapes.part(slice, Shapes.wedge(0.87, ANGLE, 0.012), Vector3(0, 0.06, 0), TOMATO)
-	if layers >= 3:
+	if layers >= 3:  # ham, under the cheese or showing through it
+		for i in 4:
+			var ham := Shapes.rbox(slice, Vector3(0.13, 0.035, 0.1), Vector3(sin([0.27, -0.3, 0.05, -0.02][i]), 0, 1).normalized() * [0.45, 0.7, 0.8, 0.3][i] + Vector3(0, 0.072 if layers == WITH_HAM else 0.092, 0), HAM, 0.02)
+			ham.rotation.y = i * 1.3
+	if layers == 3:
 		Shapes.part(slice, Shapes.wedge(0.82, ANGLE * 0.97, 0.018), Vector3(0, 0.068, 0.012), CHEESE).add_to_group(PIZZA_CHEESE)
 		for spot: Vector2 in [Vector2(0.66, 0.2), Vector2(0.47, -0.17)]:
 			var at := Vector3(sin(spot.y), 0, cos(spot.y)) * spot.x + Vector3(0, 0.088, 0)
@@ -623,24 +643,30 @@ static func pizza(parent: Node, pos: Vector3, radius: float, layers := 3, baked 
 
 ## Colours a slice, or a gratin: 0 = raw, 1 = baked, 2 = burnt.
 static func bake_pizza(slice: Node3D, baked: float) -> void:
-	var burnt := clampf(baked - 1.0, 0.0, 1.0)
-	var dough := DOUGH.lerp(CRUST, minf(baked, 1.0)).lerp(BURNT, burnt)
-	var cheese := CHEESE.lerp(CHEESE_DONE, minf(baked, 1.0)).lerp(BURNT, burnt)
+	if baked > 1.0 and slice.has_meta(Burnt.IS):
+		return
+	Burnt.undo(slice)
+	var is_burnt := baked > 1.0
+	baked = minf(baked, 1.0)
+	var dough := DOUGH.lerp(CRUST, baked)
+	var cheese := CHEESE.lerp(CHEESE_DONE, baked)
 	for piece in slice.get_children():
 		if piece.is_in_group(GRATIN_MELTED):
 			piece.visible = baked > MELTS
 		if piece.has_meta(OWN):
-			piece.material_override = Materials.of(Materials.snapped_color((piece.get_meta(OWN) as Color).lerp(BURNT, burnt)))
+			piece.material_override = Materials.of(Materials.snapped_color(piece.get_meta(OWN)))
 		elif piece.has_meta(BROWNS):
-			piece.material_override = Materials.of(Materials.snapped_color(Color.WHITE.lerp(piece.get_meta(BROWNS), minf(baked, 1.0)).lerp(BURNT, burnt)), "clean")
+			piece.material_override = Materials.of(Materials.snapped_color(Color.WHITE.lerp(piece.get_meta(BROWNS), baked)), "clean")
 		elif piece.is_in_group(PIZZA_DOUGH):
 			piece.material_override = Materials.of(Materials.snapped_color(dough), "bread")
 		elif piece.is_in_group(PIZZA_CHEESE):
 			piece.material_override = Materials.of(Materials.snapped_color(cheese), "cheese")
 		elif piece.is_in_group(GRATIN_TOP):
-			piece.material_override = Materials.of(Materials.snapped_color(CHEESE.lerp(GOLDEN, minf(baked, 1.0)).lerp(BURNT, burnt)), "bread")
+			piece.material_override = Materials.of(Materials.snapped_color(CHEESE.lerp(GOLDEN, baked)), "bread")
 		elif piece.is_in_group(GRATIN_SPOT):
-			piece.material_override = Materials.of(Materials.snapped_color(CHEESE_DONE.lerp(GRILLED, minf(baked, 1.0)).lerp(BURNT, burnt)), "bread")
+			piece.material_override = Materials.of(Materials.snapped_color(CHEESE_DONE.lerp(GRILLED, baked)), "bread")
+	if is_burnt:
+		Burnt.burn(slice)
 
 
 ## One helping, cooked, as it lies on a plate. `food`: see menu.gd.
@@ -716,9 +742,7 @@ static func sample(parent: Node, pos: Vector3, good: String) -> Node3D:
 	match good:
 		"raw_steak":
 			patty(n, Vector3.ZERO, STEAK_RAW, 0.069).rotation.y = pos.x * 9.0 + pos.y * 5.0
-		"raw_fish":
-			fish(n, Vector3.ZERO, FISH_RAW, 0.165)
-		"flour", "sauce", "raw_pasta", "ragu", "carbo", "raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns":
+		"flour", "sauce", "raw_pasta", "ragu", "raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns":
 			load("res://src/art/packs.gd").stored(n, good)
 		"cheese":
 			Shapes.part(n, Shapes.wedge(0.19, 0.9, 0.07), Vector3(0, -0.03, -0.1), CHEESE_DONE)
@@ -749,13 +773,10 @@ static func sample(parent: Node, pos: Vector3, good: String) -> Node3D:
 	return n
 
 
-## Colour of food in a cooker: raw -> done while cooking, dark when burnt.
-static func cooking_color(raw: Color, done: Color, state: String, progress: float) -> Color:
-	match state:
-		"loaded":
-			return raw
-		"cooking":
-			return raw.lerp(done, clampf(progress, 0.0, 1.0))
-		"burnt", "fire":
-			return BURNT
-	return done
+## Food in a cooker: raw -> done while cooking, then forgotten.
+static func cook(food: Node3D, raw: Color, done: Color, state: String, progress: float) -> void:
+	if state in ["burnt", "fire"] and food.has_meta(Burnt.IS):
+		return
+	paint(food, raw if state == "loaded" else raw.lerp(done, clampf(progress, 0.0, 1.0)) if state == "cooking" else done)
+	if state in ["burnt", "fire"]:
+		Burnt.burn(food)

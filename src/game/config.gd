@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-29.52"
+const VERSION := "2026-12-29.53"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -133,7 +133,7 @@ const MENUS := [
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "carrots"], "starter": "grated_carrots", "dessert": "yogurt"},  # carrots to grate
 	],
 	[
-		{"title": "Jour de la pizza", "mains": ["steak", "pizza"], "sides": [], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Jour de la pizza", "mains": ["pizza", "omelette"], "sides": [], "starter": "cucumbers", "dessert": "fruit"},
 		{"title": "Galette des rois", "mains": ["chicken", "omelette"], "sides": ["carrots", "beans"], "starter": "", "dessert": "galette", "flags": GOLD},
 		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "", "dessert": "yogurt", "without": ["raw_potatoes"], "flags": AMERICA},
 		{"title": "Hachis parmentier", "mains": ["hachis", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "fruit"},
@@ -144,7 +144,7 @@ const MENUS := [
 		{"title": "Chandeleur", "mains": ["chicken", "dauphinois"], "sides": ["peas"], "starter": "", "dessert": "crepes", "flags": SWEET},
 		{"title": "Couscous du Maroc", "mains": ["couscous", "omelette"], "sides": [], "starter": "grated_carrots", "dessert": "fruit", "flags": MOROCCO},
 		{"title": "Saucisse lentilles", "mains": ["lentils", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "fruit"},
-		{"title": "Jour du poisson", "mains": ["fish", "pizza"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
+		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
 	],
 	[
 		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "peas"], "starter": "cucumbers", "dessert": "fruit"},
@@ -154,7 +154,7 @@ const MENUS := [
 		{"title": "Jour du poisson", "mains": ["fish", "dauphinois"], "sides": ["beans"], "starter": "", "dessert": "fruit"},
 	],
 	[
-		{"title": "Jour de la pizza", "mains": ["chicken", "pizza"], "sides": [], "starter": "grated_carrots", "dessert": "yogurt"},
+		{"title": "Jour de la pizza", "mains": ["pizza", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "yogurt"},
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["fries", "peas"], "starter": "grated_carrots", "dessert": "fruit"},
 		{"title": "Curry d'Inde", "mains": ["curry", "omelette"], "sides": [], "starter": "cucumbers", "dessert": "yogurt", "flags": INDIA},
 		{"title": "Repas de Noël", "mains": ["chicken", "dauphinois"], "sides": ["beans"], "starter": "", "dessert": "log", "flags": CHRISTMAS},
@@ -165,10 +165,10 @@ const MENUS := [
 		{"title": "Gratin dauphinois", "mains": ["steak", "dauphinois"], "sides": ["beans"], "starter": "grated_carrots", "dessert": "yogurt"},
 		{"title": "Paella d'Espagne", "mains": ["paella", "omelette"], "sides": [], "starter": "cucumbers", "dessert": "yogurt", "flags": SPAIN},
 		{"title": "Lasagnes", "mains": ["lasagna", "tomato_pasta"], "sides": [], "starter": "cucumbers", "dessert": "fruit"},
-		{"title": "Jour du poisson", "mains": ["fish", "pizza"], "sides": ["carrots"], "starter": "", "dessert": "yogurt"},
+		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["carrots"], "starter": "", "dessert": "yogurt"},
 	],
 ]
-const GOODS_MAX := 9  # what fits on the order screen and in the corner of the screen, with two more fruits
+const GOODS_MAX := 13  # what fits on the order screen and in the corner of the screen, with two more fruits
 const DISHES_MAX := 4  # on the counter
 const BREAD_CHANCE := 0.45  # a kid asks for some with the meal
 const CROWN_EVERY := 8  # slices of galette, one of them with the charm
@@ -183,9 +183,13 @@ const DIFFICULTIES := [
 	{"name": "Difficile", "kids": 1.2, "every": 0.85, "patience": 0.8, "burn": 0.7, "line": 1, "calm": false, "stars": STAR_SHARES},
 ]
 const NORMAL := 1
+## The same for a cook who plays alone, on top of the difficulty: `trouble` is how often something is spilled, breaks down or happens.
+const ALONE := {"kids": 0.65, "every": 1.4, "trouble": 0.5, "to_cook": 120.0}
+const KIDS_LEAST := 0.45  # of the usual number, at least
 const TIDY_TIME := 20.0  # seconds to clean once the last kid is out, before the bell and the end of the day
 const TIDY_MAX := 60.0  # …at most, if one stays behind
 const FIRST_KID := 60.0  # seconds to cook, once the day has started, before the first kid; before that, cooks build and shop as long as they like
+const TO_COOK := 30.0  # …and this many more, however fast kids come: recipes are long
 const BASE_TIME := 150.0  # a service lasts this, plus a little for each kid
 const TIME_PER_KID := 9.0
 const EAT_TIME := 15.0
@@ -262,7 +266,7 @@ const FROM_DAY := {
 	"fire": 0, "toilets": 1, "messes": 1, "spills": 1, "rubbish": 2, "inspector": 3, "traits": 4, "allergies": 5, "bread": 6,
 	"breaks": 7, "strike": 9, "cuts": 11, "picnic": 13, "power": 15, "fights": 17,
 }
-const SHOP_DAYS := {"dishwasher": 10, "carrier": 14, "sweeper": 16, "fry_arm": 18}  # what the shop only sells from that day on
+const SHOP_DAYS := {"sweeper": 5, "washer": 7, "water": 9, "dishwasher": 10, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18}  # what the shop only sells from that day on
 const TROUBLES := ["inspector", "allergies", "breaks", "strike", "cuts", "power", "fights"]  # sure to happen on their first day…
 const QUIETER := 0.4  # …when the others happen that much less
 const TWICE_AFTER := 10  # days after it is new, some of it comes twice as often
@@ -279,16 +283,20 @@ const CLEAN_TABLE := 1  # from a kid who ate at a table without dirty trays or f
 const CLEAN_HALL := 12  # at the end of the day…
 const DIRT_COST := 2  # …minus this for each thing left to clean
 const TIP := 2  # from a polite kid, or one who got a plaster
-## Robots, in the order they are sold; `home`: where those on wheels wait.
+## Robots, in the order they are sold; `home`: where those of the dining hall wait. The others find a corner (robots.gd).
 const ROBOTS := {
 	"sweeper": {"name": "Robot ménage", "price": 120, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
-	"carrier": {"name": "Robot plateaux", "price": 160, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(-1.97, 0.004, -11.35)},
+	"washer": {"name": "Robot vaisselle", "price": 150},
+	"water": {"name": "Robot eau", "price": 140, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(-1.97, 0.004, -11.35)},
+	"carrier": {"name": "Robot livraison", "price": 180},
+	"refiller": {"name": "Robot toilettes", "price": 100},
+	"saver": {"name": "Robot cuistot", "price": 200},
+	"firefighter": {"name": "Robot pompier", "price": 160},
 	"fry_arm": {"name": "Robot friteuse", "price": 200},
 }
 const ROBOT_REACH := 0.95  # how far a robot can be from what it cleans or takes
 const ROBOT_CLEANS := 3.0  # seconds for each mess
-const ROBOT_CARRIES := 6  # trays at once
-const ROBOT_FROM_TROLLEY := 1  # it leaves a trolley alone with fewer trays
+const ROBOT_CARRIES := 3  # crates at once
 ## What makes the school nicer, bought with the savings and placed anywhere (decor.gd): the front is along x.
 const DECOR := {
 	"ficus": {"name": "Ficus", "price": 30, "size": Vector3(0.7, 1.42, 0.7)},
@@ -304,6 +312,7 @@ const DECOR := {
 	"lamps_woven": {"name": "Lampes en rotin", "price": 70, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
 	"lamps_glass": {"name": "Lampes en verre", "price": 80, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
 	"aquarium": {"name": "Aquarium", "price": 120, "size": Vector3(1.0, 1.12, 0.46)},
+	"hamsters": {"name": "Cage à hamsters", "price": 100, "size": Vector3(1.18, 1.25, 0.52)},
 	"drawings": {"name": "Dessins", "price": 15, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
 	"frame": {"name": "Tableau", "price": 30, "size": Vector3(0.8, 0.62, 0.03), "wall": true},
 	"map": {"name": "Carte de France", "price": 35, "size": Vector3(0.9, 0.9, 0.03), "wall": true},
@@ -357,7 +366,7 @@ const FALL_TIME := 1.8
 const HURT_CHANCE := 0.12  # a kid cuts a finger at the table
 const HURT_PATIENCE := 40.0  # seconds before a hurt kid goes to the nurse
 ## Stop during a power cut. The gas of the stove goes through an electric valve; the cutter works by hand.
-const ELECTRIC := ["grill", "pot", "oven", "fryer", "dishwasher", "peeler", "order"]
+const ELECTRIC := ["grill", "pot", "oven", "fryer", "dishwasher", "peeler", "mixer", "order"]
 ## One of these may break down while kids are there.
 const BREAKABLE := ["grill", "pot", "oven", "fryer", "dishwasher", "peeler"]
 const REPAIR_TURNS := 3  # of the wrench

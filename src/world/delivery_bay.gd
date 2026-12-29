@@ -16,10 +16,10 @@ const RIGHT := -7.0  # x of the kitchen's wall
 const LEFT := -10.6
 const FRONT := 0.9  # along z
 const BACK := 4.4
-const DOORWAY := Vector2(1.75, 1.5)  # middle and width, along z
-const DOOR_HEIGHT := 2.3
+const DOORWAY := Vector2(1.75, 1.6)  # middle and width, along z
+const DOOR_HEIGHT := 2.5
 const OUT_Z := 2.65  # middle of the door to the yard, along z
-const OUT := Vector2(1.8, 2.24)  # the back door: how wide, how high
+const OUT := Vector2(1.8, 2.42)  # the back door: how wide, how high
 const LEAF := 0.8
 const OPENS_AT := 2.0  # how close someone comes before it opens
 const CHANGING := Vector2(-8.05, 1.3)  # the way to the changing room: middle and width, along x
@@ -96,7 +96,7 @@ func _leaf(side: float) -> Node3D:
 	var hinge := Shapes.pivot(self, Vector3(LEFT - 0.24, 0, OUT_Z + side * (LEAF + 0.015)))
 	var still := Shapes.pivot(hinge)
 	var z := -side * LEAF / 2.0
-	Shapes.rbox(still, Vector3(0.06, 2.1, LEAF - 0.01), Vector3(0, 1.09, z), Palette.HALL_BAND, 0.015, "enamel")
+	Shapes.rbox(still, Vector3(0.06, 2.28, LEAF - 0.01), Vector3(0, 1.18, z), Palette.HALL_BAND, 0.015, "enamel")
 	for face: float in [-1.0, 1.0]:
 		Shapes.cylinder(still, 0.17, 0.02, Vector3(face * 0.03, 1.6, z), Palette.STEEL).rotation.z = PI / 2.0
 		var pane := Shapes.cylinder(still, 0.14, 0.022, Vector3(face * 0.032, 1.6, z), Color.WHITE)
@@ -127,4 +127,4 @@ func _is_needed() -> bool:
 	var door := Vector3(LEFT, 0, OUT_Z)
 	var is_near := func(it: Node3D, reach: float) -> bool:
 		return Yard.holds(it.position) or absf(it.position.x - door.x) < reach and absf(it.position.z - door.z) < reach
-	return game.stations.truck.visible or is_near.call(game.stations.dolly, 1.0) or game.network.players.values().any(is_near.bind(OPENS_AT))
+	return game.stations.truck.visible or is_near.call(game.stations.dolly, 1.0) or game.robots.has("carrier") and is_near.call(game.robots.carrier(), 1.4) or game.network.players.values().any(is_near.bind(OPENS_AT))

@@ -62,16 +62,6 @@ func room() -> int:
 	return 0 if broken > 0 else Config.BATCH if state == "idle" else Config.BATCH - count if state == "loaded" else 0
 
 
-## The robot puts some in. Returns how many.
-func fill(most: int) -> int:
-	var n := mini(most, room())
-	if n > 0:
-		load_up("dirty", n)
-		_uses += 1
-		refresh()
-	return n
-
-
 func _build() -> void:
 	_bench = -top + CABINET
 	Shapes.rbox(self, Vector3(size.x, CABINET, size.z), Vector3(0, -top + CABINET / 2.0, 0), Palette.CREAM, 0.035, "enamel")

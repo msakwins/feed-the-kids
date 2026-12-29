@@ -43,7 +43,6 @@ var _garlands: Node3D
 
 
 func _ready() -> void:
-	_wall_bands()
 	_menu_board()
 	_notice_board()
 	_drawings_on(self, -6.97, -1.0, [-8.0])
@@ -64,6 +63,8 @@ func _ready() -> void:
 		tables.append(table)
 	var doors := PlaygroundDoor.new()
 	doors.game = game
+	doors.walls = game.canteen.hall_walls
+	game.canteen.hall_walls.face(self, Vector3(0.03, HallSide.SKIRT, 8.7), Vector3(-6.99, HallSide.SKIRT / 2.0, -7.65))
 	add_child(doors)
 	playground = Playground.new()
 	playground.game = game
@@ -82,6 +83,7 @@ func grow(right: float) -> void:
 		_side.free()
 	_side = HallSide.new()
 	_side.ground = game.canteen.floor_look
+	_side.walls = game.canteen.hall_walls
 	add_child(_side)
 	_side.build(right)
 	_notices.visible = right > BOARD + 0.65
@@ -104,12 +106,6 @@ func place_rooms() -> void:
 			it.move_to(it.position + secret.position - before)
 		else:
 			it.position += secret.position - before
-
-
-## A calm green band low on the walls, and baseboards.
-func _wall_bands() -> void:
-	Blocks.look(self, Vector3(0.05, 1.0, 8.7), Vector3(-6.98, 0.5, -7.65), Palette.HALL_BAND)
-	Shapes.rbox(self, Vector3(0.03, 0.1, 8.7), Vector3(-6.97, 0.05, -7.65), Palette.HALL_BAND.darkened(0.2), 0.01)
 
 
 func _menu_board() -> void:

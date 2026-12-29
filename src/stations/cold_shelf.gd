@@ -83,3 +83,7 @@ func _update_look() -> void:
 ## The light behind the shelves.
 func _lit_back(wide: Vector2, at: Vector3) -> void:
 	Shapes.rbox(self, Vector3(wide.x, wide.y, 0.012), at, Color.WHITE, 0.004).material_override = Materials.glowing(Color(0.95, 0.93, 0.86), Color(0.4, 0.38, 0.32), 0.5)
+
+
+func cooks_or_serves() -> bool:
+	return true

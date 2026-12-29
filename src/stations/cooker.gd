@@ -3,6 +3,7 @@ extends "res://src/stations/station.gd"
 ## start it when they want, full or not, wait for the green lamp, and take the result out.
 
 const Menu = preload("res://src/game/menu.gd")
+const Together = preload("res://src/game/together.gd")
 const Steam = preload("res://src/stations/steam.gd")
 const Fire = preload("res://src/art/fire.gd")
 const Damage = preload("res://src/stations/damage.gd")
@@ -28,6 +29,7 @@ var fire_size := 1.0  # …and how big they are
 var sign_above := 0.0  # more room under what floats over it, for what stands on it: nothing of the machine is behind it
 
 var what := ""  # what went in
+var is_kept := false  # done, and turned off: it does not burn
 var broken := 0  # turns of the wrench it still needs; 0 = it works
 var batches := {}  # what goes in -> its eight pieces, for machines where it shows
 var _lamp: MeshInstance3D
@@ -116,12 +118,53 @@ func broken_turns() -> int:
 
 ## Does what stays in it burn?
 func can_burn() -> bool:
-	return burn_time > 0.0
+	return burn_time > 0.0 and not is_kept
+
+
+## Can what is done only wait in it?
+func has_to_stay() -> bool:
+	return false
+
+
+## Host: the robot turns it off, and what is done waits there.
+func turn_off() -> void:
+	is_kept = true
+	refresh()
 
 
 ## Seconds once ready.
 func _burns_in() -> float:
 	return burn_time * game.service.pace().burn
+
+
+## How far it is from being burnt, 0 to 1…
+func gone() -> float:
+	return timer / _burns_in()
+
+
+## …and in how many seconds: never when nothing would.
+func burns_in() -> float:
+	return _burns_in() - timer if state == "ready" and can_burn() and works() else INF
+
+
+## Host: the robot takes out as much as a cook would.
+func rescue() -> Dictionary:
+	var all := count
+	count = mini(all, Config.BATCH)
+	var out := _output()
+	count = all - count
+	if count == 0:
+		state = "idle"
+	_uses += 1
+	refresh()
+	return out
+
+
+## Host: something against the fire, as many sprays.
+func put_out(sprays: float) -> void:
+	timer -= sprays
+	if timer <= 0.0:
+		reset()
 
 
 ## Cooking, and not stopped.
@@ -131,7 +174,7 @@ func is_running() -> bool:
 
 ## Started, whether the food is done or not.
 func is_on() -> bool:
-	return not state in ["idle", "loaded"]
+	return not is_kept and not state in ["idle", "loaded"]
 
 
 ## Host only. What is inside waits.
@@ -169,6 +212,8 @@ func _process(delta: float) -> void:
 			_ring.show_time(1.0 - timer / _burns_in())
 	if not game.network.is_host():
 		return
+	if state != "ready":
+		is_kept = false
 	if state == "fire":
 		timer = minf(Config.FIRE_SPRAYS, timer + Config.FIRE_GROWS * delta)
 	if not works():
@@ -260,9 +305,7 @@ func _use(peer: int, hand) -> void:
 				_drip()
 		"fire":
 			if Items.is_type(hand, "extinguisher"):
-				timer -= 1.0
-				if timer <= 0.0:
-					reset()
+				put_out(1.0)
 
 
 func _put_in(peer: int, hand: Dictionary) -> void:
@@ -299,9 +342,13 @@ func _tops_up(_hand) -> bool:
 	return false
 
 
+func cooks_or_serves() -> bool:
+	return true
+
+
 ## Can what is held go in?
 func _accepts(hand) -> bool:
-	return hand != null and recipes.has(hand.t) and Menu.is_of_use(recipes[hand.t], game.service.rules())
+	return hand != null and recipes.has(hand.t) and Menu.is_of_use(recipes[hand.t], game.service.rules()) and Together.begins(hand, game.service.all_foods()) == ""
 
 
 ## What is burnt still looks like it.
@@ -340,13 +387,14 @@ func _update_look() -> void:
 
 
 func snapshot() -> Array:
-	return super() + [what, broken]
+	return super() + [what, broken, is_kept]
 
 
 func apply_snapshot(data: Array) -> void:
 	super(data)
 	what = data[4]
 	broken = data[5]
+	is_kept = data[6]
 
 
 func _add_steam(at: Vector3, area: Vector2) -> void:

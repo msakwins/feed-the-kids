@@ -11,7 +11,8 @@ const Icon = preload("res://src/ui/icon.gd")
 const CARD_WIDTH := 292.0
 const REPEAT_AFTER := 0.35  # seconds a + or - is held before it goes on by itself…
 const REPEAT_EVERY := 0.1  # …this quickly
-const NARROW := 262.0  # with more than six of them
+const NARROW := 262.0  # with more than six of them…
+const NARROWEST := 222.0  # …and with more than twelve
 
 var game: Node
 var _boxes := {}  # good -> how many trays' worth to order
@@ -124,7 +125,7 @@ func _fill(goods: Array) -> void:
 		_grid.remove_child(old)
 		old.queue_free()
 	_cards.clear()
-	_grid.columns = 3 if goods.size() <= 6 else 4
+	_grid.columns = 3 if goods.size() <= 6 else 4 if goods.size() <= 12 else 5
 	for good: String in goods:
 		_cards[good] = _build_card(good)
 
@@ -132,13 +133,13 @@ func _fill(goods: Array) -> void:
 ## The picture and what is left, the name, then the - and + buttons with how much between them.
 func _build_card(good: String) -> Dictionary:
 	var panel := Kit.card(_grid, Color.WHITE, 20, Vector2(12, 12))
-	panel.custom_minimum_size.x = CARD_WIDTH if _grid.columns == 3 else NARROW
+	panel.custom_minimum_size.x = [CARD_WIDTH, NARROW, NARROWEST][_grid.columns - 3]
 	var column := Kit.column(panel, 10)
 	var top := Kit.row(column, 12)
-	Kit.inset(top, Color(0.9, 0.94, 0.88), 16, Vector2(8, 8)).add_child(Icon.new(good, 60))
+	Kit.inset(top, Color(0.9, 0.94, 0.88), 16, Vector2(8, 8)).add_child(Icon.new(good, 60 if _grid.columns < 5 else 46))
 	var words := Kit.column(top, 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var title := Kit.label(words, Menu.lot_name(good), 17, Kit.SOFT_INK, true)
+	var title := Kit.label(words, Menu.lot_name(good) if _grid.columns < 5 else Menu.short_name(good), 17, Kit.SOFT_INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var left := Kit.row(words, 8)
 	left.alignment = BoxContainer.ALIGNMENT_BEGIN

@@ -1,7 +1,7 @@
 extends Node3D
 ## The decor bought with the savings, wherever the cooks put it: on the floor or on the walls of the
 ## kitchen and of the dining hall. It is moved in the same mode as the furniture (layout.gd), which also
-## saves it and sends it to friends. Put away, a piece waits in the shop.
+## saves it and sends it to friends. Put away, a piece waits in the inventory (ui/inventory.gd).
 
 const Config = preload("res://src/game/config.gd")
 const Look = preload("res://src/art/decor.gd")
@@ -15,8 +15,8 @@ const IN_FRONT := 1.8  # where a piece waits, while the cook looks at no wall
 const HEIGHTS := Vector2(0.15, 2.92)  # between the floor and the ceiling
 const FEEL := 0.25  # how far in front of a wall something is in the way
 const TOUCH := 0.06  # a wall and what is flat on it
-const BANDS := {"hall_far": 1.0, "hall_side": 1.0, "back": 1.8}  # how high the painted band or the tiles go…
-const BAND_THICK := 0.045  # …and how far they stick out
+const TILES := 1.6  # how high those of the back wall go…
+const TILES_THICK := 0.045  # …and how far they stick out
 const CEILING := 2.99
 const REFUSED := 0.14  # a piece is held this far from the wall where it can't be, or what hangs there would hide it
 ## What can't be covered on the walls: which one, then from where to where along it, and in height.
@@ -157,7 +157,7 @@ func in_front() -> Array:
 		return Rect2(from.x, from.z, to.x - from.x, to.z - from.z).abs())
 
 
-## All of them back to their first place, and what hangs there back to the shop.
+## All of them back to their first place, and what hangs there back to the inventory.
 func send_home() -> void:
 	for i in range(all.size() - 1, -1, -1):
 		if i != _held and _fixtures.has(all[i].kind):
@@ -320,35 +320,48 @@ func how_many(kind: String) -> int:
 	return all.filter(func(piece): return piece.kind == kind).size()
 
 
-## One more, that waits in the shop.
+## One more, that waits in the inventory.
 func store(kind: String) -> void:
 	if _bought() < Config.DECOR_MAX:
 		_add(kind, [])
 
 
 func _put_away(kind: String) -> int:
-	return all.find_custom(func(piece): return piece.kind == kind and piece.place.is_empty())
+	return range(all.size()).find_custom(func(i): return i != _held and all[i].kind == kind and all[i].place.is_empty())
 
 
-## 0 for one that waits in the shop, -1 when there is no room for more.
+func how_many_wait(kind: String) -> int:
+	return range(all.size()).filter(func(i): return i != _held and all[i].kind == kind and all[i].place.is_empty()).size()
+
+
+## -1 when there is no room for more.
 func price(kind: String) -> int:
-	return 0 if _put_away(kind) >= 0 or _fixtures.has(kind) else about(kind).price if _bought() < Config.DECOR_MAX else -1
+	return 0 if _fixtures.has(kind) else about(kind).price if _bought() < Config.DECOR_MAX else -1
 
 
 ## A piece from the shop, in the hands of this cook. It is paid once it has a place.
 func take(kind: String) -> void:
 	if is_holding() or price(kind) < 0 or game.layout.savings() < price(kind):
 		return
-	_is_paid = _put_away(kind) >= 0
-	if not _is_paid:
-		_add(kind, [])
-	_hold(_put_away(kind))
+	_is_paid = false
+	_add(kind, [])
+	_hold(all.size() - 1)
+
+
+## The same with one that waits in the inventory.
+func take_out(kind: String) -> void:
+	if not is_holding() and _put_away(kind) >= 0:
+		_hold(_put_away(kind))
 
 
 # --- Moving a piece ---
 
 func is_holding() -> bool:
 	return _held >= 0
+
+
+func is_paid() -> bool:
+	return _is_paid
 
 
 func holds_for_walls() -> bool:
@@ -384,7 +397,7 @@ func turn() -> void:
 		all[_held].place[3] = (all[_held].place[3] + 1) % 4
 
 
-## Back to the shop. One that is not paid yet stays there.
+## To the inventory. One that is not paid yet stays in the shop, and what was on the walls from the start goes back there.
 func put_away() -> void:
 	var i := _held if _is_paid else -1
 	_from = []
@@ -545,8 +558,8 @@ func _follow_wall(eye: Transform3D) -> void:
 		var normal: Vector3 = hit.normal
 		var spot: Vector3 = hit.position.snappedf(game.layout.GRID) * (Vector3.ONE - normal.abs()) + _wall_places()[_wall] * normal.abs()
 		spot.y = clampf(spot.y, HEIGHTS.x + size.y / 2.0, HEIGHTS.y - size.y / 2.0)
-		if spot.y - size.y / 2.0 < BANDS.get(_wall_name(), 0.0):
-			spot += normal * BAND_THICK
+		if _wall == "back" and spot.y - size.y / 2.0 < TILES:
+			spot += normal * TILES_THICK
 		_put(_held, [spot.x, spot.y, spot.z, posmod(roundi(atan2(normal.x, normal.z) / (PI / 2.0)), 4)])
 	(_mark.mesh as BoxMesh).size = Vector3(size.x + 0.08, size.y + 0.08, 0.012)
 	_mark.transform = _nodes[_held].transform
@@ -674,7 +687,7 @@ func move_wall(from: float, to: float, in_hall := true) -> void:
 			_put(i, [place[0] + to - from, place[1], place[2], 3])
 
 
-## The room was larger when this was saved: what hangs on its right wall comes with it, what is behind or through it goes back to the shop.
+## The room was larger when this was saved: what hangs on its right wall comes with it, what is behind or through it goes back to the inventory.
 func fit(right: float, in_hall: bool) -> void:
 	for i in all.size():
 		var place: Array = all[i].place
@@ -688,6 +701,20 @@ func fit(right: float, in_hall: bool) -> void:
 			_stand_near(i)
 
 
+## The walls of the hall had a thick band when this was saved: what hung on it comes against the wall.
+func lie_flat() -> void:
+	for i in all.size():
+		var place: Array = all[i].place
+		if place.is_empty() or place[2] > HALL_FRONT or not is_for_walls(all[i].kind):
+			continue
+		for wall: String in ["hall_far", "hall_side_left", "hall_side_right"]:
+			var there: float = _wall_places()[wall]
+			if (wall == "hall_far") == (int(place[3]) % 2 == 0) and absf(_depth(i) - there) < TOUCH and _depth(i) != there:
+				var flat := place.duplicate()
+				flat[2 if wall == "hall_far" else 0] = there
+				_put(i, flat)
+
+
 ## The back wall of the kitchen moved, with what hangs on it.
 func move_back(from: float, to: float) -> void:
 	for i in all.size():
@@ -696,7 +723,7 @@ func move_back(from: float, to: float) -> void:
 			_put(i, [place[0], place[1], _wall_places().back, 2])
 
 
-## The kitchen was deeper when this was saved: what hangs behind its back wall goes back to the shop, what stands there comes forward.
+## The kitchen was deeper when this was saved: what hangs behind its back wall goes back to the inventory, what stands there comes forward.
 func fit_back(back: float) -> void:
 	for i in all.size():
 		var place: Array = all[i].place
@@ -718,7 +745,7 @@ func make_room(areas: Array) -> void:
 			_stand_near(i)
 
 
-## Away from where it is, turned the same way, in the same room. Without any place for it, it goes back to the shop.
+## Away from where it is, turned the same way, in the same room. Without any place for it, it goes back to the inventory.
 func _stand_near(i: int) -> void:
 	var from: Array = all[i].place
 	_put(i, [])

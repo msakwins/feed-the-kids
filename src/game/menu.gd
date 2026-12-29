@@ -8,28 +8,28 @@ const Config = preload("res://src/game/config.gd")
 ## `needs`: what to buy (fries can be made from either one).
 const FOODS := {
 	"steak": {"name": "le steak", "menu": "Steak haché", "ready": "steaks", "needs": ["raw_steak"]},
-	"fish": {"name": "le poisson", "menu": "Poisson pané", "ready": "cooked_fish", "needs": ["raw_fish"]},
-	"pizza": {"name": "la part de pizza", "menu": "Pizza au fromage", "ready": "slices", "needs": ["flour", "sauce", "cheese"]},
-	"chicken": {"name": "le poulet", "menu": "Poulet rôti", "ready": "roast_chicken", "needs": ["raw_chicken"]},
-	"pasta": {"name": "les pâtes bolognaise", "menu": "Pâtes bolognaise", "ready": "bolognese", "needs": ["raw_pasta", "ragu"]},
-	"tomato_pasta": {"name": "les pâtes à la tomate", "menu": "Pâtes à la tomate", "ready": "napolitana", "needs": ["raw_pasta", "sauce"]},
-	"carbonara": {"name": "les pâtes carbonara", "menu": "Pâtes carbonara", "ready": "carbonara", "needs": ["raw_pasta", "carbo"]},
-	"lasagna": {"name": "les lasagnes", "menu": "Lasagnes", "ready": "lasagna", "needs": ["sheets", "ragu", "cheese"]},
-	"hachis": {"name": "le hachis parmentier", "menu": "Hachis parmentier", "ready": "hachis", "needs": ["raw_steak", "raw_potatoes", "cheese"]},
+	"fish": {"name": "le poisson", "menu": "Poisson pané", "ready": "cooked_fish", "needs": ["fillets", "eggs", "breadcrumbs", "lemons"]},
+	"pizza": {"name": "la part de pizza", "menu": "Pizza jambon fromage", "ready": "slices", "needs": ["flour", "sauce", "ham", "cheese"]},
+	"chicken": {"name": "le poulet", "menu": "Poulet rôti", "ready": "roast_chicken", "needs": ["raw_chicken", "butter", "herbs"]},
+	"pasta": {"name": "les pâtes bolognaise", "menu": "Pâtes bolognaise", "ready": "bolognese", "needs": ["raw_pasta", "raw_steak", "onions", "sauce"]},
+	"tomato_pasta": {"name": "les pâtes à la tomate", "menu": "Pâtes à la tomate", "ready": "napolitana", "needs": ["raw_pasta", "tomatoes", "onions"]},
+	"carbonara": {"name": "les pâtes carbonara", "menu": "Pâtes carbonara", "ready": "carbonara", "needs": ["raw_pasta", "eggs", "cream", "bacon"]},
+	"lasagna": {"name": "les lasagnes", "menu": "Lasagnes", "ready": "lasagna", "needs": ["flour", "milk", "butter", "sheets", "ragu", "cheese"]},
+	"hachis": {"name": "le hachis parmentier", "menu": "Hachis parmentier", "ready": "hachis", "needs": ["raw_potatoes", "milk", "butter", "raw_steak", "cheese"]},
 	"burger": {"name": "le burger", "menu": "Burger", "ready": "burgers", "needs": ["buns", "raw_steak", "cheese", "salad", "tomatoes"]},
-	"mash": {"name": "la purée", "menu": "Purée", "ready": "mash", "needs": ["raw_potatoes"]},
-	"broccoli": {"name": "les brocolis", "menu": "Brocolis", "ready": "cooked_broccoli", "needs": ["raw_broccoli"]},
-	"peas": {"name": "les petits pois", "menu": "Petits pois", "ready": "cooked_peas", "needs": ["raw_peas"]},
+	"mash": {"name": "la purée", "menu": "Purée", "ready": "mash", "needs": ["raw_potatoes", "milk", "butter"]},
+	"broccoli": {"name": "les brocolis", "menu": "Brocolis", "ready": "cooked_broccoli", "needs": ["raw_broccoli", "butter"]},
+	"peas": {"name": "les petits pois", "menu": "Petits pois", "ready": "cooked_peas", "needs": ["raw_peas", "butter"]},
 	"fries": {"name": "les frites", "menu": "Frites", "ready": "fries", "needs": ["raw_fries", "raw_potatoes"]},
-	"carrots": {"name": "les carottes", "menu": "Carottes", "ready": "cooked_carrots", "needs": ["raw_carrots"]},
-	"beans": {"name": "les haricots verts", "menu": "Haricots verts", "ready": "cooked_beans", "needs": ["raw_beans"]},
-	"omelette": {"name": "l'omelette", "menu": "Omelette", "ready": "omelettes", "needs": ["eggs"]},
-	"lentils": {"name": "la saucisse lentilles", "menu": "Saucisse lentilles", "ready": "lentil_dish", "needs": ["raw_lentils", "raw_sausage"]},
-	"dauphinois": {"name": "le gratin dauphinois", "menu": "Gratin dauphinois", "ready": "dauphinois", "needs": ["raw_potatoes", "cream", "cheese"]},
-	"couscous": {"name": "le couscous", "menu": "Couscous", "ready": "couscous", "needs": ["semolina", "raw_merguez"]},
-	"chili": {"name": "le chili", "menu": "Chili con carne", "ready": "chili", "needs": ["red_beans", "raw_steak"]},
-	"curry": {"name": "le curry", "menu": "Curry de poulet", "ready": "curry", "needs": ["raw_rice", "curry_sauce", "raw_chicken"]},
-	"paella": {"name": "la paella", "menu": "Paella", "ready": "paella", "needs": ["raw_rice", "raw_chicken", "prawns"]},
+	"carrots": {"name": "les carottes", "menu": "Carottes", "ready": "cooked_carrots", "needs": ["raw_carrots", "butter"]},
+	"beans": {"name": "les haricots verts", "menu": "Haricots verts", "ready": "cooked_beans", "needs": ["raw_beans", "butter"]},
+	"omelette": {"name": "l'omelette", "menu": "Omelette", "ready": "omelettes", "needs": ["eggs", "milk"]},
+	"lentils": {"name": "la saucisse lentilles", "menu": "Saucisse lentilles", "ready": "lentil_dish", "needs": ["raw_lentils", "raw_sausage", "onions"]},
+	"dauphinois": {"name": "le gratin dauphinois", "menu": "Gratin dauphinois", "ready": "dauphinois", "needs": ["raw_potatoes", "garlic", "cream", "cheese"]},
+	"couscous": {"name": "le couscous", "menu": "Couscous", "ready": "couscous", "needs": ["semolina", "raw_merguez", "raw_courgettes"]},
+	"chili": {"name": "le chili", "menu": "Chili con carne", "ready": "chili", "needs": ["red_beans", "raw_steak", "onions"]},
+	"curry": {"name": "le curry", "menu": "Curry de poulet", "ready": "curry", "needs": ["raw_rice", "curry_sauce", "raw_chicken", "onions"]},
+	"paella": {"name": "la paella", "menu": "Paella", "ready": "paella", "needs": ["raw_rice", "raw_chicken", "prawns", "peppers"]},
 	"croque": {"name": "le croque-monsieur", "menu": "Croque-monsieur", "ready": "croques", "needs": ["toast", "ham", "cheese"]},
 	"quiche": {"name": "la part de quiche", "menu": "Quiche lorraine", "ready": "quiche", "needs": ["pastry", "ham", "eggs", "cream"]},
 	"cordon": {"name": "le cordon bleu", "menu": "Cordon bleu", "ready": "cordons", "needs": ["raw_cordon"]},
@@ -37,8 +37,8 @@ const FOODS := {
 	"beef_carrots": {"name": "le bœuf carottes", "menu": "Bœuf carottes", "ready": "beef_stew", "needs": ["raw_beef", "raw_carrots"]},
 	"ratatouille": {"name": "la ratatouille", "menu": "Ratatouille", "ready": "ratatouille", "needs": ["raw_courgettes", "raw_aubergines", "tomatoes"]},
 	"bread": {"name": "le pain", "menu": "Pain", "ready": "bread", "needs": ["baguettes"]},
-	"grated_carrots": {"name": "les carottes râpées", "menu": "Carottes râpées", "ready": "grated_carrots", "needs": ["raw_carrots"]},
-	"cucumbers": {"name": "la salade de concombre", "menu": "Salade de concombre", "ready": "cucumbers", "needs": ["raw_cucumbers"]},
+	"grated_carrots": {"name": "les carottes râpées", "menu": "Carottes râpées", "ready": "grated_carrots", "needs": ["raw_carrots", "lemons"]},
+	"cucumbers": {"name": "la salade de concombre", "menu": "Salade de concombre", "ready": "cucumbers", "needs": ["raw_cucumbers", "lemons", "cream"]},
 	"soup": {"name": "la soupe", "menu": "Soupe de légumes", "ready": "soup", "needs": ["raw_carrots", "raw_potatoes", "cream"]},
 	"egg_mayo": {"name": "l'œuf mayonnaise", "menu": "Œuf mayonnaise", "ready": "egg_mayo", "needs": ["eggs", "mayo", "salad"]},
 	"tomato_salad": {"name": "la salade de tomates", "menu": "Salade de tomates", "ready": "cut_tomatoes", "needs": ["tomatoes"]},
@@ -46,10 +46,10 @@ const FOODS := {
 	"fruit": {"name": "le fruit", "menu": "Fruit", "ready": "apples", "needs": ["apples"]},
 	"orange": {"name": "l'orange", "menu": "Orange", "ready": "oranges", "needs": ["oranges"]},
 	"pear": {"name": "la poire", "menu": "Poire", "ready": "pears", "needs": ["pears"]},
-	"galette": {"name": "la galette", "menu": "Galette des rois", "ready": "galette_slices", "needs": ["pastry", "frangipane"]},
-	"crepes": {"name": "la crêpe", "menu": "Crêpe au sucre", "ready": "crepes", "needs": ["batter"]},
-	"donuts": {"name": "le beignet", "menu": "Beignet", "ready": "donuts", "needs": ["dough"]},
-	"log": {"name": "la bûche", "menu": "Bûche de Noël", "ready": "log_slices", "needs": ["raw_log"]},
+	"galette": {"name": "la galette", "menu": "Galette des rois", "ready": "galette_slices", "needs": ["almonds", "sugar", "butter", "pastry", "eggs"]},
+	"crepes": {"name": "la crêpe", "menu": "Crêpe au sucre", "ready": "crepes", "needs": ["flour", "eggs", "milk", "sugar"]},
+	"donuts": {"name": "le beignet", "menu": "Beignet", "ready": "donuts", "needs": ["flour", "eggs", "milk", "sugar"]},
+	"log": {"name": "la bûche", "menu": "Bûche de Noël", "ready": "log_slices", "needs": ["flour", "eggs", "sugar", "cream", "chocolate"]},
 	"tart": {"name": "la part de tarte", "menu": "Tarte aux pommes", "ready": "tart", "needs": ["pastry", "apples", "sugar"]},
 	"mousse": {"name": "la mousse au chocolat", "menu": "Mousse au chocolat", "ready": "mousse", "needs": ["chocolate", "eggs", "sugar"]},
 	"compote": {"name": "la compote", "menu": "Compote de pommes", "ready": "compote", "needs": ["apples", "sugar"]},
@@ -62,11 +62,10 @@ const FOODS := {
 ## What is put away stays for the next days (progress.gd).
 const GOODS := {
 	"raw_steak": {"name": "Steaks", "words": "steaks crus"},
-	"raw_fish": {"name": "Poisson", "words": "poissons panés"},
+	"fillets": {"name": "Poisson", "words": "filets de poisson"},
 	"raw_chicken": {"name": "Poulet", "words": "cuisses de poulet"},
 	"raw_pasta": {"name": "Pâtes", "unit": "paquet", "of": "de pâtes", "per": 8},
 	"ragu": {"name": "Sauce bolognaise", "unit": "pot", "of": "de sauce bolognaise", "per": 8},
-	"carbo": {"name": "Sauce carbonara", "unit": "pot", "of": "de sauce carbonara", "per": 8},
 	"sheets": {"name": "Feuilles de lasagne", "unit": "paquet", "of": "de feuilles de lasagne", "per": 8},
 	"flour": {"name": "Farine", "unit": "sac", "of": "de farine", "per": 8},
 	"sauce": {"name": "Sauce tomate", "unit": "boîte", "of": "de sauce tomate", "per": 8},
@@ -97,10 +96,9 @@ const GOODS := {
 	"prawns": {"name": "Crevettes", "unit": "sac", "of": "de crevettes", "per": 8},
 	"baguettes": {"name": "Baguettes", "unit": "baguette", "of": "", "per": 4},
 	"pastry": {"name": "Pâte feuilletée", "unit": "paquet", "of": "de pâte feuilletée", "per": 8, "times": 2},
-	"frangipane": {"name": "Frangipane", "unit": "pot", "of": "de frangipane", "per": 8},
-	"batter": {"name": "Pâte à crêpes", "unit": "bouteille", "of": "de pâte à crêpes", "per": 8},
-	"dough": {"name": "Pâte à beignets", "unit": "paquet", "of": "de pâte à beignets", "per": 8},
-	"raw_log": {"name": "Bûches", "unit": "bûche", "of": "", "per": 8},
+	"milk": {"name": "Lait", "unit": "brique", "of": "de lait", "per": 8},
+	"butter": {"name": "Beurre", "unit": "plaquette", "of": "de beurre", "per": 8},
+	"almonds": {"name": "Amandes", "unit": "sachet", "of": "d'amandes", "per": 8},
 	"raw_cordon": {"name": "Cordons bleus", "words": "cordons bleus"},
 	"raw_beef": {"name": "Bœuf", "words": "pièces de bœuf"},
 	"raw_courgettes": {"name": "Courgettes", "words": "courgettes"},
@@ -110,6 +108,13 @@ const GOODS := {
 	"mayo": {"name": "Mayonnaise", "unit": "pot", "of": "de mayonnaise", "per": 8},
 	"sugar": {"name": "Sucre", "unit": "paquet", "of": "de sucre", "per": 8},
 	"chocolate": {"name": "Chocolat", "unit": "tablette", "of": "de chocolat", "per": 8},
+	"onions": {"name": "Oignons", "words": "oignons"},
+	"peppers": {"name": "Poivrons", "words": "poivrons"},
+	"lemons": {"name": "Citrons", "words": "citrons"},
+	"garlic": {"name": "Ail", "unit": "tête", "of": "d'ail", "per": 8},
+	"herbs": {"name": "Herbes", "unit": "bouquet", "of": "d'herbes", "per": 8},
+	"breadcrumbs": {"name": "Chapelure", "unit": "paquet", "of": "de chapelure", "per": 8},
+	"bacon": {"name": "Lardons", "unit": "barquette", "of": "de lardons", "per": 8},
 }
 
 
@@ -118,7 +123,7 @@ const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagn
 const WITH_SIDE := ["croque", "quiche"]  # …but those want a vegetable
 const ALONE := ["pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "tartiflette", "beef_carrots"]  # a full plate already: nothing beside them. All the others have a side
 const FRIED := ["fish", "cordon", "fries", "donuts"]  # one of these a day, at most: the first ones stay
-const MEATLESS := ["omelette", "tomato_pasta", "pizza", "dauphinois"]
+const MEATLESS := ["omelette", "tomato_pasta", "dauphinois"]
 const CLASSICS := ["cordon", "croque", "quiche", "beef_carrots", "tartiflette"]  # main dishes that take turns with those of the menus, once known…
 const STARTERS := ["egg_mayo", "tomato_salad", "soup"]  # …the same for the starters…
 const VEGETABLES := ["ratatouille"]  # …and for the vegetables
@@ -129,7 +134,8 @@ const WITH_DOUGH := ["pizza", "burger", "croque", "quiche"]  # no bread with tho
 
 
 ## Made for one dish only, on the days there is one.
-const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche"]}
+const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille", "tomato_pasta", "burger"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche", "pizza"], "boiled_potatoes": ["mash", "hachis"],
+	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"]}
 
 
 ## Is this worth making today?
@@ -227,6 +233,11 @@ static func lot_name(good: String) -> String:
 		return "%s x%d" % [GOODS[good].name, lot(good)]
 	var some := words(good, lot(good)).split(" ", true, 1)  # "1", "sac de farine"
 	return "%s x%s" % [some[1].left(1).to_upper() + some[1].substr(1), some[0]]
+
+
+## The same without its pack, where there is little room: "Farine x1".
+static func short_name(good: String) -> String:
+	return "%s x%d" % [GOODS[good].name, units(good, lot(good)) if GOODS[good].has("per") else lot(good)]
 
 
 ## Empty: the first day of a kitchen.

@@ -6,6 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Aquarium = preload("res://src/art/aquarium.gd")
+const HamsterCage = preload("res://src/art/hamster_cage.gd")
 const Kitchenware = preload("res://src/art/kitchenware.gd")
 
 const LEAF := Color(0.38, 0.62, 0.36)
@@ -30,6 +31,8 @@ const MIDDLE := {"coats": Vector3(0, 0, 0.13), "drawings": Vector3(0, 0.29, 0), 
 static func add_life(kind: String, parent: Node3D) -> void:
 	if kind == "aquarium":
 		parent.add_child(Aquarium.new())
+	elif kind == "hamsters":
+		parent.add_child(HamsterCage.new())
 
 
 static func build(kind: String, parent: Node3D) -> void:
@@ -110,6 +113,8 @@ static func build(kind: String, parent: Node3D) -> void:
 			_lamp(to)
 		"aquarium":
 			_aquarium(to)
+		"hamsters":
+			HamsterCage.build(to)
 		"lamps_enamel", "lamps_woven", "lamps_glass":
 			_hanging_lamps(to, kind)
 		"drawings":

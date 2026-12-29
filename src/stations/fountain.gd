@@ -32,7 +32,7 @@ func pour() -> int:
 	if glasses == 0:
 		return 0
 	count -= glasses
-	if puddles < Config.PUDDLES_MAX and randf() < Config.SPILL_CHANCE:
+	if puddles < Config.PUDDLES_MAX and randf() < Config.SPILL_CHANCE * game.service.trouble():
 		puddles += 1
 	refresh()
 	return glasses

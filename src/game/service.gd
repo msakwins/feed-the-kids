@@ -26,7 +26,7 @@ const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "seconds", "missed", "mistakes", "extras",
+const SHARED := ["difficulty", "alone", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "seconds", "missed", "mistakes", "extras",
 	"preparing", "closing", "bell_rang", "stars", "earned", "clean", "gift", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
@@ -41,6 +41,12 @@ var difficulty := Config.NORMAL:
 	set(value):
 		if value != difficulty:
 			difficulty = value
+			make_rules()
+## Is there a single cook? Known for good once the day starts.
+var alone := false:
+	set(value):
+		if value != alone:
+			alone = value
 			make_rules()
 ## Which of Config.MACHINES there are. The last one may still be in its box.
 var owned := []:
@@ -143,7 +149,7 @@ func show_season() -> void:
 
 ## Again when the school has grown.
 func make_rules() -> void:
-	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, owned, recipes, difficulty)
+	_rules = Calendar.day(level, game.layout.school if game != null and game.layout != null else 0, owned, recipes, difficulty, alone)
 	if strike != "":
 		_rules = Calendar.on_strike(_rules, strike)
 	BurgerTray.with_cheese = "cheese" in goods() or not "burger" in foods()
@@ -162,6 +168,11 @@ func pace() -> Dictionary:
 ## What the big dishes hold today, main dishes first.
 func foods() -> Array:
 	return Menu.foods(_rules)
+
+
+## Those, the starter ("" = none) and the desserts.
+func all_foods() -> Array:
+	return Menu.foods(_rules) + Menu.cold(_rules)
 
 
 ## What today's menu is made from.
@@ -201,6 +212,7 @@ func start(index: int) -> void:
 	if all_machines:  # they need all the room there is
 		game.layout.kitchen = Config.KITCHENS.size() - 1
 	difficulty = game.progress.difficulty
+	alone = _is_alone()
 	owned = next_owned()
 	recipes = next_recipes()
 	boxed = has_new_machine() and not fast
@@ -216,7 +228,8 @@ func start(index: int) -> void:
 	takings = 0
 	stock = Menu.start_stock()
 	if not all_machines:
-		stock.merge(game.progress.stock, true)
+		for good: String in stock:  # some goods of older versions are no longer sold
+			stock[good] = game.progress.stock.get(good, 0)
 	for station in game.stations.values():
 		station.reset()
 	deliveries.clear()
@@ -231,22 +244,37 @@ func start(index: int) -> void:
 	gift = []
 	elapsed = 0.0
 	spawned = 0
-	_group = _pick_group(rules().kids) - 1 if surprises else 0
-	_spawn_in = 0.2 if fast else Config.FIRST_KID * pace().every
 	first_kid_in = 0.0
 	closing = false
 	bell_rang = false
 	powered = true
-	_cuts = _plan("power")
-	_breaks = _plan("breaks")
-	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and (is_new("strike") or randf() < Config.STRIKE_CHANCE * often("strike")) else INF
-	_has_met = false
-	game.inspector.plan()
+	_plan_day()
 	over = false
 	started = true
 	preparing = not fast
 	runs += 1
 	began.emit()
+
+
+func _is_alone() -> bool:
+	return game.network.players.size() <= 1
+
+
+## When things will happen.
+func _plan_day() -> void:
+	_group = _pick_group(rules().kids) - 1 if surprises else 0
+	_spawn_in = 0.2 if fast else _time_to_cook()
+	_cuts = _plan("power")
+	_breaks = _plan("breaks")
+	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and (is_new("strike") or randf() < Config.STRIKE_CHANCE * often("strike")) else INF
+	_has_met = false
+	game.inspector.plan()
+
+
+## Seconds before the first kid.
+func _time_to_cook() -> float:
+	var most: float = Config.FIRST_KID * pace().every
+	return maxf(most * Config.ALONE.every + Config.TO_COOK, Config.ALONE.to_cook) if alone else most + Config.TO_COOK
 
 
 ## Another day is being chosen: this one is given up.
@@ -276,6 +304,9 @@ func open_doors() -> void:
 
 func tick(delta: float) -> void:
 	if started:
+		if preparing and alone != _is_alone():  # a friend came, or left
+			alone = _is_alone()
+			_plan_day()
 		_tick_deliveries(delta)
 		if not preparing and not closing:
 			if striking:
@@ -319,11 +350,14 @@ func new_machine() -> String:
 	return owned[-1]
 
 
-## The new machine goes to its place.
+## The new machine goes to the inventory.
 func open_box() -> void:
 	game.stations.big_box.state = "idle"
+	game.stations.truck.carton = false
+	game.stations.truck.refresh()
+	game.layout.put_away(new_machine())
 	boxed = false
-	game.network.announce("Installé · " + Config.MACHINES[new_machine()])
+	game.layout.save()
 
 
 ## A kid got a plate. `share`: how right it is (kid.how_right). A wrong one pays less, and does not
@@ -562,7 +596,7 @@ func _tick_breaks() -> void:
 		machines.append("dishwasher")
 	if machines.any(func(kind): return game.stations[kind].broken > 0):
 		return
-	machines = machines.filter(func(kind): return not game.stations[kind].is_burnt())
+	machines = machines.filter(func(kind): return not game.layout.is_away(kind) and not game.stations[kind].is_burnt())
 	if machines.is_empty():
 		return
 	_breaks.pop_front()
@@ -651,7 +685,7 @@ func in_crates(good: String) -> int:
 	for hand: Dictionary in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):
 		if hand.t == "crate" and hand.good == good:
 			n += hand.n
-	return n
+	return n + game.robots.in_crates(good)
 
 
 ## How many of `good` were ordered and are not put away yet.
@@ -689,7 +723,11 @@ func met(what: String) -> void:
 
 ## How often it happens today, 1 = as usual: less when something else is new.
 func often(what: String) -> float:
-	return Config.QUIETER if not is_new(what) and Config.TROUBLES.any(is_new) else 1.0
+	return 1.0 if is_new(what) else trouble() * (Config.QUIETER if Config.TROUBLES.any(is_new) else 1.0)
+
+
+func trouble() -> float:
+	return Config.ALONE.trouble if alone else 1.0
 
 
 ## How many trays' worth of `good` can still be ordered: the truck takes only so many at once, and the kitchen keeps only so many.

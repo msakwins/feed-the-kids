@@ -285,7 +285,7 @@ func _landscape(season: int) -> void:
 	_slab(_far, Vector3(80, 0.1, 40), Vector3(MIDDLE.x, -0.08, WALL - 20.0), Seasons.GRASS[season])
 	_slab(_far, Vector3(there.size.x, 0.06, there.size.y), Vector3(there.get_center().x, -0.03, there.get_center().y), Color.WHITE).material_override = ground.material
 	ground.show_snow(snowy)
-	for wall: Array in [[Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 10, -46)], [Vector3(0.1, 44, 90), Vector3(-34, 10, -20)], [Vector3(0.1, 44, 90), Vector3(38, 10, -20)], [Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 28, 6)], [Vector3(90, 0.1, 90), Vector3(MIDDLE.x, 31, -20)]]:
+	for wall: Array in [[Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 10, -46)], [Vector3(0.1, 44, 90), Vector3(-34, 10, -20)], [Vector3(0.1, 44, 90), Vector3(38, 10, -20)], [Vector3(90, 44, 0.1), Vector3(MIDDLE.x, 28, 6)], [Vector3(43, 2.8, 0.1), Vector3(16.5, 4.7, 6.02)], [Vector3(90, 0.1, 90), Vector3(MIDDLE.x, 31, -20)]]:
 		_slab(_far, wall[0], wall[1], Color.WHITE).material_override = Surroundings.sky_look(season)
 	for i in 8:
 		var hill := Seasons.ball(_far, 0.5, 1.0, Vector3(-24.0 + i * 7.6, 0, -39.0 - 2.0 * (i % 2)), Seasons.FAR[season].darkened(0.06 * (i % 2)))
@@ -309,7 +309,7 @@ func _landscape(season: int) -> void:
 ## Houses behind the fence.
 func _village(season: int) -> void:
 	_slab(_far, Vector3(110, 0.08, 90), Vector3(4, -0.14, -36), Seasons.GRASS[season])
-	Surroundings.sky(_far, Vector3(30, 30, 0.1), Vector3(33.2, 14.5, WALL + 0.4), season)
+	Surroundings.sky(_far, Vector3(30, 30, 0.1), Vector3(33.2, 14.5, WALL + 0.1), season)  # between the wall and the back of the toilets
 	for i in HOUSES.size():
 		var at: Array = HOUSES[i]
 		Surroundings.house(_far, Vector3(at[0], 0, at[1]), -PI / 2.0 if at[0] > AREA.end.x + 5.0 else 0.0, Vector3(5.4, 4.8 if i % 2 == 0 else 3.4, 4.4), i, season)
