@@ -49,7 +49,7 @@ static func strike_options(level: int, owned: Array = Config.MACHINES.keys(), re
 		had.append_array(Menu.foods(day(before, 0, owned, recipes)))
 	return Config.STRIKE_FOR.filter(func(food):
 		var then := on_strike(day(level, 0, owned, recipes), food)
-		return food in had and (food != "fries" or _fried(then).size() == 1 and then.mains.any(func(main): return not main in Menu.STARCHY)) and Menu.foods(then).size() <= Config.dishes_max(owned) and not Menu.is_too_much(then))
+		return food in had and (food != "fries" or _fried(then).size() == 1 and then.mains.any(func(main): return "fries" in Menu.sides_with(main, then))) and Menu.foods(then).size() <= Config.dishes_max(owned) and not Menu.is_too_much(then))
 
 
 ## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
@@ -194,11 +194,22 @@ static func _vegetable(level: int) -> String:
 	return ["beans", "broccoli", "peas"][level % 3]
 
 
-## Every day has one: as a starter, beside a main dish, or in it.
+## Every main dish that is not a full plate has something beside it, and every day has a vegetable: as a starter, beside a main dish, or in it.
 static func _with_vegetable(day: Dictionary, fresh: String, level: int, owned: Array) -> void:
-	if (day.mains + day.sides + [day.starter]).any(func(food): return food in Config.VEGETABLES + ["beef_carrots", "burger"]):
+	day.sides = day.sides.filter(func(side): return day.mains.any(func(main): return side in Menu.sides_with(main, day)))
+	var is_there: bool = (day.mains + day.sides + [day.starter]).any(func(food): return food in Config.VEGETABLES + ["beef_carrots", "burger"])
+	if is_there and day.mains.all(func(main): return main in Menu.ALONE or not Menu.sides_with(main, day).is_empty()):
 		return
-	var sides: Array = day.sides
+	if day.mains.all(func(main): return main in Menu.ALONE):  # one that takes a vegetable
+		if day.mains[-1] != fresh:
+			day.mains = day.mains.slice(0, -1) + ["omelette"]
+		else:
+			day.mains = ["steak", fresh]
+			var feast := _feast_of([day.dessert])
+			day.title = feast.title if not feast.is_empty() else Menu.FOODS.steak.menu
+			if feast.is_empty():
+				day.erase("flags")
+	var sides: Array = day.sides.filter(func(side): return side != _vegetable(level))
 	day.sides = [_vegetable(level)] + sides
 	if Menu.foods(day).size() > Config.dishes_max(owned) or Menu.is_too_much(day):
 		day.sides = [_vegetable(level)] + sides.slice(0, -1)
@@ -291,8 +302,12 @@ static func _give_choice(day: Dictionary, owned: Array, fresh: String) -> void:
 		return
 	day.sides = [fresh if fresh in Menu.VEGETABLES else "beans", "broccoli"]
 	var mains: Array = day.mains
+	if mains.all(func(main): return main in Menu.ALONE):
+		mains = [mains[0] if mains[-1] != fresh else fresh, "omelette"]
+		day.mains = mains
 	if mains.size() + 2 > Config.dishes_max(owned):
-		day.mains = [fresh] if fresh in mains else [mains[0]]
+		var some := mains.filter(func(main): return not main in Menu.ALONE)
+		day.mains = [fresh] if fresh in some else [some[0]]
 		day.title = Menu.FOODS[day.mains[0]].menu
 	if Menu.is_too_much(day) and (fresh == "" or day.starter != fresh):
 		day.starter = ""

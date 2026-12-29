@@ -116,7 +116,7 @@ const GOODS := {
 ## Dishes of pasta, potatoes, rice, grain or dough: one of them is enough on a plate.
 const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "croque", "quiche", "tartiflette"]
 const WITH_SIDE := ["croque", "quiche"]  # …but those want a vegetable
-const ALONE := ["tartiflette", "beef_carrots"]  # nothing beside them
+const ALONE := ["pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "tartiflette", "beef_carrots"]  # a full plate already: nothing beside them. All the others have a side
 const FRIED := ["fish", "cordon", "fries", "donuts"]  # one of these a day, at most: the first ones stay
 const MEATLESS := ["omelette", "tomato_pasta", "pizza", "dauphinois"]
 const CLASSICS := ["cordon", "croque", "quiche", "beef_carrots", "tartiflette"]  # main dishes that take turns with those of the menus, once known…
@@ -175,7 +175,7 @@ static func is_too_much(day: Dictionary) -> bool:
 	return goods(day).size() - maxi(0, fruits - 1) > Config.GOODS_MAX
 
 
-## The day's sides that go with this main dish: no fries with pasta.
+## The day's sides that go with this main dish: none with a full plate, no fries with a quiche.
 static func sides_with(main: String, day: Dictionary) -> Array:
 	return day.sides.filter(func(side): return not (main in ALONE or main in STARCHY and side in STARCHY))
 
