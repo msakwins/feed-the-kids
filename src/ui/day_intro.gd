@@ -66,7 +66,7 @@ func open(level: int) -> void:
 	var owned: Array = game.service.next_owned()
 	var dishes := Steps.dishes(level, owned, game.service.next_recipes())
 	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
-	if game.layout.has_toilets() and not "toilets" in game.progress.known:
+	if level >= Config.FROM_DAY.toilets and not "toilets" in game.progress.known:
 		fresh.append("toilets")
 	var machine := ""
 	if game.service.has_new_machine():

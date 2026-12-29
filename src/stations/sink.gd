@@ -1,6 +1,6 @@
 extends "res://src/stations/station.gd"
-## The basin of the sink: cooks tip the pot over it to strain pasta, and wash carafes in it. Until there is a dishwasher,
-## dirty plates pile up in it too: they are washed one by one, and dry on the side (drainer.gd).
+## The basin of the sink: cooks tip the pot over it to strain pasta, and wash carafes in it. Dirty plates
+## pile up in it too, even once there is a dishwasher: they are washed one by one, and dry on the side (drainer.gd).
 ## The sink itself is in src/world/sink.gd.
 
 const Steam = preload("res://src/stations/steam.gd")
@@ -53,7 +53,7 @@ func fill(most: int) -> int:
 
 
 func takes_plates(hand) -> bool:
-	if hand == null or room() == 0 or game.layout.washer() != kind:
+	if hand == null or room() == 0:
 		return false
 	if hand.t in takes:
 		return game.stations[hand.t].count > 0 and game.stations[hand.t].to_scrape() == 0

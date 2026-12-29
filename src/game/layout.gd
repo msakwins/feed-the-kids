@@ -15,9 +15,12 @@ const ROOM := Rect2(-7.0, -2.45, 14.0, 8.4)  # x and z, once the kitchen has its
 ## The same for the tables of the dining hall. There, kids need their line, the fountain, the door and the trolleys.
 const HALL := Rect2(-6.9, -11.75, 13.8, 7.05)  # with its right wall at HALL_RIGHT
 const HALL_RIGHT := 7.0
+const HALL_LINE := Rect2(-6.9, -4.7, 13.8, 1.5)  # the rest of it, along the serving counter: only for kids
 const HALL_REACH := 12.0  # tables can be placed from the kitchen
 const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -12.0, 1.9, 2.3), Rect2(-5.1, -11.6, 2.6, 1.85)]
-const BY_WALL := [Rect2(-0.7, -9.9, 0.7, 1.4), Rect2(-1.0, -5.8, 1.0, 1.4)]  # in front of the toilets and of the painting: x is from the right wall
+# In front of the toilets and of the painting (its middle is at z = 0 here): x is from the right wall.
+const BY_TOILETS := Rect2(-0.7, -10.1, 0.7, 1.5)
+const BY_PAINTING := Rect2(-1.0, -0.7, 1.0, 1.4)
 const HALL_THINGS := ["water", "cold_0", "cold_1"]  # besides its tables
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
 ## What each piece is called on screen.
@@ -51,6 +54,7 @@ const Ways = preload("res://src/game/ways.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
 const Playground = preload("res://src/world/playground.gd")
 const HallTable = preload("res://src/world/hall_table.gd")
+const SecretRoom = preload("res://src/world/secret_room.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Themes = preload("res://src/art/themes.gd")
 
@@ -95,6 +99,7 @@ var _held_from := []
 var _mark: MeshInstance3D  # the green or red area under a held piece
 var _began := 0
 var _host_savings := 0  # for friends
+var _is_read := false  # what was saved: nothing is written over it before
 var _host_stars := 0
 
 
@@ -188,12 +193,19 @@ func add_styled(piece: String, it: Node3D) -> void:
 ## Puts everything where it was last time.
 func restore() -> void:
 	var file := ConfigFile.new()
-	if file.load(_path()) == OK:
+	var is_there := file.load(_path()) == OK
+	_is_read = true
+	if is_there:
 		var had: int = clampi(file.get_value("kitchen", "tables", 0), 0, Config.TABLES.size())
 		first_tables = file.get_value("kitchen", "first_tables", -1)
-		school = maxi(file.get_value("kitchen", "size", _size_before(file)), Config.SCHOOLS.find_custom(func(size): return size.tables >= had))
+		school = file.get_value("kitchen", "size", _size_before(file))
+		if had > Config.SCHOOLS[0].tables:  # saved when the small one could have as many
+			school = maxi(school, 1)
 		kitchen = school
 		tables = clampi(had, tables_owned(), tables_max())
+		if had > tables:  # bought when this school had room for more
+			game.progress.refund(range(maxi(tables, Config.TABLES_OWNED), had).reduce(func(sum, i): return sum + Config.TABLE_PRICES[i - Config.TABLES_OWNED], 0))
+			save.call_deferred()
 		game.robots.owned = file.get_value("kitchen", "robots", [])
 		Materials.repaint(file.get_value("kitchen", "colors", 0))
 		_paint_all(file.get_value("kitchen", "paints", {}))
@@ -383,8 +395,13 @@ func kitchen_back() -> float:
 ## `piece`: what is put there. Kids need the place in front of the others.
 func _keep_free(in_hall: bool, piece := "") -> Array:
 	if in_hall:
-		return HALL_FREE + (BY_WALL.map(func(area): return Rect2(area.position + Vector2(hall_right(), 0), area.size)) if has_toilets() else []) + [Config.buffet(school, hall_right()).robots] + HALL_THINGS.filter(func(it): return it != piece and it != _held).map(_front)
+		return HALL_FREE + _by_right_wall() + [Config.buffet(school, hall_right()).robots] + HALL_THINGS.filter(func(it): return it != piece and it != _held).map(_front)
 	return KEEP_FREE + [Rect2(PASSAGE.position + Vector2(kitchen_right(), 0), PASSAGE.size)]
+
+
+func _by_right_wall() -> Array:
+	var painting := Vector2(hall_right(), SecretRoom.PAINTING_Z[1 if Config.is_big(school) else 0])
+	return [Rect2(BY_PAINTING.position + painting, BY_PAINTING.size), Rect2(BY_TOILETS.position + Vector2(hall_right(), 0), BY_TOILETS.size)]
 
 
 ## Where kids stand for it.
@@ -442,11 +459,6 @@ func _name(piece: String) -> String:
 ## x of its right wall.
 func hall_right() -> float:
 	return Config.KITCHENS[kitchen].hall if school == 0 else Config.SCHOOLS[school].right
-
-
-## The kids' toilets come with the bigger school.
-func has_toilets() -> bool:
-	return school > 0
 
 
 func tables_max() -> int:
@@ -686,6 +698,11 @@ func kids_can_walk(place: Array) -> bool:
 	return _tried[1]
 
 
+## The hall changed: `kids_can_walk` has to look again.
+func forget_walk() -> void:
+	_tried.clear()
+
+
 func _let_go() -> void:
 	_set_solid(_held, true)
 	_held = ""
@@ -837,7 +854,7 @@ func _move_hall() -> void:
 		game.canteen.hall.grow(hall_right())
 		game.canteen.place_buffet()
 		_refresh_decor()
-	game.robots.settle_in(school, hall_right())
+	game.robots.settle_in(school)
 
 
 ## The playground goes with the kitchen: more room, and more to play with. What was moved stays, if it still can.
@@ -1043,7 +1060,8 @@ func what_stands() -> Array:
 ## Each room, and where nothing more can stand in it, besides what this cook holds. Cooks are not looked at.
 func floors() -> Array:
 	var there: Array = _pieces.keys().filter(func(piece): return piece != _held and _pieces[piece].nodes[0][0].visible).map(_footprint) + game.decor.floor_taken()
-	return [[room(false), _keep_free(false) + there], [room(true), _keep_free(true) + there], [_yard(), game.canteen.hall.playground.keep_free() + there], [_stock_room(), _stock_free() + there]]
+	var line := HALL_LINE.grow_side(SIDE_RIGHT, hall_right() - HALL_RIGHT)
+	return [[room(false), _keep_free(false) + there], [room(true).merge(line), _keep_free(true) + there + [line]], [_yard(), game.canteen.hall.playground.keep_free() + there], [_stock_room(), _stock_free() + there]]
 
 
 ## For decor of this height.
@@ -1111,6 +1129,8 @@ func _arranged() -> void:
 
 ## Host: remembers the kitchen, and shows it to friends.
 func save() -> void:
+	if not _is_read:
+		return
 	_arranged()
 	var file := ConfigFile.new()
 	file.set_value("kitchen", "places", _places())

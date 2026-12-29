@@ -4,10 +4,6 @@ extends "res://src/stations/station.gd"
 var wearers := []
 
 
-func used_today() -> bool:
-	return game.layout.has_toilets()  # the room is next to them
-
-
 func prompt(_hand) -> String:
 	return "E : reposer le chapeau" if game.network.my_id() in wearers else "E : mettre le chapeau"
 

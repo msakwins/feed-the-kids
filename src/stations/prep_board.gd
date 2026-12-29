@@ -85,6 +85,11 @@ func reset() -> void:
 	super()
 
 
+func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
+	super(station_kind, the_game, box)
+	from_crates = Config.BATCH
+
+
 func prompt(hand) -> String:
 	match state:
 		"raw":

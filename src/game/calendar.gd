@@ -10,7 +10,6 @@ const Seasons = preload("res://src/art/seasons.gd")
 const Characters = preload("res://src/game/characters.gd")
 
 const WEDNESDAY := 2
-const FRIDAY := 4  # always fish
 const WOULD_DO := {"raw_potatoes": "fries", "cheese": "burger"}  # goods that can be left out -> what is made without them too
 
 
@@ -116,7 +115,7 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Arra
 	elif fresh in Menu.MEATLESS:
 		other = fresh
 	elif fresh != "" and not fresh in mains:
-		mains = mains + [fresh] if level % Config.DAYS.size() == FRIDAY and mains.size() + 2 <= Config.dishes_max(owned) else [fresh]
+		mains = mains + [fresh] if "fish" in mains and mains.size() + 2 <= Config.dishes_max(owned) else [fresh]
 	out.mains = mains + [other]
 	if out.mains == menu.mains and out.dessert == menu.dessert:
 		return menu

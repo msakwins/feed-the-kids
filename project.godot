@@ -14,6 +14,12 @@ config/features=PackedStringArray("4.8")
 boot_splash/bg_color=Color(0.965, 0.906, 0.769, 1)
 boot_splash/show_image=false
 
+[compression]
+
+formats/zstd/long_distance_matching=true
+formats/zstd/compression_level=19
+formats/zstd/window_log_size=27
+
 [display]
 
 window/size/viewport_width=1280

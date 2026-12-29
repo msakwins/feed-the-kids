@@ -13,25 +13,31 @@ const Washroom = preload("res://src/art/washroom.gd")
 
 const AT_Z := -8.4  # in the canteen: next to the playground
 const NEAR := -0.3
-const FAR := -3.4
+const FAR := -4.5
 const FRONT := 0.0
 const BACK := 3.6
 const CEILING := 2.93
-const DOOR := Vector2(0.8, 1.0)  # middle and width, along z
-const WAY_IN := Vector2(AT_Z - 1.3, AT_Z - 0.3)  # the same in the canteen, from z to z
-const DOOR_HIGH := 2.1
+const DOOR := Vector2(0.95, 1.3)  # middle and width, along z
+const WAY_IN := Vector2(AT_Z - DOOR.x - DOOR.y / 2.0, AT_Z - DOOR.x + DOOR.y / 2.0)  # the same in the canteen, from z to z
+const DOOR_HIGH := 2.2
+const SIGN := 0.03  # z of the sign, beside the door
 const TILES := 1.14  # how high
-const CABIN := 0.88
-const CABINS := FAR + 1.25  # x of their doors
-const DOOR_WIDE := 0.785
+const CABIN := 1.25
+const CABINS := FAR + 1.6  # x of their doors
+const DOOR_WIDE := 1.19
+const STANDS := 0.66  # how far a kid is behind the door: the peak of a cap stays inside
+const BESIDE := 0.01  # they walk a little away from the open door
+const TOILET := 1.12  # how big one is
 const CABIN_HIGH := 1.74  # over the heads of kids, and over the eyes of cooks
 const GAP := 0.1  # under the doors
-const OPEN := 1.45
-const AHEAD := 1.1  # how far from a cabin kids turn: past its door
-const SWINGS := 5.0  # radians a second
-const SINKS := -2.0  # x of the cupboard
+const OPEN := PI / 2.0
+const AHEAD := 1.72  # how far from a cabin kids turn: past its door
+const SWINGS := 8.0  # radians a second
+const COMES := 1.98  # how far from its cabin a kid is when its door opens…
+const CLEAR := 0.55  # …and how far past it, when it shuts again
+const SINKS := -1.85  # x of the cupboard
 const APART := 0.45  # each sink, from its middle
-const SHELF := 2.45  # z of the middle of the shelves
+const SHELF := 3.02  # z of the middle of the shelves
 ## Its stations: where, and which way they face.
 const STATIONS := {
 	"paper_1": [Vector3(FAR + 0.74, 0.62, CABIN - 0.08), 0.0], "paper_2": [Vector3(FAR + 0.74, 0.62, CABIN * 2.0 - 0.08), 0.0],
@@ -41,6 +47,8 @@ const STATIONS := {
 
 var game: Node
 var _doors: Array[Node3D] = []
+var _was_in: Array[int] = [0, 0]  # the last kid who was in each: the other door stays shut when they pass by
+var _keeps_out: Array[StaticBody3D] = []  # in front of each door: the hats of cooks stay out of it while a kid is inside
 
 
 func _ready() -> void:
@@ -54,20 +62,18 @@ func _ready() -> void:
 	drawings.rotation.y = PI / 2.0
 	drawings.scale = Vector3.ONE * 0.78
 	Decor.build("drawings", drawings)
-	var lamps := Shapes.pivot(self, Vector3(-1.75, CEILING, 1.8))
+	var lamps := Shapes.pivot(self, Vector3(-2.2, CEILING, 1.8))
 	lamps.rotation.y = PI / 2.0
 	lamps.scale = Vector3.ONE * 0.85
 	Decor.build("lamps_glass", lamps)
 	var plant := Shapes.pivot(self, Vector3(-0.64, 0.02, 2.75))
 	plant.scale = Vector3.ONE * 0.85
 	Decor.build("ficus", plant)
-	Lighting.lamp(self, Vector3(-1.75, 2.3, 1.8), 0.5, 4.4, Lighting.WARM)
+	Lighting.lamp(self, Vector3(-2.2, 2.3, 1.8), 0.5, 5.0, Lighting.WARM)
 
 
-## `right`: x of the wall it is behind. A small school has none.
-func place(right: float, is_there: bool) -> void:
-	visible = is_there
-	process_mode = PROCESS_MODE_INHERIT if is_there else PROCESS_MODE_DISABLED  # with its walls
+## `right`: x of the wall it is behind.
+func place(right: float) -> void:
 	transform = Transform3D(Basis(Vector3.UP, PI), Vector3(right, 0, AT_Z))
 	for kind: String in STATIONS if game.stations.has("soaps") else {}:
 		var home: Array = STATIONS[kind]
@@ -93,21 +99,21 @@ func inside() -> Vector3:
 
 ## From the way in to a cabin.
 func to_cabin(i: int) -> Array[Vector3]:
-	return [transform * Vector3(CABINS + AHEAD, 0, _middle(i)), in_cabin(i)]
+	return [transform * Vector3(CABINS + AHEAD, 0, _middle(i) + BESIDE), in_cabin(i)]
 
 
 func in_cabin(i: int) -> Vector3:
-	return transform * Vector3(CABINS - 0.3, 0, _middle(i))
+	return transform * Vector3(CABINS - STANDS, 0, _middle(i) + BESIDE)
 
 
 ## From a cabin to the sink across from it.
 func to_sink(i: int) -> Array[Vector3]:
-	return [transform * Vector3(CABINS + AHEAD, 0, _middle(i)), transform * Vector3(SINKS + APART * (1 - i * 2), 0, BACK - 0.72)]
+	return [transform * Vector3(CABINS + AHEAD, 0, _middle(i) + BESIDE), transform * Vector3(SINKS + APART * (i * 2 - 1), 0, BACK - 0.72)]
 
 
 ## Next to the sinks: something for the floor there.
 func by_sink() -> Vector3:
-	return transform * Vector3(randf_range(-2.4, -1.3), 0, randf_range(2.1, 2.6))
+	return transform * Vector3(randf_range(-2.4, -1.3), 0, randf_range(2.3, 2.7))
 
 
 func by_cabin(i: int) -> Vector3:
@@ -120,7 +126,20 @@ func _middle(i: int) -> float:
 
 func _process(delta: float) -> void:
 	for i in _doors.size():
-		_doors[i].rotation.y = move_toward(_doors[i].rotation.y, 0.0 if who_is_in(i) != null else OPEN, SWINGS * delta)
+		var kid := who_is_in(i)
+		if kid != null:
+			_was_in[i] = kid.kid_id
+		_keeps_out[i].collision_layer = 1 if kid != null else 0
+		_doors[i].rotation.y = move_toward(_doors[i].rotation.y, OPEN if kid == null and _lets_by(i) else 0.0, SWINGS * delta)
+
+
+## Does a door open, with nobody inside: for the kid who goes in or comes out, and for a cook? Shut the rest of the time.
+func _lets_by(i: int) -> bool:
+	var there := func(who: Node3D, far: float) -> bool:
+		var at: Vector3 = transform.affine_inverse() * who.position
+		return at.x < CABINS + far and at.x > FAR and absf(at.z - _middle(i)) < CABIN / 2.0
+	return game.kids.get_children().any(func(kid): return kid.state == "to_toilets" and there.call(kid, COMES) or kid.state == "to_sink" and kid.kid_id == _was_in[i] and (transform.affine_inverse() * kid.position).z < _middle(i) + CABIN / 2.0 + CLEAR) \
+		or game.network.players.values().any(func(cook): return there.call(cook, COMES))
 
 
 ## The kid in a cabin, or null. In every game.
@@ -179,9 +198,9 @@ func _shell() -> void:
 	for edge: float in [DOOR.x - DOOR.y / 2.0, DOOR.x + DOOR.y / 2.0]:
 		Blocks.look(self, Vector3(0.38, DOOR_HIGH, 0.09), Vector3(-0.15, DOOR_HIGH / 2.0, edge), Palette.WOOD)
 	Blocks.look(self, Vector3(0.38, 0.09, DOOR.y + 0.09), Vector3(-0.15, DOOR_HIGH, DOOR.x), Palette.WOOD)
-	var plate := Shapes.pivot(self, Vector3(0.015, 2.29, DOOR.x))
+	var plate := Shapes.pivot(self, Vector3(0.015, 1.72, SIGN))
 	plate.rotation.y = PI / 2.0
-	plate.scale = Vector3.ONE * 0.7  # under the garlands
+	plate.scale = Vector3.ONE * 0.8
 	Shapes.rbox(plate, Vector3(0.34, 0.34, 0.03), Vector3.ZERO, Palette.COUNTER_BLUE, 0.05, "enamel")
 	_sign_picture(plate)
 
@@ -198,7 +217,7 @@ func _board(key: String, size: Vector2, corners: Vector2, thick: float) -> Array
 	return Shapes.slab("wc_" + key, line, thick, 0.012)
 
 
-## Two panels, a toilet, and a door that stays open while nobody is there. The paper is a station.
+## Two panels, a toilet, and a door. The paper is a station.
 func _cabin(z: float) -> void:
 	for side: float in [z, z + CABIN]:
 		if side > FRONT + 0.1:
@@ -206,8 +225,7 @@ func _cabin(z: float) -> void:
 			Shapes.cylinder(self, 0.022, 0.12, Vector3(FAR + 0.25, 0.06, side), Palette.STEEL, "enamel")
 			Blocks.barrier(self, Vector3(CABINS - FAR, CABIN_HIGH, 0.06), Vector3((FAR + CABINS) / 2.0, CABIN_HIGH / 2.0, side))
 		Shapes.rbox(self, Vector3(0.065, CABIN_HIGH, 0.065), Vector3(CABINS - 0.01, CABIN_HIGH / 2.0, side), Palette.WOOD, 0.02, "wood")
-	var hinge := Shapes.pivot(self, Vector3(CABINS + 0.03, 0, z + 0.05))
-	hinge.rotation.y = OPEN
+	var hinge := Shapes.pivot(self, Vector3(CABINS + 0.03, 0, z + 0.03))
 	var door := Shapes.part(hinge, _board("door", Vector2(DOOR_WIDE, CABIN_HIGH - GAP - 0.05), Vector2(0.05, 0.22), 0.04), Vector3(0, GAP, 0), Palette.COUNTER_BLUE, "enamel")
 	door.rotation.y = -PI / 2.0
 	for y: float in [0.32, 1.42]:
@@ -215,13 +233,15 @@ func _cabin(z: float) -> void:
 	for face: float in [-1.0, 1.0]:
 		Shapes.sphere(hinge, 0.024, 0.048, Vector3(face * 0.036, 0.72, DOOR_WIDE - 0.09), Palette.COTTON, "smooth")
 	_doors.append(hinge)
-	Blocks.barrier(self, Vector3(DOOR_WIDE, CABIN_HIGH, 0.05), Vector3(CABINS + 0.03 + DOOR_WIDE / 2.0, CABIN_HIGH / 2.0, z + 0.09))  # while it is open
+	_keeps_out.append(Blocks.barrier(self, Vector3(0.36, CABIN_HIGH, CABIN), Vector3(CABINS + 0.18, CABIN_HIGH / 2.0, z + CABIN / 2.0)))
+	Blocks.barrier(hinge, Vector3(0.05, CABIN_HIGH, DOOR_WIDE), Vector3(0, CABIN_HIGH / 2.0, DOOR_WIDE / 2.0))
 	_toilet(Vector3(FAR + 0.05, 0.02, z + CABIN / 2.0))
-	Blocks.barrier(self, Vector3(0.6, 0.72, 0.38), Vector3(FAR + 0.35, 0.36, z + CABIN / 2.0))
+	Blocks.barrier(self, Vector3(0.67, 0.8, 0.42), Vector3(FAR + 0.39, 0.4, z + CABIN / 2.0))
 
 
 func _toilet(at: Vector3) -> void:
 	var it := Shapes.pivot(self, at)
+	it.scale = Vector3.ONE * TOILET
 	Shapes.shadow(it, Vector2(0.3, 0.2), Vector3(0.32, 0.003, 0), 0.14, 0.5, true)
 	var bowl := Shapes.lathe(PackedVector2Array([Vector2(0, 0.2), Vector2(0.07, 0.21), Vector2(0.12, 0.28), Vector2(0.135, 0.325), Vector2(0.17, 0.33), Vector2(0.178, 0.315),
 		Vector2(0.165, 0.27), Vector2(0.11, 0.17), Vector2(0.1, 0.1), Vector2(0.115, 0.03), Vector2(0.122, 0.0), Vector2(0, 0.0)]), 48)

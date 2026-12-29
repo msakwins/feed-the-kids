@@ -27,7 +27,7 @@ const LINE := 3  # nobody else comes while that many wait, plus one for each coo
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
 const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
-	"preparing", "closing", "bell_rang", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
+	"preparing", "closing", "all_gone", "bell_rang", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
 var level := 0:
@@ -66,6 +66,7 @@ var runs := 0  # goes up each time a service starts, even in the middle of anoth
 var started := false
 ## Before the day starts: no clock, no kids and nothing to cook, cooks build and shop. They start it together.
 var preparing := false
+var all_gone := false  # …no kid is left at all: cooks may end the day when they like
 var closing := false  # nobody is left to serve: the clock is stopped, cooks clean…
 ## …then the bell rings, and they stay for as long as they like: the day ends once they all say so.
 var bell_rang := false:
@@ -227,6 +228,7 @@ func start(index: int) -> void:
 	_spawn_in = 0.2 if fast else Config.FIRST_KID * pace().every
 	first_kid_in = 0.0
 	closing = false
+	all_gone = false
 	bell_rang = false
 	powered = true
 	_cuts = _plan("power")
@@ -247,6 +249,7 @@ func stop() -> void:
 	started = false
 	preparing = false
 	closing = false
+	all_gone = false
 	bell_rang = false
 	over = false
 	striking = false
@@ -312,7 +315,7 @@ func new_machine() -> String:
 func open_box() -> void:
 	game.stations.big_box.state = "idle"
 	boxed = false
-	game.network.announce("Installé · " + new_machine())
+	game.network.announce("Installé · " + Config.MACHINES[new_machine()])
 
 
 ## A kid got a plate. `share`: how right it is (kid.how_right). A wrong one pays less, and does not
@@ -395,8 +398,12 @@ func _tick_tidying(delta: float) -> void:
 	_closed_for += delta
 	if game.kids.is_empty():
 		_tidy_for += delta
+		if not all_gone:
+			game.everyone.ask()
+			all_gone = true
 	if fast or _tidy_for >= Config.TIDY_TIME or _closed_for >= Config.TIDY_MAX:
-		game.everyone.ask()
+		if not all_gone:
+			game.everyone.ask()
 		bell_rang = true
 
 
@@ -409,6 +416,7 @@ func finish() -> void:
 		takings += bonus
 	started = false
 	closing = false
+	all_gone = false
 	bell_rang = false
 	preparing = false
 	powered = true
@@ -417,7 +425,7 @@ func finish() -> void:
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
 	game.progress.shelves = game.stations.pantry.layout_of()
-	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes) + (["toilets"] if game.layout.has_toilets() else []), _left())
+	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes) + (["toilets"] if level >= Config.FROM_DAY.toilets else []), _left())
 	var gift := Gifts.next(game.progress, level, next_owned()) if is_first else []
 	if not gift.is_empty():
 		game.progress.win(gift, level)
@@ -702,11 +710,6 @@ func room_in_truck(good: String) -> int:
 ## What the cooks own right now, with what kids paid today.
 func money() -> int:
 	return game.layout.savings() + maxi(0, takings)
-
-
-## Paper plates or glasses.
-func pay_paper() -> void:
-	takings -= Config.PAPER_PRICE
 
 
 ## `boxes`: good -> how many trays' worth.

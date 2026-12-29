@@ -1,7 +1,7 @@
 extends "res://src/stations/stock_station.gd"
 ## The wooden shelves of the stock room, for what keeps without a fridge. Food stays in the crates it came in: a cook
 ## puts each one on the place they look at, and takes from it. A crate goes away once it is empty.
-## Desserts leave on the trolley, never in hands.
+## Desserts leave in hands like the rest, or many at once on their trolley.
 ##
 ## There are two ("pantry" and "pantry_3"), and one more can be bought ("pantry_2"). The first one knows what is on all (`boxes`); how much there is of each food in
 ## all is in service.stock, as for the fridges: `settle` makes the crates agree with it.
@@ -152,7 +152,7 @@ func prompt(hand) -> String:
 		return "E : remettre" if not _swaps(hand, good) else "E : échanger contre " + Menu.words(good, mini(Config.BATCH, stock(good)))
 	if good == "":
 		return ""
-	return Menu.GOODS[good].name + " · x%d" % Menu.units(good, stock(good)) if good in DESSERTS else "E : prendre " + Menu.words(good, mini(Config.BATCH, stock(good)))
+	return Menu.GOODS[good].name + " · x0" if stock(good) == 0 else "E : prendre " + Menu.words(good, mini(Config.BATCH, stock(good)))
 
 
 func _use(peer: int, hand) -> void:
@@ -174,9 +174,9 @@ func _use(peer: int, hand) -> void:
 	elif can_browse(hand):
 		var good := _good_at(asked)
 		if good == "" and hand == null:
-			var some := today().filter(func(each): return stock(each) > 0 and not each in DESSERTS)
+			var some := today().filter(func(each): return stock(each) > 0)
 			good = "" if some.is_empty() else some[0]
-		var takes_some: bool = good != "" and not good in DESSERTS and (hand == null or _swaps(hand, good))
+		var takes_some: bool = good != "" and stock(good) > 0 and (hand == null or _swaps(hand, good))
 		if hand != null:
 			game.service.stock[hand.t] += hand.n
 			game.hands.empty(peer)
@@ -193,7 +193,7 @@ func can_browse(hand) -> bool:
 
 
 func _swaps(hand, good: String) -> bool:
-	return good != "" and good != hand.t and not good in DESSERTS
+	return good != "" and good != hand.t and stock(good) > 0
 
 
 ## The crate a cook brings, in their hands or on the flat trolley: [good, how many], or [].

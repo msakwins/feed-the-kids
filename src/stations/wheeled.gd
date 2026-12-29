@@ -30,6 +30,16 @@ var _taken := 0.0  # 0 = just taken, 1 = in front of the cook
 var _from := Transform3D.IDENTITY
 
 
+## What the second key takes off it for who holds `hand`, "" = nothing. `what`: what they look at there.
+func words_to_take(_hand, _what: String) -> String:
+	return ""
+
+
+## The same thing, in their hands (host).
+func hand_over(_hand, _what: String) -> Dictionary:
+	return {}
+
+
 func _ready() -> void:
 	_home = position
 	_out = ahead

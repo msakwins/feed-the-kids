@@ -288,6 +288,13 @@ static func _blade(to: Node3D, at: Vector3, yaw: float, tilt: float, size: Vecto
 	leaf.scale = Vector3(size.x, size.y, 0.03)
 
 
+## One of the four drawings by kids, alone, a little crooked, with tape on top.
+static func taped(to: Node3D, number: int) -> void:
+	var sheet := _picture(to, Vector2(0.36, 0.45), Vector3(0, 0, 0.006), "draw%d" % (number % 4))
+	sheet.rotation.z = 0.04 if number % 2 == 0 else -0.03
+	Shapes.rbox(sheet, Vector3(0.1, 0.03, 0.004), Vector3(0, 0.222, 0.002), PAPER, 0.001).rotation.z = 0.06
+
+
 static func _framed(to: Node3D, size: Vector2, picture: String) -> void:
 	Shapes.rbox(to, Vector3(size.x, size.y, 0.03), Vector3(0, 0, 0), OAK, 0.012)
 	_picture(to, size - Vector2.ONE * 0.09, Vector3(0, 0, 0.017), picture)

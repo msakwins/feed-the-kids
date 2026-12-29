@@ -53,7 +53,7 @@ var _tool := SurfaceTool.new()
 
 static func mesh(style: String) -> ArrayMesh:
 	var key := "hair|" + style
-	if not Shapes._meshes.has(key):
+	if not Shapes._has(key):
 		Shapes._meshes[key] = new()._sculpt(style)
 	return Shapes._meshes[key]
 

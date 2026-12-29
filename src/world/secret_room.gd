@@ -1,10 +1,11 @@
 extends Node3D
 ## The starry room behind the painting of the dining hall. A trolley goes through the wall there, with
 ## who pushes it and who is on it; from inside, anyone can walk out. Anyone can wear a hat from the chair.
-## Built along x, from the way in to the round window. It is behind the right wall of the hall, once the school has grown.
+## Built along x, from the way in to the round window. It is behind the right wall of the hall.
 
 
 const Shapes = preload("res://src/art/shapes.gd")
+const Config = preload("res://src/game/config.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Blocks = preload("res://src/world/blocks.gd")
@@ -21,27 +22,29 @@ const FELT := WitchHat.FELT
 const GOLD := WitchHat.GOLD
 const WALL := Color(0.25, 0.27, 0.45)
 const FLOOR := Color(0.42, 0.38, 0.45)
-const AT_Z := -5.1  # its middle, in the canteen: there is no table in front
-const WAY_IN := Vector2(AT_Z - 0.8, AT_Z + 0.8)  # along z: as wide as a trolley and who holds it
+const AT_Z := [-6.5, -5.1]  # its middle, in the canteen: in the first two schools, then in the big one…
+const PAINTING_Z := [-7.35, -5.1]  # …and the painting it is behind. There is no table in front
+const WAY_IN := 1.6  # as wide as a trolley and who holds it
 const CHAIR := Vector3(2.7, 0, 0)
 
-static var _from := INF  # x of the way in; there is none in a small school
+static var _place := Vector3(INF, 0, 0)  # where its way in is
 
 var _floating: Array[Node3D] = []
+var _gate: StaticBody3D
 var _time := 0.0
 
 
 ## Is this place in it?
 static func holds(at: Vector3) -> bool:
-	return at.x > _from - 0.05 and absf(at.z - AT_Z) < BACK
+	return at.x > _place.x - 0.05 and absf(at.z - _place.z) < BACK
 
 
-## `right`: x of the wall it is behind.
-func place(right: float, is_there: bool, hats: Node3D) -> void:
-	visible = is_there
-	process_mode = PROCESS_MODE_INHERIT if is_there else PROCESS_MODE_DISABLED  # with its walls
-	position = Vector3(right + 0.31, 0, AT_Z)
-	_from = position.x if is_there else INF
+## `right`: x of the wall it is behind. `school`: a number in Config.SCHOOLS.
+func place(right: float, school: int, hats: Node3D) -> void:
+	var size := 1 if Config.is_big(school) else 0
+	position = Vector3(right + 0.31, 0, AT_Z[size])
+	_gate.position.z = PAINTING_Z[size] - AT_Z[size]
+	_place = position
 	if hats != null:
 		hats.position = position + CHAIR + Vector3(0, hats.size.y / 2.0, 0)
 		hats.refresh()
@@ -56,7 +59,7 @@ func _ready() -> void:
 	for i in 9:
 		var x := LEFT + (i + 0.5) * wide / 9.0
 		Shapes.rbox(self, Vector3(wide / 9.0 - 0.012, 0.03, deep), Vector3(x, 0.012, middle.z), FLOOR.lightened(0.05 * (i % 3)), 0.008, "wood")
-	_flat(Vector3(wide, 0.1, deep), Vector3(middle.x, HIGH + 0.05, middle.z), wall.darkened(0.3))
+	_flat(Vector3(wide, 0.1, deep), Vector3(middle.x, HIGH + 0.04, middle.z), wall.darkened(0.3))  # just under the ceiling of the hall
 	_flat(Vector3(0.1, HIGH, deep), Vector3(RIGHT + 0.05, HIGH / 2.0, middle.z), wall, "plaster")
 	_flat(Vector3(0.1, HIGH, deep), Vector3(LEFT - 0.05, HIGH / 2.0, middle.z), wall, "plaster")
 	_flat(Vector3(wide, HIGH, 0.1), Vector3(middle.x, HIGH / 2.0, BACK + 0.05), wall, "plaster")
@@ -87,11 +90,11 @@ func _make_solid() -> void:
 	for side: float in [-1.0, 1.0]:
 		Blocks.barrier(self, Vector3(RIGHT + 0.4, HIGH, 0.2), Vector3(RIGHT / 2.0, HIGH / 2.0, side * (BACK + 0.1)))
 	Blocks.barrier(self, Vector3(0.95, 0.6, 0.5), Vector3(2.9, 0.3, -1.3))
-	var gate := StaticBody3D.new()
-	gate.position = Vector3(-0.16, 1.5, 0)
-	Blocks.shape(gate, Vector3(0.3, 3, WAY_IN.y - WAY_IN.x))
-	gate.add_to_group("secret_way")
-	add_child(gate)
+	_gate = StaticBody3D.new()
+	_gate.position = Vector3(-0.16, 1.5, 0)
+	Blocks.shape(_gate, Vector3(0.3, 3, WAY_IN))
+	_gate.add_to_group("secret_way")
+	add_child(_gate)
 
 
 func _process(delta: float) -> void:

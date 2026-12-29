@@ -165,6 +165,11 @@ func spend(price: int) -> bool:
 	return true
 
 
+func refund(price: int) -> void:
+	savings += price
+	_save()
+
+
 func choose_difficulty(n: int) -> void:
 	difficulty = n
 	_save()

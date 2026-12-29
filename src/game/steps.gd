@@ -12,7 +12,7 @@ const Items = preload("res://src/game/items.gd")
 ## where there is little else to do.
 const HOW := {
 	"steak": [["order", "Commander\ndes steaks"], ["", "Ranger les caisses\nau frigo", "dolly"], ["grill", "Griller les steaks\nsur la plaque"], ["dish", "Poser le plat\nau comptoir"]],
-	"fish": [["fridge", "Sortir le poisson\ndu frigo"], ["grill", "Griller le poisson\nsur la plaque"], ["dish", "Poser le plat\nau comptoir"]],
+	"fish": [["fridge", "Sortir le poisson\ndu frigo"], ["fryer", "Plonger le poisson\ndans l'huile"], ["dish", "Poser le plat\nau comptoir"]],
 	"chicken": [["fridge", "Sortir le poulet\ndu frigo"], ["oven", "Rôtir le poulet\nau four"], ["dish", "Poser le plat\nau comptoir"]],
 	"pasta": [["pot", "Cuire les pâtes\ndans la marmite"], ["", "Égoutter les pâtes\ndans l'évier", "at_sink"], ["", "Ajouter\nla sauce bolognaise", "ragu"], ["dish", "Poser le plat\nau comptoir"]],
 	"tomato_pasta": [["pot", "Cuire les pâtes\ndans la marmite"], ["", "Égoutter les pâtes\ndans l'évier", "at_sink"], ["", "Ajouter\nla sauce tomate", "sauce"], ["dish", "Poser le plat\nau comptoir"]],
@@ -68,7 +68,7 @@ const HOW := {
 ## machine that everything written before it goes in.
 const IN_SHORT := {
 	"steak": ["raw_steak", "grill"],
-	"fish": ["raw_fish", "grill"],
+	"fish": ["raw_fish", "fryer"],
 	"chicken": ["raw_chicken", "oven"],
 	"pasta": ["raw_pasta", "pot", "sink", "ragu", "pot"],
 	"tomato_pasta": ["raw_pasta", "pot", "sink", "sauce", "pot"],
@@ -106,7 +106,7 @@ const TOPICS := {"shop": ["Commander", "truck", 0], "serve": ["Servir", "plate",
 	"picnic": ["Pique-nique", "bag", Config.FROM_DAY.picnic],
 	"power": ["Courant", "power", Config.FROM_DAY.power], "cuts": ["Bobos", "plaster", Config.FROM_DAY.cuts], "fights": ["Bagarres", "fight", Config.FROM_DAY.fights],
 	"strike": ["Grève", "strike", Config.FROM_DAY.strike],
-	"toilets": ["Toilettes", "toilets", -1],  # with the bigger school
+	"toilets": ["Toilettes", "toilets", -1],  # see FROM_DAY
 	"breaks": ["Pannes", "wrench", Config.FROM_DAY.breaks]}
 ## How many steps on each row, for so many of them.
 const ROWS := {4: [2, 2], 5: [3, 2], 6: [3, 3]}

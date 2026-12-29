@@ -16,6 +16,7 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 	super(station_kind, the_game, box)
 	_index = int(kind.trim_prefix("cold_"))
 	takes = ["cart"]
+	from_crates = Config.CRATE
 
 
 ## "" on a day without a starter: the shelves stay empty.

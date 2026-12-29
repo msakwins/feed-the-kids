@@ -68,6 +68,14 @@ func take(most: int) -> Dictionary:
 	return {"t": "dirty", "n": n, "w": unscraped}
 
 
+func words_to_take(hand, _what: String) -> String:
+	return "Prendre les plateaux" if count > 0 and (hand == null or Items.is_type(hand, "dirty") and hand.n < Config.BATCH) else ""
+
+
+func hand_over(hand, _what: String) -> Dictionary:
+	return take(Config.BATCH - (0 if hand == null else hand.n))
+
+
 func to_scrape() -> int:
 	return count - scraped
 

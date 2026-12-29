@@ -36,9 +36,9 @@ func _ready() -> void:
 
 
 ## Where they wait: along the wall while the school is small.
-func settle_in(school: int, hall_right: float) -> void:
+func settle_in(school: int) -> void:
 	for kind: String in _moving:
-		_moving[kind].home = Config.ROBOTS[kind].small + Vector3(hall_right - Config.SCHOOLS[0].right, 0, 0) if school == 0 else Config.ROBOTS[kind].home
+		_moving[kind].home = Config.ROBOTS[kind].home if Config.is_big(school) else Config.ROBOTS[kind].small
 	if not game.service.started:
 		reset()
 

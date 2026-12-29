@@ -240,8 +240,9 @@ func _physics_process(delta: float) -> void:
 	if game.is_loaded:
 		_meet_carts(pushed, riding)
 	_jump_asked = JUMP_EARLY if Input.is_action_just_pressed("jump") else _jump_asked - delta
-	if (_jump_asked > 0.0 or _mount_asked) and _ride_left <= 0.0 and not is_down and _can_play() and (riding or _can_hop_on(pushed)):
-		_jump_asked = 0.0
+	if pushing or riding:
+		_jump_asked = 0.0  # no jumping with a trolley
+	if _mount_asked and _ride_left <= 0.0 and not is_down and _can_play() and (riding or _can_hop_on(pushed)):
 		_mount_asked = false
 		_ride_left = 0.4
 		if riding:
@@ -426,14 +427,28 @@ func can_mount() -> bool:
 
 ## What the second key does with what they look at, "" = nothing special.
 func second_prompt() -> String:
-	return "Monter" if can_mount() else "Prendre les plateaux" if _can_unload() else ""
+	var off := _words_to_unload()
+	return off if off != "" else "Fermer" if _open_door() != "" else "Monter" if can_mount() else ""
 
 
-func _can_unload() -> bool:
-	if not game.is_loaded or is_down or _toy != null or not game.service.started or game.layout.editing or rides():
-		return false
+func _can_use_second() -> bool:
+	return game.is_loaded and not is_down and _toy == null and game.service.started and not game.layout.editing and not rides()
+
+
+## The fridge or the freezer they look at, when its door is open, or "".
+func _open_door() -> String:
+	if not _can_use_second() or game.hands.pushes_cart(peer_id):
+		return ""
 	var l := look()
-	return l.has("station") and game.hands.can_unload(peer_id, l.station.kind)
+	return l.station.kind if l.has("station") and l.station.has_method("is_open") and l.station.is_open() else ""
+
+
+## Off the trolley they look at, "" = nothing.
+func _words_to_unload() -> String:
+	if not _can_use_second():
+		return ""
+	var l := look()
+	return game.hands.words_to_unload(peer_id, l.station.kind, l.good) if l.has("station") else ""
 
 
 ## A trolley never pushes back the cook who holds it, rides it, or just left it.
@@ -749,10 +764,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"):
 		_act()
 	elif event.is_action_pressed("throw"):
-		if rides() or can_mount():
+		if _words_to_unload() != "":
+			var l := look()
+			game.hands.request_unload(l.station.kind, l.good)
+		elif _open_door() != "":
+			game.hands.request_shut(_open_door())
+		elif rides() or can_mount():
 			_mount_asked = true
-		elif _can_unload():
-			game.hands.request_unload(look().station.kind)
 		else:
 			_throw_ahead()
 
@@ -890,17 +908,22 @@ func _faces_washer(hit: Node) -> Node:
 	var cart: Node3D = game.hands.pushed_by(peer_id)
 	if cart == null or not cart.kind in Items.TRAY_CARTS or hit != null and hit.has_method("use") and hit != cart and hit.prompt(game.hands.of(peer_id)) != "":
 		return null
-	var washer: Node3D = game.stations[game.layout.washer()]
-	var way := (washer.global_position - global_position) * Vector3(1, 0, 1)
-	var is_there := way.length() < NEAR_TRAYS.x and -global_basis.z.dot(way.normalized()) > NEAR_TRAYS.y
-	return washer if is_there and washer.prompt(game.hands.of(peer_id)).begins_with("E : ") else null
+	var best: Node3D = null
+	var most := NEAR_TRAYS.y
+	for washer: Node3D in [game.stations[game.layout.washer()], game.stations.sink]:
+		var way := (washer.global_position - global_position) * Vector3(1, 0, 1)
+		var faces := -global_basis.z.dot(way.normalized())
+		if way.length() < NEAR_TRAYS.x and faces > most and washer.prompt(game.hands.of(peer_id)).begins_with("E : "):
+			most = faces
+			best = washer
+	return best
 
 
 ## The first kid in line, a little farther than arms reach, is as good as the counter in front of them.
 ## What the crosshair is on comes first, if it is of any use.
 func _aims_at_pass(hit: Node) -> bool:
 	var hand = game.hands.of(peer_id)
-	if hit != null and (hit.has_meta("drop_id") or hit.has_meta("cook") or hit.has_method("use") and hit.prompt(hand).begins_with("E : ")) or not game.stations.pass.concerns(hand):
+	if hit != null and (hit.has_meta("drop_id") or hit.has_meta("cook") or hit.has_method("use") and hit.prompt_for(hand).begins_with("E : ")) or not game.stations.pass.concerns(hand):
 		return false
 	var kid: Node3D = game.kids.front()
 	var eye := _camera.global_position
@@ -1023,7 +1046,7 @@ func prompt() -> String:
 	if game.hands.pushes_cart(peer_id) and not _cart_goes_to(l):
 		return "E : lâcher le chariot"
 	if l.has("station"):
-		return l.station.prompt(hand)
+		return l.station.prompt_for(hand)
 	if l.has("drop") and game.hands.drops.has(l.drop):
 		var thing: Dictionary = game.hands.drops[l.drop].h
 		if not game.hands.joined(l.drop, hand).is_empty():

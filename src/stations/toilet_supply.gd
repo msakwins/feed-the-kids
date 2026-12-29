@@ -28,7 +28,7 @@ func holds() -> int:
 
 
 func used_today() -> bool:
-	return game.layout.has_toilets()
+	return true
 
 
 ## A kid uses it. False when there is none left.

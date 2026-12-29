@@ -77,7 +77,7 @@ const TROLLEY_SIZE := Vector3(0.8, 1.3, 0.6)
 const FROM_LEFT := -PI / 2.0  # its back to the left wall
 const FROM_RIGHT := PI / 2.0
 const STATIONS := [
-	# Along the back, from left to right: meat and fish, vegetables, pizza, then fries
+	# Along the back, from left to right: meat, vegetables, pizza, then fries and fish
 	# (fridge next to the grill, freezer next to the fryer), and what vegetables are peeled and cut with.
 	["fridge", Fridge, Vector3(1.2, 1.68, 0.85), Vector3(-4.6, 0.84, 5.4), Color.TRANSPARENT],
 	["grill", Grill, Vector3(2.0, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
@@ -120,7 +120,7 @@ const STATIONS := [
 	# In the changing room.
 	["mirror", Mirror, Vector3(ChangingRoom.MIRROR.x, ChangingRoom.MIRROR.y, 0.06), ChangingRoom.MIRROR_AT, Color.TRANSPARENT, PI],
 	# Behind the painting (secret_room.gd says where).
-	["hats", WitchHats, Vector3(0.6, 1.3, 0.6), Vector3(0, 0.65, SecretRoom.AT_Z), Color.TRANSPARENT, FROM_RIGHT],
+	["hats", WitchHats, Vector3(0.6, 1.3, 0.6), Vector3(0, 0.65, SecretRoom.AT_Z[0]), Color.TRANSPARENT, FROM_RIGHT],
 	# In the electrical room.
 	["breaker", Breaker, Vector3(0.78, 0.86, 0.16), Vector3(-11.31, 1.3, -2.15), Color.TRANSPARENT, FROM_LEFT],
 	["order", OrderDesk, Vector3(1.24, 1.24, 0.6), Vector3(-11.09, 0.644, -3.5), Color.TRANSPARENT, FROM_LEFT],

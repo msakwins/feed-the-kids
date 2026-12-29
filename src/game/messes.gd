@@ -1,7 +1,7 @@
 extends Node3D
 ## Food dropped on the floor. Nobody sits by it, kids walk slowly through it
 ## and may fall with their meal (kids.gd), and cooks slip on it, until one of them sweeps it with the broom.
-## In the kitchen, machines drip, and something spills now and then, anywhere: those spills grow until someone mops them. They slow cooks down, and
+## In the kitchen, machines drip, and something spills now and then, anywhere, once cooks have cooked something: those spills grow until someone mops them. They slow cooks down, and
 ## the biggest make them fall.
 ## The host decides; friends get the list in the snapshots.
 
@@ -30,6 +30,7 @@ var all := {}  # id -> where
 var spills := {}  # id -> [where, how big (1 to Config.SPILL_BIG), "oil" or "water"]
 var _grows_in := {}  # id -> seconds before it grows (host)
 var _next_spill := 0.0  # seconds (host)
+var _has_cooked := false  # has a machine been used today? (host)
 var _nodes := {}
 var _next := 1
 
@@ -38,6 +39,7 @@ func reset() -> void:
 	all.clear()
 	spills.clear()
 	_grows_in.clear()
+	_has_cooked = false
 	_next_spill = _between(Config.SPILL_EVERY) * game.service.pace().every / game.service.often("spills")
 
 
@@ -154,7 +156,8 @@ func _process(delta: float) -> void:
 			_grows_in[id] -= delta
 			if _grows_in[id] <= 0.0:
 				_grow(id)
-		if game.service.happens("spills") and not game.service.preparing and not game.service.closing:
+		_has_cooked = _has_cooked or game.stations.values().any(func(station): return station.state in ["cooking", "ready", "burnt"])
+		if _has_cooked and game.service.happens("spills") and not game.service.preparing and not game.service.closing:
 			_next_spill -= delta
 			if _next_spill <= 0.0:
 				_next_spill = _between(Config.SPILL_EVERY) * game.service.pace().every / game.service.often("spills")

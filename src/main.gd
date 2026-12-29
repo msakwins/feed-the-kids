@@ -41,6 +41,8 @@ const GiftScreen = preload("res://src/ui/gift_screen.gd")
 const ShopScreen = preload("res://src/ui/shop_screen.gd")
 const LoadingScreen = preload("res://src/ui/loading_screen.gd")
 const WarmUp = preload("res://src/game/warm_up.gd")
+const Shapes = preload("res://src/art/shapes.gd")
+const Settle = preload("res://src/art/settle.gd")
 const OrderScreen = preload("res://src/ui/order_screen.gd")
 const Guide = preload("res://src/world/guide.gd")
 const Sounds = preload("res://src/audio/sounds.gd")
@@ -170,6 +172,8 @@ func _ready() -> void:
 
 func _warm_up() -> void:
 	get_viewport().disable_3d = false
+	Shapes.forget_unused()  # the warm-up makes what a day needs
+	Settle.forget_unused()
 	var warm_up := WarmUp.new()
 	add_child(warm_up)
 	await warm_up.run()
@@ -249,7 +253,7 @@ func _keys() -> void:
 
 ## Does the day wait for the cooks: to open the canteen, or to end?
 func is_waiting_for_all() -> bool:
-	return service.started and (service.preparing or service.bell_rang)
+	return service.started and (service.preparing or service.all_gone or service.bell_rang)
 
 
 ## Host: every cook is ready.
@@ -258,7 +262,7 @@ func _go_on() -> void:
 		service.start(day_intro.chosen_day())
 	elif service.started and service.preparing:
 		service.open_doors()
-	elif service.started and service.bell_rang:
+	elif service.started and (service.all_gone or service.bell_rang):
 		service.finish()
 
 
@@ -403,7 +407,7 @@ func _apply_options() -> void:
 ## Everything of today's menu cooking at once, and a full plate in the hands.
 func _show_sample_food() -> void:
 	var wants := Menu.pick(service.rules())
-	for start: Array in [["steak", "grill", "raw_steak"], ["fish", "grill", "raw_fish"], ["fries", "fryer", "raw_fries"],
+	for start: Array in [["steak", "grill", "raw_steak"], ["fish", "fryer", "raw_fish"], ["fries", "fryer", "raw_fries"],
 			["pizza", "oven", "raw_pizza"], ["carrots", "pot", "peeled_carrots"], ["beans", "pot", "raw_beans"],
 			["chicken", "oven", "raw_chicken"], ["lasagna", "oven", "raw_lasagna"], ["hachis", "oven", "raw_hachis"], ["pasta", "pot", "raw_pasta"],
 			["mash", "pot", "peeled"], ["broccoli", "pot", "raw_broccoli"], ["peas", "pot", "raw_peas"],

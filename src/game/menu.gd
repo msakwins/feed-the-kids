@@ -24,7 +24,7 @@ const FOODS := {
 	"carrots": {"name": "les carottes", "menu": "Carottes", "ready": "cooked_carrots", "needs": ["raw_carrots"]},
 	"beans": {"name": "les haricots verts", "menu": "Haricots verts", "ready": "cooked_beans", "needs": ["raw_beans"]},
 	"omelette": {"name": "l'omelette", "menu": "Omelette", "ready": "omelettes", "needs": ["eggs"]},
-	"lentils": {"name": "les lentilles-saucisses", "menu": "Lentilles-saucisses", "ready": "lentil_dish", "needs": ["raw_lentils", "raw_sausage"]},
+	"lentils": {"name": "la saucisse lentilles", "menu": "Saucisse lentilles", "ready": "lentil_dish", "needs": ["raw_lentils", "raw_sausage"]},
 	"dauphinois": {"name": "le gratin dauphinois", "menu": "Gratin dauphinois", "ready": "dauphinois", "needs": ["raw_potatoes", "cream", "cheese"]},
 	"couscous": {"name": "le couscous", "menu": "Couscous", "ready": "couscous", "needs": ["semolina", "raw_merguez"]},
 	"chili": {"name": "le chili", "menu": "Chili con carne", "ready": "chili", "needs": ["red_beans", "raw_steak"]},

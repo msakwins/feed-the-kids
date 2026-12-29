@@ -1,14 +1,12 @@
 extends "res://src/stations/station.gd"
 ## Clean plates, one for each kid to serve, or clean glasses (kids take theirs).
-## When none is left, cooks can buy a few made of paper: they are thrown away once used.
+## When none is left, some must be washed.
 
-var _paper := 0  # how many of those are in use (host)
 var _owned := 0  # what the canteen had when it was last counted
 
 
 func reset() -> void:
 	super()
-	_paper = 0
 	_owned = game.layout.how_many(kind)
 	count = _owned
 	refresh()
@@ -24,17 +22,13 @@ func equip() -> void:
 
 
 func put_back(n: int) -> void:
-	var thrown := mini(n, _paper)
-	_paper -= thrown
-	count = mini(game.layout.how_many(kind), count + n - thrown)
+	count = mini(game.layout.how_many(kind), count + n)
 	refresh()
 
 
 func prompt(hand) -> String:
 	if Items.is_type(hand, "clean"):
 		return "E : ranger la vaisselle propre"
-	if hand == null and count == 0:
-		return "E : ajouter %d %s en carton · %d %s" % [Config.PAPER, "assiettes" if kind == "plates" else "verres", Config.PAPER_PRICE, Config.COIN]
 	if kind != "plates":
 		return ""
 	if _is_unused(hand):
@@ -48,8 +42,6 @@ func _use(peer: int, hand) -> void:
 		game.stations.plates.put_back(hand.n)
 		game.stations.glasses.put_back(hand.n)
 		game.hands.empty(peer)
-	elif hand == null and count == 0:
-		_buy_paper()
 	elif kind != "plates":
 		return
 	elif _is_unused(hand):
@@ -57,12 +49,6 @@ func _use(peer: int, hand) -> void:
 		game.hands.empty(peer)
 	elif hand == null and take_one():
 		game.hands.give(peer, Items.new_plate())
-
-
-func _buy_paper() -> void:
-	game.service.pay_paper()
-	_paper += Config.PAPER
-	count = Config.PAPER
 
 
 func _is_unused(hand) -> bool:

@@ -1,18 +1,18 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-28.46"
+const VERSION := "2026-12-29.47"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
 
 ## One service a day, Monday to Friday (calendar.gd makes the next weeks harder).
 const DAYS := [
-	{"day": "Lundi", "kids": 10, "every": 12.0, "patience": 90.0},
-	{"day": "Mardi", "kids": 12, "every": 11.5, "patience": 80.0},
-	{"day": "Mercredi", "kids": 14, "every": 11.0, "patience": 80.0},
-	{"day": "Jeudi", "kids": 16, "every": 10.5, "patience": 75.0},
-	{"day": "Vendredi", "kids": 18, "every": 10.0, "patience": 75.0},
+	{"day": "Lundi", "kids": 14, "every": 10.5, "patience": 90.0},
+	{"day": "Mardi", "kids": 16, "every": 10.0, "patience": 80.0},
+	{"day": "Mercredi", "kids": 18, "every": 9.6, "patience": 80.0},
+	{"day": "Jeudi", "kids": 20, "every": 9.3, "patience": 75.0},
+	{"day": "Vendredi", "kids": 22, "every": 9.0, "patience": 75.0},
 ]
 ## Garlands.
 const ITALY := "italy"
@@ -39,18 +39,20 @@ const STARS := [0, 4, 9, 15, 22]
 const KITCHENS := [
 	{"machines": 0, "right": 1.8, "back": 3.6, "hall": 3.3, "tables": 2, "without": ["counter_left", "counter_right"],
 		"homes": {"table": [-2.2, 0.45, 0], "board": [-0.8, 0.45, 0], "counter_middle": [1.47, 1.25, 1], "fridge": [-6.35], "dishwasher": [-5.2, 3.15, 0], "freezer": [-0.3], "fryer": [1.0], "cutter": [-4.35], "peeler": [-4.35]}},
-	{"machines": 3, "right": 3.8, "back": 5.95, "hall": 4.9, "tables": 4, "without": [], "homes": {"cutter": [3.4], "peeler": [-5.6]}},
+	{"machines": 3, "right": 2.8, "back": 4.4, "hall": 4.9, "tables": 4, "without": ["counter_left", "counter_right"],
+		"homes": {"fridge": [-5.5], "grill": [-3.8], "pot": [-2.3], "oven": [-1.25], "fryer": [0.1], "freezer": [1.5], "peeler": [-1.95, 1.95, 0], "cutter": [-2.75, 1.95, 0], "table": [-0.72, 1.95, 0], "board": [0.68, 1.95, 0]}},
 	{"machines": 9, "right": 5.3, "back": 5.95, "hall": 4.9, "tables": 4, "without": [], "homes": {}},
 ]
 
 ## The menus of a week for the MACHINES a kitchen has, when there are not all of them yet. The last one to come is used every day.
+## Fish is on Fridays, once there is a fryer.
 const EARLY_MENUS := {
 	[]: [  # grill and pot: always a vegetable
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans"], "starter": "", "dessert": "yogurt"},
-		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
+		{"title": "Saucisse lentilles", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
 		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "", "dessert": "yogurt", "flags": ITALY},
 		{"title": "Steak ou pâtes", "mains": ["steak", "tomato_pasta"], "sides": ["peas"], "starter": "", "dessert": "fruit"},
-		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["broccoli"], "starter": "", "dessert": "fruit"},
+		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["broccoli"], "starter": "", "dessert": "fruit"},
 	],
 	["fryer"]: [
 		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt"},
@@ -61,10 +63,10 @@ const EARLY_MENUS := {
 	],
 	["cutter"]: [
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans"], "starter": "cucumbers", "dessert": "yogurt"},
-		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Saucisse lentilles", "mains": ["lentils", "tomato_pasta"], "sides": ["broccoli"], "starter": "cucumbers", "dessert": "fruit"},
 		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": ["beans"], "starter": "cucumbers", "dessert": "yogurt", "flags": ITALY},
 		{"title": "Steak ou pâtes", "mains": ["steak", "tomato_pasta"], "sides": ["peas"], "starter": "cucumbers", "dessert": "fruit"},
-		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["broccoli"], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["broccoli"], "starter": "cucumbers", "dessert": "yogurt"},
 	],
 	["fryer", "cutter"]: [
 		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
@@ -82,10 +84,10 @@ const EARLY_MENUS := {
 	],
 	["cutter", "peeler"]: [
 		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
-		{"title": "Lentilles-saucisses", "mains": ["lentils", "omelette"], "sides": ["carrots"], "starter": "cucumbers", "dessert": "fruit"},
+		{"title": "Saucisse lentilles", "mains": ["lentils", "omelette"], "sides": ["carrots"], "starter": "cucumbers", "dessert": "fruit"},
 		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "yogurt", "flags": ITALY},
 		{"title": "Steak purée", "mains": ["steak", "tomato_pasta"], "sides": ["mash", "carrots"], "starter": "cucumbers", "dessert": "fruit"},
-		{"title": "Jour du poisson", "mains": ["fish", "omelette"], "sides": ["mash", "broccoli"], "starter": "grated_carrots", "dessert": "yogurt"},
+		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "broccoli"], "starter": "grated_carrots", "dessert": "yogurt"},
 	],
 	["fryer", "cutter", "peeler"]: [
 		{"title": "Frites maison", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit"},
@@ -113,7 +115,7 @@ const EARLY_MENUS := {
 		{"title": "Galette des rois", "mains": ["chicken", "tomato_pasta"], "sides": ["carrots", "beans"], "starter": "", "dessert": "galette", "flags": GOLD},
 		{"title": "Curry d'Inde", "mains": ["curry", "omelette"], "sides": ["peas"], "starter": "cucumbers", "dessert": "yogurt", "flags": INDIA},
 		{"title": "Lasagnes", "mains": ["lasagna", "omelette"], "sides": ["carrots"], "starter": "grated_carrots", "dessert": "fruit"},
-		{"title": "Poisson ou poulet", "mains": ["fish", "chicken", "omelette"], "sides": ["mash"], "starter": "grated_carrots", "dessert": "yogurt"},
+		{"title": "Poulet purée", "mains": ["chicken", "omelette"], "sides": ["mash", "broccoli"], "starter": "grated_carrots", "dessert": "yogurt"},
 	],
 }
 ## The menus of each week, Monday to Friday, with all the machines. They take turns for ever.
@@ -141,7 +143,7 @@ const MENUS := [
 		{"title": "Lasagnes", "mains": ["lasagna", "omelette"], "sides": [], "starter": "grated_carrots", "dessert": "yogurt"},
 		{"title": "Chandeleur", "mains": ["chicken", "dauphinois"], "sides": ["peas"], "starter": "", "dessert": "crepes", "flags": SWEET},
 		{"title": "Couscous du Maroc", "mains": ["couscous", "omelette"], "sides": [], "starter": "grated_carrots", "dessert": "fruit", "flags": MOROCCO},
-		{"title": "Lentilles-saucisses", "mains": ["lentils", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "fruit"},
+		{"title": "Saucisse lentilles", "mains": ["lentils", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "pizza"], "sides": ["broccoli"], "starter": "", "dessert": "yogurt"},
 	],
 	[
@@ -176,14 +178,14 @@ const STAR_SHARES := [0.5, 0.75, 0.92]  # of the kids to serve, for each star
 ## between two of them (`every`), their `patience`, and seconds before food burns, then before it catches fire (`burn`).
 ## `line`: more or less of them waiting at once. `calm`: no trouble comes twice in a day, and groups are smaller.
 const DIFFICULTIES := [
-	{"name": "Facile", "kids": 0.7, "every": 1.35, "patience": 1.5, "burn": 2.0, "line": -1, "calm": true, "stars": [0.4, 0.65, 0.85]},
+	{"name": "Facile", "kids": 0.55, "every": 1.55, "patience": 1.5, "burn": 2.0, "line": -1, "calm": true, "stars": [0.4, 0.65, 0.85]},
 	{"name": "Normal", "kids": 1.0, "every": 1.0, "patience": 1.0, "burn": 1.0, "line": 0, "calm": false, "stars": STAR_SHARES},
 	{"name": "Difficile", "kids": 1.2, "every": 0.85, "patience": 0.8, "burn": 0.7, "line": 1, "calm": false, "stars": STAR_SHARES},
 ]
 const NORMAL := 1
 const TIDY_TIME := 20.0  # seconds to clean once the last kid is out, before the bell and the end of the day
 const TIDY_MAX := 60.0  # …at most, if one stays behind
-const FIRST_KID := 90.0  # seconds to cook, once the day has started, before the first kid; before that, cooks build and shop as long as they like
+const FIRST_KID := 60.0  # seconds to cook, once the day has started, before the first kid; before that, cooks build and shop as long as they like
 const BASE_TIME := 150.0  # a service lasts this, plus a little for each kid
 const TIME_PER_KID := 9.0
 const EAT_TIME := 15.0
@@ -198,7 +200,7 @@ const STOCK_MAX := 8  # trays' worth of each food the kitchen keeps, from one da
 const CRATE := 24  # how many fit in one, for what is counted one by one…
 const BAGS_IN_A_CRATE := 6  # …and for what comes in bags
 const DELIVERY_TIME := 9.0  # and the truck needs a few seconds to park
-const BIN_HOLDS := 40  # trays emptied and things thrown away, before the bag has to go out
+const BIN_HOLDS := 12  # trays emptied and things thrown away, before the bag has to go out
 
 const BATCH := 8  # how much a cook carries at once, and what a machine takes until the shop improves it
 const DISH_MAX := 16
@@ -235,13 +237,11 @@ const SINK_MAX := 8  # plates in the sink, and as many that dry beside it
 const PLATE_WASH := 1.2  # seconds to wash one
 const STRAIN_TIME := 1.5  # seconds with the pot tipped over the sink
 const TABLEWARE_LOW := 2  # shown in red from here
-const PAPER := 5  # plates or glasses made of paper, when none is left…
-const PAPER_PRICE := 2  # …for all of them
 const TROLLEY_MAX := 6  # dirty trays on each trolley; after that, or when it is away, they stay on the tables
 const FOUNTAIN_MAX := 12  # drinks in a full water jug
 const PUDDLES_MAX := 3
-const SPILL_CHANCE := 0.55  # a kid who fills a carafe leaves a puddle
-const TOILET_CHANCE := 0.4  # of a kid who has eaten, once the school has toilets
+const SPILL_CHANCE := 0.3  # a kid who fills a carafe leaves a puddle
+const TOILET_CHANCE := 0.4  # of a kid who has eaten
 const TOILET_TIME := Vector2(4.0, 6.0)  # seconds in a cabin…
 const WASH_TIME := 1.8  # …and at a sink
 const TOILET_MESS := 0.35  # paper or water left on the floor
@@ -258,7 +258,7 @@ const CARAFE_WASH := 1.2  # seconds for each one
 ## What comes later in the year: from which day on (0 = the first Monday).
 ## After the small things of the first week, one every other day. Bread is a dish, and picnics are always on a Thursday.
 const FROM_DAY := {
-	"traits": 1, "messes": 2, "spills": 2, "rubbish": 3,
+	"traits": 1, "toilets": 1, "messes": 2, "spills": 2, "rubbish": 3,
 	"allergies": 5, "bread": 6, "inspector": 7, "picnic": 8, "cuts": 9,
 	"fire": 11, "power": 13,
 	"strike": 15, "fights": 17, "wild": 19,
@@ -286,8 +286,8 @@ const DIRT_COST := 2  # …minus this for each thing left to clean
 const TIP := 2  # from a polite kid, or one who got a plaster
 ## Robots, in the order they are sold; `home`: where those on wheels wait.
 const ROBOTS := {
-	"sweeper": {"name": "Robot ménage", "price": 120, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(4.42, 0.004, -6.68)},
-	"carrier": {"name": "Robot plateaux", "price": 160, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(4.42, 0.004, -7.52)},
+	"sweeper": {"name": "Robot ménage", "price": 120, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
+	"carrier": {"name": "Robot plateaux", "price": 160, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(-1.97, 0.004, -11.35)},
 	"fry_arm": {"name": "Robot friteuse", "price": 200},
 }
 const ROBOT_REACH := 0.95  # how far a robot can be from what it cleans or takes
@@ -346,12 +346,12 @@ const FIGHT_EVERY := Vector2(25.0, 50.0)  # seconds between two fights in the li
 const FIGHT_TIME := 14.0  # they stop alone after this, and drop food…
 const FIGHT_ANGER := 2.5  # …but lose patience this many times faster until then
 const MESSES_MAX := 5
-const SPILLS_MAX := 3  # on the kitchen's floor
+const SPILLS_MAX := 2  # on the kitchen's floor
 const SPILL_BIG := 3  # the biggest size: cooks fall in it
-const SPILL_GROWS := Vector2(15.0, 40.0)  # seconds before one gets bigger, the least and the most
-const SPILL_EVERY := Vector2(25.0, 90.0)  # between two that come out of nowhere, anywhere
+const SPILL_GROWS := Vector2(25.0, 55.0)  # seconds before one gets bigger, the least and the most
+const SPILL_EVERY := Vector2(70.0, 180.0)  # between two that come out of nowhere, anywhere
 const DRIP_FAR := 1.8  # how far from the machine a drip can end up
-const DRIP_CHANCE := 0.15  # each time a wet machine is filled or emptied
+const DRIP_CHANCE := 0.08  # each time a wet machine is filled or emptied
 const DRIPS := {"fryer": "oil", "pot": "water", "dishwasher": "water"}
 const MESS_CHANCE := 0.06  # for a kid who is not clumsy
 const SLIP_CHANCE := 0.5  # a kid who carries a meal through food or water on the floor falls and loses it, once at most
@@ -382,7 +382,7 @@ const PASS_X := -2.2  # where the front kid stands and gets their plate
 ## Where the starters and the desserts stand (cold_0 and cold_1), and where kids stop in front of them: along the right
 ## wall of the small school, then beside the counter. `yaw`: how both are turned. `robots`: their own places. No furniture in `room`.
 const BUFFET := [
-	{"at": [Vector2(4.54, -4.0), Vector2(4.47, -5.4)], "stops": [Vector3(3.8, 0, -4.05), Vector3(3.65, 0, -5.4)], "yaw": PI / 2.0, "room": Rect2(3.52, -6.2, 1.43, 3.05), "robots": Rect2(3.95, -7.95, 0.95, 1.7)},
+	{"at": [Vector2(4.54, -4.0), Vector2(4.47, -5.4)], "stops": [Vector3(3.8, 0, -4.05), Vector3(3.65, 0, -5.4)], "yaw": PI / 2.0, "room": Rect2(3.52, -6.2, 1.43, 3.05), "robots": Rect2(-2.4, -11.85, 1.7, 0.95)},
 	{"at": [Vector2(4.75, -3.53), Vector2(6.2, -3.6)], "stops": [Vector3(4.75, 0, -4.3), Vector3(6.2, 0, -4.45)], "yaw": 0.0, "room": Rect2(4.0, -4.9, 3.0, 1.75), "robots": Rect2(7.05, -4.35, 1.8, 0.95)},
 ]
 const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
@@ -396,23 +396,27 @@ const TABLES_OWNED := 4
 const TABLE_PRICES := [60, 80, 100, 120, 140, 160]  # each one costs more
 ## The school grows: a bigger kitchen (KITCHENS), a bigger dining hall and more kids. `right`: x of the hall's right wall.
 const SCHOOLS := [
-	{"name": "Petite école", "price": 0, "right": 4.9, "tables": 2, "kitchen": "Petite cuisine", "more_kids": 0, "max_kids": 18},
-	{"name": "École moyenne", "price": 200, "right": 9.8, "tables": 7, "kitchen": "Cuisine moyenne", "more_kids": 6, "max_kids": 48},
+	{"name": "Petite école", "price": 0, "right": 4.9, "tables": 2, "kitchen": "Petite cuisine", "more_kids": 0, "max_kids": 28},
+	{"name": "École moyenne", "price": 200, "right": 4.9, "tables": 4, "kitchen": "Cuisine moyenne", "more_kids": 6, "max_kids": 48},
 	{"name": "Grande école", "price": 500, "right": 12.6, "tables": 10, "kitchen": "Grande cuisine", "more_kids": 12, "max_kids": 60},
 ]
 const BENCH_Z := 0.75  # benches, on both sides of a table
 const TABLE_TOP := 0.75
 
 
-## `right`: x of the hall's right wall, which those of the small school follow.
+## Is its dining hall the wide one?
+static func is_big(school: int) -> bool:
+	return school == SCHOOLS.size() - 1
+
+
+## `right`: x of the hall's right wall, which those of the smaller schools follow.
 static func buffet(school: int, right: float) -> Dictionary:
-	var out: Dictionary = BUFFET[mini(school, BUFFET.size() - 1)].duplicate()
-	if school == 0:
+	var out: Dictionary = BUFFET[1 if is_big(school) else 0].duplicate()
+	if not is_big(school):
 		var by := right - SCHOOLS[0].right
 		out.at = out.at.map(func(at): return at + Vector2(by, 0))
 		out.stops = out.stops.map(func(at): return at + Vector3(by, 0, 0))
 		out.room = Rect2(out.room.position + Vector2(by, 0), out.room.size)
-		out.robots = Rect2(out.robots.position + Vector2(by, 0), out.robots.size)
 	return out
 
 

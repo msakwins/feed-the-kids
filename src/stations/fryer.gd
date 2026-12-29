@@ -1,6 +1,6 @@
 extends "res://src/stations/cooker.gd"
 ## A deep tank of hot oil, and a second one under a lid until the shop opens it. The baskets slide in, the oil simmers, and
-## once the fries, or the doughnuts, are golden the baskets come back up and drip.
+## once the fries, the fish or the doughnuts are golden the baskets come back up and drip.
 
 const Bits = preload("res://src/stations/bits.gd")
 const Liquid = preload("res://src/art/liquid.gd")
@@ -14,6 +14,9 @@ const OIL := -0.045  # from the top
 const OIL_COLOR := Color(0.88, 0.6, 0.16, 0.8)
 const OIL_LIGHT := Color(1.0, 0.86, 0.48)
 const OIL_BURNT := Color(0.42, 0.28, 0.14, 0.92)
+## what is in it -> [colour raw, colour cooked]
+const COLORS := {"raw_fries": [Food.FRIES_RAW, Food.FRIES_DONE], "raw_fish": [Food.FISH_RAW, Food.FISH_DONE], "dough": [Dishes.DOUGH_RAW, Dishes.DONUT]}
+const IN_BASKET := 4  # fish or doughnuts
 const BASKET := Vector3(0.42, 0.15, 0.46)
 const BASKET_UP := 0.27
 const BASKET_DOWN := 0.035  # the fries float half out of the oil
@@ -27,7 +30,7 @@ var _bubbles: Array[Bits] = []  # only while frying
 var _drips: Array[Bits] = []  # only just after
 var _splashes: Array[Bits] = []  # when the baskets go in
 var _oils: Array[Liquid] = []
-var _balls: Array[Node3D] = []  # doughnuts, instead of the fries in `units`
+var _pieces := {"raw_fish": [], "dough": []}  # instead of the fries in `units`
 var _heights := [BASKET_UP, BASKET_UP]
 var _speeds := [0.0, 0.0]
 var _arm: FryArm  # once it is bought
@@ -36,7 +39,7 @@ var _lid: Node3D  # over the second tank
 
 
 func _init() -> void:
-	recipes = {"raw_fries": "fries", "dough": "donuts"}
+	recipes = {"raw_fries": "fries", "raw_fish": "cooked_fish", "dough": "donuts"}
 	cook_time = 6.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.44, 0)
@@ -117,8 +120,12 @@ func _build_tank(x: float) -> void:
 	Shapes.rbox(basket, Vector3(0.025, 0.02, 0.2), Vector3(0, 0.08, -0.3), Palette.STEEL, 0.008)
 	Shapes.rbox(basket, Vector3(0.05, 0.05, 0.2), Vector3(0, 0.085, -0.45), Palette.TERRACOTTA, 0.022)
 	units.append(Food.heap(basket, Vector3(0, -BASKET.y / 2.0 + 0.006, 0), "fries", Food.FRIES_RAW, 120, Vector2(BASKET.x - 0.02, BASKET.z - 0.02), false, 1 if x > 0 else 2))
-	for i in 4:
-		_balls.append(Dishes.donut(basket, Vector3(0.09 * (-1 if i % 2 else 1), -0.005, 0.1 * (-1 if i < 2 else 1)), 0.062, Dishes.DOUGH_RAW, false))
+	for i in IN_BASKET:
+		var side := Vector2(-1 if i % 2 else 1, -1 if i < 2 else 1)
+		_pieces.dough.append(Dishes.donut(basket, Vector3(0.09 * side.x, -0.005, 0.1 * side.y), 0.062, Dishes.DOUGH_RAW, false))
+		var fish := Food.fish(basket, Vector3(0.1 * side.x, -0.02, 0.107 * side.y), Food.FISH_RAW, 0.2)
+		fish.rotation.y = PI / 2.0 * side.x + 0.12 * side.y
+		_pieces.raw_fish.append(fish)
 	var drip := Bits.new(Bits.ball(0.007), OIL_COLOR, Vector2(BASKET.x, BASKET.z) * 0.8, 7, 0.35, 0.05, 6.0)
 	drip.position.y = -BASKET.y / 2.0
 	basket.add_child(drip)
@@ -158,15 +165,16 @@ func _update_look() -> void:
 	_lid.visible = _baskets_used() == 1
 	_baskets[1].visible = not _lid.visible
 	var full := ceili(count / float(Config.BATCH))
-	show_units(0 if what == "dough" else full)
-	for i in _balls.size():
-		var ball := _balls[i]
-		ball.visible = i < full * 4 and what == "dough"
-		Food.paint(ball, Food.cooking_color(Dishes.DOUGH_RAW, Dishes.DONUT, state, progress()))
+	show_units(0 if _pieces.has(what) else full)
+	for each: String in _pieces:
+		for i in _pieces[each].size():
+			_pieces[each][i].visible = i < full * IN_BASKET and what == each
 	for oil in _oils:
 		oil.tint(OIL_BURNT if is_burnt() else OIL_COLOR, OIL_LIGHT.darkened(0.5) if is_burnt() else OIL_LIGHT)
-	for fries in units:
-		Food.paint(fries, Food.cooking_color(Food.FRIES_RAW, Food.FRIES_DONE, state, progress()))
+	if COLORS.has(what):
+		var color := Food.cooking_color(COLORS[what][0], COLORS[what][1], state, progress())
+		for food: Node3D in _pieces.get(what, units):
+			Food.paint(food, color)
 
 
 ## A cream cabinet, hollow under the two tanks, with a steel top around them.

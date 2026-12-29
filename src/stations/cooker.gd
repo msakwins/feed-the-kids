@@ -43,6 +43,11 @@ var _loose: Array[Node3D] = []  # the parts of the door that comes off…
 var _loose_at := []  # …where it is, and its size
 
 
+func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
+	super(station_kind, the_game, box)
+	from_crates = Config.BATCH
+
+
 ## How much of `put` it takes at once: more once the shop improved it.
 func holds(_put := what) -> int:
 	return _improved().get("holds", Config.BATCH)

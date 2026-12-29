@@ -113,8 +113,7 @@ func come() -> void:
 	_stops.clear()
 	for in_hall: bool in [true, false]:
 		_stops.append_array(_places(ways, game.layout.room(in_hall)))
-	if game.layout.has_toilets():
-		_stops.insert(1, game.canteen.hall.toilets.inside())
+	_stops.insert(1, game.canteen.hall.toilets.inside())
 	is_here = true
 	_body.stand_at(position)
 	game.network.announce("Inspection")

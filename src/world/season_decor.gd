@@ -4,6 +4,7 @@ extends Node3D
 ## the player does not want it (options).
 
 const Shapes = preload("res://src/art/shapes.gd")
+const Config = preload("res://src/game/config.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Calendar = preload("res://src/game/calendar.gd")
 const Christmas = preload("res://src/art/christmas.gd")
@@ -113,7 +114,7 @@ func _show(room: String, build: Callable) -> void:
 
 
 func _tree_at() -> Vector3:
-	return _in_small_hall(TREE_IN_SMALL_HALL) if game.layout.school == 0 else TREE
+	return _in_small_hall(TREE_IN_SMALL_HALL) if not Config.is_big(game.layout.school) else TREE
 
 
 ## Its right wall moves too.
@@ -129,7 +130,7 @@ func _hall(to: Node3D, right: float) -> void:
 	_tree(to, _tree_at(), TREE_HIGH)
 	for i in GIFTS.size():
 		var gift: Array = GIFTS[i]
-		var it := Shapes.pivot(to, _in_small_hall(GIFTS_IN_SMALL_HALL[i]) if game.layout.school == 0 else gift[0])
+		var it := Shapes.pivot(to, _in_small_hall(GIFTS_IN_SMALL_HALL[i]) if not Config.is_big(game.layout.school) else gift[0])
 		it.rotation.y = gift[4]
 		Christmas.gift(it, gift[1], gift[2], gift[3])
 
@@ -174,7 +175,7 @@ func _seasonal_hall(to: Node3D, right: float) -> void:
 		for one: Vector2 in HANGING:
 			_hanging(to, Vector3(x + one.x, 2.95 - one.y, -8.3 + one.x), i)
 			i += 1
-	_cupboard(Shapes.pivot(to, _in_small_hall(CUPBOARD_IN_SMALL_HALL) if game.layout.school == 0 else CUPBOARD))
+	_cupboard(Shapes.pivot(to, _in_small_hall(CUPBOARD_IN_SMALL_HALL) if not Config.is_big(game.layout.school) else CUPBOARD))
 
 
 ## From one point to the other, sagging between its nails.

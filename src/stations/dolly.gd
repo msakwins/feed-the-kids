@@ -3,6 +3,7 @@ extends "res://src/stations/wheeled.gd"
 ## and the shelves, or the big box of a new machine (big_box.gd). Empty, it is also a toy: two cooks can get on it, one sitting
 ## in front and one standing behind them, and a third one pushes. Shoved, it rolls on for a while.
 
+const Menu = preload("res://src/game/menu.gd")
 const Crate = preload("res://src/art/crate.gd")
 const BigBox = preload("res://src/art/big_box.gd")
 
@@ -26,6 +27,7 @@ var riders: Array:
 		return seats.filter(func(peer): return peer != 0)
 var _rolling := Vector3.ZERO  # its speed when nobody holds it (host)
 var _load: Node3D
+var _upper: CollisionShape3D  # of the crates on the others: cooks aim at them too
 
 
 func _init() -> void:
@@ -84,6 +86,43 @@ func take_off(crate: Array) -> void:
 	crates.remove_at(crates.rfind(crate))
 	_uses += 1
 	refresh()
+
+
+func words_to_take(hand, what: String) -> String:
+	return "Prendre · " + Menu.GOODS[crates[_looked_at(what)][0]].name if hand == null and not crates.is_empty() else ""
+
+
+func hand_over(_hand, what: String) -> Dictionary:
+	var i := _looked_at(what)
+	var crate: Array = crates[i]
+	crates[i] = crates[-1]  # so that none hangs in the air
+	crates.pop_back()
+	_uses += 1
+	refresh()
+	return {"t": "crate", "good": crate[0], "n": crate[1]}
+
+
+func _looked_at(what: String) -> int:
+	return clampi(int(what), 0, crates.size() - 1) if what != "" else crates.size() - 1
+
+
+## The number of the crate the crosshair is on, or closest to.
+func look_in(eye: Vector3, way: Vector3, hand) -> String:
+	var best := ""
+	var near := INF
+	for i in crates.size() if hand == null else 0:
+		var at: Vector3 = to_global(_place_of(i) + Vector3(0, Crate.SIZE.y / 2.0 - top, 0))
+		var away := (at - eye).cross(way.normalized()).length() + 0.1 * (at - eye).length()  # the nearest one hides the others
+		if away < near:
+			near = away
+			best = str(i)
+	return best
+
+
+## Where a crate is on it, from the floor.
+static func _place_of(i: int) -> Vector3:
+	var at: Vector2 = STACKS[i % 3]
+	return Vector3(at.x, RIDE_HEIGHT + int(i / 3.0) * Crate.SIZE.y, at.y)
 
 
 ## Is it where the driver can load it?
@@ -182,6 +221,10 @@ func _build() -> void:
 	shape.shape = box
 	shape.position = Vector3(0, 0.44, LONG / 2.0)
 	add_child(shape)
+	_upper = CollisionShape3D.new()
+	_upper.shape = BoxShape3D.new()
+	_upper.disabled = true
+	add_child(_upper)
 
 
 func _wheel(parent: Node3D, at: Vector3, r: float) -> void:
@@ -202,6 +245,12 @@ func _look() -> Array:
 
 
 func _update_look() -> void:
+	var above := crates.size() - STACKS.size()
+	_upper.disabled = above <= 0
+	if above > 0:
+		var first := _place_of(STACKS.size())
+		var last := _place_of(crates.size() - 1)
+		_upper.shape.size = Vector3(Crate.SIZE.x, Crate.SIZE.y, last.z - first.z + Crate.SIZE.z)
+		_upper.position = (first + last) / 2.0 + Vector3(0, Crate.SIZE.y / 2.0 - top, 0)
 	Crate.pile(_load, crates.map(func(crate): return crate[0]), func(i: int) -> Array:
-		var at: Vector2 = STACKS[i % 3]
-		return [Vector3(at.x, RIDE_HEIGHT + int(i / 3.0) * Crate.SIZE.y, at.y), TURNS[i]])
+		return [_place_of(i), TURNS[i]])

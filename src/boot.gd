@@ -10,6 +10,8 @@ const Settle = preload("res://src/art/settle.gd")
 const GAME := "res://main.tscn"
 const SHARE := 0.45  # of the loading bar
 
+var _shapes := []  # see Shapes.read_meshes()
+
 
 func _ready() -> void:
 	var loading := LoadingScreen.new()
@@ -21,28 +23,28 @@ func _ready() -> void:
 	if await only_once.is_second():
 		get_tree().quit()
 		return
-	var files := [GAME]
-	if ResourceLoader.exists(Shapes.BAKED):
-		files.append(Shapes.BAKED)
+	var read_shapes := func(): _shapes = Shapes.read_meshes()
+	var has_shapes := ResourceLoader.exists(Shapes.BAKED)
 	if OS.has_feature("threads"):  # not in a browser
-		for file: String in files:
-			ResourceLoader.load_threaded_request(file, "", true)
+		var task := WorkerThreadPool.add_task(read_shapes) if has_shapes else -1
+		ResourceLoader.load_threaded_request(GAME, "", true)
 		loading.show_progress(SHARE)
-		while files.any(func(file): return ResourceLoader.load_threaded_get_status(file) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		while ResourceLoader.load_threaded_get_status(GAME) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or has_shapes and not WorkerThreadPool.is_task_completed(task):
 			await get_tree().process_frame
-	if files.size() > 1:
-		_use_meshes(_read(Shapes.BAKED))
+		if has_shapes:
+			WorkerThreadPool.wait_for_task_completion(task)
+	elif has_shapes:
+		read_shapes.call()
+	if has_shapes:
+		Shapes.use_meshes(_shapes)
+		Settle.saved = _shapes[2]
+		_shapes = []
 	var game: Node = (_read(GAME) as PackedScene).instantiate()
 	game.loading = loading
 	loading.reparent(get_tree().root)
 	get_tree().root.add_child(game)
 	get_tree().current_scene = game
 	queue_free()
-
-
-func _use_meshes(baked: Resource) -> void:
-	Shapes.use_meshes(baked)
-	Settle.baked.merge(baked.get_meta("together", {}))
 
 
 func _read(file: String) -> Resource:

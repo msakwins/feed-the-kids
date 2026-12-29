@@ -39,6 +39,8 @@ var top := 0.5  # height of the top, from the middle of the station
 var front := -0.5  # where the front face is
 var units: Array[Node3D] = []  # one piece of food or tableware per unit of `count`
 
+var from_crates := 0  # how much of one a cook puts in at once; 0 = nothing goes from a crate to it
+
 var _uses := 0  # goes up each time something happened here
 var _uses_seen := 0
 var _jobs_seen := {}  # cook -> the last thing they did here
@@ -85,8 +87,12 @@ func equip() -> void:
 
 ## Host only: cook `peer` presses E here.
 func use(peer: int) -> void:
-	var before := [game.hands.of(peer), snapshot()].duplicate(true)
-	_use(peer, game.hands.of(peer))
+	var hand = game.hands.of(peer)
+	var before := [hand, snapshot()].duplicate(true)
+	if _opens(hand):
+		_use_crate(peer, hand)
+	else:
+		_use(peer, hand)
 	if before != [game.hands.of(peer), snapshot()]:
 		_uses += 1
 		game.hands.did(peer, job(before[0], game.hands.of(peer), before[1][0]), kind, job_at())
@@ -154,6 +160,35 @@ func apply_snapshot(data: Array) -> void:
 
 func tell(peer: int, text: String) -> void:
 	game.network.tell(peer, text)
+
+
+# --- What comes from the truck ---
+
+## The text under the crosshair, for a crate too.
+func prompt_for(hand) -> String:
+	return prompt(_unpacked(hand) if _opens(hand) else hand)
+
+
+## Does what is in the crate they hold go straight in here?
+func _opens(hand) -> bool:
+	return from_crates > 0 and Items.is_type(hand, "crate")
+
+
+func _unpacked(crate: Dictionary) -> Dictionary:
+	return {"t": crate.good, "n": mini(crate.n, from_crates)}
+
+
+## What does not fit stays in the crate.
+func _use_crate(peer: int, crate: Dictionary) -> void:
+	var some := _unpacked(crate)
+	var n: int = some.n
+	game.hands.give(peer, some)
+	_use(peer, some)
+	var left: int = crate.n - n + (some.n if game.hands.of(peer) != null else 0)
+	if left > 0:
+		game.hands.give(peer, {"t": "crate", "good": crate.good, "n": left})
+	else:
+		game.hands.empty(peer)
 
 
 # --- For each station to fill in ---

@@ -39,6 +39,7 @@ const UP_AGAIN := 0.45  # …and to stand up
 const SEATED := ["eating", "hurt"]
 const TRAY_SEATED := 0.775  # on the table, whatever the kid's size
 
+const WIDE := ["afro", "braids", "under_hat_braids"]  # these are not the tallest ones: they would not fit through doors
 const STYLES := ["bob", "short", "curls", "braids", "spikes", "long", "crop", "bun", "under_hat_short", "wavy", "bowl", "two_buns", "afro", "under_hat_long", "ponytail"]
 const HIDE_EARS := ["bob", "long", "wavy"]
 const BEANIES := [Color(0.96, 0.57, 0.34), Color(0.91, 0.38, 0.4), Color(0.37, 0.64, 0.86)]
@@ -103,7 +104,7 @@ func build(kid_id: int, start: Vector3, character: String) -> void:
 	_skin = Palette.SKINS[kid_id % Palette.SKINS.size()]
 	_hair = Palette.HAIR[int(kid_id / 2.0) % Palette.HAIR.size()]
 	_clothes = KidClothes.new(_outfit, _skin)
-	scale = Vector3.ONE * (0.9 + (kid_id % 5) * 0.05)
+	scale = Vector3.ONE * minf(0.9 + (kid_id % 5) * 0.05, 1.0 if _style in WIDE else 1.1)
 
 	Shapes.shadow(self, Vector2(0.36, 0.3), Vector3(0, 0.008, 0), 0.16, 0.5, true)
 	for x: float in [-0.065, 0.065]:

@@ -36,7 +36,7 @@ const Burger = preload("res://src/art/burger.gd")
 
 const STEWS := {"lentils": ["raw_lentils", LENTILS], "couscous": ["semolina", SEMOLINA], "chili": ["red_beans", CHILI], "curry": ["raw_rice", RICE], "paella": ["raw_rice", SAFFRON]}
 ## The size of one grain for a mound of radius 1, and how many show.
-const GRAINS := {"raw_lentils": [Vector3(0.095, 0.05, 0.095), 60], "semolina": [Vector3(0.05, 0.045, 0.05), 80], "red_beans": [Vector3(0.17, 0.1, 0.1), 40], "raw_rice": [Vector3(0.12, 0.05, 0.05), 80]}
+const GRAINS := {"raw_lentils": [Vector3(0.048, 0.027, 0.048), 210], "semolina": [Vector3(0.05, 0.045, 0.05), 80], "red_beans": [Vector3(0.17, 0.1, 0.1), 40], "raw_rice": [Vector3(0.12, 0.05, 0.05), 80]}
 
 
 # --- Grains and stews ---
@@ -67,8 +67,9 @@ static func _mound_mesh(grain: String) -> ArrayMesh:
 	var round := SphereMesh.new()
 	round.radius = 1.0
 	round.height = 2.0
-	round.radial_segments = 7
-	round.rings = 3
+	var many := n > 100  # tiny ones: a simpler shape is enough
+	round.radial_segments = 6 if many else 7
+	round.rings = 1 if many else 3
 	var loose := SurfaceTool.new()  # without an index, like the lathe: the two kinds don't mix
 	loose.create_from(round, 0)
 	loose.deindex()

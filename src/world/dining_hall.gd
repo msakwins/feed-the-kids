@@ -2,6 +2,7 @@ extends Node3D
 ## The dining hall: tables, windows, the menu board and kids' drawings.
 
 const Shapes = preload("res://src/art/shapes.gd")
+const Decor = preload("res://src/art/decor.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const HallTable = preload("res://src/world/hall_table.gd")
@@ -9,6 +10,7 @@ const Menu = preload("res://src/game/menu.gd")
 const Config = preload("res://src/game/config.gd")
 const Settle = preload("res://src/art/settle.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const SecretRoom = preload("res://src/world/secret_room.gd")
 const HallSide = preload("res://src/world/hall_side.gd")
 const Props = preload("res://src/world/props.gd")
 const Playground = preload("res://src/world/playground.gd")
@@ -79,17 +81,26 @@ func grow(right: float) -> void:
 	_side.build(right)
 	_notices.visible = right > BOARD + 0.65
 	place_rooms()
-	var is_big := right > HallSide.FIRST  # with the toilets and the painting
-	_windows_on(_side, right - 0.02, [-7.3] if is_big else [-10.4])
-	_drawings_on(_side, right - 0.03, 1.0, [-10.6] if is_big else [-6.4, -9.15])
+	var is_big := right > HallSide.FIRST
+	if is_big:  # in a small school, there are rooms behind all of it
+		_windows_on(_side, right - 0.02, [-7.3])
+	_drawings_on(_side, right - 0.03, 1.0, [-10.7])
 	Settle.still(_side)
 	_hang_garlands()
 
 
-## Behind the right wall, once the school has some: the toilets and the starry room.
+## Behind the right wall: the starry room and the toilets.
 func place_rooms() -> void:
-	toilets.place(_side.right, game.layout.has_toilets())
-	game.canteen.secret_room.place(_side.right, game.layout.has_toilets(), game.stations.get("hats"))
+	toilets.place(_side.right)
+	var secret: SecretRoom = game.canteen.secret_room
+	var inside: Array = [game.network.local_player, game.stations.get("dolly")].filter(func(it): return it != null and SecretRoom.holds(it.position))
+	var before := secret.position
+	secret.place(_side.right, game.layout.school, game.stations.get("hats"))
+	for it: Node3D in inside:  # they go with it
+		if it.has_method("move_to"):
+			it.move_to(it.position + secret.position - before)
+		else:
+			it.position += secret.position - before
 
 
 ## A calm green band low on the walls, and baseboards.
@@ -179,15 +190,13 @@ func _notice_board() -> void:
 		Shapes.sphere(_notices, 0.015, 0.015, at + Vector3(0, 0.12, 0.01), INKS[i % 4])
 
 
-## Taped to a side wall, a little crooked: a sun, a house, the grass.
+## Drawings by kids, taped to a side wall.
 func _drawings_on(parent: Node, x: float, side: float, places: Array) -> void:
 	var n := 0 if side < 0.0 else 1
 	for z: float in places:  # between the windows
-		var sheet := Shapes.pivot(parent, Vector3(x, 1.4, z))
-		Shapes.rbox(sheet, Vector3(0.01, 0.42, 0.32), Vector3.ZERO, PAPERS[n % 3], 0.004).rotation.x = (n % 3 - 1) * 0.08
-		Shapes.sphere(sheet, 0.05, 0.02, Vector3(-side * 0.012, 0.1, 0.08), INKS[n % 4]).scale.x = 0.3
-		Shapes.rbox(sheet, Vector3(0.012, 0.12, 0.14), Vector3(-side * 0.01, -0.07, -0.05), INKS[(n + 1) % 4], 0.004)
-		Shapes.rbox(sheet, Vector3(0.012, 0.03, 0.26), Vector3(-side * 0.01, -0.16, 0), INKS[(n + 2) % 4], 0.004)
-		sheet.set_meta("covers", Vector2(0.36, 0.46))
+		var sheet := Shapes.pivot(parent, Vector3(x, 1.45, z))
+		sheet.rotation.y = -side * PI / 2.0
+		Decor.taped(sheet, n)
+		sheet.set_meta("covers", Vector2(0.4, 0.5))
 		sheet.add_to_group("gives_way")  # to what is hung over it
 		n += 2

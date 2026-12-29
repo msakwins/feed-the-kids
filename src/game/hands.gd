@@ -131,15 +131,23 @@ func request_interact(kind: String, good := "") -> void:
 	_interact.rpc_id(1, kind, good)
 
 
-## The dirty trays of a trolley, in empty hands or on those they hold.
-func request_unload(kind: String) -> void:
-	_unload.rpc_id(1, kind)
+## Something off a trolley, in empty hands or with the same things they hold. `what`: what the crosshair is on there.
+func request_unload(kind: String, what := "") -> void:
+	_unload.rpc_id(1, kind, what)
 
 
-func can_unload(peer: int, kind: String) -> bool:
-	var hand = of(peer)
-	var cart: Node3D = game.stations[kind]
-	return kind in Items.TRAY_CARTS and cart.count > 0 and cart.pusher() == null and (hand == null or Items.is_type(hand, "dirty") and hand.n < Config.BATCH)
+## What that would be, "" = nothing.
+func words_to_unload(peer: int, kind: String, what := "") -> String:
+	return game.stations[kind].words_to_take(of(peer), what) if kind in Items.CARTS and game.stations[kind].pusher() == null else ""
+
+
+## The door of the fridge or of the freezer.
+func request_shut(kind: String) -> void:
+	_shut.rpc_id(1, kind)
+
+
+func can_unload(peer: int, kind: String, what := "") -> bool:
+	return words_to_unload(peer, kind, what) != ""
 
 
 func request_put(point: Vector3) -> void:
@@ -203,17 +211,23 @@ func _interact(kind: String, good: String) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _unload(kind: String) -> void:
+func _unload(kind: String, what: String) -> void:
 	var peer := _sender()
-	if not can_unload(peer, kind):
+	if not can_unload(peer, kind, what):
 		return
 	var hand = of(peer)
-	var trays: Dictionary = game.stations[kind].take(Config.BATCH - (0 if hand == null else hand.n))
+	var things: Dictionary = game.stations[kind].hand_over(hand, what)
 	did(peer, "take", kind, game.stations[kind].position)
 	if hand == null:
-		give(peer, trays)
+		give(peer, things)
 	else:
-		Items.pile(hand, trays)
+		Items.pile(hand, things)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _shut(kind: String) -> void:
+	if game.stations[kind].has_method("shut"):
+		game.stations[kind].shut()
 
 
 @rpc("any_peer", "call_local", "reliable")

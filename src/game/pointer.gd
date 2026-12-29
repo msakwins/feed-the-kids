@@ -112,7 +112,7 @@ func _where_it_goes(hand) -> Array:
 		return []
 	var trays: Array = game.hands.drops.keys().filter(func(id): return game.hands.drop_nodes.has(id) and not game.hands.joined(id, hand).is_empty())
 	return trays.map(func(id): return game.hands.drop_nodes[id]) + game.stations.values().filter(func(station):
-		var text: String = station.prompt(hand) if station.visible else ""
+		var text: String = station.prompt_for(hand) if station.visible else ""
 		return text.begins_with("E : ") and text != station.prompt(null) and not NOT_THERE.any(func(start): return text.begins_with(start)))
 
 

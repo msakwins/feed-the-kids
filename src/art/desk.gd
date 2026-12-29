@@ -90,16 +90,17 @@ static func _shell() -> ArrayMesh:
 	const WIDE := Vector2(0.33, 0.25)  # half
 	const CORNER := 0.11
 	const BACK := 0.58  # its size there
+	const DEEP := 0.12  # it stays clear of the wall
 	var rings := []  # [half its size, corner, z]
 	for i in 6:
 		var a := i / 5.0 * PI / 2.0
 		rings.append([WIDE - Vector2.ONE * EDGE * (1.0 - sin(a)), CORNER, -0.12 + EDGE * (1.0 - cos(a))])
 	for i in 9:
 		var t := i / 8.0
-		rings.append([WIDE * lerpf(1.0, BACK, smoothstep(0.0, 1.0, t)), CORNER * lerpf(1.0, 0.8, t), 0.2 * t])
+		rings.append([WIDE * lerpf(1.0, BACK, smoothstep(0.0, 1.0, t)), CORNER * lerpf(1.0, 0.8, t), DEEP * t])
 	for i in range(1, 6):
 		var a := i / 5.0 * PI / 2.0
-		rings.append([WIDE * BACK - Vector2.ONE * EDGE * (1.0 - cos(a)), 0.08, 0.2 + EDGE * sin(a)])
+		rings.append([WIDE * BACK - Vector2.ONE * EDGE * (1.0 - cos(a)), 0.08, DEEP + EDGE * sin(a)])
 	var loops := rings.map(func(ring): return Array(Woodwork.outline(ring[0] * 2.0, ring[1])).map(func(p: Vector2): return Vector3(p.x, p.y, ring[2])))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

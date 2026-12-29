@@ -1,5 +1,5 @@
 extends "res://src/stations/cooker.gd"
-## The griddle: eight steaks, fish, sausages, omelettes or crêpes at once. They come down from left to right, and the spatula flattens them.
+## The griddle: eight steaks, sausages, omelettes or crêpes at once. They come down from left to right, and the spatula flattens them.
 
 const Bits = preload("res://src/stations/bits.gd")
 
@@ -7,7 +7,7 @@ const Dishes = preload("res://src/art/dishes.gd")
 
 ## what is on it -> [colour raw, colour cooked]
 const COLORS := {
-	"raw_steak": [Food.STEAK_RAW, Food.STEAK_DONE], "raw_fish": [Food.FISH_RAW, Food.FISH_DONE], "eggs": [Dishes.EGG_RAW, Dishes.OMELETTE],
+	"raw_steak": [Food.STEAK_RAW, Food.STEAK_DONE], "eggs": [Dishes.EGG_RAW, Dishes.OMELETTE],
 	"raw_sausage": [Dishes.SAUSAGE_RAW, Dishes.SAUSAGE], "raw_merguez": [Dishes.MERGUEZ_RAW, Dishes.MERGUEZ], "batter": [Dishes.BATTER, Dishes.CREPE],
 }
 const MOST := 16
@@ -27,7 +27,7 @@ var _spatula: Node3D
 
 
 func _init() -> void:
-	recipes = {"raw_steak": "steaks", "raw_fish": "cooked_fish", "eggs": "omelettes", "raw_sausage": "sausages", "raw_merguez": "merguez", "batter": "crepes"}
+	recipes = {"raw_steak": "steaks", "eggs": "omelettes", "raw_sausage": "sausages", "raw_merguez": "merguez", "batter": "crepes"}
 	cook_time = 8.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.48, 0)
@@ -66,11 +66,9 @@ func _build() -> void:
 	_spits.position.y = _grill_y()
 	add_child(_spits)
 	var steaks: Array[Node3D] = []
-	var fish: Array[Node3D] = []
 	for i in MOST:
 		steaks.append(Food.patty(self, _place(i), Food.STEAK_RAW, 0.11))
-		fish.append(Food.fish(self, _place(i), Food.FISH_RAW, 0.26))
-	batches = {"raw_steak": steaks, "raw_fish": fish}
+	batches = {"raw_steak": steaks}
 	for put: String in ["eggs", "raw_sausage", "raw_merguez", "batter"]:
 		var pieces: Array[Node3D] = []
 		for i in MOST:

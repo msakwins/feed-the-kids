@@ -7,7 +7,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 
 1. Install [Godot 4.8](https://godotengine.org).
 2. Open this folder in Godot once, so it imports the pictures and sounds.
-3. Make the shapes: `godot --headless --path . -s res://tools/bake_meshes.gd`. It takes about a minute and saves `assets/meshes.res`, which is too big for GitHub. The game also runs without it, but starts more slowly. Do it again after changing how something is shaped.
+3. Make the shapes: `godot --headless --path . -s res://tools/bake_meshes.gd`. It takes about three minutes and saves `assets/meshes.res`, which is too big for GitHub. The game also runs without it, but starts more slowly. Do it again after changing how something is shaped.
 4. Press F5.
 
 ## Where things are

@@ -93,6 +93,6 @@ static func _scatter(what: String, room: Vector2, n: int, turn: Callable, piece:
 
 
 static func _kept(key: String, make: Callable) -> ArrayMesh:
-	if not Shapes._meshes.has(key):
+	if not Shapes._has(key):
 		Shapes._meshes[key] = make.call()
 	return Shapes._meshes[key]

@@ -33,7 +33,7 @@ static func build(hat: Node3D, color: Color) -> void:
 
 
 static func _peak() -> ArrayMesh:
-	if not Shapes._meshes.has("cap_peak"):
+	if not Shapes._has("cap_peak"):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in ACROSS:

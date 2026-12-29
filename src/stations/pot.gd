@@ -254,6 +254,9 @@ func _build() -> void:
 		for i in Config.BATCH:
 			mounds.append(Dishes.mound(self, _floating(i) - Vector3(0, 0.02, 0), grain, 0.085))
 		batches[grain] = mounds
+	for heaps: Array in batches.values():
+		for heap: Node3D in heaps:
+			heap.set_meta("size", heap.scale)
 	for thing: String in WORDS:
 		_additions[thing] = Shapes.pivot(self, Vector3(0, top + WATER + 0.018, 0))
 		for i in 6:
@@ -313,7 +316,7 @@ func _update_look() -> void:
 		for heap in units:
 			Food.paint(heap, Food.cooking_color(COLORS[what][0], cooked, state, progress()))
 	for heap in units:  # the fuller, the bigger
-		heap.scale = Vector3.ONE * (1.0 + 0.4 * maxf(0.0, count - Config.BATCH) / Config.BATCH)
+		heap.scale = heap.get_meta("size") * (1.0 + 0.4 * maxf(0.0, count - Config.BATCH) / Config.BATCH)
 	for thing: String in _additions:
 		_additions[thing].visible = state != "idle" and thing in _added
 	for flame in _flames:

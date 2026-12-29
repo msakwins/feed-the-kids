@@ -13,6 +13,7 @@ const Items = preload("res://src/game/items.gd")
 const SIZE := Vector3(0.44, 0.27, 0.36)  # of a delivery
 const COLOR := Color(0.93, 0.84, 0.68)
 const FULL := 0.15  # height of the food in it
+const LOWER := {"raw_broccoli": 0.018}  # the tall ones: under the crate that stands on theirs
 const VEGETABLES := ["raw_potatoes", "raw_carrots"]
 const SLAT := 0.085  # about how high a slat is, with its gap
 const THIN := 0.014
@@ -37,18 +38,21 @@ static func build(parent: Node, pos: Vector3, good: String, turn := 0.0, share :
 ## Shows these crates under `parent`, and only touches those that changed.
 ## `place`: number -> [the middle of its underside, how it is turned].
 static func pile(parent: Node3D, goods: Array, place: Callable) -> void:
-	for i in range(parent.get_child_count() - 1, -1, -1):
-		var old := parent.get_child(i)
-		if i >= goods.size() or old.get_meta("good") != goods[i]:
+	var there := {}  # number -> its crate
+	for old in parent.get_children():
+		var number: int = old.get_meta("number")
+		if number < goods.size() and old.get_meta("good") == goods[number]:
+			there[number] = old
+		else:
 			parent.remove_child(old)
 			old.queue_free()
 	for i in goods.size():
-		if i < parent.get_child_count() and parent.get_child(i).get_meta("good") == goods[i]:
+		if there.has(i):
 			continue
 		var at: Array = place.call(i)
 		var it := build(parent, at[0], goods[i], at[1])
 		it.set_meta("good", goods[i])
-		parent.move_child(it, i)
+		it.set_meta("number", i)
 
 
 static func _fill(body: Node3D, good: String, share: float) -> void:
@@ -64,6 +68,7 @@ static func _fill(body: Node3D, good: String, share: float) -> void:
 	var rows: Array = FoodBox.ROWS.get(good, FoodBox.USUAL)
 	for i: int in ceili(rows[0] * rows[1] * share):
 		var at := Vector3(((i % int(rows[0]) + 0.5) / rows[0] - 0.5) * room.x, FULL + 0.035, ((int(i / float(rows[0])) + 0.5) / rows[1] - 0.5) * room.y)
+		at.y -= LOWER.get(good, 0.0)
 		FoodBox.piece(body, at, good).scale *= rows[3] * 0.9
 
 

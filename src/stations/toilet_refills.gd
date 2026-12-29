@@ -8,7 +8,7 @@ const WORDS := {"rolls": "le papier", "soaps": "le savon"}
 
 
 func used_today() -> bool:
-	return game.layout.has_toilets()
+	return true
 
 
 func prompt(hand) -> String:

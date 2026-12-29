@@ -23,25 +23,29 @@ var right := 0.0  # x of the wall
 var ground: FloorLook  # the floor of the whole hall
 
 
+## z of the painting.
+func secret_z() -> float:
+	return SecretRoom.PAINTING_Z[1 if right > FIRST else 0]
+
+
 func build(to: float) -> void:
 	right = to
 	var middle := (BACK + FRONT) / 2.0
 	var deep := FRONT - BACK
-	var parts := [[-12.3, -3.0]]
-	if right > FIRST:  # with the doorway to the toilets
-		var door := Toilets.WAY_IN
-		parts = [[-12.3, door.x], [door.y, -3.0]]
-		Blocks.solid(self, Vector3(0.3, 3.0 - Toilets.DOOR_HIGH, door.y - door.x), Vector3(right + 0.15, (3.0 + Toilets.DOOR_HIGH) / 2.0, (door.x + door.y) / 2.0), Palette.HALL_WALL)
+	var secret := secret_z()
+	var door := Toilets.WAY_IN
+	var parts := [[-12.3, door.x], [door.y, -3.0]]
+	Blocks.solid(self, Vector3(0.3, 3.0 - Toilets.DOOR_HIGH, door.y - door.x), Vector3(right + 0.15, (3.0 + Toilets.DOOR_HIGH) / 2.0, (door.x + door.y) / 2.0), Palette.HALL_WALL)
 	for part: Array in parts:
 		var size := Vector3(0.3, 3, part[1] - part[0])
 		var middle_of := Vector3(right + 0.15, 1.5, (part[0] + part[1]) / 2.0)
-		if right > FIRST and part[1] > SecretRoom.WAY_IN.y:  # a trolley goes through it, behind the painting
-			var secret := SecretRoom.WAY_IN
+		if secret > part[0] and secret < part[1]:  # a trolley goes through it, behind the painting
+			var way := SecretRoom.WAY_IN / 2.0
 			Blocks.look(self, size, middle_of, Palette.HALL_WALL)
-			for piece: Array in [[part[0], secret.x], [secret.y, part[1]]]:
+			for piece: Array in [[part[0], secret - way], [secret + way, part[1]]]:
 				Blocks.barrier(self, Vector3(0.3, 3, piece[1] - piece[0]), Vector3(right + 0.15, 1.5, (piece[0] + piece[1]) / 2.0))
 			var painting := Painting.new()
-			painting.position = Vector3(right - 0.035, 1.55, SecretRoom.AT_Z)
+			painting.position = Vector3(right - 0.035, 1.55, secret)
 			painting.rotation.y = -PI / 2.0
 			add_child(painting)
 		else:

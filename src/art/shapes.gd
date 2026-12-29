@@ -4,12 +4,15 @@ extends RefCounted
 
 const Materials = preload("res://src/art/materials.gd")
 const ShadowShader = preload("res://src/art/shadow.gdshader")
+const ShapeStore = preload("res://src/art/shape_store.gd")
 
 ## Meshes take long to make: those of the canteen are made once by tools/bake_meshes.gd.
 ## A missing one is made on the spot.
 const BAKED := "res://assets/meshes.res"
 
 static var baking := false  # while tools/bake_meshes.gd saves the shapes
+static var store: ShapeStore  # the saved ones, null = none
+static var _saved := {}  # name -> its number in the store
 static var _meshes := {}
 static var _merged := {}  # see merge()
 static var _shadows := {}
@@ -27,21 +30,59 @@ static func is_drawn() -> bool:
 
 ## A shape made elsewhere, once.
 static func kept(key: String, make: Callable) -> Mesh:
-	if not _meshes.has(key):
+	if not _has(key):
 		_meshes[key] = make.call()
 	return _meshes[key]
 
 
-## `baked`: what `keep_meshes` saved. `together`: see settle.gd.
-static func use_meshes(baked: Resource) -> void:
-	_meshes.merge(baked.get_meta("meshes"))
+## What `keep_meshes` saved: [the store, name -> number, see settle.gd]. Not on the main thread.
+static func read_meshes() -> Array:
+	var baked: Resource = load(BAKED)
+	var names: Array = baked.get_meta("names")
+	var numbers := {}
+	for i in names.size():
+		numbers[names[i]] = i
+	return [ShapeStore.new(baked.get_meta("blocks")), numbers, baked.get_meta("together")]
 
 
+static func use_meshes(read: Array) -> void:
+	store = read[0]
+	_saved = read[1]
+
+
+## Whether it is made, or saved: then it is taken from there.
+static func _has(key) -> bool:
+	if _meshes.has(key):
+		return true
+	if not _saved.has(key):
+		return false
+	_meshes[key] = store.mesh(_saved[key])
+	return true
+
+
+## Those nothing shows any more, once they were put together. They are still saved.
+static func forget_unused() -> void:
+	for key in _meshes.keys():
+		if _saved.has(key) and _meshes[key].get_reference_count() == 1:
+			_meshes.erase(key)
+
+
+## `together`: see settle.gd.
 static func keep_meshes(together: Dictionary) -> void:
+	var all := _meshes.values()
+	var places := {}
+	for key: int in together:
+		var it: Array = together[key]
+		places[key] = [all.size(), all.size() + 1 if it[1] != null else -1, it[2]]
+		all.append_array(it.slice(0, 2) if it[1] != null else [it[0]])
+	if not all.all(ShapeStore.can_pack):
+		push_error("Only meshes made of points, without a material, can be saved")
+		return
 	var baked := Resource.new()
-	baked.set_meta("meshes", _meshes)
-	baked.set_meta("together", together)
-	ResourceSaver.save(baked, BAKED, ResourceSaver.FLAG_COMPRESS)
+	baked.set_meta("names", _meshes.keys())
+	baked.set_meta("together", places)
+	baked.set_meta("blocks", ShapeStore.pack(all))
+	ResourceSaver.save(baked, BAKED)
 
 
 ## A coloured piece. Its surface follows its colour, unless `surface` says otherwise.
@@ -217,7 +258,7 @@ static func rounded_box(size: Vector3, radius := -1.0, seg := 0) -> ArrayMesh:
 	if seg == 0:  # tiny edges need fewer steps to look round
 		seg = 2 if r < 0.006 else (3 if r < 0.013 else (4 if r < 0.03 else 6))
 	var key := "%s|%.4f|%d" % [size, r, seg]
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 
 	var inner := h - Vector3.ONE * r
@@ -291,7 +332,7 @@ static func _tri(st: SurfaceTool, a: Array, b: Array, c: Array, half_height: flo
 ## `lobes`: ribs all around, `depth` = how strong, as a share of the radius.
 static func lathe(profile: PackedVector2Array, segments := 72, lobes := 0, depth := 0.0) -> ArrayMesh:
 	var key := "lathe|%s|%d|%d|%.3f" % [profile, segments, lobes, depth]
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -337,7 +378,7 @@ static func turned(points: Array, lobes := 0) -> ArrayMesh:
 ## A flat oval laid around an upright cylinder, on its +z side.
 static func printed(around: float, half: Vector2, turn := 0.0) -> ArrayMesh:
 	var key := "printed|%.4f|%s|%.2f" % [around, half, turn]
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -359,7 +400,7 @@ static func printed(around: float, half: Vector2, turn := 0.0) -> ArrayMesh:
 ## bottom up. `square`: 2 = round, more = boxier. `creased`: how much its sides wrinkle.
 static func sack(key: String, levels: Array, square: float, creased := 0.0) -> ArrayMesh:
 	key = "sack|" + key
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	const AROUND := 72
 	var st := SurfaceTool.new()
@@ -394,7 +435,7 @@ static func sack(key: String, levels: Array, square: float, creased := 0.0) -> A
 ## An open basket of thin wires, `step` apart, all in one mesh.
 static func wire_basket(size: Vector3, step: float) -> ArrayMesh:
 	var key := "wires|%s|%.3f" % [size, step]
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	const WIRE := 0.006
 	var st := SurfaceTool.new()
@@ -426,7 +467,7 @@ static func wire_basket(size: Vector3, step: float) -> ArrayMesh:
 ## A slice of a disc lying flat, its point at the origin, spreading toward +z.
 static func wedge(radius: float, angle: float, height: float) -> ArrayMesh:
 	var key := "wedge|%.4f|%.3f|%.4f" % [radius, angle, height]
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	const STEPS := 6
 	var st := SurfaceTool.new()
@@ -448,7 +489,7 @@ static func wedge(radius: float, angle: float, height: float) -> ArrayMesh:
 ## A flat shape with a thickness, its corners and edges rounded. `outline` in x and y, on both sides of z = 0.
 static func slab(key: String, outline: PackedVector2Array, thick: float, bevel: float) -> ArrayMesh:
 	key = "slab|" + key
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	const BIG := 1000.0  # offsets of small shapes come out rough
 	const STEPS := 5
@@ -510,7 +551,7 @@ static func _wall(st: SurfaceTool, a: Vector3, b: Vector3, up: Vector3, normal: 
 ## up]: the two half axes of its oval. `between`: extra rings, to round it off.
 static func loft(key: String, rings: Array, between := 3, segments := 20) -> ArrayMesh:
 	key = "loft|" + key
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	var all := []
 	for i in rings.size() - 1:
@@ -552,7 +593,7 @@ static func folded(line: Array, folds: int, deep: float) -> ArrayMesh:
 	const AROUND := 182
 	const STEPS := 5
 	var key := "folded|%s|%d|%.3f" % [line, folds, deep]
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	var rings: Array[Vector3] = []
 	for i in line.size() - 1:
@@ -590,7 +631,7 @@ static func folded(line: Array, folds: int, deep: float) -> ArrayMesh:
 ## A smooth surface: `place` and `shade` say where each point is and its colour, for u and v from 0 to 1.
 static func sheet(key: String, across: int, along: int, place: Callable, shade: Callable) -> ArrayMesh:
 	key = "sheet|" + key
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -624,7 +665,7 @@ static func sheet(key: String, across: int, along: int, place: Callable, shade: 
 ## The two cut sides of a slice whose point is at the origin. `heights`: from where to where, at a distance from 0 to 1.
 static func walls(key: String, angle: float, steps: int, heights: Callable) -> ArrayMesh:
 	key = "walls|" + key
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -646,7 +687,7 @@ static func walls(key: String, angle: float, steps: int, heights: Callable) -> A
 ## A copy of a mesh with shading painted on it: `shade` gives each point its colour.
 static func painted(key: String, mesh: Mesh, shade: Callable) -> ArrayMesh:
 	key = "painted|" + key
-	if not _meshes.has(key):
+	if not _has(key):
 		var arrays := mesh.surface_get_arrays(0)
 		var colors := PackedColorArray()
 		for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
@@ -663,7 +704,7 @@ static func painted(key: String, mesh: Mesh, shade: Callable) -> ArrayMesh:
 static func shell(size: Vector2, corner: float, profile: PackedVector2Array) -> ArrayMesh:
 	const STEPS := 8  # around each corner
 	var key := "shell|%s|%.3f|%s" % [size, corner, profile]
-	if _meshes.has(key):
+	if _has(key):
 		return _meshes[key]
 	var highest := -INF
 	for p in profile:

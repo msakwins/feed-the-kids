@@ -1,6 +1,6 @@
 extends "res://src/stations/station.gd"
 ## Where food is kept. Deliveries are put away here. Cooks aim at what they
-## want: E takes a batch of it, or puts it back. E first opens the door, if there is one; it shuts once nobody is there.
+## want: E takes a batch of it, or puts it back. E first opens the door, if there is one; the second key shuts it, or it shuts once nobody is there.
 
 const Menu = preload("res://src/game/menu.gd")
 const BoxShelves = preload("res://src/art/box_shelves.gd")
@@ -59,7 +59,7 @@ func prompt(hand) -> String:
 	if _is_shut() and hand == null:
 		return "E : ouvrir"
 	if not can_browse(hand):
-		return ""
+		return "E : fermer" if hand == null and is_open() else ""
 	var next := _choice(hand, aimed)
 	if next == "":
 		return Menu.GOODS[aimed].name + " · x0" if hand == null and aimed != "" else "" if hand == null else "E : remettre"
@@ -72,6 +72,9 @@ func _use(peer: int, hand) -> void:
 		state = "open"
 		_alone = 0.0
 	if was_shut and hand == null:
+		return
+	if hand == null and not can_browse(hand):  # nothing to take
+		shut()
 		return
 	if _store(peer, hand) or not can_browse(hand):
 		return
@@ -98,6 +101,17 @@ func _choice(hand, good: String) -> String:
 		if stock(each) > 0:
 			return each
 	return ""
+
+
+func is_open() -> bool:
+	return has_door and state == "open"
+
+
+## Host: a cook shuts its door.
+func shut() -> void:
+	if is_open():
+		state = "idle"
+		refresh()
 
 
 func _is_shut() -> bool:

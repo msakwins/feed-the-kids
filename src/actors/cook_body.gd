@@ -27,6 +27,7 @@ const SPLAY := 0.27  # arms go around the belly
 const ELBOWS_OUT := 0.8  # when they hold something: hands come from the sides
 const LIES := 0.2  # height of the hips of who is on the floor
 const ON_BACK := 1.42
+const CLEAR := 0.02  # between the jacket and the middle of a free hand
 const SHRUG := Vector3(0, 0.03, -0.04)
 const LEANS := 0.18  # over what they carry with both hands
 const SITTING := 0.13  # height of the hips
@@ -62,7 +63,9 @@ var _way := Vector2(0, 1)  # where the cook goes, seen from the cook: to the rig
 var _time := 0.0
 var _holding := 0.0
 var _grips := []  # where their hands are on what they carry, in the world…
-var _held := [null, null]  # …and where they were last
+var _held := [null, null]  # …and where they were last: once they let go, hands leave from there…
+var _held_here := []  # …as the body sees it, or they would stay behind, and the arms go through it
+var _bar_here := []
 var _thumbs := []  # which way their thumbs point there
 var _bar_thumbs := []
 var stretch := 0.0  # 0 to 1, to reach what they work on: shoulders up and forward
@@ -319,8 +322,7 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 		var free := lerpf(swing * lerpf(0.7, 1.05, walk.run) + 0.12 * on * walk.run, 0.35, _air)
 		CookArm.rest(_wrists[i], side)
 		_arms[i].position = Vector3(side * SHOULDER.x, SHOULDER.y, 0) + SHRUG * stretch
-		_arms[i].rotation.x = free
-		_arms[i].rotation.z = side * lerpf(SPLAY, 0.85, _air)
+		_arms[i].rotation = Vector3(free, 0, side * lerpf(SPLAY, 0.85, _air))  # all of it: what it held before turned it
 		var bend := lerpf(0.12, lerpf(0.75, 1.4, walk.run) + 0.3 * maxf(0.0, swing), on)
 		_elbows[i].rotation.x = lerpf(bend, 0.55, _air)
 		if _holding > 0.0:
@@ -342,7 +344,33 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 				_grab(i, _bar, _bar_thumbs, _gripping)
 	if fall > 0.0:
 		_lie_down()
+	elif _gripping <= 0.0:
+		_keep_out()
 	_shadow.position.y = 0.03 - height / BUILD.y
+
+
+## Free arms go around the jacket, never through it: as far aside as it takes.
+func _keep_out() -> void:
+	for i in 2:
+		if not _grips.is_empty() and _grips[i] != null:
+			continue
+		var side := -1.0 if i == 0 else 1.0
+		for again in 5:
+			var fore := _arms[i].transform * _elbows[i].transform
+			var wrist := fore * _wrists[i].position
+			var hand := fore * Vector3(0, -CookArm.LOWER, 0)
+			var deep := maxf(_depth(hand), maxf(_depth(wrist), _depth(fore.origin.lerp(wrist, 0.5)))) + CLEAR
+			if deep < 0.002:
+				break
+			_arms[i].quaternion = Quaternion(Vector3.BACK, side * deep * 2.6) * _arms[i].quaternion
+
+
+## How far under the jacket a place is, seen from the chest; less than 0 = out of it.
+func _depth(at: Vector3) -> float:
+	if at.y < FIGURE[0].y or at.y > FIGURE[-1].y:
+		return -1.0
+	var wide := _girth(at.y)
+	return (1.0 - Vector2(at.x, at.z / FLAT).length() / wide) * wide * FLAT
 
 
 ## Their feet slip ahead, they land sitting, then on their back. To get up they sit first, then push on their legs.
@@ -371,6 +399,8 @@ func _lie_down() -> void:
 
 ## The hands again on what they hold, once it has moved: nothing is late.
 func regrip(places: Array, thumbs: Array) -> void:
+	if not places.is_empty():
+		_held_here = _here(places, thumbs)
 	if _gripping > 0.0 or _riding > 0.0 or fall > 0.0 or places.is_empty():
 		return
 	for i in 2:
@@ -435,9 +465,14 @@ func _ride_along(_walk: WalkCycle) -> void:
 func hold(grips: Array, thumbs := [], open := [false, false]) -> void:
 	_grips = grips
 	_open = open
-	if not grips.is_empty():
-		_held = grips
-		_thumbs = thumbs
+	if grips.is_empty():
+		if not _held_here.is_empty():
+			_held = _there(_held_here[0])
+			_thumbs = _ways_there(_held_here[1])
+		return
+	_held = grips
+	_thumbs = thumbs
+	_held_here = _here(grips, thumbs)
 
 
 ## Both hands on the trolley's push bar, or letting go of it.
@@ -446,6 +481,24 @@ func hold_bar(delta: float, pushing: bool, bar: Array, thumbs := []) -> void:
 	if pushing:
 		_bar = bar
 		_bar_thumbs = thumbs
+		_bar_here = _here(bar, thumbs)
+	elif not _bar_here.is_empty():
+		_bar = _there(_bar_here[0])
+		_bar_thumbs = _ways_there(_bar_here[1])
+
+
+## Places and directions of the world as this body sees them, and back.
+func _here(places: Array, ways: Array) -> Array:
+	var turned := global_basis.inverse()
+	return [places.map(func(at): return null if at == null else to_local(at)), ways.map(func(way): return turned * way)]
+
+
+func _there(places: Array) -> Array:
+	return places.map(func(at): return null if at == null else to_global(at))
+
+
+func _ways_there(ways: Array) -> Array:
+	return ways.map(func(way): return global_basis * way)
 
 
 ## A hand goes round one of the places to hold.

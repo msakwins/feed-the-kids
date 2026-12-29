@@ -26,11 +26,12 @@ const TAKEN := [
 	["back", Rect2(-3.97, 2.0, 5.84, 1.0)],
 	["left", Rect2(-1.0, 0.0, 1.7, 2.2)], ["left", Rect2(-2.85, 0.0, 1.27, 2.6)],
 ]
-## The right wall of the hall: a window, or once there are toilets their doorway, a window and the painting.
-const RIGHT_SMALL := [["hall_side_right", Rect2(-11.22, 1.28, 1.64, 1.14)]]
-const RIGHT_BIG := [["hall_side_right", Rect2(-9.82, 0.0, 1.24, 2.6)], ["hall_side_right", Rect2(-8.12, 1.28, 1.64, 1.14)], ["hall_side_right", Rect2(-5.9, 0.0, 1.6, 2.4)]]
+## The right wall of the hall: the doorway of the toilets, the painting, and a window in the big school.
+const RIGHT_SMALL := [["hall_side_right", Rect2(-10.1, 0.0, 1.5, 2.6)], ["hall_side_right", Rect2(-8.15, 0.0, 1.6, 2.4)]]
+const RIGHT_BIG := [["hall_side_right", Rect2(-10.1, 0.0, 1.5, 2.6)], ["hall_side_right", Rect2(-8.12, 1.28, 1.64, 1.14)], ["hall_side_right", Rect2(-5.9, 0.0, 1.6, 2.4)]]
 ## Where the hall's own plant stands; layout.gd keeps the rest free.
 const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
+const STEP := 0.2  # between two places tried for what has to move
 
 var game: Node
 var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away}
@@ -553,22 +554,25 @@ func fits() -> bool:
 
 func _fits_floor() -> bool:
 	var kind: String = all[_held].kind
-	var area := _area(_held)
 	if _meets_another(_held):
 		return false
 	if not _stands(kind):
 		return true
-	var in_hall := area.get_center().y < HALL_FRONT
+	return _is_free(kind, _area(_held)) and (_area(_held).get_center().y > HALL_FRONT or game.layout.kids_can_walk([_held, all[_held].place.duplicate()]))
+
+
+## No furniture there and nothing to keep free; other decor is not looked at.
+func _is_free(kind: String, area: Rect2) -> bool:
 	if area.intersects(PLANT) or area.intersects(Config.buffet(game.layout.school, game.layout.hall_right()).robots):
 		return false
-	return game.layout.is_free(area, in_hall, about(kind).size.y) and (not in_hall or game.layout.kids_can_walk([_held, all[_held].place.duplicate()]))
+	return game.layout.is_free(area, area.get_center().y < HALL_FRONT, about(kind).size.y)
 
 
 func _fits_wall() -> bool:
 	if _wall == "":
 		return false
 	var area := _wall_area(_held)
-	for it: Array in TAKEN + (RIGHT_BIG if game.layout.has_toilets() else RIGHT_SMALL):
+	for it: Array in TAKEN + (RIGHT_BIG if Config.is_big(game.layout.school) else RIGHT_SMALL):
 		if it[0] == _wall and area.intersects(it[1]):
 			return false
 	if _meets_another(_held):
@@ -674,7 +678,7 @@ func fit(right: float, in_hall: bool) -> void:
 		if is_for_walls(all[i].kind) and place[3] == 3:
 			_put(i, [right, place[1], place[2], 3])
 		else:
-			_put(i, [])
+			_stand_near(i)
 
 
 ## The back wall of the kitchen moved, with what hangs on it.
@@ -685,20 +689,47 @@ func move_back(from: float, to: float) -> void:
 			_put(i, [place[0], place[1], _wall_places().back, 2])
 
 
-## The kitchen was deeper when this was saved: what is behind its back wall goes back to the shop.
+## The kitchen was deeper when this was saved: what hangs behind its back wall goes back to the shop, what stands there comes forward.
 func fit_back(back: float) -> void:
 	for i in all.size():
 		var place: Array = all[i].place
 		if _is_in_kitchen(place) and (_area(i).end.y if _stands(all[i].kind) else place[2]) > back + TOUCH * 1.5:
-			_put(i, [])
+			if _stands(all[i].kind):
+				_stand_near(i)
+			else:
+				_put(i, [])
 
 
 func _is_in_kitchen(place: Array) -> bool:
 	return not place.is_empty() and place[2] > HALL_FRONT
 
 
-## Pieces that stand where furniture now is go back to the shop.
+## Pieces that stand where furniture now is go to the closest free place.
 func make_room(areas: Array) -> void:
 	for i in all.size():
 		if not all[i].place.is_empty() and _stands(all[i].kind) and areas.any(func(area): return area.intersects(_area(i))):
-			_put(i, [])
+			_stand_near(i)
+
+
+## Away from where it is, turned the same way, in the same room. Without any place for it, it goes back to the shop.
+func _stand_near(i: int) -> void:
+	var from: Array = all[i].place
+	_put(i, [])
+	if not _stands(all[i].kind):
+		return
+	var room: Rect2 = game.layout.room(from[2] < HALL_FRONT)
+	var spots := []
+	for x in range(ceili(room.position.x / STEP), floori(room.end.x / STEP) + 1):
+		for z in range(ceili(room.position.y / STEP), floori(room.end.y / STEP) + 1):
+			spots.append(Vector2(x, z) * STEP)
+	var was := Vector2(from[0], from[2])
+	spots.sort_custom(func(a: Vector2, b: Vector2): return a.distance_squared_to(was) < b.distance_squared_to(was))
+	for spot: Vector2 in spots:
+		var area := _area_at(all[i].kind, spot, from[3])
+		if not room.encloses(area) or floor_taken().any(area.intersects) or not _is_free(all[i].kind, area):
+			continue
+		_put(i, [spot.x, from[1], spot.y, from[3]])
+		game.layout.forget_walk()
+		if from[2] > HALL_FRONT or game.layout.kids_can_walk([i, spot]):
+			return
+		_put(i, [])

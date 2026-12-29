@@ -1,6 +1,7 @@
 extends "res://src/stations/station.gd"
 ## A big dish on the counter: cooks fill it with a batch, then fill kids'
 ## plates from it. Any of today's foods goes in any empty one, and more of the same after that.
+## With empty hands they take the food out again, to put it elsewhere.
 
 const Menu = preload("res://src/game/menu.gd")
 
@@ -63,19 +64,12 @@ func _brought(hand) -> String:
 	return ""
 
 
-## An empty one takes a food that is in another already only if every other food of the day still finds its place.
-func _is_free_for(what: String) -> bool:
-	var dishes: Array = game.stations.values().filter(func(station): return station.has_method("_brought") and station.used_today())
-	var out: Array = dishes.map(func(dish): return dish.food())
-	return not what in out or out.count("") > game.service.foods().filter(func(each): return not each in out).size()
-
-
 func prompt(hand) -> String:
 	var brought := _brought(hand)
 	if brought != "":
-		if food() == "":
-			return "E : remplir le plat" if _is_free_for(brought) else "Déjà au comptoir"
-		return "E : remplir le plat" if food() == brought and count < Config.DISH_MAX else ""
+		return "E : remplir le plat" if food() in ["", brought] and count < Config.DISH_MAX else ""
+	if hand == null and count > 0:
+		return "E : reprendre · " + Menu.FOODS[food()].menu
 	if Items.is_type(hand, "baked_pizza") and food() in ["", "pizza"] and "pizza" in game.service.foods():
 		return "Pizza à couper"
 	return "E : servir " + Menu.FOODS[food()].name if _can_serve(hand) else ""
@@ -84,15 +78,18 @@ func prompt(hand) -> String:
 func _use(peer: int, hand) -> void:
 	var brought := _brought(hand)
 	if brought != "":
-		if food() == "" and _is_free_for(brought):
-			_holds = brought
-		elif food() != brought:
+		if not food() in ["", brought]:
 			return
+		_holds = brought
 		var added := mini(hand.n, Config.DISH_MAX - count)
 		count += added
 		hand.n -= added
 		if hand.n <= 0:
 			game.hands.empty(peer)
+	elif hand == null and count > 0:
+		var n := mini(count, Config.BATCH)
+		game.hands.give(peer, {"t": Menu.FOODS[food()].ready, "n": n})
+		count -= n
 	elif _can_serve(hand):
 		hand.on.append(food())
 		count -= 1

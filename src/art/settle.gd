@@ -16,8 +16,9 @@ const STRETCHED := 1.3  # a texture on a piece that is scaled more than this wou
 ## Putting pieces together takes long: tools/bake_meshes.gd does it once for the canteen, and saves it
 ## with the other shapes. What is missing there is made on the spot.
 static var baked := {}  # what the pieces are -> [what is seen, its shadow, where each material comes from]
+static var saved := {}  # what the pieces are -> the same with numbers of Shapes.store, -1 = no shadow
 static var missed := 0
-static var _made := {}  # key -> [what is seen, its shadow]
+static var _made := {}  # key -> see _join
 static var _apart := {}  # key -> a node with what could not be put together: heaps, what is see-through
 
 
@@ -144,24 +145,25 @@ static func _can_join(piece: MeshInstance3D, at: Transform3D) -> bool:
 	return true
 
 
-## [the mesh that is seen, the one that casts its shadow or null]
+## [the mesh that is seen, the one that casts its shadow or null, the materials of the first]
 static func _join(pieces: Array, painted: bool) -> Array:
 	var what := _describe(pieces, painted)
 	if not baked.has(what):
-		missed += 1
-		baked[what] = _build(pieces, painted)
+		if saved.has(what):
+			var from: Array = saved[what]
+			baked[what] = [Shapes.store.mesh(from[0]), Shapes.store.mesh(from[1]) if from[1] >= 0 else null, from[2]]
+		else:
+			missed += 1
+			baked[what] = _build(pieces, painted)
 	var it: Array = baked[what]
-	var seen: ArrayMesh = it[0]
-	if Shapes.baking:
-		return it
-	var looks: Array = it[2].map(func(from): return _look(pieces, from, painted))
-	if range(looks.size()).all(func(i): return seen.surface_get_material(i) == looks[i]):
-		return it
-	if seen.surface_get_material(0) != null:
-		seen = seen.duplicate()  # the same pieces in other colours
-	for i in looks.size():
-		seen.surface_set_material(i, looks[i])
-	return [seen, it[1]]
+	return [it[0], it[1], it[2].map(func(from): return _look(pieces, from, painted))]
+
+
+## Those nothing shows any more: another school, another season. They are still saved.
+static func forget_unused() -> void:
+	for what: int in baked.keys():
+		if saved.has(what) and baked[what][0].get_reference_count() == 1:
+			baked.erase(what)
 
 
 static func _look(pieces: Array, from: Vector2i, painted: bool) -> Material:
@@ -277,6 +279,8 @@ static func _clear(pieces: Array, root: Node3D) -> void:
 static func _show(root: Node3D, made: Array) -> void:
 	var seen := MeshInstance3D.new()
 	seen.mesh = made[0]
+	for i in made[2].size():
+		seen.set_surface_override_material(i, made[2][i])
 	seen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(seen)
 	if made[1] != null:
