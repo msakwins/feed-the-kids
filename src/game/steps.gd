@@ -45,6 +45,18 @@ const HOW := {
 	"crepes": [["fridge", "Sortir la pâte\ndu frigo"], ["grill", "Cuire les crêpes\nsur la plaque"], ["cold_1", "Garnir le frigo\nde la salle"]],
 	"donuts": [["fridge", "Sortir la pâte\ndu frigo"], ["fryer", "Cuire les beignets\ndans la friteuse"], ["cold_1", "Garnir le frigo\nde la salle"]],
 	"log": [["freezer", "Sortir la bûche\ndu congélateur"], ["prep_board", "Couper la bûche\nen parts"], ["cold_1", "Garnir le frigo\nde la salle"]],
+	"croque": [["cutter", "Couper\nle fromage"], ["prep_board", "Poser le jambon\nsur le pain"], ["", "Ajouter pain\net fromage", "grated_cheese"], ["oven", "Cuire les croques\nau four"], ["dish", "Poser le plat\nau comptoir"]],
+	"quiche": [["cutter", "Couper\nle jambon"], ["prep_board", "Étaler la pâte\net le jambon"], ["", "Verser\nles œufs", "eggs"], ["", "Verser\nla crème", "cream"], ["oven", "Cuire la quiche\nau four"], ["dish", "Poser le plat\nau comptoir"]],
+	"cordon": [["fridge", "Sortir les cordons\nbleus du frigo"], ["fryer", "Plonger les cordons\nbleus dans l'huile"], ["dish", "Poser le plat\nau comptoir"]],
+	"tartiflette": [["peeler", "Éplucher les\npommes de terre"], ["prep_board", "Garnir le plat\nde pommes de terre"], ["", "Ajouter\nle jambon", "ham"], ["", "Poser\nle fromage", "cheese"], ["oven", "Cuire au four\npuis servir"]],
+	"beef_carrots": [["peeler", "Éplucher\nles carottes"], ["grill", "Griller\nle bœuf"], ["pot", "Cuire bœuf et carottes\ndans la marmite"], ["dish", "Poser le plat\nau comptoir"]],
+	"ratatouille": [["cutter", "Couper courgettes\net aubergines"], ["", "Couper\nles tomates", "cut_tomatoes"], ["pot", "Cuire le tout\ndans la marmite"], ["dish", "Poser le plat\nau comptoir"]],
+	"soup": [["peeler", "Éplucher carottes\net pommes de terre"], ["pot", "Mettre les légumes\ndans la marmite"], ["", "Ajouter\nla crème", "cream"], ["cold_0", "Garnir les étagères\nde la salle"]],
+	"egg_mayo": [["pot", "Cuire les œufs\ndans la marmite"], ["prep_board", "Poser les œufs\nsur la salade"], ["", "Ajouter\nla mayonnaise", "mayo"], ["cold_0", "Garnir les étagères\nde la salle"]],
+	"tomato_salad": [["fridge", "Sortir les tomates\ndu frigo"], ["cutter", "Couper les tomates\nen rondelles"], ["cold_0", "Garnir les étagères\nde la salle"]],
+	"tart": [["cutter", "Couper\nles pommes"], ["prep_board", "Poser les pommes\nsur la pâte"], ["", "Ajouter\nle sucre", "sugar"], ["oven", "Cuire la tarte\nau four"], ["cold_1", "Garnir le frigo\nde la salle"]],
+	"mousse": [["pot", "Fondre le chocolat\ndans la marmite"], ["prep_board", "Ajouter les œufs\nau chocolat"], ["", "Ajouter\nle sucre", "sugar"], ["cold_1", "Garnir le frigo\nde la salle"]],
+	"compote": [["peeler", "Éplucher\nles pommes"], ["pot", "Cuire pommes et sucre\ndans la marmite"], ["cold_1", "Garnir le frigo\nde la salle"]],
 	# What every day needs.
 	"shop": [["order", "Commander\nles ingrédients"], ["", "Charger les caisses\nsur le chariot", "dolly"], ["fridge", "Tout ranger\nau bon endroit"]],
 	"serve": [["plates", "Préparer l'assiette\ncommandée"], ["", "Servir\nl'enfant", "kid"]],
@@ -53,7 +65,6 @@ const HOW := {
 	# What comes later in the year.
 	"rubbish": [["bin", "Sortir le sac\nde la poubelle"], ["", "Jeter le sac\nprès du camion", "truck"]],
 	"traits": [["", "Les pressés\nattendent moins", "trait_hurried"], ["", "Les gourmands\nse resservent", "trait_hungry"], ["", "Les indécis\nchangent d'avis", "trait_undecided"], ["", "Les polis laissent\nun pourboire", "trait_polite"]],
-	"fire": [["", "Un plat brûlé\npeut prendre feu", "fire"], ["", "Éteindre le feu\navec l'extincteur", "extinguisher"]],
 	"messes": [["", "Un enfant glisse\navec son plateau", "trait_clumsy"], ["", "Prendre le balai\nau local électrique", "broom"], ["", "Balayer\nla salle", "mess"], ["", "Éponger\nla cuisine", "puddle"]],
 	"allergies": [["", "L'aliment barré\nest interdit", "allergy"], ["dish", "Servir\nautre chose"], ["bin", "Jeter une assiette\nmal servie"]],
 	"picnic": [["", "Prendre\nun sac", "bag"], ["dish", "Mettre les plats\ndans le sac"], ["", "Donner le sac\nà l'enfant", "kid"]],
@@ -99,10 +110,22 @@ const IN_SHORT := {
 	"crepes": ["batter", "grill"],
 	"donuts": ["dough", "fryer"],
 	"log": ["raw_log", "prep_board"],
+	"croque": ["toast", "ham", "cheese", "cutter", "prep_board", "oven"],
+	"quiche": ["ham", "cutter", "pastry", "eggs", "cream", "prep_board", "oven"],
+	"cordon": ["raw_cordon", "fryer"],
+	"tartiflette": ["raw_potatoes", "peeler", "ham", "cheese", "prep_board", "oven"],
+	"beef_carrots": ["raw_beef", "grill", "raw_carrots", "peeler", "pot"],
+	"ratatouille": ["raw_courgettes", "raw_aubergines", "tomatoes", "cutter", "pot"],
+	"soup": ["raw_carrots", "raw_potatoes", "peeler", "cream", "pot"],
+	"egg_mayo": ["eggs", "pot", "salad", "mayo", "prep_board"],
+	"tomato_salad": ["tomatoes", "cutter"],
+	"tart": ["apples", "cutter", "pastry", "sugar", "prep_board", "oven"],
+	"mousse": ["chocolate", "pot", "eggs", "sugar", "prep_board"],
+	"compote": ["apples", "peeler", "sugar", "pot"],
 }
 ## Not dishes: their name, icon, and the day they are explained.
 const TOPICS := {"shop": ["Commander", "truck", 0], "serve": ["Servir", "plate", 0], "wash": ["Vaisselle", "wash", 0], "water": ["Eau", "carafe", 0],
-	"traits": ["Caractères", "kid", Config.FROM_DAY.traits], "fire": ["Feu", "fire", Config.FROM_DAY.fire], "messes": ["Ménage", "broom", Config.FROM_DAY.messes], "rubbish": ["Poubelle", "rubbish", Config.FROM_DAY.rubbish], "allergies": ["Allergies", "allergy", Config.FROM_DAY.allergies],
+	"traits": ["Caractères", "kid", Config.FROM_DAY.traits], "messes": ["Ménage", "broom", Config.FROM_DAY.messes], "rubbish": ["Poubelle", "rubbish", Config.FROM_DAY.rubbish], "allergies": ["Allergies", "allergy", Config.FROM_DAY.allergies],
 	"picnic": ["Pique-nique", "bag", Config.FROM_DAY.picnic],
 	"power": ["Courant", "power", Config.FROM_DAY.power], "cuts": ["Bobos", "plaster", Config.FROM_DAY.cuts], "fights": ["Bagarres", "fight", Config.FROM_DAY.fights],
 	"strike": ["Grève", "strike", Config.FROM_DAY.strike],
@@ -114,7 +137,7 @@ const ROWS := {4: [2, 2], 5: [3, 2], 6: [3, 3]}
 const UNLOCKED := ["fridge", "grill", "pot", "oven", "fryer", "freezer", "cutter", "peeler", "pantry"]
 ## What a new machine is wanted for, the best first (`brings`).
 const WANTED := ["chicken", "pizza", "lasagna", "fresh_fries", "fries", "mash", "grated_carrots", "donuts", "cucumbers", "carrots", "bread",
-	"galette", "curry", "paella", "hachis", "dauphinois"]
+	"galette", "curry", "paella", "hachis", "dauphinois", "croque", "quiche", "tart", "tartiflette", "cordon", "ratatouille", "soup", "compote", "beef_carrots", "tomato_salad"]
 
 
 ## What a day asks cooks to make, main dishes first.

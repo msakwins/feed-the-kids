@@ -8,7 +8,7 @@ const Liquid = preload("res://src/art/liquid.gd")
 
 const Dishes = preload("res://src/art/dishes.gd")
 const Stockpot = preload("res://src/art/stockpot.gd")
-const Menu = preload("res://src/game/menu.gd")
+const Classics = preload("res://src/art/classics.gd")
 
 const STIR := 0.7  # seconds of cooking won each time a cook stirs…
 const STIR_AGAIN := 1.2  # …which takes this long
@@ -28,6 +28,16 @@ const DISHES := {
 	"couscous": ["semolina", "merguez"], "chili": ["red_beans", "steaks"],
 	"curry": ["raw_rice", "roast_chicken", "curry_sauce"], "paella": ["raw_rice", "roast_chicken", "prawns"],
 }
+## What goes in together, in any order, before it cooks.
+const MIXES := {
+	"beef_stew": ["peeled_carrots", "beef"], "ratatouille": ["cut_courgettes", "cut_aubergines", "cut_tomatoes"],
+	"soup": ["peeled_carrots", "peeled", "cream"], "compote": ["peeled_apples", "sugar"],
+}
+## The liquid it turns into, and how much of the pieces is left at the end.
+const LIQUIDS := {"beef_stew": [Classics.GRAVY, 1.0], "ratatouille": [Food.TOMATO, 0.95], "soup": [Classics.SOUP, 0.35], "compote": [Classics.COMPOTE, 0.45], "melted_chocolate": [Dishes.CHOCOLATE, 0.1]}
+const WATER_COLOR := Color(0.55, 0.76, 0.84)
+const WATER_LIGHT := Color(0.9, 0.97, 1.0)
+const WITH_CREAM := Color(0.97, 0.95, 0.9)
 ## What to say when it goes in; the others are poured.
 const WORDS := {"sausages": "ajouter les saucisses", "merguez": "ajouter les merguez", "steaks": "émietter les steaks", "roast_chicken": "ajouter le poulet", "prawns": "ajouter les crevettes"}
 ## What changes the colour of all that is in the pot.
@@ -37,9 +47,12 @@ const COLORS := {
 	"raw_beans": [Food.BEANS_RAW, Food.BEANS_DONE], "peeled_carrots": [Food.CARROT_PEELED, Food.CARROT_DONE],
 	"raw_pasta": [Food.PASTA_RAW, Food.PASTA_DONE], STRAINED: [Food.PASTA_DONE, Food.PASTA_DONE], "raw_lentils": [Dishes.LENTILS_RAW, Dishes.LENTILS], "semolina": [Dishes.SEMOLINA_RAW, Dishes.SEMOLINA],
 	"red_beans": [Dishes.KIDNEY_RAW, Dishes.KIDNEY], "raw_rice": [Dishes.RICE_RAW, Dishes.RICE],
+	"cut_courgettes": [Classics.COURGETTE, Classics.COURGETTE], "cut_aubergines": [Classics.AUBERGINE, Classics.AUBERGINE], "cut_tomatoes": [Classics.CUT_TOMATO, Classics.CUT_TOMATO],
+	"beef": [Classics.BEEF_DONE, Classics.BEEF_DONE], "peeled_apples": [Classics.FLESH, Classics.COMPOTE],
 	"peeled": [Food.POTATO_PEELED, Food.MASH], "raw_broccoli": [Food.BROCCOLI_RAW, Food.BROCCOLI_DONE], "raw_peas": [Food.PEAS_RAW, Food.PEAS_DONE],
 }
 
+var _afloat := []  # [a piece in the water, its place, what it is]
 var _added: Array = []  # what went in after the first thing
 var _additions := {}  # what can be added -> its pieces
 var _card: FloatCard  # what the dish needs
@@ -57,7 +70,7 @@ var _flames: Array[Node3D] = []
 
 
 func _init() -> void:
-	recipes = {"raw_beans": "cooked_beans", "peeled_carrots": "cooked_carrots", "peeled": "mash", "raw_broccoli": "cooked_broccoli", "raw_peas": "cooked_peas", "raw_pasta": "boiled_pasta", STRAINED: "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": ""}
+	recipes = {"raw_beans": "cooked_beans", "peeled_carrots": "cooked_carrots", "peeled": "mash", "raw_broccoli": "cooked_broccoli", "raw_peas": "cooked_peas", "raw_pasta": "boiled_pasta", STRAINED: "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": "", "eggs": "boiled_eggs", "chocolate": "melted_chocolate"}
 	cook_time = 7.0
 	burn_time = 18.0
 	sign_above = 0.4
@@ -79,12 +92,56 @@ func load_up(put: String, n: int) -> void:
 
 ## What is finished with something else comes from cooks who carry eight helpings.
 func holds(put := what) -> int:
-	return super(put) if recipes.get(put, "") != "" and put != "raw_pasta" else Config.BATCH
+	return super(put) if recipes.get(put, "") != "" and put != "raw_pasta" and _added.is_empty() else Config.BATCH
 
 
 ## Strained pasta only comes back in the pot itself.
 func _accepts(hand) -> bool:
-	return super(hand) and hand.t != STRAINED
+	return hand != null and hand.t != STRAINED and (super(hand) or _mixes([hand.t]).size() > 0)
+
+
+## Today's mixes that all of these go in.
+func _mixes(things: Array) -> Array:
+	var ready := _today()
+	return MIXES.keys().filter(func(dish): return dish in ready and things.all(func(thing): return thing in MIXES[dish]))
+
+
+## The mix that is all there ("" = none, or not finished).
+func _mix() -> String:
+	var there := [what] + _added
+	for dish: String in MIXES:
+		if MIXES[dish].size() == there.size() and there.all(func(thing): return thing in MIXES[dish]):
+			return dish
+	return ""
+
+
+func _joins(hand) -> bool:
+	return state == "loaded" and hand != null and count <= Config.BATCH and hand.t != what and not hand.t in _added and not _mixes([what, hand.t] + _added).is_empty()
+
+
+## Is what went in first a dish already, or part of another one?
+func _is_enough() -> bool:
+	if not _added.is_empty() or not recipes.has(what):
+		return _mix() != ""
+	return _mixes([what]).is_empty() or recipes[what] in _today() or what == "peeled" and "hachis" in game.service.foods()
+
+
+func _adds(hand) -> bool:
+	return _joins(hand) or _added.is_empty() and _is_enough() and super(hand)
+
+
+func _put_in(peer: int, hand: Dictionary) -> void:
+	if not _joins(hand):
+		super(peer, hand)
+		return
+	_added = _added + [hand.t]
+	count = mini(count, hand.n)
+	game.hands.empty(peer)
+
+
+## What today's dishes are called once ready.
+func _today() -> Array:
+	return (game.service.foods() + Menu.cold(game.service.rules())).filter(func(food): return food != "").map(func(food): return Menu.FOODS[food].ready)
 
 
 ## In the hands of a cook, or put down somewhere.
@@ -117,6 +174,9 @@ func prompt(hand) -> String:
 		return "E : prendre la marmite"
 	if hand == null and is_running():
 		return "E : remuer"
+	if state == "loaded" and broken == 0 and not _adds(hand) and not _is_enough():
+		var dishes := _mixes([what] + _added)
+		return "" if dishes.is_empty() else "%s · %d / %d" % [Menu.FOODS[Menu.served_as(dishes[0])].menu, _added.size() + 1, MIXES[dishes[0]].size()] if dishes.size() == 1 else "Ajouter le reste"
 	if not _is_unfinished():
 		return super(hand)
 	return "E : " + WORDS.get(hand.t, "verser la sauce") if _goes_in(hand) else ""
@@ -141,6 +201,8 @@ func _use(peer: int, hand) -> void:
 		if _stirred >= STIR_AGAIN:
 			timer = minf(cook_time, timer + STIR)
 		return
+	if state == "loaded" and not Items.is_type(hand, "wrench") and not _adds(hand) and not _is_enough():
+		return
 	if not _is_unfinished():
 		super(peer, hand)
 	elif _goes_in(hand):
@@ -157,11 +219,14 @@ func _on_used() -> void:
 
 ## Cooked, but something must still be added.
 func _is_unfinished() -> bool:
-	return state == "ready" and recipes[what] == "" and _dish() == ""
+	return state == "ready" and recipes.get(what, "-") == "" and _dish() == ""
 
 
 ## [ingredient, is it in?] once something must be added, and only one dish can come out.
 func needs() -> Array:
+	if state == "loaded":
+		var mixes := _mixes([what] + _added)
+		return MIXES[mixes[0]].map(func(thing): return [thing, thing == what or thing in _added]) if mixes.size() == 1 else []
 	var dishes := _possible() if _is_unfinished() else []
 	return DISHES[dishes[0]].map(func(thing): return [thing, thing == what or thing in _added]) if dishes.size() == 1 else []
 
@@ -185,10 +250,14 @@ func _dish() -> String:
 
 
 func _output() -> Dictionary:
+	if _mix() != "":
+		return {"t": _mix(), "n": count}
 	return {"t": _dish(), "n": count} if recipes[what] == "" else super()
 
 
 func _was_to_be() -> String:
+	if _mix() != "":
+		return _mix()
 	return recipes[what] if recipes[what] != "" else DISHES.keys().filter(func(dish): return DISHES[dish][0] == what)[0]
 
 
@@ -242,7 +311,7 @@ func _build() -> void:
 	var broccoli: Array[Node3D] = []
 	var peas: Array[Node3D] = []
 	for i in Config.BATCH:
-		potatoes.append(Food.potato(self, 0.05, _floating(i), Food.POTATO_PEELED))
+		potatoes.append(Food.potato(self, 0.048, _floating(i), Food.POTATO_PEELED))
 		broccoli.append(Food.broccoli_pile(self, _floating(i), Food.BROCCOLI_RAW, 4, 0.05, i + 1))
 		peas.append(Food.pea_pile(self, _floating(i), Food.PEAS_RAW, 16, 0.06, i + 1))
 	var strained: Array[Node3D] = []
@@ -254,6 +323,26 @@ func _build() -> void:
 		for i in Config.BATCH:
 			mounds.append(Dishes.mound(self, _floating(i) - Vector3(0, 0.02, 0), grain, 0.085))
 		batches[grain] = mounds
+	for each: Array in [["cut_courgettes", "courgette"], ["cut_aubergines", "aubergine"], ["cut_tomatoes", "tomato"]]:
+		var rounds: Array[Node3D] = []
+		for i in Config.BATCH:
+			rounds.append(Classics.round_pile(self, _floating(i), each[1], 5, 0.055, i + 1))
+		batches[each[0]] = rounds
+	var eggs: Array[Node3D] = []
+	var squares: Array[Node3D] = []
+	var apples: Array[Node3D] = []
+	var meat: Array[Node3D] = []
+	for i in Config.BATCH:
+		eggs.append(Shapes.pivot(self, _floating(i)))
+		Dishes.egg(eggs[i], Vector3.ZERO, 0.036)
+		squares.append(Shapes.pivot(self, _floating(i)))
+		for k in 3:
+			Shapes.rbox(squares[i], Vector3(0.05, 0.018, 0.044), Vector3(0.03 * sin(k * 2.1), 0.006 * k, 0.03 * cos(k * 2.1)), Dishes.CHOCOLATE.lightened(0.05 * k), 0.006).rotation = Vector3(0.15 * k, k * 1.2, 0.1)
+		apples.append(Shapes.pivot(self, _floating(i)))
+		for k in 3:
+			Classics.moon_piece(apples[i], Vector3(0.028 * sin(k * 2.1), 0.004 * k, 0.028 * cos(k * 2.1)), 0.055).rotation = Vector3(0.2, k * 2.3, 0.15)
+		meat.append(Classics.beef(self, _floating(i) + Vector3(0, 0.006, 0), Classics.BEEF_DONE, 0.078))
+	batches.merge({"eggs": eggs, "chocolate": squares, "peeled_apples": apples, "beef": meat})
 	for heaps: Array in batches.values():
 		for heap: Node3D in heaps:
 			heap.set_meta("size", heap.scale)
@@ -268,7 +357,7 @@ func _build_pot() -> void:
 	_pot = Shapes.pivot(self, Vector3(0, top + 0.06, 0))
 	Stockpot.body(_pot)
 	_bed = Shapes.cylinder(self, 0.268, 0.02, Vector3(0, top + DRAINED - 0.012, 0), Food.PASTA_DONE, "smooth")
-	_water = Liquid.new(Vector2.ONE * 0.53, Color(0.55, 0.76, 0.84), Color(0.9, 0.97, 1.0), true)
+	_water = Liquid.new(Vector2.ONE * 0.53, WATER_COLOR, WATER_LIGHT, true)
 	_water.position.y = top + WATER
 	add_child(_water)
 	_bubbles = Bits.new(Bits.ball(0.015), Color(0.88, 0.96, 1.0), Vector2(0.36, 0.36), 12, 0.9, 0.04)
@@ -309,18 +398,45 @@ func _update_look() -> void:
 	_bed.visible = state == "ready" and what == STRAINED
 	_bed.material_override = Materials.of(Food.PASTA_DONE if _added.is_empty() else SAUCES.get(_added[0], Food.PASTA_DONE), "smooth")
 	_water.visible = not _is_away() and (what != STRAINED or state == "idle")
-	if COLORS.has(what):
-		var cooked: Color = COLORS[what][1]
-		for thing: String in _added:
-			cooked = TINTS.get(thing, cooked)
-		for heap in units:
-			Food.paint(heap, Food.cooking_color(COLORS[what][0], cooked, state, progress()))
-	for heap in units:  # the fuller, the bigger
-		heap.scale = heap.get_meta("size") * (1.0 + 0.4 * maxf(0.0, count - Config.BATCH) / Config.BATCH)
+	_share_water()
+	for each: Array in _afloat:
+		var thing: String = each[2]
+		if not COLORS.has(thing):
+			continue
+		var cooked: Color = COLORS[thing][1]
+		for more: String in _added:
+			cooked = TINTS.get(more, cooked)
+		Food.paint(each[0], Food.cooking_color(COLORS[thing][0], cooked, state, progress()))
+	var turns_into: Array = LIQUIDS.get(_mix() if _mix() != "" else recipes.get(what, ""), [])
+	var share := progress() if state != "idle" else 0.0
+	for each: Array in _afloat:  # the fuller, the bigger; some of it melts
+		each[0].scale = each[0].get_meta("size") * (1.0 + 0.4 * maxf(0.0, count - Config.BATCH) / Config.BATCH) * (lerpf(1.0, turns_into[1], share) if not turns_into.is_empty() else 1.0)
+	var color := WATER_COLOR
+	if state != "idle" and "cream" in [what] + _added:
+		color = color.lerp(WITH_CREAM, 0.8)
+	if not turns_into.is_empty():
+		color = color.lerp(turns_into[0], smoothstep(0.0, 0.8, share))
+	if is_burnt() and not turns_into.is_empty():
+		color = Food.BURNT.lightened(0.1)
+	_water.tint(color, WATER_LIGHT if turns_into.is_empty() else color.lightened(0.35))
 	for thing: String in _additions:
 		_additions[thing].visible = state != "idle" and thing in _added
 	for flame in _flames:
 		flame.visible = is_on() and works()
+
+
+## What is in takes turns around the pot, when there are several things.
+func _share_water() -> void:
+	_afloat.clear()
+	if state == "idle":
+		return
+	var things := ([what] + (_added if _added.all(func(thing): return batches.has(thing)) or MIXES.values().any(func(mix): return what in mix) else [])).filter(func(thing): return batches.has(thing))
+	for k in things.size():
+		var pieces: Array = batches[things[k]]
+		for i in pieces.size():
+			pieces[i].visible = i < count and i % things.size() == k
+			if pieces[i].visible:
+				_afloat.append([pieces[i], i, things[k]])
 
 
 func _process(delta: float) -> void:
@@ -341,9 +457,10 @@ func _process(delta: float) -> void:
 	_move_spoon(delta)
 	if not is_running():
 		return
-	for i in units.size():
-		units[i].position = _floating(i).rotated(Vector3.UP, _turn) + Vector3(0, sin(_clock * 2.5 + i * 1.9) * 0.005, 0)
-		units[i].rotation = Vector3(0.05 * sin(_clock * 2.0 + i), _turn * 1.5, 0.05 * cos(_clock * 1.7 + i))
+	for each: Array in _afloat:
+		var i: int = each[1]
+		each[0].position = _floating(i).rotated(Vector3.UP, _turn) + Vector3(0, sin(_clock * 2.5 + i * 1.9) * 0.005, 0)
+		each[0].rotation = Vector3(0.05 * sin(_clock * 2.0 + i), _turn * 1.5, 0.05 * cos(_clock * 1.7 + i))
 
 
 ## Its bowl is at the origin, its handle goes up. Alone, it stands in the pot and turns with the food. Who

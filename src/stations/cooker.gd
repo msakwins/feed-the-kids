@@ -2,6 +2,7 @@ extends "res://src/stations/station.gd"
 ## A machine that turns what is in it into something else: cooks fill it, in one or several times,
 ## start it when they want, full or not, wait for the green lamp, and take the result out.
 
+const Menu = preload("res://src/game/menu.gd")
 const Steam = preload("res://src/stations/steam.gd")
 const Fire = preload("res://src/art/fire.gd")
 const Damage = preload("res://src/stations/damage.gd")
@@ -192,7 +193,6 @@ func _process(delta: float) -> void:
 func catch_fire() -> void:
 	state = "fire"
 	timer = Config.FIRE_SPRAYS
-	game.service.met("fire")
 
 
 ## While there is a fire, `timer` is how many sprays it still takes.
@@ -261,7 +261,6 @@ func _use(peer: int, hand) -> void:
 			if Items.is_type(hand, "extinguisher"):
 				timer -= 1.0
 				if timer <= 0.0:
-					game.service.wasted += count
 					reset()
 
 
@@ -296,7 +295,7 @@ func _drip() -> void:
 
 ## Can what is held go in?
 func _accepts(hand) -> bool:
-	return hand != null and recipes.has(hand.t)
+	return hand != null and recipes.has(hand.t) and Menu.is_of_use(recipes[hand.t], game.service.rules())
 
 
 ## What is burnt still looks like it.
@@ -375,17 +374,17 @@ func _loose_knob() -> Node3D:
 	return right[0]
 
 
-## The coloured strip along the front, with
-## round knobs and the lamp in the middle.
-func _control_band(knobs: Array, y := top - 0.12) -> void:
-	Shapes.rbox(self, Vector3(size.x - 0.03, 0.17, 0.05), Vector3(0, y - 0.005, front - 0.004), accent, 0.024, "enamel")
+## The coloured strip along the front, with round knobs and the lamp in the middle. `s`: smaller, for what stands on a counter.
+func _control_band(knobs: Array, y := top - 0.12, s := 1.0) -> void:
+	Shapes.rbox(self, Vector3(size.x - 0.03, 0.17 * s, 0.05), Vector3(0, y - 0.005, front - 0.004), accent, 0.024, "enamel")
 	for x: float in knobs:
 		_knobs.append(Fittings.knob(self, Vector3(x, y, front - 0.027)))
-	Shapes.cylinder(self, 0.072, 0.02, Vector3(0, y, front - 0.03), Palette.DARK).rotation.x = PI / 2.0
+		_knobs[-1].scale = Vector3.ONE * s
+	Shapes.cylinder(self, 0.072 * s, 0.02, Vector3(0, y, front - 0.03), Palette.DARK).rotation.x = PI / 2.0
 	for i in PIPS:  # clockwise from the top, seen from the front
 		var a := i * TAU / PIPS
-		_pips.append(Shapes.sphere(self, 0.0115, 0.023, Vector3(-sin(a), cos(a), 0) * 0.055 + Vector3(0, y, front - 0.039), Color.WHITE))
-	_lamp = Shapes.sphere(self, 0.032, 0.064, Vector3(0, y, front - 0.038), LAMP_COLORS.idle)
+		_pips.append(Shapes.sphere(self, 0.0115 * s, 0.023 * s, Vector3(-sin(a), cos(a), 0) * 0.055 * s + Vector3(0, y, front - 0.039), Color.WHITE))
+	_lamp = Shapes.sphere(self, 0.032 * s, 0.064 * s, Vector3(0, y, front - 0.038), LAMP_COLORS.idle)
 	_lamp.material_override = Materials.glowing(LAMP_COLORS.idle, Color.BLACK)
 
 

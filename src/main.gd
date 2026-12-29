@@ -10,6 +10,7 @@ extends Node3D
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
 const Settings = preload("res://src/game/settings.gd")
+const Gifts = preload("res://src/game/gifts.gd")
 const LaunchOptions = preload("res://src/game/launch_options.gd")
 const Progress = preload("res://src/game/progress.gd")
 const Network = preload("res://src/game/network.gd")
@@ -24,6 +25,7 @@ const Items = preload("res://src/game/items.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Layout = preload("res://src/game/layout.gd")
 const Decor = preload("res://src/game/decor.gd")
+const Worktop = preload("res://src/game/worktop.gd")
 const Calendar = preload("res://src/game/calendar.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Canteen = preload("res://src/world/canteen.gd")
@@ -37,7 +39,6 @@ const Inspector = preload("res://src/game/inspector.gd")
 const DayIntro = preload("res://src/ui/day_intro.gd")
 const UnlockScreen = preload("res://src/ui/unlock_screen.gd")
 const HallChoice = preload("res://src/ui/hall_choice.gd")
-const GiftScreen = preload("res://src/ui/gift_screen.gd")
 const ShopScreen = preload("res://src/ui/shop_screen.gd")
 const LoadingScreen = preload("res://src/ui/loading_screen.gd")
 const WarmUp = preload("res://src/game/warm_up.gd")
@@ -54,7 +55,6 @@ const PauseMenu = preload("res://src/ui/pause_menu.gd")
 
 signal loaded
 
-const AFTER_THE_STARS := 1.8  # the summary shows its stars first
 const STATION_REFRESH := 0.1
 
 var is_loaded := false
@@ -75,6 +75,7 @@ var robots: Node3D
 var inspector: Node3D
 var layout: Node3D
 var decor: Node3D
+var worktop: Node3D
 var canteen: Node3D
 var season_decor: Node3D
 var hud: CanvasLayer
@@ -82,7 +83,6 @@ var main_menu: CanvasLayer
 var saves_screen: CanvasLayer
 var level_screen: CanvasLayer
 var unlock_screen: CanvasLayer
-var gift_screen: CanvasLayer
 var hall_choice: CanvasLayer
 var day_intro: CanvasLayer
 var shop_screen: CanvasLayer
@@ -120,6 +120,7 @@ func _ready() -> void:
 	robots = _part(Robots, "Robots")
 	inspector = _part(Inspector, "Inspector")
 	decor = _part(Decor, "Decor")
+	worktop = _part(Worktop, "Worktop")
 	layout = _part(Layout, "Layout")
 	Seasons.now = Calendar.season()
 	canteen = _part(Canteen, "Canteen")
@@ -131,7 +132,6 @@ func _ready() -> void:
 	hud = _part(Hud, "Hud")
 	level_screen = _part(LevelScreen, "LevelScreen")
 	unlock_screen = _part(UnlockScreen, "UnlockScreen")
-	gift_screen = _part(GiftScreen, "GiftScreen")
 	hall_choice = _part(HallChoice, "HallChoice")
 	day_intro = _part(DayIntro, "DayIntro")
 	shop_screen = _part(ShopScreen, "ShopScreen")
@@ -153,7 +153,6 @@ func _ready() -> void:
 	service.began.connect(_on_service_began)
 	level_screen.chosen.connect(_introduce_day)
 	unlock_screen.closed.connect(level_screen.refresh)
-	gift_screen.closed.connect(func(): unlock_screen.offer(0.0))
 	hall_choice.chosen.connect(func(): _introduce_day(_next_level))
 	hall_choice.back.connect(show_level_screen)
 	everyone.agreed.connect(_go_on)
@@ -204,7 +203,8 @@ func _process(delta: float) -> void:
 			station.refresh()
 	if service.over and not level_screen.visible and not day_intro.visible and not layout.editing and not level_screen.summary_seen:
 		level_screen.show_summary(service, network.is_host())
-		_offer_what_is_new(AFTER_THE_STARS)
+		if not service.gift.is_empty() and service.gift[0] in Gifts.TO_WEAR:
+			Settings.win(service.gift[0], service.gift[1])
 	hud.update(delta)
 	if on_a_screen() and Controls.has_mouse():
 		Controls.free_mouse()  # whatever took it: nobody can get stuck on these screens
@@ -216,7 +216,7 @@ func on_a_screen() -> bool:
 
 
 func _screens_open() -> Array:
-	return [main_menu, level_screen, unlock_screen, gift_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
+	return [main_menu, level_screen, unlock_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen].filter(func(screen): return screen.visible)
 
 
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).
@@ -285,7 +285,6 @@ func _on_service_began() -> void:
 		everyone.ask()
 	order_screen.visible = false
 	level_screen.close()
-	gift_screen.close()
 	unlock_screen.close()
 	hall_choice.close()
 	day_intro.close()
@@ -372,15 +371,7 @@ func show_level_screen() -> void:
 		service.stop()
 	day_intro.close()
 	level_screen.show_levels(progress)
-	_offer_what_is_new(0.0)
-
-
-## What the day brought, then a machine if the stars pay for it.
-func _offer_what_is_new(after: float) -> void:
-	if gift_screen.is_waiting():
-		gift_screen.offer(after)
-	else:
-		unlock_screen.offer(after)
+	unlock_screen.offer()
 
 
 func _apply_options() -> void:
@@ -400,7 +391,6 @@ func _apply_options() -> void:
 	if options.summary and service.started:
 		service.served = 16
 		service.missed = 4
-		service.wasted = 8
 		service.finish()
 
 
@@ -412,7 +402,8 @@ func _show_sample_food() -> void:
 			["chicken", "oven", "raw_chicken"], ["lasagna", "oven", "raw_lasagna"], ["hachis", "oven", "raw_hachis"], ["pasta", "pot", "raw_pasta"],
 			["mash", "pot", "peeled"], ["broccoli", "pot", "raw_broccoli"], ["peas", "pot", "raw_peas"],
 			["omelette", "grill", "eggs"], ["dauphinois", "oven", "raw_dauphinois"], ["lentils", "pot", "raw_lentils"], ["couscous", "pot", "semolina"],
-			["chili", "pot", "red_beans"], ["curry", "pot", "raw_rice"], ["paella", "pot", "raw_rice"]]:
+			["chili", "pot", "red_beans"], ["curry", "pot", "raw_rice"], ["paella", "pot", "raw_rice"],
+			["croque", "oven", "raw_croque"], ["quiche", "oven", "raw_quiche"], ["tartiflette", "oven", "raw_tartiflette"], ["cordon", "fryer", "raw_cordon"]]:
 		if start[0] in service.foods():
 			stations[start[1]].start_batch(start[2], Config.BATCH)
 	var plate := Items.new_plate(wants)

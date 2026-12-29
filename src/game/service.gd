@@ -17,7 +17,6 @@ const Steps = preload("res://src/game/steps.gd")
 const Gifts = preload("res://src/game/gifts.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Characters = preload("res://src/game/characters.gd")
-const Cooker = preload("res://src/stations/cooker.gd")
 ## What the host sends to friends, besides the stations, the kids and the hands.
 const GROUPS := [[1, 1, 2], [1, 2, 2, 3], [2, 2, 3, 4]]  # how many kids come together: the first days, the first week, then
 const FIRST_DAYS := 3
@@ -26,8 +25,8 @@ const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "wasted", "extras",
-	"preparing", "closing", "all_gone", "bell_rang", "stars", "earned", "clean", "takings", "stock", "deliveries", "powered", "strike", "striking"]
+const SHARED := ["difficulty", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "missed", "mistakes", "extras",
+	"preparing", "closing", "all_gone", "bell_rang", "stars", "earned", "clean", "gift", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
 var level := 0:
@@ -87,8 +86,8 @@ var first_kid_in := 0.0:
 var served := 0
 var missed := 0
 var mistakes := 0  # kids sent off with a wrong or empty plate
-var wasted := 0
 var extras := 0  # starters and desserts taken
+var gift := []  # what the day brought once it was over, see gifts.gd
 var stars := 0
 var takings := 0  # what kids paid today: all of it goes to the savings
 var clean := 0  # money for a clean dining hall
@@ -125,7 +124,6 @@ var _snapshot_in := 0.0
 var _cuts: Array = []  # when the power will go off today
 var _breaks: Array = []  # when a machine will break down today
 var _strike_at := INF
-var _fire_at := INF
 var _has_met := false  # did what is new today happen?
 var _tidy_for := 0.0  # seconds since the last kid is out, and since nobody waits any more
 var _closed_for := 0.0
@@ -168,6 +166,13 @@ func foods() -> Array:
 ## What today's menu is made from.
 func goods() -> Array:
 	return Menu.goods(_rules)
+
+
+## The same without the fruits that nobody bought.
+func goods_in_sight() -> Array:
+	var is_there := func(good): return stock[good] > 0 or on_the_way(good) > 0
+	var has_fruit: bool = Menu.FRUITS.keys().any(is_there)
+	return goods().filter(func(good): return not Menu.FRUITS.has(good) or (is_there.call(good) if has_fruit else good == "apples"))
 
 
 func is_picnic() -> bool:
@@ -217,11 +222,11 @@ func start(index: int) -> void:
 	served = 0
 	missed = 0
 	mistakes = 0
-	wasted = 0
 	extras = 0
 	stars = 0
 	earned = 0
 	clean = 0
+	gift = []
 	elapsed = 0.0
 	spawned = 0
 	_group = _pick_group(rules().kids) - 1 if surprises else 0
@@ -234,7 +239,6 @@ func start(index: int) -> void:
 	_cuts = _plan("power")
 	_breaks = _plan("breaks")
 	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and (is_new("strike") or randf() < Config.STRIKE_CHANCE * often("strike")) else INF
-	_fire_at = rules().kids * rules().every * randf_range(0.15, 0.4)
 	_has_met = false
 	game.inspector.plan()
 	over = false
@@ -281,7 +285,6 @@ func tick(delta: float) -> void:
 			_tick_kids(delta)
 			_tick_power()
 			_tick_breaks()
-			_tick_fire()
 			_tick_strike()
 		elif closing and not bell_rang:
 			_tick_tidying(delta)
@@ -426,10 +429,11 @@ func finish() -> void:
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
 	game.progress.shelves = game.stations.pantry.layout_of()
 	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes) + (["toilets"] if level >= Config.FROM_DAY.toilets else []), _left())
-	var gift := Gifts.next(game.progress, level, next_owned()) if is_first else []
+	if is_first:
+		gift = Gifts.next(game.progress, level, next_owned())
 	if not gift.is_empty():
 		game.progress.win(gift, level)
-		game.gift_screen.win(game.layout.gift_here(gift))
+		gift = game.layout.gift_here(gift)
 	game.layout.unpack(game.progress.new_decor())
 
 
@@ -506,7 +510,7 @@ func _next_gap() -> float:
 
 ## What is new today only happens in a line: with quick cooks, there would be none.
 func _needs_line() -> bool:
-	return is_due("fights") or is_due("wild") or is_due("strike")
+	return is_due("fights") or is_due("strike")
 
 
 func _pick_group(left: int) -> int:
@@ -564,19 +568,6 @@ func _tick_breaks() -> void:
 func break_down(kind: String) -> void:
 	game.stations[kind].break_down()
 	game.network.announce("En panne · " + game.layout.NAMES[kind])
-
-
-## On the day fires are new, one starts in what is cooking, or anywhere if it gets late, unless a cook burnt something before.
-func _tick_fire() -> void:
-	if not is_due("fire") or elapsed < _fire_at:
-		return
-	var is_late: bool = elapsed > rules().kids * rules().every * 0.6
-	var machines: Array = game.stations.values().filter(func(station): return station is Cooker and station.is_visible_in_tree() and station.can_burn() and station.works())
-	var some := machines.filter(func(station): return station.is_running())
-	if some.is_empty() and is_late:
-		some = machines.filter(func(station): return station.state == "idle")
-	if not some.is_empty():
-		some.pick_random().catch_fire()
 
 
 ## All the levers are up again.

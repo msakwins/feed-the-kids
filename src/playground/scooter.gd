@@ -10,7 +10,7 @@ const HIGH_UP := 0.13  # its deck
 const COLORS := [Palette.RED, Palette.BLUE, Palette.YELLOW]
 const HIGH := 0.68  # the handlebar, under the chin
 const BAR := -0.36
-const FROM_EYES := Vector3(1.25, 1.6, 1.55)  # how much bigger for who rides it: their eyes are higher than those of the small cooks others see
+const FROM_EYES := Vector3(1.25, 1.6, 1.3)  # how much bigger for who rides it: their eyes are higher than those of the small cooks others see
 ## What it takes of room around who rides it: [radius, from, to (heights), ahead]. Its front, up to the handlebar, and its back wheel.
 const ROOM := [[0.26, 0.2, 1.1, 0.6], [0.14, 0.12, 0.42, -0.5]]
 const BEHIND := -0.07  # the middle of it, from the cook

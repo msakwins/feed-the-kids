@@ -323,8 +323,6 @@ func animate(delta: float, at: Vector3, state: String, mood: int, left: float) -
 		_animate_eating()
 	elif state == "hurt":
 		_animate_hurt()
-	elif state == "wild":
-		_animate_wild()
 	elif state == "fight":
 		_animate_fight()
 	elif state == "fall":
@@ -528,15 +526,6 @@ func _animate_eating() -> void:
 	_head.rotation.x = 0.16 - 0.1 * bite
 	for piece in _mouth:
 		piece.scale.y = 1.0 + 1.2 * absf(sin(_time * 9.0)) * (1.0 - bite)
-
-
-## Arms out and waving, head from side to side, a hop at each step.
-func _animate_wild() -> void:
-	for i in 2:
-		_arms[i].scale = Vector3.ONE
-		_arms[i].rotation = Vector3(0, 0, (-1.0 if i == 0 else 1.0) * (2.1 + 0.35 * sin(_time * 13.0 + i * 1.6)))
-	_upper.position.y += 0.05 * absf(sin(_time * 11.0))
-	_head.rotation = Vector3(-0.12, 0, 0.2 * sin(_time * 8.0))
 
 
 ## The sign goes up and down, the other fist too.

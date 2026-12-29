@@ -49,10 +49,8 @@ func _use(peer: int, hand) -> void:
 	elif Items.is_unscraped(hand):
 		hand.w -= 1
 	elif _has_meal(hand):
-		game.service.wasted += hand.on.size()
 		hand.on = []
 	else:
-		game.service.wasted += hand.n
 		game.hands.empty(peer)
 
 

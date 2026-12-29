@@ -23,7 +23,7 @@ const SMALL_HALL := 4.9  # x of its right wall, for these places
 const TREE_IN_SMALL_HALL := Vector3(4.12, 0.0, -11.12)
 const GIFTS_IN_SMALL_HALL := [Vector3(3.2, 0, -11.35), Vector3(3.3, 0, -10.85), Vector3(4.4, 0, -10.05), Vector3(4.1, 0, -10.2)]
 const TREE_HIGH := 2.3
-const SMALL_TREE := Vector3(0.12, 0.46, -1.44)  # on the counter by the right wall, between two places to put things
+const SMALL_TREE := Vector3(0.3, 0.84, 0.05)  # on the fridge
 const SMALL_TREE_HIGH := 0.45
 const GIFTS := [  # where, size, colour, ribbon, turned
 	[Vector3(4.6, 0, -10.8), Vector3(0.36, 0.26, 0.3), Christmas.RED, Christmas.IVORY, 0.3],
@@ -43,7 +43,7 @@ const HANGING := [Vector2(0.0, 0.5), Vector2(0.55, 0.32), Vector2(-0.5, 0.4)]  #
 var game: Node
 var _walls := []  # x of the right walls it was built for
 var _shows := []  # the season, and whether it is Christmas
-var _small_tree: Node3D  # goes with its counter
+var _small_tree: Node3D  # goes with the fridge
 var _rooms := {}  # "hall", "kitchen" -> what hangs there
 var _wreaths := []  # still to hang: place, turn, radius
 
@@ -85,9 +85,11 @@ func refresh() -> void:
 		_show("kitchen", _kitchen.bind(walls[1]))
 	_walls = walls
 	if _small_tree == null:
-		_small_tree = Shapes.pivot(game.canteen.counter("counter_right"), SMALL_TREE)
+		_small_tree = Shapes.pivot(game.stations.fridge, SMALL_TREE)
 		Christmas.tree(_small_tree, SMALL_TREE_HIGH)
 		Shapes.merge(_small_tree)
+		for piece in _small_tree.find_children("*", "MeshInstance3D", true, false):
+			piece.set_meta("line", true)  # the crosshair draws none around it
 		Christmas.show_halos(_small_tree)
 
 

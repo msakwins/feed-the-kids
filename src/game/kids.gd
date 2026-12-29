@@ -19,7 +19,7 @@ const OUT := Config.PLAYGROUND  # where those who leave go
 var _galette_slices := 0
 var _charm_in := randi() % Config.CROWN_EVERY
 
-signal changed(kid: Node3D, what: String)  # "hurt", "healed", "undecided", "wild", "fight" or "fall", in every game
+signal changed(kid: Node3D, what: String)  # "hurt", "healed", "undecided", "fight" or "fall", in every game
 
 ## The places in the line where they help themselves, like what is on the counter there (serving_line.gd).
 const BY_TRAYS := 2
@@ -32,8 +32,6 @@ const AWAY := -1  # a kid went to get a carafe
 const NONE := -2  # no carafe
 const FILL_TIME := 1.6
 const CHOOSE_TIME := 0.5  # at the starters, and at the desserts
-## Where wild kids run: around the hall, and between the tables.
-const LAP := [Vector3(0.3, 0, -8.2), Vector3(4.2, 0, -8.2), Vector3(0.3, 0, -8.2), Vector3(-0.6, 0, -11.2), Vector3(-5.0, 0, -9.4), Vector3(-5.0, 0, -6.4)]
 const AT_COUNTER := -3.9  # their belly close to the rails
 const FAR := 1.5  # a shorter walk is a step in the line, straight
 const IN_CABIN := ["to_toilets", "in_toilets"]
@@ -42,7 +40,6 @@ const DOOR_OPENS := 0.4
 var game: Node
 var queue: Array = []  # waiting for a meal, the front one first
 var fight: Array = []  # the two who fight in the line
-var wild: Array = []  # out of the line, running around
 var fallen: Array = []  # on the floor, their meal too
 var seats := Seats.new()
 var mirrors := {}  # kid id -> mirror kid (friends' games)
@@ -70,7 +67,6 @@ func _empty_carafes() -> void:
 func reset() -> void:
 	_empty_carafes()
 	queue.clear()
-	wild.clear()
 	fallen.clear()
 	fight.clear()
 	_fight_in = Config.FIGHT_EVERY.y / game.service.often("fights")
@@ -188,7 +184,7 @@ func _change_minds() -> void:
 
 ## Everyone who has no meal yet.
 func waiting() -> Array:
-	return queue + wild + fallen
+	return queue + fallen
 
 
 # --- Strike (host) ---
@@ -216,41 +212,6 @@ func go_on_strike() -> void:
 		kid.patience_left = maxf(kid.patience_left, 0.6)
 
 
-# --- Wild kids (host) ---
-
-## Waiting for too long, some leave the line and run, one at a time (two once cooks are used to it).
-func _let_loose() -> void:
-	if not _surprises("wild"):
-		return
-	var is_due: bool = game.service.is_due("wild")
-	for kid in queue.slice(1):  # not the one at the counter
-		if kid.state == "queue" and kid.patience_left < (Config.WILD_SOON if is_due else Config.WILD_FROM) and (is_due or not kid.has_decided):
-			kid.has_decided = true
-			if (is_due or randf() < Config.WILD_CHANCE * game.service.often("wild")) and wild.size() < game.service.how_many("wild"):
-				_go_wild(kid)
-				return
-
-
-func _go_wild(kid: Node3D) -> void:
-	game.service.met("wild")
-	queue.erase(kid)
-	wild.append(kid)
-	kid.has_tray = false
-	kid.mood = Kid.HAPPY
-	_walk(kid, "wild", _lap())
-	_line_up()
-
-
-## Back in line, right behind the first one.
-func _calm(kid: Node3D) -> void:
-	wild.erase(kid)
-	kid.has_tray = kid.has_been_by_trays
-	kid.mood = Kid.WAITING
-	kid.patience_left = minf(1.0, kid.patience_left + Config.CALMED)
-	queue.insert(mini(1, queue.size()), kid)
-	_line_up()
-
-
 func request_calm(kid_id: int) -> void:
 	_ask_calm.rpc_id(1, kid_id)
 
@@ -258,21 +219,16 @@ func request_calm(kid_id: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _ask_calm(kid_id: int) -> void:
 	var asks := multiplayer.get_remote_sender_id()
-	for kid: Node3D in wild + fight:
+	for kid: Node3D in fight:
 		if kid.kid_id == kid_id:
 			game.hands.did(asks if asks != 0 else multiplayer.get_unique_id(), "calm", "", kid.position)
-	for kid in wild.duplicate():
-		if kid.kid_id == kid_id:
-			_calm(kid)
 	if fight.any(func(kid): return kid.kid_id == kid_id):
 		_part_fighters()
 
 
-## Food in the face: it stops a wild kid, and annoys the others.
+## Food in the face: it stops a fight, and annoys the others.
 func hit(kid: Node3D) -> void:
-	if kid in wild:
-		_calm(kid)
-	elif kid in fight:
+	if kid in fight:
 		_part_fighters()
 	elif kid.state == "queue":
 		kid.patience_left -= Config.HIT_ANGER
@@ -338,11 +294,6 @@ func _line_up() -> void:
 			queue[i].go("queue", [place])
 		else:
 			_walk(queue[i], "queue", [place])
-
-
-## Not into the right wall of a small hall.
-func _lap() -> Array:
-	return LAP.map(func(at): return Vector3(minf(at.x, game.layout.hall_right() - 1.0), 0, at.z))
 
 
 ## Sends a kid from place to place, around the tables. `last`: a seat, where furniture stands.
@@ -423,7 +374,6 @@ func leave_hungry(kid: Node3D) -> void:
 	if kid in fight:
 		_end_fight()
 	queue.erase(kid)
-	wild.erase(kid)
 	fallen.erase(kid)
 	if kid.keeps_plate:
 		game.stations.trolley_1.add_tray()
@@ -466,8 +416,9 @@ func _go_and_choose(kid: Node3D, first: int) -> void:
 
 func _take_extra(kid: Node3D) -> void:
 	var shelf: Node3D = game.stations["cold_%d" % kid.shelf]
-	if shelf.take_one():
-		kid.extras = kid.extras + [shelf.food()]
+	var taken: String = shelf.help_yourself()
+	if taken != "":
+		kid.extras = kid.extras + [taken]
 		game.service.extra_taken()
 
 
@@ -538,7 +489,6 @@ func _process(delta: float) -> void:
 		_help_themselves(delta)
 		_take_orders()
 		_change_minds()
-		_let_loose()
 		_pick_fights(delta)
 		_watch_steps()
 	for i in mini(_tables.size(), carafes.size()):
@@ -594,10 +544,6 @@ func _next_step(kid: Node3D) -> void:
 			seat.kid = 0
 			_leave_tray_on_table(kid, seat)
 			_head_out(kid)
-		"wild":
-			if randf() < Config.WILD_MESS:
-				game.messes.add(kid.position)
-			_walk(kid, "wild", _lap())
 		"fight":
 			if kid in fight:
 				game.messes.add((fight[0].position + fight[1].position) / 2.0)

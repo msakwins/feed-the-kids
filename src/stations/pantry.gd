@@ -10,14 +10,13 @@ const Woodwork = preload("res://src/art/woodwork.gd")
 const STYLES := Woodwork.STYLES
 const Crate = preload("res://src/art/crate.gd")
 
-const GOODS := ["flour", "sauce", "raw_pasta", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "raw_potatoes", "raw_carrots"]
-const DESSERTS := ["yogurt", "apples"]
+const GOODS := ["flour", "sauce", "raw_pasta", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "oranges", "pears", "raw_potatoes", "raw_carrots", "raw_courgettes", "raw_aubergines", "toast", "sugar", "chocolate"]
+const DESSERTS := ["yogurt", "apples", "oranges", "pears"]
 const LEVELS := 4  # the last one is the top
 const IN_A_ROW := 4
 const PLACES := LEVELS * IN_A_ROW
 const SHELVES := ["pantry", "pantry_2", "pantry_3"]  # in the order of `boxes`
 const TAG := Vector2(0.115, 0.075)
-const LOOKS := 3  # from nearly empty to full
 
 var boxes := []  # the first shelves only: one for each place of all, [] or [good, how many]
 var _wood: Node3D
@@ -140,8 +139,8 @@ func _put_crate(good: String, n: int, place: int) -> void:
 
 func prompt(hand) -> String:
 	if Items.is_type(hand, "cart"):
-		var n := _to_load()
-		return "E : charger " + Menu.words(_dessert(), n) if n > 0 else ""
+		var dessert := _dessert(aimed)
+		return "E : charger " + Menu.words(dessert, _to_load(dessert)) if dessert != "" else ""
 	var coming := _incoming(hand)
 	if not coming.is_empty():
 		return "E : ranger la caisse · " + Menu.GOODS[coming[0]].name
@@ -159,8 +158,9 @@ func _use(peer: int, hand) -> void:
 	var store := _store_of()
 	var place := _place_of(asked)
 	if Items.is_type(hand, "cart"):
-		if _to_load() > 0:
-			game.service.stock[_dessert()] -= game.stations.cart.add(_dessert(), _to_load())
+		var dessert := _dessert(asked)
+		if dessert != "":
+			game.service.stock[dessert] -= game.stations.cart.add(dessert, _to_load(dessert))
 			store.settle()
 		_show_all()
 		return
@@ -206,14 +206,15 @@ func _incoming(hand) -> Array:
 	return []
 
 
-## Today's, when it is not made in the kitchen.
-func _dessert() -> String:
-	var here := today().filter(func(good): return good in DESSERTS)
-	return "" if here.is_empty() else here[0]
+## For the trolley: the one they look at, or else the first of today's that can go on it.
+func _dessert(what: String) -> String:
+	var here := today().filter(func(good): return good in DESSERTS and _to_load(good) > 0)
+	var good := _good_at(what)
+	return good if good in here else "" if here.is_empty() else here[0]
 
 
-func _to_load() -> int:
-	return 0 if _dessert() == "" else mini(stock(_dessert()), Config.DISH_MAX - game.stations.cart.carried.get(_dessert(), 0))
+func _to_load(dessert: String) -> int:
+	return mini(stock(dessert), game.stations.cart.room_for(dessert))
 
 
 # --- Looking at them ---
@@ -234,7 +235,7 @@ func _good_at(what: String) -> String:
 func look_in(eye: Vector3, way: Vector3, hand) -> String:
 	aimed = ""
 	var brings := not _incoming(hand).is_empty()
-	if not brings and not can_browse(hand):
+	if not brings and not can_browse(hand) and not Items.is_type(hand, "cart"):
 		return ""
 	_looked = true
 	var near := INF
@@ -330,14 +331,14 @@ func _look() -> Array:
 func _update_look() -> void:
 	for i in PLACES:
 		var box: Array = _box(i) if game.stations.has("pantry") else []
-		var look := [] if box.is_empty() else [box[0], clampi(ceili(box[1] * LOOKS / float(_fits(box[0]))), 1, LOOKS)]
+		var look := [] if box.is_empty() else [box[0], Crate.shown(box[0], box[1])]
 		if _crates.has(i) and _crates[i].look != look:
 			_crates[i].node.queue_free()
 			_crates.erase(i)
 		if look.is_empty():
 			continue
 		if not _crates.has(i):
-			var node := Crate.build(self, _at(i), box[0], 0.02 * sin(i * 2.3), look[1] / float(LOOKS))
+			var node := Crate.build(self, _at(i), box[0], 0.02 * sin(i * 2.3), box[1])
 			var count := Fittings.count_card(node, Vector3(Crate.SIZE.x / 2.0 - TAG.x / 2.0 - 0.012, 0.055, -Crate.SIZE.z / 2.0 - 0.012), TAG)
 			_crates[i] = {"look": look, "node": node, "count": count, "out": 0.0}
 		_crates[i].count.text = "x%d" % Menu.units(box[0], box[1])

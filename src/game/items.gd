@@ -31,6 +31,11 @@ const NAMES := {
 	"sausages": "%d saucisses grillées", "merguez": "%d merguez grillées", "lentil_dish": "%d portions de saucisse lentilles", "couscous": "%d portions de couscous",
 	"chili": "%d portions de chili", "curry": "%d portions de curry", "paella": "%d portions de paella", "bread": "%d portions de pain",
 	"raw_galette": "une galette à mettre au four", "baked_galette": "une galette à couper", "galette_slices": "%d parts de galette", "crepes": "%d crêpes", "donuts": "%d beignets", "log_slices": "%d parts de bûche",
+	"diced_ham": "du jambon coupé", "raw_croque": "une plaque de croque-monsieur à mettre au four", "croques": "%d croque-monsieur", "raw_quiche": "une quiche à mettre au four", "quiche": "%d parts de quiche",
+	"cordons": "%d cordons bleus cuits", "raw_tartiflette": "une tartiflette à mettre au four", "tartiflette": "%d parts de tartiflette", "beef": "%d pièces de bœuf grillées", "beef_stew": "%d portions de bœuf carottes",
+	"cut_courgettes": "%d courgettes coupées", "cut_aubergines": "%d aubergines coupées", "cut_tomatoes": "%d portions de tomates coupées", "ratatouille": "%d portions de ratatouille",
+	"soup": "%d bols de soupe", "boiled_eggs": "%d œufs durs", "egg_mayo": "%d œufs mayonnaise", "cut_apples": "%d pommes coupées", "peeled_apples": "%d pommes épluchées",
+	"raw_tart": "une tarte à mettre au four", "tart": "%d parts de tarte", "melted_chocolate": "du chocolat fondu", "mousse": "%d mousses au chocolat", "compote": "%d compotes",
 	"toilet_paper": "le papier toilette", "soap": "le savon",
 	"cart": "le chariot", "dolly": "le chariot", "trolley_1": "le chariot", "trolley_2": "le chariot", "crate": "la caisse", "broom": "le balai", "medikit": "la trousse de secours", "extinguisher": "l'extincteur", "wrench": "la clé plate", "rubbish": "le sac-poubelle",
 	"clean": "%d assiettes et verres propres", "used_carafe": "%d carafes à laver", "clean_carafe": "%d carafes propres", "burnt": "nourriture brûlée (poubelle)",
@@ -71,7 +76,20 @@ const CARDS := {
 	"batter": ["batter", "Pâte à crêpes", ""], "crepes": ["crepes", "Crêpes", "au sucre"],
 	"dough": ["dough", "Pâte à beignets", ""], "donuts": ["donuts", "Beignets", ""],
 	"raw_log": ["raw_log", "Bûche de Noël", "à couper"], "log_slices": ["log_slices", "Bûche de Noël", "en parts"],
-	"yogurt": ["yogurt", "Yaourts", ""], "apples": ["apples", "Pommes", ""],
+	"yogurt": ["yogurt", "Yaourts", ""], "apples": ["apples", "Pommes", ""], "oranges": ["oranges", "Oranges", ""], "pears": ["pears", "Poires", ""],
+	"toast": ["toast", "Pain de mie", ""], "ham": ["ham", "Jambon", ""], "diced_ham": ["diced_ham", "Jambon", "coupé"],
+	"raw_croque": ["raw_croque", "Croque-monsieur", "crus"], "croques": ["croques", "Croque-monsieur", ""],
+	"raw_quiche": ["raw_quiche", "Quiche lorraine", "crue"], "quiche": ["quiche", "Quiche lorraine", "en parts"],
+	"raw_cordon": ["raw_cordon", "Cordons bleus", "crus"], "cordons": ["cordons", "Cordons bleus", "cuits"],
+	"raw_tartiflette": ["raw_tartiflette", "Tartiflette", "crue"], "tartiflette": ["tartiflette", "Tartiflette", "en parts"],
+	"raw_beef": ["raw_beef", "Bœuf", "cru"], "beef": ["beef", "Bœuf", "grillé"], "beef_stew": ["beef_stew", "Bœuf carottes", ""],
+	"raw_courgettes": ["raw_courgettes", "Courgettes", "entières"], "cut_courgettes": ["cut_courgettes", "Courgettes", "coupées"],
+	"raw_aubergines": ["raw_aubergines", "Aubergines", "entières"], "cut_aubergines": ["cut_aubergines", "Aubergines", "coupées"],
+	"cut_tomatoes": ["cut_tomatoes", "Tomates", "coupées"], "ratatouille": ["ratatouille", "Ratatouille", ""], "soup": ["soup", "Soupe de légumes", ""],
+	"mayo": ["mayo", "Mayonnaise", ""], "boiled_eggs": ["boiled_eggs", "Œufs", "durs"], "egg_mayo": ["egg_mayo", "Œufs mayonnaise", ""],
+	"sugar": ["sugar", "Sucre", ""], "cut_apples": ["cut_apples", "Pommes", "coupées"], "peeled_apples": ["peeled_apples", "Pommes", "épluchées"],
+	"raw_tart": ["raw_tart", "Tarte aux pommes", "crue"], "tart": ["tart", "Tarte aux pommes", "en parts"], "compote": ["compote", "Compotes", ""],
+	"chocolate": ["chocolate", "Chocolat", ""], "melted_chocolate": ["melted_chocolate", "Chocolat", "fondu"], "mousse": ["mousse", "Mousses au chocolat", ""],
 	"clean": ["clean", "Vaisselle", "propre"], "used_carafe": ["carafe", "Carafes", "à laver"], "clean_carafe": ["carafe", "Carafes", "propres"], "burnt": ["burnt", "Brûlé", ""], "cart": ["cart", "Chariot", ""], "dolly": ["dolly", "Chariot", ""], "trolley_1": ["dirty", "Chariot", ""], "trolley_2": ["dirty", "Chariot", ""],
 	"toilet_paper": ["toilet_paper", "Papier toilette", ""], "soap": ["soap", "Savon", ""],
 	"broom": ["broom", "Balai", ""], "medikit": ["medikit", "Trousse de secours", ""], "extinguisher": ["extinguisher", "Extincteur", ""], "wrench": ["wrench", "Clé plate", ""], "rubbish": ["rubbish", "Sac-poubelle", ""],
@@ -84,7 +102,7 @@ const TOOLS := ["broom", "medikit", "extinguisher", "wrench"]
 const FOR_TOILETS := ["toilet_paper", "soap"]
 const POTS := ["boiled_pasta", "drained_pasta"]  # the whole pot, off the stove (pot.gd)
 const CARAFES := ["used_carafe", "clean_carafe"]
-const ONE := ["raw_pizza", "baked_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "burnt", "rubbish"] + CARTS + TOOLS + FOR_TOILETS  # never counted
+const ONE := ["raw_pizza", "baked_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "raw_croque", "raw_quiche", "raw_tartiflette", "raw_tart", "burnt", "rubbish"] + CARTS + TOOLS + FOR_TOILETS  # never counted
 
 
 static func new_plate(foods := []) -> Dictionary:

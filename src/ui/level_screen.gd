@@ -14,6 +14,9 @@ const Icon = preload("res://src/ui/icon.gd")
 const Calendar = preload("res://src/game/calendar.gd")
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
+const Gifts = preload("res://src/game/gifts.gd")
+const Items = preload("res://src/game/items.gd")
+const Silhouette = preload("res://src/ui/silhouette.gdshader")
 
 const CARD_SIZE := Vector2(270, 322)
 const CARD_HEAD := 78.0  # the coloured top, with the name of the day
@@ -22,6 +25,12 @@ const CARD_SMALL := 0.82  # the days around the chosen one
 const GLIDE := 9.0  # how fast the cards reach their place
 const LOCKED_COLOR := Color(0.73, 0.67, 0.65)
 const LOCKED_DEEP := Color(0.42, 0.42, 0.48)
+const GIFT_PICTURE := Vector2(110, 84)  # what a day brings
+## Seconds, once the day is over: the stars light up, then what it brings.
+const FIRST_STAR := 0.5
+const NEXT_STAR := 0.5
+const GIFT_AFTER := 0.3
+const TITLE_HEIGHT := 72.0  # of the end-of-day card
 const PATH_CARD := Vector2(120, 60)
 const CHIP := 40.0  # a day in the strip of the week
 ## The day's name, a deep version of its card's colour.
@@ -62,15 +71,13 @@ func close() -> void:
 	summary_seen = false
 
 
-## Clears the screen and shows it with a title; returns the column to fill.
-func _open(title: String, with_stickers := true) -> VBoxContainer:
+## Clears the screen and shows it; returns the column to fill.
+func _open(with_stickers := true) -> VBoxContainer:
 	for c in get_children():
 		c.queue_free()
 	visible = true
 	Controls.free_mouse()
-	var column := Kit.screen(self, 14, with_stickers)
-	Kit.screen_title(column, title, 44)
-	return column
+	return Kit.screen(self, 14, with_stickers)
 
 
 # --- The level picker ---
@@ -89,8 +96,8 @@ func show_levels(progress: RefCounted) -> void:
 	_arrows.clear()
 	_shown_day = _current
 	_cards.clear()
-	var column := _open("", false)
-	_week = column.get_child(0)
+	var column := _open(false)
+	_week = Kit.screen_title(column, "", 44)
 	_strip = Kit.row(column, 10)
 	_path(column)
 	var middle := Kit.row(column, 10)
@@ -127,7 +134,7 @@ func _select(i: int) -> void:
 	_place_cards()
 
 
-## The machines: those that are there, those to choose from in shadow with the stars one of them takes, then locks.
+## The machines: those that are there, those to choose from in shadow with the stars one of them takes, then locks with their day.
 func _path(parent: Node) -> void:
 	var there: Array = ["grill"] + _progress.next_owned()
 	var row := Kit.row(parent, 16)
@@ -145,14 +152,16 @@ func _path(parent: Node) -> void:
 		var price := Config.price_of(i - 1)
 		if i > there.size():
 			inside.add_child(Icon.new("lock", 28))
-			foot.add_child(Icon.new("star", 20))
-			Kit.title(foot, str(price), 15)
+			_when(foot, i)
 			continue
 		for kind: String in _progress.choices():
 			inside.add_child(Icon.new("next_" + kind, 50))
 		if _progress.can_unlock() and game.layout.school < Config.school_for(i):  # no room for it yet
 			foot.add_child(Icon.new("school", 24))
 			Kit.title(foot, Config.SCHOOLS[Config.school_for(i)].name, 15)
+			continue
+		if _progress.next_day() < Config.MACHINE_DAYS[i - 1]:
+			_when(foot, i)
 			continue
 		foot.add_child(Icon.new("star", 20))
 		var bar := Kit.bar(foot, Vector2(54, 10))
@@ -163,6 +172,11 @@ func _path(parent: Node) -> void:
 		Kit.title(foot, "%d / %d" % [_progress.stars_left(), price], 15)
 		if game.unlock_screen.can_open():
 			_on_click(card, game.unlock_screen.open)
+
+
+## From which day on this machine can come.
+func _when(foot: Node, i: int) -> void:
+	Kit.title(foot, "Jour %d" % (Config.MACHINE_DAYS[i - 1] + 1), 15)
 
 
 func _on_click(it: Control, action: Callable) -> void:
@@ -259,19 +273,20 @@ func show_summary(service: Node, is_host: bool) -> void:
 	summary_seen = true
 	_picking = false
 	var rules: Dictionary = service.rules()
-	var column := _open("Fin du service")
+	var column := _open()
+	Kit.handwritten(column, "end", TITLE_HEIGHT)
 	var parts := Kit.headed(column, _color_of(service.level), 440.0)
-	_name_day(parts[1], rules, service.level, 34)
-	_stars(parts[2], service.stars, 64, true)
+	Kit.on_color(Kit.title(parts[1], rules.day, 34))
+	_stars(parts[2], service.stars, 52, true)
 	Kit.line(parts[2], "kid", "Enfants servis", "%d / %d" % [service.served, rules.kids], 19)
-	Kit.line(parts[2], "yogurt", "Entrées et desserts pris", str(service.extras), 19)
 	Kit.line(parts[2], "sad", "Repartis sans manger", str(service.missed), 19)
 	Kit.line(parts[2], "plate", "Mal servis", str(service.mistakes), 19)
-	Kit.line(parts[2], "burnt", "Nourriture jetée", str(service.wasted), 19)
 	Kit.line(parts[2], "broom", "Salle propre", "+%d" % service.clean, 19)
 	if game.inspector.grade >= 0:
 		Kit.line(parts[2], "inspection", "Inspection", "%d / 20" % game.inspector.grade, 19)
 	Kit.line(parts[2], "coin", "Économies", "+%d" % service.earned, 19)
+	if not service.gift.is_empty():
+		_show_gift(parts[2], service.gift, service.stars)
 	if not is_host:
 		Kit.label(column, "En attente de l'hôte", 18)
 		return
@@ -281,13 +296,29 @@ func show_summary(service: Node, is_host: bool) -> void:
 	next.grab_focus.call_deferred()
 
 
+## What the day brings: a shadow, then its picture once the stars are lit.
+func _show_gift(parent: Node, gift: Array, stars: int) -> void:
+	var picture: TextureRect
+	if gift[0] == "recipe":
+		picture = Kit.drawing(parent, Items.icon_of_food(gift[1]), GIFT_PICTURE)
+	else:
+		picture = Kit.photo(parent, Gifts.picture_of(gift), GIFT_PICTURE)
+	picture.name = "Gift"
+	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	picture.pivot_offset = GIFT_PICTURE / 2.0
+	var look := ShaderMaterial.new()
+	look.shader = Silhouette
+	look.set_shader_parameter("dark", 1.0)
+	picture.material = look
+	var tween := picture.create_tween()
+	tween.tween_interval(FIRST_STAR + stars * NEXT_STAR + GIFT_AFTER)
+	tween.tween_property(picture, "scale", Vector2.ONE * 0.86, 0.18).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func(): game.sounds.play("ding"))
+	tween.tween_property(look, "shader_parameter/dark", 0.0, 0.3)
+	tween.parallel().tween_property(picture, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 # --- Pieces ---
-
-## The head of a card: the day and what it is about.
-func _name_day(head: Node, day: Dictionary, i: int, px: int) -> void:
-	Kit.on_color(Kit.title(head, day.day, px))
-	Kit.on_color(Kit.label(head, day.title, 17))
-
 
 func _color_of(i: int) -> Color:
 	return Kit.DAYS[i % Kit.DAYS.size()]
@@ -297,15 +328,19 @@ func _title_color(i: int) -> Color:
 	return TITLE_COLORS[i % TITLE_COLORS.size()] if _progress == null or _progress.is_unlocked(i) else LOCKED_DEEP
 
 
-## `pop`: they come one after the other, like a reward.
-func _stars(parent: Node, n: int, px: int, pop := false) -> void:
+## `light_up`: all are grey, then those that were won light up one after the other.
+func _stars(parent: Node, n: int, px: int, light_up := false) -> void:
 	var row := Kit.row(parent, 6)
 	for i in 3:
-		var star := Icon.new("star" if i < n else "no_star", px)
+		var star := Icon.new("star" if i < n and not light_up else "no_star", px)
 		row.add_child(star)
-		if pop and i < n:
-			star.pivot_offset = Vector2.ONE * px / 2.0
-			star.scale = Vector2.ZERO
-			var tween := star.create_tween()
-			tween.tween_interval(0.35 + i * 0.3)
-			tween.tween_property(star, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if light_up and i < n:
+			var lit := Icon.new("star", px)
+			star.add_child(lit)
+			lit.set_anchors_preset(Control.PRESET_FULL_RECT)
+			lit.pivot_offset = Vector2.ONE * px / 2.0
+			lit.scale = Vector2.ZERO
+			var tween := lit.create_tween()
+			tween.tween_interval(FIRST_STAR + i * NEXT_STAR)
+			tween.tween_property(lit, "scale", Vector2.ONE * 1.3, 0.16).set_ease(Tween.EASE_OUT)
+			tween.tween_property(lit, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

@@ -145,6 +145,22 @@ static func pivot(parent: Node, pos := Vector3.ZERO) -> Node3D:
 	return n
 
 
+## The room taken by all there is under `node`, seen from it.
+static func bounds(node: Node3D, at := Transform3D.IDENTITY) -> AABB:
+	var out := AABB()
+	for piece in node.get_children():
+		if not piece is Node3D or piece.is_queued_for_deletion():
+			continue
+		var there: Transform3D = at * piece.transform
+		var its := bounds(piece, there)
+		if piece is MeshInstance3D and piece.mesh != null:
+			var own: AABB = there * piece.mesh.get_aabb()
+			its = own if its.size == Vector3.ZERO else its.merge(own)
+		if its.size != Vector3.ZERO:
+			out = its if out.size == Vector3.ZERO else out.merge(its)
+	return out
+
+
 ## A raised rim around a rectangular top at height `y`.
 static func frame(parent: Node, size: Vector2, y: float, width: float, height: float, color: Color) -> void:
 	for s in [-1.0, 1.0]:

@@ -16,14 +16,16 @@ const OPENS := 0.6
 const EMPTY := 1.2  # seconds it stays with nothing in it
 const PATIENCE := 4.0  # …and with crates left, when another order waits
 const FAR := 15.0
-const HOLDS := 18
+const HOLDS := 27
 const ACROSS := 3
 const HIGH := 3
-const ROWS := [1.0, 1.44]  # z of the crates: at the back, then by the opening
+const OPENING := 1.44  # z of the crates by the opening…
+const BEHIND := 0.44  # …and how much further back those behind them are
 const ASIDE := 1.35  # from the middle of its lane: where there is room for who is in its way
 
 var crates := []  # each one [good, how many]
 var waiting := []  # for the next time it comes
+var _rows := 2  # of crates, one behind the other
 var _load: Node3D
 var _parts := []
 
@@ -86,10 +88,15 @@ func _use(peer: int, hand) -> void:
 		game.hands.give(peer, {"t": "crate", "good": one[0], "n": one[1]})
 	elif Items.is_type(hand, "crate") and crates.size() < HOLDS:
 		crates.append([hand.good, hand.n])
+		_rows = maxi(_rows, _rows_for(crates.size()))
 		game.hands.empty(peer)
 	elif Items.is_type(hand, "dolly"):
 		while not crates.is_empty() and game.stations.dolly.room() > 0:
 			game.stations.dolly.put_on(crates.pop_back())
+
+
+static func _rows_for(n: int) -> int:
+	return maxi(2, ceili(n / float(ACROSS * HIGH)))
 
 
 func _process(delta: float) -> void:
@@ -105,6 +112,7 @@ func _drive() -> void:
 	match state:
 		"idle":
 			crates = waiting.slice(0, HOLDS)
+			_rows = _rows_for(crates.size())
 			waiting = waiting.slice(HOLDS)
 			_go("coming")
 		"coming":
@@ -170,7 +178,7 @@ func _push_aside(cart: String) -> void:
 
 
 func snapshot() -> Array:
-	return super() + [crates, waiting]
+	return super() + [crates, waiting, _rows]
 
 
 func apply_snapshot(data: Array) -> void:
@@ -180,6 +188,7 @@ func apply_snapshot(data: Array) -> void:
 		timer = was  # it goes on smoothly
 	crates = data[4]
 	waiting = data[5]
+	_rows = data[6]
 
 
 func _shown_state() -> String:
@@ -200,10 +209,13 @@ func _build() -> void:
 
 
 func _look() -> Array:
-	return [state] + crates
+	return [state, _rows] + crates
 
 
 func _update_look() -> void:
-	Crate.pile(_load, crates.slice(0, HOLDS).map(func(crate): return crate[0]), func(i: int) -> Array:
+	if _load.get_meta("rows", _rows) != _rows:  # they all move
+		Crate.pile(_load, [], Callable())
+	_load.set_meta("rows", _rows)
+	Crate.pile(_load, crates.slice(0, HOLDS), func(i: int) -> Array:
 		var in_row := i % (ACROSS * HIGH)
-		return [Vector3((in_row % ACROSS - 1) * 0.47, Truck.FLOOR + int(in_row / float(ACROSS)) * Crate.SIZE.y, ROWS[int(i / float(ACROSS * HIGH))]), 0.03 * sin(i * 2.0)])
+		return [Vector3((in_row % ACROSS - 1) * 0.47, Truck.FLOOR + int(in_row / float(ACROSS)) * Crate.SIZE.y, OPENING - BEHIND * (_rows - 1 - int(i / float(ACROSS * HIGH)))), 0.03 * sin(i * 2.0)])

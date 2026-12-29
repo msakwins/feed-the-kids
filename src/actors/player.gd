@@ -59,6 +59,7 @@ const LOOKS_IN := -0.6  # and look down
 const STRAINS_AT := Vector3(0, 0.92, -0.63)  # friends' cooks, who are small: the pot clears their belly as it leans
 const BELLY := 0.27  # a friend's cook, from the middle to the front…
 const HEAD := 0.6  # …and up there: the peak of the cap
+const BAR_FROM_BELLY := 0.33  # a friend's cook steps back from a trolley that comes closer
 const CLEAR := 0.1  # left for the handles and knobs of what is in front
 const THIN := 0.045  # nothing solid is thinner than that
 const STEPS_BACK := 0.8  # at most, for that
@@ -164,6 +165,8 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.85
 	add_child(shape)
+	if not is_local:
+		add_child(Mover.new(self))
 	if is_local:
 		_bumpers = Scooter.bumpers()
 		_bumpers.map(add_child)
@@ -560,6 +563,26 @@ func _throw(way: Vector3) -> void:
 		game.throws.request(_camera.global_position + way * 0.3, way)
 
 
+## Moves a friend's cook before the trolley or the scooter that goes with them: later, it would trail behind their hands.
+class Mover extends Node:
+	var _cook: Node3D
+
+	func _init(cook: Node3D) -> void:
+		_cook = cook
+		process_priority = -1
+
+	func _process(delta: float) -> void:
+		_cook.catch_up(delta)
+
+
+## Where this friend is now, from the last news.
+func catch_up(delta: float) -> void:
+	_heard += delta
+	position = position.lerp(net_pos + net_speed * minf(_heard, GUESS), 1.0 - exp(-FOLLOW * delta))
+	_turning_to = lerp_angle(_turning_to, net_yaw + _net_turn * minf(_heard, GUESS), 1.0 - exp(-TURN * delta))  # twice, or it would show when each piece of news comes
+	rotation.y = lerp_angle(rotation.y, _turning_to, 1.0 - exp(-TURN * delta))
+
+
 func _process(delta: float) -> void:
 	if is_local:
 		_keep_spraying()
@@ -605,10 +628,6 @@ func _process(delta: float) -> void:
 		_own_hands.open = _hands[2]
 		_own_hands.follow(delta, _hands[0], _hands[1])
 	else:
-		_heard += delta
-		position = position.lerp(net_pos + net_speed * minf(_heard, GUESS), 1.0 - exp(-FOLLOW * delta))
-		_turning_to = lerp_angle(_turning_to, net_yaw + _net_turn * minf(_heard, GUESS), 1.0 - exp(-TURN * delta))  # twice, or it would show when each piece of news comes
-		rotation.y = lerp_angle(rotation.y, _turning_to, 1.0 - exp(-TURN * delta))
 		var rolls := (position - _was).length() / maxf(delta, 0.001)
 		_was = position
 		if rides():
@@ -648,7 +667,7 @@ func _process(delta: float) -> void:
 			hand_view.position = hand_view.position.lerp(STRAINS_AT, hand_view.over_sink())
 		var soon := 1.0 - exp(-FOLLOW * delta)
 		var sweeps: bool = Items.is_type(game.hands.of(peer_id), "broom")
-		var back := 0.0 if pushing or rides() or _toy != null or is_down or hand_view.strains() else _in_the_way(_job.steps_in() if _job != null else 0.0)
+		var back: float = maxf(0.0, BAR_FROM_BELLY - pushed.bar_ahead(self)) if pushing else 0.0 if rides() or _toy != null or is_down or hand_view.strains() else _in_the_way(_job.steps_in() if _job != null else 0.0)
 		_tilted = lerpf(_tilted, UPRIGHT if sweeps and back > 0.1 else 0.0, soon)
 		hand_view.rotation = Vector3(_tilted, 0, 0)
 		_back = lerpf(_back, minf(back, BROOM_BACK) if sweeps else back, soon)
@@ -667,6 +686,7 @@ func _process(delta: float) -> void:
 		if _job != null and _job.keeps_hold() or _job == null and not grips.size() and hand_view.with_both() and not hand_view.strains():
 			_keep_in_hands()
 		_body.position.y = high + (_toy.lifts if _toy != null else 0.0)
+		_body.show_head_to(get_viewport().get_camera_3d())
 
 
 ## Arms are only so long: a friend's cook bends until their hands are on what they work with.
@@ -973,7 +993,7 @@ func _act() -> void:
 		game.messes.request_sweep(l.mess)
 	elif l.has("kid") and _can_heal(l.kid):
 		game.hands.request_heal(l.kid.kid_id)
-	elif l.has("kid") and l.kid.state in ["wild", "fight"]:
+	elif l.has("kid") and l.kid.state == "fight":
 		game.kids.request_calm(l.kid.kid_id)
 	elif l.has("kid"):
 		read_glass(l.kid)
@@ -1062,8 +1082,6 @@ func prompt() -> String:
 		return game.messes.prompt(hand, l.mess)
 	if l.has("kid") and _can_heal(l.kid):
 		return "E : mettre un pansement"
-	if l.has("kid") and l.kid.state == "wild":
-		return "E : ramener dans la file"
 	if l.has("kid") and l.kid.state == "fight":
 		return "E : séparer"
 	if l.has("kid"):

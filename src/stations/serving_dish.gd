@@ -185,16 +185,16 @@ func _make(what: String) -> void:
 func _unit(all: Node3D, what: String, at: Vector3, i: int) -> Node3D:
 	match what:
 		"fish":
-			var fish := Food.fish(all, at + Vector3(0, 0.025, 0), Food.FISH_DONE, 0.16)
+			var fish := Food.fish(all, at + Vector3(0, 0.025, 0), Food.FISH_DONE, 0.145)
 			fish.rotation.y = 0.35 + (i % 3) * 0.12
 			return fish
 		"chicken":
-			var leg := Food.drumstick(all, at + Vector3(0, 0.03, 0), Food.CHICKEN_DONE, 0.16)
+			var leg := Food.drumstick(all, at + Vector3(0, 0.03, 0), Food.CHICKEN_DONE, 0.155)
 			leg.rotation.y = 0.4 if i % 2 == 0 else 0.4 + PI
 			return leg
 		"mash":
 			return Food.mash(all, at, 0.078)
-		"lasagna", "hachis", "dauphinois":  # one big gratin, cut into squares
+		"lasagna", "hachis", "dauphinois", "tartiflette":  # one big gratin, cut into squares
 			return Food.portion(all, Vector3(at.x * 0.98, at.y, at.z), what, Vector2(0.17, 0.134))
 		"pizza":  # every other slice points the other way, so they fit
 			var turned := i % 2 == 1
@@ -202,5 +202,5 @@ func _unit(all: Node3D, what: String, at: Vector3, i: int) -> Node3D:
 			slice.rotation.y = PI if turned else 0.0
 			return slice
 		"steak":
-			return Food.patty(all, at + Vector3(0, 0.02, 0), Food.STEAK_DONE, 0.075)
+			return Food.patty(all, at + Vector3(0, 0.02, 0), Food.STEAK_DONE, 0.067)
 	return Dishes.in_dish(all, at, what, i)

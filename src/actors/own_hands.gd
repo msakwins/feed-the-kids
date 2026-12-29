@@ -9,9 +9,9 @@ const Materials = preload("res://src/art/materials.gd")
 const CookArm = preload("res://src/actors/cook_arm.gd")
 const CookClothes = preload("res://src/actors/cook_clothes.gd")
 
-const ON_BAR := Vector3(0.25, 1.2, 0.06)  # the shoulder on a trolley or a scooter, from the cook's feet…
-const BENDS := 0.1  # …and how far the elbow is out of the straight line to it
-const ELBOW_OUT := Vector3(0.75, -1.0, 0.0)  # which way
+const ON_BAR := Vector3(0.36, 1.08, 0.12)  # the shoulder on a trolley or a scooter, from the cook's feet…
+const BENDS := 0.13  # …and how far the elbow is out of the straight line to it
+const ELBOW_OUT := Vector3(1.0, -0.4, 0.0)  # which way
 const SHOULDER := Vector3(0.3, -0.42, 0.0)  # from the eyes, out of the view
 const BENT := 0.36  # from there to the hand: the elbow is always a little bent
 const DROPS := Vector3(0.45, -1.0, 0.35)  # which way it goes

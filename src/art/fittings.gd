@@ -114,6 +114,7 @@ static func picture(parent: Node, icon: String, at: Vector3, px: float) -> void:
 	sprite.pixel_size = px / sprite.texture.get_width()
 	sprite.position = at
 	sprite.rotation.y = PI
+	sprite.double_sided = false  # or it shows through what is held
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	parent.add_child(sprite)
 

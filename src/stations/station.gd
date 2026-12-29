@@ -320,6 +320,15 @@ func _plinth() -> void:
 	Shapes.rbox(self, Vector3(size.x + 0.02, 0.08, size.z + 0.02), Vector3(0, -top + 0.04, 0), Palette.DARK, 0.01)
 
 
+## The body of a small machine that stands on a counter: pale and rounded, on four little feet.
+func _small_body() -> void:
+	const FOOT := 0.022
+	Shapes.rbox(self, Vector3(size.x, size.y - FOOT, size.z), Vector3(0, FOOT / 2.0, 0), Palette.CREAM, 0.04, "enamel")
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			Shapes.cylinder(self, 0.035, FOOT * 2.0, Vector3(x * (size.x / 2.0 - 0.08), -top + FOOT, z * (size.z / 2.0 - 0.08)), Palette.DARK)
+
+
 ## Louvres, in the machine's own colour.
 func _vent(at: Vector3, width: float, slots := 5, color := Palette.CREAM) -> void:
 	Fittings.vent(self, at, width, slots, color)

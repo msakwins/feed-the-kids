@@ -3,17 +3,20 @@ extends "res://src/stations/wheeled.gd"
 
 const Menu = preload("res://src/game/menu.gd")
 
-const SHELVES := [0.31, -0.02]  # the starters above, the desserts below
+const SHELVES := [0.31, -0.02, -0.34]  # the starters above, then the two desserts
 
-var carried := {}  # what is on it -> how many, at most Config.DISH_MAX of each
-var _filled_with := []
-var _pieces: Array = [[], []]  # on each shelf
+var carried := {}  # what is on it -> how many, at most Config.DISH_MAX on each shelf
+var _laid := []  # on each shelf, what is on each place
+var _pieces := []
 var _on_shelves: Node3D
 
 
 func _init() -> void:
 	bar = Vector3(0.2, 0.46, 0.53)
 	from_crates = Config.CRATE
+	for shelf in SHELVES:
+		_laid.append([])
+		_pieces.append([])
 
 
 func reset() -> void:
@@ -23,11 +26,19 @@ func reset() -> void:
 
 ## Takes what fits from `n` things; returns how many that is.
 func add(food: String, n: int) -> int:
-	var added := mini(n, Config.DISH_MAX - carried.get(food, 0))
+	var added := mini(n, room_for(food))
 	carried[food] = carried.get(food, 0) + added
 	_uses += 1
 	refresh()
 	return added
+
+
+## How many more it takes. 0 when it is not for today.
+func room_for(food: String) -> int:
+	for some: Array in _today():
+		if food in some:
+			return Config.DISH_MAX - _on_shelf(some).size()
+	return 0
 
 
 func take(food: String, n: int) -> void:
@@ -48,22 +59,29 @@ func hand_over(hand, what: String) -> Dictionary:
 	return {"t": ready, "n": n}
 
 
-## What is on that shelf, or else on the other one.
+## That, or else the first thing there is.
 func _looked_at(what: String) -> String:
-	var there := _today().filter(func(ready): return ready != "" and carried.get(ready, 0) > 0)
+	var there: Array = _today().reduce(func(all, some): return all + some, []).filter(func(ready): return carried.get(ready, 0) > 0)
 	return what if what in there else "" if there.is_empty() else there[0]
 
 
-## What is on the shelf the crosshair is on.
+## What the crosshair is closest to, "" = nothing on it.
 func look_in(eye: Vector3, way: Vector3, _hand) -> String:
-	var high := SHELVES.map(func(y): return (to_global(Vector3(0, y + 0.08, 0)) - eye).cross(way.normalized()).length())
-	return _today()[0 if high[0] < high[1] else 1]
+	var out := ""
+	var near := INF
+	for shelf in SHELVES.size():
+		for i in _laid[shelf].size():
+			var away := (to_global(_at(shelf, i) + Vector3(0, 0.04, 0)) - eye).cross(way.normalized()).length()
+			if away < near:
+				near = away
+				out = _laid[shelf][i]
+	return out
 
 
 func prompt(hand) -> String:
 	if hand == null:
 		return "E : pousser le chariot"
-	return "E : poser sur le chariot" if hand.t in _today() and carried.get(hand.t, 0) < Config.DISH_MAX else ""
+	return "E : poser sur le chariot" if room_for(hand.t) > 0 else ""
 
 
 func _use(peer: int, hand) -> void:
@@ -71,15 +89,28 @@ func _use(peer: int, hand) -> void:
 		return
 	if hand == null:
 		game.hands.give(peer, {"t": kind})
-	elif hand.t in _today():
+	elif room_for(hand.t) > 0:
 		hand.n -= add(hand.t, hand.n)
 		if hand.n <= 0:
 			game.hands.empty(peer)
 
 
-## Today's starter ("" = none) and dessert, ready to eat.
+## What can go on each shelf today, ready to eat.
 func _today() -> Array:
-	return Menu.cold(game.service.rules()).map(func(food): return Menu.FOODS[food].ready if food != "" else "")
+	return Menu.cold(game.service.rules()).map(Menu.fills)
+
+
+## One by one, what there is of these.
+func _on_shelf(some: Array) -> Array:
+	var out := []
+	for ready: String in some:
+		for i in carried.get(ready, 0):
+			out.append(ready)
+	return out
+
+
+func _at(shelf: int, i: int) -> Vector3:
+	return Vector3(-0.21 + (i % 4) * 0.14, SHELVES[shelf] + 0.014, -0.26 + int(i / 4.0) * 0.17)
 
 
 func snapshot() -> Array:
@@ -98,7 +129,7 @@ func _build() -> void:
 			var at := Vector3(x * (size.x / 2.0 - 0.03), 0, z * (size.z / 2.0 - 0.06))
 			Shapes.cylinder(self, 0.016, size.y - 0.14, at + Vector3(0, 0.05, 0), Palette.STEEL)
 			Shapes.cylinder(self, 0.05, 0.035, at + Vector3(0, -top + 0.05, 0), Palette.DARK).rotation.z = PI / 2.0
-	for y: float in SHELVES + [-0.34]:
+	for y: float in SHELVES:
 		Shapes.rbox(self, Vector3(size.x, 0.025, size.z - 0.06), Vector3(0, y, 0), Palette.CREAM, 0.01, "enamel")
 		Shapes.frame(self, Vector2(size.x, size.z - 0.06), y + 0.01, 0.016, 0.035, Palette.COUNTER_BLUE)
 	# The bar comes toward the cook on two bent arms.
@@ -117,16 +148,19 @@ func _look() -> Array:
 
 
 func _update_look() -> void:
-	var foods := Menu.cold(game.service.rules())
-	if _filled_with != foods:
-		_filled_with = foods
-		for piece in _on_shelves.get_children():
-			piece.queue_free()
-		for shelf in 2:
-			_pieces[shelf] = []
-			for i in Config.DISH_MAX if foods[shelf] != "" else 0:
-				var at := Vector3(-0.21 + (i % 4) * 0.14, SHELVES[shelf] + 0.014, -0.26 + int(i / 4.0) * 0.17)
-				_pieces[shelf].append(Settle.copy(_on_shelves, at, "helping|" + foods[shelf], Food.helping.bind(Vector3.ZERO, foods[shelf])))
-	for shelf in 2:
-		for i in _pieces[shelf].size():
-			_pieces[shelf][i].visible = i < carried.get(_today()[shelf], 0)
+	var today := _today()
+	for shelf in SHELVES.size():
+		var now := _on_shelf(today[shelf])
+		for i in maxi(now.size(), _pieces[shelf].size()):
+			var ready: String = now[i] if i < now.size() else ""
+			if i < _pieces[shelf].size():
+				if _laid[shelf][i] == ready:
+					continue
+				_pieces[shelf][i].queue_free()
+			else:
+				_pieces[shelf].append(null)
+			if ready != "":
+				var food := Menu.served_as(ready)
+				_pieces[shelf][i] = Settle.copy(_on_shelves, _at(shelf, i), "helping|" + food, Food.helping.bind(Vector3.ZERO, food))
+		_pieces[shelf].resize(now.size())
+		_laid[shelf] = now

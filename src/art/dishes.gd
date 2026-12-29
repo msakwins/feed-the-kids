@@ -20,7 +20,8 @@ const SAUSAGE_RAW := Color(0.95, 0.68, 0.62)
 const SAUSAGE := Color(0.7, 0.35, 0.2)
 const MERGUEZ_RAW := Color(0.86, 0.36, 0.28)
 const MERGUEZ := Color(0.58, 0.2, 0.12)
-const PRAWN := Color(0.96, 0.5, 0.34)
+const PRAWN := Color(1.0, 0.57, 0.44)
+const PRAWN_TAIL := Color(0.86, 0.33, 0.24)
 const BATTER := Color(0.93, 0.83, 0.6)
 const CREPE := Color(0.87, 0.6, 0.29)
 const DOUGH_RAW := Color(0.92, 0.8, 0.57)
@@ -233,34 +234,46 @@ static func folded_crepe(parent: Node, pos: Vector3, radius := 0.095) -> Node3D:
 static func on_grill(parent: Node, pos: Vector3, put: String) -> Node3D:
 	match put:
 		"eggs":
-			return omelette(parent, pos, EGG_RAW, 0.24)
+			return omelette(parent, pos, EGG_RAW, 0.19)
 		"raw_sausage":
-			return sausage(parent, pos, SAUSAGE_RAW, 0.21)
+			return sausage(parent, pos, SAUSAGE_RAW, 0.175)
 		"raw_merguez":
-			return sausage(parent, pos, MERGUEZ_RAW, 0.23, 0.72)
+			return sausage(parent, pos, MERGUEZ_RAW, 0.19, 0.72)
+		"raw_beef":
+			return load(CLASSICS).beef(parent, pos + Vector3(0, 0.012, 0), load(CLASSICS).BEEF_RAW, 0.13)
 	return crepe(parent, pos, BATTER, 0.135)
 
 
 # --- The rest of the meal ---
 
-## Curled, its tail up, `size` wide.
+## Curled and peeled: thick at one end, thin at the other with its tail, pale stripes across. `size` wide.
 static func prawn(parent: Node, pos: Vector3, size := 0.05) -> Node3D:
+	var from := -2.35  # turn where its tail is
 	var rings := []
-	for i in 12:
-		var t := i / 11.0
-		var a := lerpf(-2.3, 1.5, t)
+	for i in 22:
+		var t := i / 21.0
+		var a := lerpf(from, 1.35, t)
 		var out := Vector3(sin(a), 0, cos(a))
-		var r := 0.17 * sqrt(sin(PI * clampf(0.12 + 0.8 * t, 0.0, 1.0))) * lerpf(1.0, 0.45, 1.0 - t) if i > 0 and i < 11 else 0.0
-		rings.append([out * 0.32, out * r, Vector3(0, r, 0)])
-	var skin := Shapes.painted("prawn", Shapes.loft("prawn", rings, 2, 14), func(p: Vector3) -> Color:
-		return Color.WHITE.lerp(Color(1.0, 0.72, 0.62), smoothstep(-0.3, 0.3, sin(atan2(p.x, p.z) * 9.0))))
+		var r := 0.068 + 0.112 * pow(t, 0.75)
+		if t > 0.78:  # rounded at the end
+			r *= sqrt(maxf(0.0, 1.0 - pow((t - 0.78) / 0.22, 2.0)))
+		if i == 0:
+			r = 0.0
+		rings.append([out * 0.3, out * r * 0.95, Vector3(0, r, 0)])
+	var skin := Shapes.painted("prawn", Shapes.loft("prawn", rings, 2, 16), func(p: Vector3) -> Color:
+		var t := (atan2(p.x, p.z) - from) / 3.7
+		var stripe := smoothstep(0.62, 0.9, cos(t * 6.0 * TAU)) if t > 0.1 and t < 0.8 else 0.0
+		return Color.WHITE.lerp(Color(1.0, 1.4, 1.65), stripe))
 	var whole := Shapes.pivot(parent, pos)
 	whole.scale = Vector3.ONE * size
 	Shapes.part(whole, skin, Vector3.ZERO, PRAWN)
-	for side: float in [-1.0, 1.0]:
-		var fin := Shapes.sphere(whole, 0.11, 0.06, Vector3(sin(-2.45) * 0.36, side * 0.03, cos(-2.45) * 0.36), PRAWN.darkened(0.15))
-		fin.scale.z = 0.6
-		fin.rotation.y = side * 0.5
+	var end := Vector3(sin(from), 0, cos(from)) * 0.3
+	var behind := Vector3(-cos(from), 0, sin(from))
+	for side: float in [-1.0, 1.0]:  # two petals
+		var way := behind.rotated(Vector3.UP, side * 0.45)
+		var fin := Shapes.sphere(whole, 0.5, 1.0, end + way * 0.07, PRAWN_TAIL)
+		fin.scale = Vector3(0.12, 0.06, 0.24)
+		fin.rotation.y = atan2(way.x, way.z)
 	return whole
 
 
@@ -417,13 +430,15 @@ static func in_dish(parent: Node, at: Vector3, food: String, i: int) -> Node3D:
 			one.rotation.y = 0.3 * sin(i * 2.3)
 			return one
 		"omelette":
-			var one := omelette(parent, at + Vector3(0, 0.024, 0), OMELETTE, 0.155)
+			var one := omelette(parent, at + Vector3(0, 0.024, 0), OMELETTE, 0.14)
 			one.rotation.y = 0.35
 			return one
 		"bread":
 			var slice := bread_slice(parent, at + Vector3(0, 0.034 + 0.004 * (i % 2), 0), 0.056)
 			slice.rotation = Vector3(0.62, 0.35 * sin(i * 2.0), 0.0)
 			return slice
+	if not STEWS.has(food):
+		return load(CLASSICS).served(parent, at, food, i)
 	return stew(parent, at, food, 0.098, i * 1.7)
 
 
@@ -445,6 +460,8 @@ static func serving(parent: Node, pos: Vector3, food: String) -> Node3D:
 			return donut(parent, pos + Vector3(0, 0.03, 0), 0.04)
 		"log":
 			return log_slice(parent, pos)
+	if not STEWS.has(food):
+		return load(CLASSICS).on_plate(parent, pos, food)
 	return stew(parent, pos, food, 0.074)
 
 
@@ -466,9 +483,6 @@ static func good_sample(n: Node3D, good: String) -> void:
 				sausage(n, Vector3(0, 0, (i - 1) * 0.045), SAUSAGE_RAW if good == "raw_sausage" else MERGUEZ_RAW, 0.17)
 		"cream", "batter", "frangipane", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce":
 			load("res://src/art/packs.gd").stored(n, good)
-		"prawns":
-			for i in 3:
-				prawn(n, Vector3((i - 1) * 0.06, 0, 0.02 * (i % 2)), 0.08)
 		"baguettes":
 			for i in 2:
 				baguette(n, Vector3(0, 0, (i - 0.5) * 0.07), 0.23)
@@ -479,10 +493,12 @@ static func good_sample(n: Node3D, good: String) -> void:
 				donut(n, Vector3(0.035 * (-1 if i % 2 else 1), 0, 0.035 * (-1 if i < 2 else 1)), 0.034, DOUGH_RAW, false)
 		"raw_log":
 			log_cake(n, Vector3.ZERO, 0.22)
+		_:
+			load(CLASSICS).good(n, good)
 
 
-static func egg(parent: Node, pos: Vector3, radius: float) -> void:
-	var shell := Shapes.sphere(parent, radius, radius * 2.55, pos, EGGSHELL)
+static func egg(parent: Node, pos: Vector3, radius: float, color := EGGSHELL) -> void:
+	var shell := Shapes.sphere(parent, radius, radius * 2.55, pos, color)
 	shell.rotation.z = 0.08
 
 
@@ -496,10 +512,12 @@ static func _roll(parent: Node, length: float, radius: float) -> void:
 static func whole(parent: Node, good: String) -> void:
 	match good:
 		"salad":
-			Burger.lettuce(parent, Vector3.ZERO, 0.17)
+			Burger.lettuce(parent, Vector3.ZERO, 0.126)
 		"pastry":
-			_roll(parent, 0.38, 0.065)
+			_roll(parent, 0.27, 0.048)
 		"eggs":
 			Shapes.rbox(parent, Vector3(0.4, 0.07, 0.22), Vector3.ZERO, Palette.CARDBOARD, 0.02)
 			for i in 8:
 				egg(parent, Vector3(-0.138 + (i % 4) * 0.092, 0.045, -0.048 + int(i / 4.0) * 0.096), 0.038)
+		_:
+			load(CLASSICS).carried(parent, good)

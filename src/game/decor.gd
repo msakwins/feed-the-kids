@@ -22,13 +22,12 @@ const REFUSED := 0.14  # a piece is held this far from the wall where it can't b
 ## What can't be covered on the walls: which one, then from where to where along it, and in height.
 const TAKEN := [
 	["hall_far", Rect2(-6.85, 0.0, 1.7, 2.4)],
-	["hall_side_left", Rect2(-5.72, 1.28, 1.64, 1.14)], ["hall_side_left", Rect2(-10.22, 1.28, 1.64, 1.14)],
 	["back", Rect2(-3.97, 2.0, 5.84, 1.0)],
 	["left", Rect2(-1.0, 0.0, 1.7, 2.2)], ["left", Rect2(-2.85, 0.0, 1.27, 2.6)],
 ]
-## The right wall of the hall: the doorway of the toilets, the painting, and a window in the big school.
+## The right wall of the hall: the doorway of the toilets, and the painting.
 const RIGHT_SMALL := [["hall_side_right", Rect2(-10.1, 0.0, 1.5, 2.6)], ["hall_side_right", Rect2(-8.15, 0.0, 1.6, 2.4)]]
-const RIGHT_BIG := [["hall_side_right", Rect2(-10.1, 0.0, 1.5, 2.6)], ["hall_side_right", Rect2(-8.12, 1.28, 1.64, 1.14)], ["hall_side_right", Rect2(-5.9, 0.0, 1.6, 2.4)]]
+const RIGHT_BIG := [["hall_side_right", Rect2(-10.1, 0.0, 1.5, 2.6)], ["hall_side_right", Rect2(-5.9, 0.0, 1.6, 2.4)]]
 ## Where the hall's own plant stands; layout.gd keeps the rest free.
 const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 const STEP := 0.2  # between two places tried for what has to move
@@ -70,6 +69,10 @@ func add_fixture(kind: String, node: Node3D, has_body: bool) -> void:
 	_show_fixture(kind)
 
 
+func first_place(kind: String) -> Transform3D:
+	return _where(_home(kind))
+
+
 ## Its first place: that depends on the kitchen.
 func _home(kind: String) -> Array:
 	var walls := _wall_places()
@@ -78,6 +81,10 @@ func _home(kind: String) -> Array:
 			return [0.0, 1.9, walls.hall_far, 0]
 		"notices":
 			return [2.45, 1.6, walls.hall_far, 0]
+		"window_1", "window_2":
+			return [walls.hall_side_left + 0.01, 1.75, -4.9 if kind == "window_1" else -9.4, 1]
+		"window_3":  # in the big school only
+			return [walls.hall_side_right - 0.01, 1.75, -7.3, 3]
 		"clock_hall":
 			return [-3.0, 2.08, walls.hall_far, 0]
 		"clock_kitchen":
@@ -569,7 +576,7 @@ func _is_free(kind: String, area: Rect2) -> bool:
 
 
 func _fits_wall() -> bool:
-	if _wall == "":
+	if _wall == "" or about(all[_held].kind).has("sides") and _wall_name() != "hall_side":
 		return false
 	var area := _wall_area(_held)
 	for it: Array in TAKEN + (RIGHT_BIG if Config.is_big(game.layout.school) else RIGHT_SMALL):

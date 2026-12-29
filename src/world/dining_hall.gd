@@ -46,12 +46,17 @@ func _ready() -> void:
 	_wall_bands()
 	_menu_board()
 	_notice_board()
-	_windows_on(self, -6.98, [-4.9, -9.4])
 	_drawings_on(self, -6.97, -1.0, [-8.0])
 	_clock = Shapes.pivot(self, Vector3(-3.0, 2.08, FAR_WALL))
 	Props.clock(_clock, Vector3.ZERO, 0.0)
 	for it: Array in [["menu", _board], ["notices", _notices], ["clock_hall", _clock]]:
 		game.decor.add_fixture(it[0], it[1], false)
+	for kind: String in ["window_1", "window_2", "window_3"]:
+		var window := SeasonWindow.new()
+		window.name = kind
+		window.transform = game.decor.first_place(kind)
+		add_child(window)
+		game.decor.add_fixture(kind, window, false)
 	for i in Config.TABLES.size():
 		var table := HallTable.new()
 		add_child(table)
@@ -80,10 +85,8 @@ func grow(right: float) -> void:
 	add_child(_side)
 	_side.build(right)
 	_notices.visible = right > BOARD + 0.65
+	get_node("window_3").visible = right > HallSide.FIRST
 	place_rooms()
-	var is_big := right > HallSide.FIRST
-	if is_big:  # in a small school, there are rooms behind all of it
-		_windows_on(_side, right - 0.02, [-7.3])
 	_drawings_on(_side, right - 0.03, 1.0, [-10.7])
 	Settle.still(_side)
 	_hang_garlands()
@@ -107,14 +110,6 @@ func place_rooms() -> void:
 func _wall_bands() -> void:
 	Blocks.look(self, Vector3(0.05, 1.0, 8.7), Vector3(-6.98, 0.5, -7.65), Palette.HALL_BAND)
 	Shapes.rbox(self, Vector3(0.03, 0.1, 8.7), Vector3(-6.97, 0.05, -7.65), Palette.HALL_BAND.darkened(0.2), 0.01)
-
-
-func _windows_on(parent: Node, x: float, places: Array) -> void:
-	for z: float in places:
-		var window := SeasonWindow.new()
-		window.position = Vector3(x, 1.85, z)
-		window.rotation.y = -signf(x) * PI / 2.0  # toward the room
-		parent.add_child(window)
 
 
 func _menu_board() -> void:

@@ -78,15 +78,13 @@ const FROM_LEFT := -PI / 2.0  # its back to the left wall
 const FROM_RIGHT := PI / 2.0
 const STATIONS := [
 	# Along the back, from left to right: meat, vegetables, pizza, then fries and fish
-	# (fridge next to the grill, freezer next to the fryer), and what vegetables are peeled and cut with.
+	# (fridge next to the grill, freezer next to the fryer).
 	["fridge", Fridge, Vector3(1.2, 1.68, 0.85), Vector3(-4.6, 0.84, 5.4), Color.TRANSPARENT],
 	["grill", Grill, Vector3(2.0, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
 	["pot", Pot, Vector3(0.8, 0.72, 0.9), Vector3(-1.35, 0.36, 5.4), Palette.CREAM],
 	["oven", Oven, Vector3(1.1, 1.24, 0.9), Vector3(-0.3, 0.62, 5.4), Color.TRANSPARENT],
 	["fryer", Fryer, Vector3(1.4, 0.72, 0.9), Vector3(1.05, 0.36, 5.4), Color.TRANSPARENT],
 	["freezer", Freezer, Vector3(1.2, 0.76, 0.85), Vector3(2.45, 0.38, 5.4), Color.TRANSPARENT],
-	["cutter", Cutter, Vector3(0.65, 0.72, 0.75), Vector3(3.5, 0.36, 5.45), Palette.CREAM],
-	["peeler", Peeler, Vector3(0.72, 0.72, 0.75), Vector3(4.3, 0.36, 5.45), Palette.CREAM],
 	# Left wall, by the doorway to the hall: dirty trays come in here.
 	["bin", Bin, Vector3(0.7, 0.8, 0.7), Vector3(-6.6, 0.4, -1.2), Color.TRANSPARENT, FROM_LEFT],
 	["dishwasher", Dishwasher, Vector3(0.9, 1.5, 0.8), Vector3(-6.55, 0.75, 3.0), Color.TRANSPARENT, FROM_LEFT],
@@ -94,8 +92,10 @@ const STATIONS := [
 	["drainer", Drainer, Vector3(0.6, 0.3, 0.62), Vector3(-6.48, 0.875, -0.52), Color.TRANSPARENT, FROM_LEFT],
 	# On the right wall.
 	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(5.17, 1.3, 3.2), Color.TRANSPARENT, FROM_RIGHT],
-	# On its own table, in the middle.
-	["prep_board", PrepBoard, Vector3(1.3, 0.04, 0.7), Vector3(0.68, 0.765, 2.2), Color.TRANSPARENT],
+	# On the counters: worktop.gd says where.
+	["prep_board", PrepBoard, Vector3(0.6, 0.04, 0.66), Vector3.UP, Color.TRANSPARENT],
+	["cutter", Cutter, Vector3(0.56, 0.16, 0.62), Vector3.UP, Color.TRANSPARENT],
+	["peeler", Peeler, Vector3(0.6, 0.18, 0.62), Vector3.UP, Color.TRANSPARENT],
 	# On the counter.
 	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-3.42, 0.79, -2.72), Color.TRANSPARENT],
 	["plates", TablewareRack, Vector3(0.36, 0.4, 0.36), Vector3(-2.93, 0.96, -2.72), Color.TRANSPARENT],
@@ -151,25 +151,16 @@ const STATIONS := [
 	["scooter_3", Scooter, Vector3(0.34, 0.9, 0.86), Vector3(3.2, 0.45, -12.95), Color.TRANSPARENT],
 	["ball", Ball, Vector3.ONE * Ball.R * 2.0, Vector3(9.8, Ball.R, -18.6), Color.TRANSPARENT],
 ]
-## Where cooks can put things down: name, size, place, number of spots.
-## The last two lie on the tables in the middle.
-const COUNTERS := [
-	["counter_middle", Vector3(2.3, 0.72, 0.62), Vector3(0, 0.36, 0.0), 3],  # behind the serving line
-	["counter_right", Vector3(0.6, 0.72, 4.8), Vector3(6.68, 0.36, 1.8), 5],  # along the right wall
-	["counter_left", Vector3(0.6, 0.72, 2.4), Vector3(-6.68, 0.36, 4.72), 3],  # between the delivery bay and the fridge
-	["extra_1", Vector3(1.4, 0.72, 0.62), Vector3(0, 0.36, 1.05), 2],  # these two come from the shop
-	["extra_2", Vector3(1.4, 0.72, 0.62), Vector3(-4.6, 0.36, 1.2), 2],
-	["table", Vector3(1.26, 0.02, 0.86), Vector3(-0.72, 0.754, 2.2), 4],
-	["board_table", Vector3(1.3, 0.02, 0.86), Vector3(0.68, 0.754, 2.2), 2],  # on the days without the board
-]
+## Where a counter stands at first: the first ones, side by side in the middle, then those from the shop.
+const COUNTERS := [Vector3(-1.05, 0.36, 2.2), Vector3(-0.35, 0.36, 2.2), Vector3(0.35, 0.36, 2.2), Vector3(1.05, 0.36, 2.2), Vector3(0, 0.36, 0.6)]
 ## What hangs on the right wall of the kitchen.
 const ON_THE_SIDE := ["extinguisher"]
 ## In the electrical room.
 const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench"]
 ## What goes with the stock room, besides its shelves (layout.gd).
 const IN_STOCK := ["cart"]
-const BACK_WALL := ["fridge", "grill", "fryer", "pot", "freezer", "oven", "cutter", "peeler"]
-## Cooks can move these, the counters and the middle table (layout.gd).
+const BACK_WALL := ["fridge", "grill", "fryer", "pot", "freezer", "oven"]
+## Cooks can move these and the counters (layout.gd).
 const MOVABLE := BACK_WALL + ["bin", "dishwasher"] + Pantry.SHELVES
 const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 
@@ -188,7 +179,7 @@ var _stock_room: StockRoom
 var _power_room: ElectricalRoom
 var _changing_room: ChangingRoom
 var _recipes: RecipeBoard
-var _counters: Array[WorkCounter] = []
+var _counters := {}  # name -> counter
 
 
 ## Builds everything, a little per frame, so that the loading screen stays
@@ -198,14 +189,13 @@ func build(report: Callable) -> void:
 		_light, _build_floors_and_ceiling, _build_walls, _shade_corners,
 		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, _add_line.bind(KitchenSide.FULL), _add_trays, func(): add_child(secret_room), _build_hall,
 	]
-	for c: Array in COUNTERS:
-		steps.append(_add_counter.bind(c))
+	for i: int in Config.WARES.counters.count + Config.WARES.counters.levels.size():
+		steps.append(_add_counter.bind("counter_%d" % (i + 1)))
 	for s: Array in STATIONS:
 		steps.append(_add_station.bind(s))
 	steps.append(func(): _changing_room.behind_mirror = [_power_room] + IN_POWER.map(func(kind): return game.stations[kind]))
 	steps.append(place_buffet)
 	steps.append(func(): hall.place_rooms())
-	steps.append(_add_table)
 	steps.append(_add_water)
 	steps.append(func(): hall.playground.can_move())
 	steps.append(func(): Settle.still(self, [game.layout, game.decor]))
@@ -322,12 +312,6 @@ func _add_water() -> void:
 	game.layout.add("sink", Kitchen.SINK, Kitchen.SINK_PLACE, FROM_LEFT, [_kitchen.sink, game.stations.sink, game.stations.drainer])
 
 
-## The tables in the middle move with what is on them.
-func _add_table() -> void:
-	game.layout.add("table", Kitchen.TABLE, Kitchen.TABLE_PLACE, 0.0, [_kitchen.table, counter("table")])
-	game.layout.add("board", Kitchen.BOARD_TABLE, Kitchen.BOARD_PLACE, 0.0, [_kitchen.board_table, game.stations.prep_board, counter("board_table")])
-
-
 func _add_changing_room() -> void:
 	_changing_room = ChangingRoom.new()
 	_changing_room.game = game
@@ -335,20 +319,13 @@ func _add_changing_room() -> void:
 	add_child(_changing_room)
 
 
-## The table of the board comes with the first dish that needs it. `is_used`: the board is there today; without it, there is room on the table.
-func show_board(is_there: bool, is_used: bool) -> void:
-	var spare := counter("board_table")
-	spare.visible = is_there and not is_used
-	spare.collision_layer = 1 if spare.visible else 0
-	game.layout.show_piece("board", is_there)
-	list_spots()
-
-
 ## Tells `hands` where things can be put down, after counters have moved.
 func list_spots() -> void:
 	game.hands.spots.clear()
-	for counter: WorkCounter in _counters.filter(func(counter): return counter.visible):
-		game.hands.spots.merge(counter.spots())
+	var taken: Array = game.worktop.taken_points()
+	for counter: WorkCounter in counters():
+		if not taken.any(func(there): return counter.spot().distance_to(there) < 0.05):
+			game.hands.spots[counter.spot()] = counter.global_rotation.y
 
 
 func _build_kitchen() -> void:
@@ -378,17 +355,22 @@ func _build_hall() -> void:
 	game.layout.add_hall_tables(hall.tables)
 
 
-func _add_counter(c: Array) -> void:
+func _add_counter(called: String) -> void:
 	var counter := WorkCounter.new()
-	counter.setup(c[1], c[2], c[3], not c[0] in ["table", "board_table"])
+	counter.name = called
+	counter.setup(COUNTERS[mini(_counters.size(), COUNTERS.size() - 1)])
 	add_child(counter)
-	_counters.append(counter)
-	if not c[0] in ["table", "board_table"]:
-		game.layout.add(c[0], c[1], c[2], 0.0, [counter])
+	_counters[called] = counter
+	game.layout.add(called, WorkCounter.SIZE, counter.position, 0.0, [counter])
 
 
 func counter(called: String) -> WorkCounter:
-	return _counters[COUNTERS.find_custom(func(c): return c[0] == called)]
+	return _counters[called]
+
+
+## Those that are there.
+func counters() -> Array:
+	return _counters.values().filter(func(counter): return counter.visible)
 
 
 func _add_station(s: Array) -> void:

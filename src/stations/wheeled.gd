@@ -4,7 +4,9 @@ extends "res://src/stations/station.gd"
 
 const SecretRoom = preload("res://src/world/secret_room.gd")
 
-const TAKE_TIME := 0.3  # seconds to come in front of the cook
+const TAKE_TIME := 0.3  # seconds to come in front of the cook…
+const NEARLY := 0.75  # …and the share of it after which hands are on its bar
+const BY_HAND := 1.0
 const SMOOTH := 14.0  # how quickly friends' games catch up with one that rolls alone
 
 const LATE := 1.5  # metres
@@ -77,15 +79,21 @@ func room_ahead(cook: Node3D) -> float:
 	var way := -cook.global_basis.z
 	var room := bulk()
 	_feeler.shape.size = Vector3(room.x - SKIN * 2.0, 0.9, room.z - SKIN * 2.0)
-	_feeler.transform = Transform3D(Basis(Vector3.UP, cook.global_rotation.y), Vector3(cook.global_position.x, 0.55, cook.global_position.z) + way * close)
-	_feeler.motion = way * (ahead - close)
+	var near := closest()
+	_feeler.transform = Transform3D(Basis(Vector3.UP, cook.global_rotation.y), Vector3(cook.global_position.x, 0.55, cook.global_position.z) + way * near)
+	_feeler.motion = way * (ahead - near)
 	var skip: Array[RID] = [get_rid()]
 	if through_walls:
 		skip.append(get_tree().get_first_node_in_group("secret_way").get_rid())
 	for player: PhysicsBody3D in game.network.players.values():  # who rides it is not in its way
 		skip.append(player.get_rid())
 	_feeler.exclude = skip
-	return close + get_world_3d().direct_space_state.cast_motion(_feeler)[0] * (ahead - close)
+	return near + get_world_3d().direct_space_state.cast_motion(_feeler)[0] * (ahead - near)
+
+
+## `close`, or more when someone is on it.
+func closest() -> float:
+	return close
 
 
 ## With what is on it.
@@ -98,9 +106,14 @@ func reach() -> float:
 	return _out if _taken >= 1.0 else 0.0
 
 
-## Where hands hold the bar: left, then right.
+## How far in front of this cook its bar is.
+func bar_ahead(cook: Node3D) -> float:
+	return -cook.to_local(to_global(Vector3(0, bar.y, bar.z))).z if _taken >= 1.0 else BY_HAND
+
+
+## Where hands hold the bar: left, then right; nowhere until it is there, or arms would go and get it.
 func grips() -> Array:
-	return [to_global(bar * Vector3(-1, 1, 1)), to_global(bar)]
+	return [] if _taken < NEARLY else [to_global(bar * Vector3(-1, 1, 1)), to_global(bar)]
 
 
 func snapshot() -> Array:

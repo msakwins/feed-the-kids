@@ -1,6 +1,6 @@
 extends "res://src/stations/station.gd"
 ## Where kids help themselves in the dining hall, once they have their meal: cold_0 holds today's starter
-## (starter_shelves.gd), cold_1 the dessert (dessert_fridge.gd). Cooks fill them, from the trolley or by
+## (starter_shelves.gd), cold_1 the desserts (dessert_fridge.gd). Cooks fill them, from the trolley or by
 ## hand. Each one taken brings a coin. They stand where Config.BUFFET says, by the size of the school.
 
 const Menu = preload("res://src/game/menu.gd")
@@ -39,6 +39,11 @@ func _use(peer: int, hand) -> void:
 	hand.n -= added
 	if hand.n <= 0:
 		game.hands.empty(peer)
+
+
+## A kid takes one. Returns what it is, "" = nothing left.
+func help_yourself() -> String:
+	return food() if take_one() else ""
 
 
 ## How many of what a cook brings go here, in their hands or on the trolley.

@@ -6,6 +6,7 @@ const Bits = preload("res://src/stations/bits.gd")
 const Liquid = preload("res://src/art/liquid.gd")
 
 const Dishes = preload("res://src/art/dishes.gd")
+const Classics = preload("res://src/art/classics.gd")
 const FryArm = preload("res://src/robots/fry_arm.gd")
 
 const TANKS := [-0.33, 0.33]
@@ -15,7 +16,7 @@ const OIL_COLOR := Color(0.88, 0.6, 0.16, 0.8)
 const OIL_LIGHT := Color(1.0, 0.86, 0.48)
 const OIL_BURNT := Color(0.42, 0.28, 0.14, 0.92)
 ## what is in it -> [colour raw, colour cooked]
-const COLORS := {"raw_fries": [Food.FRIES_RAW, Food.FRIES_DONE], "raw_fish": [Food.FISH_RAW, Food.FISH_DONE], "dough": [Dishes.DOUGH_RAW, Dishes.DONUT]}
+const COLORS := {"raw_fries": [Food.FRIES_RAW, Food.FRIES_DONE], "raw_fish": [Food.FISH_RAW, Food.FISH_DONE], "dough": [Dishes.DOUGH_RAW, Dishes.DONUT], "raw_cordon": [Classics.CORDON_RAW, Classics.CORDON_DONE]}
 const IN_BASKET := 4  # fish or doughnuts
 const BASKET := Vector3(0.42, 0.15, 0.46)
 const BASKET_UP := 0.27
@@ -30,7 +31,7 @@ var _bubbles: Array[Bits] = []  # only while frying
 var _drips: Array[Bits] = []  # only just after
 var _splashes: Array[Bits] = []  # when the baskets go in
 var _oils: Array[Liquid] = []
-var _pieces := {"raw_fish": [], "dough": []}  # instead of the fries in `units`
+var _pieces := {"raw_fish": [], "dough": [], "raw_cordon": []}  # instead of the fries in `units`
 var _heights := [BASKET_UP, BASKET_UP]
 var _speeds := [0.0, 0.0]
 var _arm: FryArm  # once it is bought
@@ -39,7 +40,7 @@ var _lid: Node3D  # over the second tank
 
 
 func _init() -> void:
-	recipes = {"raw_fries": "fries", "raw_fish": "cooked_fish", "dough": "donuts"}
+	recipes = {"raw_fries": "fries", "raw_fish": "cooked_fish", "dough": "donuts", "raw_cordon": "cordons"}
 	cook_time = 6.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.44, 0)
@@ -122,10 +123,11 @@ func _build_tank(x: float) -> void:
 	units.append(Food.heap(basket, Vector3(0, -BASKET.y / 2.0 + 0.006, 0), "fries", Food.FRIES_RAW, 120, Vector2(BASKET.x - 0.02, BASKET.z - 0.02), false, 1 if x > 0 else 2))
 	for i in IN_BASKET:
 		var side := Vector2(-1 if i % 2 else 1, -1 if i < 2 else 1)
-		_pieces.dough.append(Dishes.donut(basket, Vector3(0.09 * side.x, -0.005, 0.1 * side.y), 0.062, Dishes.DOUGH_RAW, false))
-		var fish := Food.fish(basket, Vector3(0.1 * side.x, -0.02, 0.107 * side.y), Food.FISH_RAW, 0.2)
+		_pieces.dough.append(Dishes.donut(basket, Vector3(0.09 * side.x, -0.005, 0.1 * side.y), 0.05, Dishes.DOUGH_RAW, false))
+		var fish := Food.fish(basket, Vector3(0.1 * side.x, -0.02, 0.107 * side.y), Food.FISH_RAW, 0.165)
 		fish.rotation.y = PI / 2.0 * side.x + 0.12 * side.y
 		_pieces.raw_fish.append(fish)
+		_pieces.raw_cordon.append(Classics.cordon(basket, Vector3(0.1 * side.x, -0.02, 0.108 * side.y), Classics.CORDON_RAW, 0.17))
 	var drip := Bits.new(Bits.ball(0.007), OIL_COLOR, Vector2(BASKET.x, BASKET.z) * 0.8, 7, 0.35, 0.05, 6.0)
 	drip.position.y = -BASKET.y / 2.0
 	basket.add_child(drip)

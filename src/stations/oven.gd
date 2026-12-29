@@ -3,6 +3,7 @@ extends "res://src/stations/cooker.gd"
 ## behind the window.
 
 const Dishes = preload("res://src/art/dishes.gd")
+const Classics = preload("res://src/art/classics.gd")
 
 const OPEN := -1.35  # radians
 const FLOOR := -0.1  # of the hot part, from the middle of the oven
@@ -13,6 +14,7 @@ const SHELVES := [FLOOR + 0.06, FLOOR + 0.31]  # the second one comes from the s
 var _hinge: Node3D
 var _glow: MeshInstance3D
 var _rounds := {}  # what goes in -> its slices, side by side, on each shelf
+var _croques: Array = []  # a tray on each shelf
 var _tins: Array[Node3D] = []
 var _gratins := {}  # what goes in -> its dish, on each shelf
 var _shelf: Node3D  # the second one
@@ -20,7 +22,7 @@ var _clock := 0.0
 
 
 func _init() -> void:
-	recipes = {"raw_pizza": "baked_pizza", "raw_chicken": "roast_chicken", "raw_lasagna": "lasagna", "raw_hachis": "hachis", "raw_dauphinois": "dauphinois", "raw_galette": "baked_galette"}
+	recipes = {"raw_pizza": "baked_pizza", "raw_chicken": "roast_chicken", "raw_lasagna": "lasagna", "raw_hachis": "hachis", "raw_dauphinois": "dauphinois", "raw_galette": "baked_galette", "raw_croque": "croques", "raw_quiche": "quiche", "raw_tart": "tart", "raw_tartiflette": "tartiflette"}
 	cook_time = 12.0
 	sign_above = -0.1
 	burn_time = 15.0
@@ -42,6 +44,9 @@ func _build() -> void:
 	var places := SHELVES.map(func(shelf): return Vector3(0, shelf + 0.015, HOME))
 	_rounds.raw_pizza = places.map(func(at): return Food.pizza(self, at, 0.31, 3, 0.0))
 	_rounds.raw_galette = places.map(func(at): return Dishes.galette(self, at, 0.31, 3, 0.0))
+	for kind: String in ["quiche", "tart"]:
+		_rounds["raw_" + kind] = places.map(func(at): return Classics.tart(self, at, 0.29, kind, 4, 0.0))
+	_croques = places.map(func(at): return Classics.croques(self, at, 0.72, Config.BATCH, 3, 0.0))
 	_build_chicken(places)
 	for dish: String in Food.GRATINS:
 		_gratins["raw_" + dish] = places.map(func(at): return Food.gratin(self, at, dish, Vector2(0.66, 0.46), 3, 0.0))
@@ -51,7 +56,7 @@ func _build() -> void:
 	_dress_body(top - 0.03)
 	_build_top()
 	_add_steam(Vector3(0, top - 0.05, front), Vector2(0.8, 0.05))
-	for foods: Array in _rounds.values() + _gratins.values():
+	for foods: Array in _rounds.values() + _gratins.values() + [_croques]:
 		for food: Node3D in foods:
 			food.set_meta(Settle.APART, true)  # its pieces change colour
 
@@ -73,7 +78,7 @@ func _build_chicken(places: Array) -> void:
 		Shapes.rbox(tin, Vector3(0.74, 0.012, 0.54), Vector3.ZERO, Palette.STEEL_DARK, 0.004)
 		Shapes.frame(tin, Vector2(0.76, 0.56), 0.0, 0.016, 0.045, Palette.STEEL_DARK)
 		for i in Config.BATCH:
-			var leg := Food.drumstick(tin, Vector3(-0.26 + (i % 4) * 0.175, 0.045, -0.12 if i < 4 else 0.13), Food.CHICKEN_RAW, 0.21)
+			var leg := Food.drumstick(tin, Vector3(-0.26 + (i % 4) * 0.175, 0.045, -0.12 if i < 4 else 0.13), Food.CHICKEN_RAW, 0.178)
 			leg.rotation.y = 1.2 if i % 2 == 0 else -1.9
 			legs.append(leg)
 		_tins.append(tin)
@@ -125,8 +130,12 @@ func _update_look() -> void:
 		for put: String in _rounds:
 			_rounds[put][i].visible = full and what == put
 		_tins[i].visible = full and what == "raw_chicken"
+		_croques[i].visible = full and what == "raw_croque"
 		for dish: String in _gratins:
 			_gratins[dish][i].visible = full and what == dish
+	if what == "raw_croque":
+		for tray: Node3D in _croques:
+			Classics.bake_croques(tray, 2.0 if is_burnt() else progress())
 	if _gratins.has(what):
 		for dish: Node3D in _gratins[what]:
 			Food.bake_pizza(dish, 2.0 if is_burnt() else progress())

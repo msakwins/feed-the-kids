@@ -188,8 +188,9 @@ func _show_prompt(text: String) -> void:
 ## A tile per ingredient: orange when there are few left, red when there are none.
 ## A truck over it when more is coming.
 func _show_ingredients(service: Node) -> void:
-	if _stock.keys() != service.goods():
-		_fill_list(service.goods())
+	var goods: Array = service.goods_in_sight()
+	if _stock.keys() != goods:
+		_fill_list(goods)
 	for good: String in _stock:
 		var tile: Dictionary = _stock[good]
 		var left: int = service.stock[good]

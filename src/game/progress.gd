@@ -145,7 +145,7 @@ func choices() -> Array:
 
 ## One at a time: the next one waits for the last to be in the kitchen.
 func can_unlock() -> bool:
-	return coming == "" and not choices().is_empty() and stars() >= Config.STARS[owned.size() + 1]
+	return coming == "" and not choices().is_empty() and stars() >= Config.STARS[owned.size() + 1] and next_day() >= Config.MACHINE_DAYS[owned.size()]
 
 
 func unlock(kind: String) -> bool:

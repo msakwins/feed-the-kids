@@ -71,7 +71,7 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Cards over machines:** the ring before food burns and what a dish needs are `src/stations/float_card.gd`.
 - **Money:** food is free. `takings`, what kids pay, goes to the savings, which pay for the kitchen and the school (`src/game/service.gd`).
 - **Robots:** bought with the savings in the shop, at the prices of `Config.ROBOTS`. `src/game/robots.gd` keeps which ones are there; `src/robots/` has the floor cleaner, the tray carrier and the arm of the fryer.
-- **Fun:** `src/game/throws.gd` is the food that flies; cooks slip in `src/actors/player.gd` (`_watch_step`); kids who wait too long run wild in `src/game/kids.gd`, from the day set in `Config.FROM_DAY`.
+- **Fun:** `src/game/throws.gd` is the food that flies; cooks slip in `src/actors/player.gd` (`_watch_step`); kids fight in the line in `src/game/kids.gd`, from the day set in `Config.FROM_DAY`.
 - **Playing online:** the host gets a short code (`src/ui/friends_screen.gd`), a friend types it (`src/ui/join_screen.gd`). `src/game/meeting.gd` asks a public STUN server how each game is seen from the internet; `src/game/mailbox.gd` lets the two games swap that through a free public notice board (ntfy.sh, no account), locked with the short code; `src/game/network.gd` (`host_online`, `_join_short`) then connects them directly. When the board can't be reached, friends swap long codes themselves (`_join_with`, `let_in`). No server of ours.
 - **Deliveries:** they come in crates (`src/art/crate.gd`) to `src/stations/drop_off.gd` by the back door, or straight on the flat trolley `src/stations/dolly.gd`; `stock_station.gd` puts them away.
 - **The kitchen grows:** `KITCHENS` in `config.gd` (which machines come with which size), `src/world/kitchen_side.gd` (the right wall), `_move_wall` in `layout.gd`.
@@ -81,7 +81,8 @@ Everything you see is built by code: there are no 3D model files; only the small
 - **Buttons:** `MAIN` and `PLAIN` in `src/ui/kit.gd`, their shape in `key_style.gd`.
 - **Riding the flat trolley:** `src/stations/dolly.gd` (`ride`, `shove`) and "On the flat trolley" in `src/actors/player.gd`. Both trolleys are built on `wheeled.gd`. Two can ride, each on their `SEATS`, and someone pushes: E takes the handle, F climbs on.
 - **How cooks look:** the choices are in `src/game/cook_look.gd`, the shapes in `src/actors/cook_head.gd` and `cook_body.gd`, the screen in `src/ui/cook_screen.gd`.
-- **What each day brings:** the lists are in `src/game/gifts.gd`; clothes and furniture need a picture of the same name in `assets/pictures/`.
+- **What each day brings:** the lists are in `src/game/gifts.gd`; clothes and furniture need a picture of the same name in `assets/pictures/`. At the end of the day, a shadow turns into it once the stars are lit (`src/ui/level_screen.gd`). The title of that page is `assets/pictures/title_end.svg`.
+- **What comes on which day:** in `src/game/config.gd`, `FROM_DAY` for troubles, `MACHINE_DAYS` for machines and `SHOP_DAYS` for what the shop sells later.
 - **Wooden furniture:** the styles players choose from are in `src/art/woodwork.gd`; those of the shelf above the sink in `src/art/kitchenware.gd`, with what the shop sells for the kitchen walls (the utensils are in `src/art/utensils.gd`).
 - **Water:** kids take a clean carafe from its rack (`src/stations/carafe_rack.gd`), fill it at the fountain and bring it to their table (`carafes` in `src/game/kids.gd`), `CARAFE` glasses in each. Cooks clear the empty ones, wash them in the sink and put them back; there are `CARAFES`.
 - **The start of the line:** a kid takes a tray, then cutlery, then a glass (`_help_themselves` in `src/game/kids.gd`; the movement is `take` in `src/actors/kid_body.gd`).

@@ -4,11 +4,13 @@ extends "res://src/stations/cooker.gd"
 const Bits = preload("res://src/stations/bits.gd")
 
 const Dishes = preload("res://src/art/dishes.gd")
+const Classics = preload("res://src/art/classics.gd")
 
 ## what is on it -> [colour raw, colour cooked]
 const COLORS := {
 	"raw_steak": [Food.STEAK_RAW, Food.STEAK_DONE], "eggs": [Dishes.EGG_RAW, Dishes.OMELETTE],
 	"raw_sausage": [Dishes.SAUSAGE_RAW, Dishes.SAUSAGE], "raw_merguez": [Dishes.MERGUEZ_RAW, Dishes.MERGUEZ], "batter": [Dishes.BATTER, Dishes.CREPE],
+	"raw_beef": [Classics.BEEF_RAW, Classics.BEEF_DONE],
 }
 const MOST := 16
 const LAYS := 0.7  # seconds to lay all of them…
@@ -27,7 +29,7 @@ var _spatula: Node3D
 
 
 func _init() -> void:
-	recipes = {"raw_steak": "steaks", "eggs": "omelettes", "raw_sausage": "sausages", "raw_merguez": "merguez", "batter": "crepes"}
+	recipes = {"raw_steak": "steaks", "eggs": "omelettes", "raw_sausage": "sausages", "raw_merguez": "merguez", "batter": "crepes", "raw_beef": "beef"}
 	cook_time = 8.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.48, 0)
@@ -67,9 +69,9 @@ func _build() -> void:
 	add_child(_spits)
 	var steaks: Array[Node3D] = []
 	for i in MOST:
-		steaks.append(Food.patty(self, _place(i), Food.STEAK_RAW, 0.11))
+		steaks.append(Food.patty(self, _place(i), Food.STEAK_RAW, 0.085))
 	batches = {"raw_steak": steaks}
-	for put: String in ["eggs", "raw_sausage", "raw_merguez", "batter"]:
+	for put: String in ["eggs", "raw_sausage", "raw_merguez", "batter", "raw_beef"]:
 		var pieces: Array[Node3D] = []
 		for i in MOST:
 			pieces.append(Dishes.on_grill(self, _place(i), put))

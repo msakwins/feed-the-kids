@@ -137,7 +137,7 @@ func _show_page(page: String) -> void:
 				_ware(ware)
 			var price: int = game.layout.table_price()
 			_thing("table", "Tables", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table), true)
-			for kind: String in Config.ROBOTS:
+			for kind: String in Config.ROBOTS.keys().filter(game.layout.is_for_sale):
 				var robot: Dictionary = Config.ROBOTS[kind]
 				_thing(kind, robot.name, "", "Acheté" if game.robots.has(kind) else "price", robot.price, true,
 					func(): game.layout.buy_robot(kind), true)
@@ -149,7 +149,7 @@ func _show_page(page: String) -> void:
 
 ## Only those that are there: the others are a surprise.
 func _machines() -> void:
-	var there := Config.UPGRADES.keys().filter(func(kind): return Config.UPGRADES[kind].has("to_buy") or kind in Config.FIRST_MACHINES + game.service.owned)
+	var there := Config.UPGRADES.keys().filter(func(kind): return game.layout.is_for_sale(kind) if Config.UPGRADES[kind].has("to_buy") else kind in Config.FIRST_MACHINES + game.service.owned)
 	if not _machine in there:
 		_machine = there[0]
 	var both := Kit.row(_things, 22)
@@ -219,7 +219,8 @@ func _ware(ware: String) -> void:
 	var stars: int = next.get("stars", 0)
 	var state := "Complet" if next.is_empty() else "price" if game.layout.stars() >= stars else "stars"
 	_thing("ware_" + ware, Config.WARES[ware].name, "%d › %d" % [owned, owned + Config.WARES[ware].more] if not next.is_empty() else str(owned), state,
-		stars if state == "stars" else next.get("price", 0), true, func(): game.layout.buy_ware(ware), true)
+		stars if state == "stars" else next.get("price", 0), true,
+		_carry.bind(game.layout.bring_counter) if ware == "counters" else func(): game.layout.buy_ware(ware), true)
 
 
 func _page_of(kind: String) -> String:

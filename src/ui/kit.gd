@@ -88,6 +88,21 @@ static func screen_title(parent: Node, text: String, px: int) -> Label:
 	return title(parent, text, px, PEN)
 
 
+## A title written by hand, as French children learn it, in blue ink: assets/pictures/title_<what>.svg.
+static func handwritten(parent: Node, what: String, height: float) -> TextureRect:
+	var image := TextureRect.new()
+	image.texture = load("res://assets/pictures/title_%s.svg" % what)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	image.modulate = PEN
+	image.custom_minimum_size = Vector2(height * image.texture.get_width() / image.texture.get_height(), height)
+	image.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(image)
+	return image
+
+
 ## The name of the game in chalk, on an empty board. Returns what has the chalk on it.
 ## FRENCH comes on top later (french_stamp.gd).
 static func logo(parent: Node, width: float) -> TextureRect:

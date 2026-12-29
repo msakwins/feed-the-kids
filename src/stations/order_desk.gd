@@ -58,7 +58,7 @@ func _build() -> void:
 
 func _look() -> Array:
 	var service: Node = game.service
-	return [] if not service.has_power(kind) else service.goods().map(func(good): return [good, Menu.units(good, service.stock[good])])
+	return [] if not service.has_power(kind) else service.goods_in_sight().map(func(good): return [good, Menu.units(good, service.stock[good])])
 
 
 func _update_look() -> void:

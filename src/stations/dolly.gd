@@ -12,7 +12,8 @@ const RIDE_HEIGHT := 0.235  # of the feet of who rides it
 const WIDE := 0.54
 const LONG := 1.06
 const HIGH := 0.88  # its bar
-const SEATS := [-0.31, 0.26]  # along it: who sits in front, who stands behind
+const SEATS := [-0.43, 0.17]  # along it: who sits in front, who stands behind
+const CLOSE_BEHIND := 0.82  # who pushes stays this far from the middle of it: another cook stands there
 const HOP_REACH := 1.7  # how close to hop on
 const SHOVE := 7.5  # m/s
 const FRICTION := 2.6  # lost each second when it rolls alone
@@ -177,6 +178,10 @@ func bulk() -> Vector3:
 	return size.max(BigBox.SIZE + Vector3(0, 0, 0.12)) if game.stations.big_box.is_here() else size
 
 
+func closest() -> float:
+	return CLOSE_BEHIND if seats[1] != 0 else close
+
+
 func _is_ridden() -> bool:
 	return not riders.is_empty()
 
@@ -252,5 +257,5 @@ func _update_look() -> void:
 		var last := _place_of(crates.size() - 1)
 		_upper.shape.size = Vector3(Crate.SIZE.x, Crate.SIZE.y, last.z - first.z + Crate.SIZE.z)
 		_upper.position = (first + last) / 2.0 + Vector3(0, Crate.SIZE.y / 2.0 - top, 0)
-	Crate.pile(_load, crates.map(func(crate): return crate[0]), func(i: int) -> Array:
+	Crate.pile(_load, crates, func(i: int) -> Array:
 		return [_place_of(i), TURNS[i]])

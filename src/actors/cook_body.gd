@@ -15,6 +15,8 @@ const WalkCycle = preload("res://src/actors/walk_cycle.gd")
 ## Drawn taller, then made small and round; the head is not squeezed.
 const BUILD := Vector3(1.04, 0.84, 1.04)
 const HEAD_SIZE := 1.034
+const SKULL := 0.12  # its middle, above the neck…
+const IN_HEAD := 0.42  # …and how close to it eyes would be in it
 const NECK := 1.42
 const JACKET := Palette.COTTON
 const TROUSERS := Color(0.4, 0.43, 0.52)
@@ -28,6 +30,7 @@ const ELBOWS_OUT := 0.8  # when they hold something: hands come from the sides
 const LIES := 0.2  # height of the hips of who is on the floor
 const ON_BACK := 1.42
 const CLEAR := 0.02  # between the jacket and the middle of a free hand
+const ELBOW_IN := 0.01  # how deep an elbow may lie in its folds
 const SHRUG := Vector3(0, 0.03, -0.04)
 const LEANS := 0.18  # over what they carry with both hands
 const SITTING := 0.13  # height of the hips
@@ -355,13 +358,19 @@ func _keep_out() -> void:
 		if not _grips.is_empty() and _grips[i] != null:
 			continue
 		var side := -1.0 if i == 0 else 1.0
-		for again in 5:
+		for again in 9:
 			var fore := _arms[i].transform * _elbows[i].transform
 			var wrist := fore * _wrists[i].position
 			var hand := fore * Vector3(0, -CookArm.LOWER, 0)
 			var deep := maxf(_depth(hand), maxf(_depth(wrist), _depth(fore.origin.lerp(wrist, 0.5)))) + CLEAR
+			deep = maxf(deep, _depth(fore.origin) - ELBOW_IN)
 			if deep < 0.002:
 				break
+			if _holding > 0.0:  # just let go, so in front of the belly: straight away from it
+				var out := Vector3(hand.x, 0, hand.z / FLAT).normalized() * deep
+				var way := hand - _arms[i].position
+				_arms[i].quaternion = Quaternion(way.normalized(), (way + out).normalized()) * _arms[i].quaternion
+				continue
 			_arms[i].quaternion = Quaternion(Vector3.BACK, side * deep * 2.6) * _arms[i].quaternion
 
 
@@ -444,7 +453,7 @@ func _ride_along(_walk: WalkCycle) -> void:
 	var rock := sin(_time * (9.0 if _cheer > 0.5 else 2.6))
 	var high := SITTING if sits else HIP - 0.05 + 0.012 * rock * _cheer
 	_hips.position.y = lerpf(_hips.position.y, high, share)
-	_upper.rotation = _upper.rotation.lerp(Vector3(0.12 * _cheer if sits else -0.2, 0, 0.03 * rock), share)
+	_upper.rotation = _upper.rotation.lerp(Vector3(-0.06 if sits else -0.03, 0, 0.03 * rock), share)
 	_upper.position = _hips.position - Basis.from_euler(_upper.rotation) * Vector3(0, HIP, 0)
 	_head.rotation.x = lerpf(_head.rotation.x, -_upper.rotation.x * 0.8, share)
 	for i in 2:
@@ -531,6 +540,7 @@ func _reach_for(i: int, point: Vector3, share: float, thumb: Vector3, inward: Ve
 	var arm_from := _arms[i].quaternion
 	var elbow_from := _elbows[i].rotation.x
 	var turned := Quaternion(Vector3.UP, side * CookArm.TURNED)
+	var aside := lerpf(ELBOWS_OUT, 0.35, stretch)  # …and further, for an elbow that would go in the jacket
 	for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
 		var held := CookArm.inside(turned, side)
 		var lower := held.length()
@@ -543,7 +553,10 @@ func _reach_for(i: int, point: Vector3, share: float, thumb: Vector3, inward: Ve
 		# A bent arm held aside points a little off: turned so that the hand is right there.
 		var hand := arm * (Vector3(0, -upper, 0) + Quaternion(Vector3.RIGHT, elbow) * held)
 		arm = Quaternion(hand.normalized(), way.normalized()) * arm
-		arm = Quaternion(way.normalized(), -side * lerpf(ELBOWS_OUT, 0.35, stretch)) * arm
+		arm = Quaternion(way.normalized(), -side * aside) * arm
+		var deep := _depth(_arms[i].position + arm * Vector3(0, -upper * 0.8, 0)) - ELBOW_IN
+		if deep > 0.0:
+			aside = minf(aside + deep * 5.0, 1.3)
 		_arms[i].quaternion = arm_from.slerp(arm, share)
 		_elbows[i].rotation.x = lerpf(elbow_from, elbow, share)
 		if again < 7:
@@ -575,6 +588,11 @@ func _step(i: int, walk: WalkCycle, on: float, down_share: float) -> void:
 	_legs[i].rotation = Vector3(atan2(forward, down) + at_hip, 0, atan2(across, down))
 	_knees[i].rotation.x = -at_knee
 	_feet[i].rotation.x = at_knee - _legs[i].rotation.x + toes
+
+
+## Eyes that are inside their head see nothing of it.
+func show_head_to(eyes: Camera3D) -> void:
+	_head.visible = eyes == null or eyes.global_position.distance_to(_head.to_global(Vector3(0, SKULL, 0))) > IN_HEAD
 
 
 ## How far ahead their head goes, by how much they lean.

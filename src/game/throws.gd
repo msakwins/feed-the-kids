@@ -100,7 +100,6 @@ func _land(hand: Dictionary, on: Node, at: Vector3) -> void:
 		if spot != null:
 			game.hands.put_down(hand, spot)
 			return
-	game.service.wasted += hand.n
 	game.messes.add(at)
 
 
@@ -111,8 +110,6 @@ func _goes_in(hand: Dictionary, station: Node) -> bool:
 	station.use(NOBODY)
 	var left = game.hands.of(NOBODY)
 	game.hands.empty(NOBODY)
-	if left != null and left != before:  # there was no room for all
-		game.service.wasted += left.n
 	return left != before
 
 

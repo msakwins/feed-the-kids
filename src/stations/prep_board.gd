@@ -5,6 +5,7 @@ extends "res://src/stations/station.gd"
 
 const Dishes = preload("res://src/art/dishes.gd")
 const Burger = preload("res://src/art/burger.gd")
+const Classics = preload("res://src/art/classics.gd")
 const Menu = preload("res://src/game/menu.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Bits = preload("res://src/stations/bits.gd")
@@ -15,11 +16,13 @@ const CUT_TIME := 2.6
 const CUTS_FROM := 0.3  # seconds for a hand to be on the wheel
 const CLOSE_TIME := 0.55  # for the tops of the burgers to come down
 const FROM := 0.22  # from this high
-const RADIUS := 0.3  # of a pizza
-const GRATIN := Vector2(0.56, 0.38)
-const LOG_LONG := 0.62
+const BOARD := Vector2(0.62, 0.66)
+const DISH_AT := -0.06  # z of the dish: in front of the rolling pin
+const RADIUS := 0.255  # of a pizza
+const GRATIN := Vector2(0.52, 0.36)
+const LOG_LONG := 0.5
 const LOG_WIDE := 0.13
-const BURGER := 0.075
+const BURGER := 0.07
 ## For each dish, in order: [ingredient, what to do with it, the text while it is missing]
 const RECIPES := {
 	"pizza": [["flour", "étaler la pâte"], ["sauce", "étaler la sauce tomate"], ["grated_cheese", "mettre le fromage"]],
@@ -27,17 +30,24 @@ const RECIPES := {
 	"hachis": [["steaks", "émietter la viande"], ["mash", "étaler la purée"], ["grated_cheese", "mettre le fromage"]],
 	"dauphinois": [["peeled", "ranger les pommes de terre"], ["cream", "verser la crème"], ["cheese", "mettre le fromage"]],
 	"galette": [["pastry", "étaler la pâte"], ["frangipane", "étaler la frangipane"], ["pastry", "couvrir de pâte"]],
+	"croque": [["toast", "poser le pain"], ["ham", "poser le jambon"], ["grated_cheese", "ajouter pain et fromage"]],
+	"quiche": [["pastry", "étaler la pâte"], ["diced_ham", "mettre le jambon"], ["eggs", "verser les œufs"], ["cream", "verser la crème"]],
+	"tartiflette": [["peeled", "ranger les pommes de terre"], ["ham", "poser le jambon"], ["cheese", "mettre le fromage"]],
+	"egg_mayo": [["salad", "poser la salade"], ["boiled_eggs", "poser les œufs"], ["mayo", "ajouter la mayonnaise"]],
+	"tart": [["pastry", "étaler la pâte"], ["cut_apples", "ranger les pommes"], ["sugar", "ajouter le sucre"]],
+	"mousse": [["melted_chocolate", "verser le chocolat"], ["eggs", "ajouter les œufs"], ["sugar", "ajouter le sucre"]],
 }
 ## What is cut here: [the dish, what it becomes]
 const CUTS := {"baked_pizza": ["pizza", "slices"], "baked_galette": ["galette", "galette_slices"], "raw_log": ["log", "log_slices"]}
 
-const NO_OVEN := {"burger": "burgers"}  # the dish, what it becomes
+const NO_OVEN := {"burger": "burgers", "egg_mayo": "egg_mayo", "mousse": "mousse"}  # the dish, what it becomes
+const TAKE := {"burger": "prendre les burgers", "egg_mayo": "prendre les œufs mayonnaise", "mousse": "prendre les mousses"}
 
 const SPRINKLED := ["grated_cheese", "steaks"]  # by hand, all over the dish
 const WORKS := 0.9  # seconds at it
 const SLANT := PI / 4.0  # what is round is cut along the right arm: from the right of the cook to the far left
 const WHEEL_HANDLE := Vector3(0.0, 0.35, -0.93)  # the same for the wheel, whose z is the way it rolls: low, back toward the arm
-const PIN := Vector3(0.56, 0.03, 0)  # where it lies, on the board
+const PIN := Vector3(0, 0.038, 0.265)  # where it lies: along the back of the board
 
 const CUT_WORDS := {"baked_pizza": "couper la pizza", "baked_galette": "couper la galette", "raw_log": "couper la bûche"}
 
@@ -53,7 +63,7 @@ var _topping: Array[Node3D] = []  # what is sprinkled on it
 var _falls: Bits  # out of a hand, on the dish
 var _since := 9.0  # seconds since something was sprinkled here
 var _by_me := true  # who cuts: this game's cook, or a friend
-var _shown_as := []  # is its table there, and is it used today
+var _was_there := false
 var _press := 0.0  # squash of the dish when something is put on it
 
 
@@ -67,15 +77,15 @@ func _menu() -> Array:
 
 
 func used_today() -> bool:
-	return not today().is_empty() or "log" in _menu()
+	return "oven" in game.service.machines or not today().is_empty() or "log" in _menu()
 
 
 func refresh() -> void:
 	super()
-	var now := [visible or "oven" in game.service.machines, visible]
-	if game.is_loaded and now != _shown_as:
-		_shown_as = now
-		game.canteen.show_board(now[0], now[1])
+	if game.is_loaded and visible != _was_there:
+		_was_there = visible
+		game.worktop.settle(kind)
+		game.canteen.list_spots()
 
 
 func reset() -> void:
@@ -99,7 +109,7 @@ func prompt(hand) -> String:
 		"closing":
 			return ""
 		"sliced":
-			return ("E : prendre les burgers" if NO_OVEN.has(_dish) else "E : prendre les parts") if hand == null else ""
+			return "E : " + TAKE.get(_dish, "prendre les parts") if hand == null else ""
 	if _is_cut(hand):
 		return "E : " + CUT_WORDS[hand.t] if state == "idle" else "Planche occupée"
 	var dish := _dish_for(hand)
@@ -107,6 +117,8 @@ func prompt(hand) -> String:
 		return BurgerTray.words(hand, {"n": Config.BATCH if _in.is_empty() else count})
 	if dish != "":
 		return "E : " + RECIPES[dish][_step][1] + _how_much(hand.n)
+	if Items.is_type(hand, "ham") and state == "making" and _step == 1 and RECIPES.has(_dish) and RECIPES[_dish][0][0] == "pastry" and "quiche" in today():
+		return "Jambon à couper"
 	if state != "making":
 		return ""
 	if hand == null and _dish == "burger":
@@ -154,7 +166,7 @@ func _use(peer: int, hand) -> void:
 				_dish = _dish_for(hand)
 				count = hand.n if _step == 0 else mini(count, hand.n)
 				_step += 1
-				state = "making" if _step < RECIPES[_dish].size() else "open" if NO_OVEN.has(_dish) else "raw"
+				state = "making" if _step < RECIPES[_dish].size() else "sliced" if NO_OVEN.has(_dish) else "raw"
 				game.hands.empty(peer)
 
 
@@ -193,6 +205,10 @@ func _dish_for(hand) -> String:
 				return dish
 		elif Items.is_type(hand, RECIPES[dish][_step][0]):
 			return dish
+	if state == "making" and _step == 1 and _dish != "burger":  # several dishes begin the same way
+		for dish: String in today():
+			if dish != "burger" and RECIPES[dish][0][0] == RECIPES[_dish][0][0] and Items.is_type(hand, RECIPES[dish][1][0]):
+				return dish
 	return ""
 
 
@@ -222,17 +238,17 @@ func apply_snapshot(data: Array) -> void:
 
 
 func _build() -> void:
-	Shapes.rbox(self, Vector3(0.9, 0.02, 0.68), Vector3(0, top, 0), Palette.WOOD, 0.01)
-	for i in 9:  # a dusting of flour
+	Shapes.rbox(self, Vector3(BOARD.x, 0.034, BOARD.y), Vector3(0, top - 0.007, 0), Palette.WOOD.darkened(0.3), 0.015)  # darker than the counter
+	for i in 7:  # a little flour
 		var a := i * 2.4
-		Shapes.sphere(self, 0.03 + 0.01 * (i % 3), 0.003, Vector3(cos(a) * 0.37, top + 0.011, sin(a) * 0.27), Color(1, 1, 0.98))
+		Shapes.sphere(self, 0.009 + 0.005 * (i % 3), 0.003, Vector3(cos(a) * 0.27, top + 0.0105, sin(a) * 0.24 + DISH_AT), Color(0.97, 0.94, 0.88))
 	var pin := Shapes.pivot(self, PIN + Vector3(0, top, 0))
-	Shapes.cylinder(pin, 0.03, 0.34, Vector3.ZERO, Palette.WOOD.lightened(0.1)).rotation.x = PI / 2.0
-	for z: float in [-0.21, 0.21]:
-		Shapes.cylinder(pin, 0.013, 0.1, Vector3(0, 0, z), Palette.RED).rotation.x = PI / 2.0
+	Shapes.cylinder(pin, 0.03, 0.34, Vector3.ZERO, Palette.WOOD.lightened(0.1)).rotation.z = PI / 2.0
+	for x: float in [-0.21, 0.21]:
+		Shapes.cylinder(pin, 0.013, 0.1, Vector3(x, 0, 0), Palette.RED).rotation.z = PI / 2.0
 	_falls = Bits.new(Bits.flake(Vector3(0.008, 0.008, 0.04)), Food.CHEESE_DONE, Vector2(0.09, 0.07), 44, 0.24, 0.05, 1.0, 9.0)
 	add_child(_falls)
-	_made = Shapes.pivot(self, Vector3(0, top + 0.012, 0))
+	_made = Shapes.pivot(self, Vector3(0, top + 0.012, DISH_AT))
 	_card = FloatCard.new()
 	_card.position = Vector3(0, top + CARD_ABOVE, 0)
 	add_child(_card)
@@ -256,6 +272,13 @@ func _update_look() -> void:
 		_lay_burgers()
 	elif Food.GRATINS.has(_dish):
 		Food.gratin(_made, Vector3.ZERO, _dish, GRATIN, _step, 0.0)
+	elif _dish == "croque":
+		Classics.croques(_made, Vector3.ZERO, 0.56, count, _step, 0.0)
+	elif _dish in ["quiche", "tart"]:
+		Shapes.cylinder(_made, RADIUS * 1.03, 0.012, Vector3(0, 0.0, 0), Palette.STEEL_DARK)
+		Classics.tart(_made, Vector3(0, 0.006, 0), RADIUS, _dish, _step, 0.0)
+	elif _dish in ["egg_mayo", "mousse"]:
+		_lay_bowls()
 	elif _dish == "log":
 		Dishes.log_cake(_made, Vector3.ZERO, LOG_LONG, 0.02 if state == "sliced" else 0.0)
 	elif _dish != "":
@@ -270,9 +293,22 @@ func _update_look() -> void:
 			_topping.append(piece)
 
 
+## Eight bowls filled little by little, or a big one for the mousse until it is ready.
+func _lay_bowls() -> void:
+	if _dish == "mousse" and state != "sliced":
+		Classics.mixing_bowl(_made, Vector3(0, 0.055, 0), _step)
+		return
+	for i in count:
+		var at := Vector3((i % 4 - 1.5) * 0.14, 0, -0.08 + int(i / 4.0) * 0.16)
+		if _dish == "mousse":
+			Classics.mousse(_made, at).scale *= 1.35
+		else:
+			Classics.egg_mayo(_made, at, _step).scale *= 1.25
+
+
 func _lay_burgers() -> void:
 	for i in count:
-		var at := Vector3(-0.3 + (i % 4) * 0.2, 0, -0.13 + int(i / 4.0) * 0.26)
+		var at := Vector3((i % 4 - 1.5) * 0.15, 0, -0.12 + int(i / 4.0) * 0.24)
 		var under := Burger.open(_made, at, BURGER, _in)
 		if state in ["closing", "sliced"]:
 			_tops.append(Burger.lid(under, BURGER))
@@ -339,7 +375,7 @@ func _cut_it() -> void:
 	else:
 		_made.rotation.y = (floorf(cuts) + turned) * PI / 4.0
 	_cutter.rotation.y = 0.0 if is_log else SLANT
-	_cutter.position = Vector3(along, top + (0.13 if is_log else 0.09) + (0.05 * sin(smoothstep(0.55, 1.0, share) * PI) if not is_last else 0.0), 0) + _cutter.basis.z * lerpf(-wide, wide, over)
+	_cutter.position = Vector3(along, top + (0.13 if is_log else 0.09) + (0.05 * sin(smoothstep(0.55, 1.0, share) * PI) if not is_last else 0.0), DISH_AT) + _cutter.basis.z * lerpf(-wide, wide, over)
 	_handle.basis = _along(WHEEL_HANDLE)
 
 
@@ -363,7 +399,7 @@ func _sprinkle() -> void:
 ## A hand full of cheese, shaken all over the dish.
 func _over_dish() -> Vector3:
 	var place := Vector3(0.17 * cos(_since * 8.0) - 0.03, top + 0.25 + 0.02 * sin(_since * 30.0), -0.06 + 0.08 * sin(_since * 8.0))
-	return place if _by_me else place * Vector3(0.5, 1, 0.5) + Vector3(-0.12, -0.07, -0.01)  # beside of a friend's chin
+	return (place if _by_me else place * Vector3(0.5, 1, 0.5) + Vector3(-0.12, -0.07, -0.01)) + Vector3(0, 0, DISH_AT)  # beside of a friend's chin
 
 
 ## What is sprinkled covers the dish little by little.

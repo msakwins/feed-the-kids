@@ -1,7 +1,7 @@
 extends Node
 ## Everything that is heard. It watches the game and plays what goes with it, so
 ## the kitchen doesn't know about sounds, and friends hear the same as the host.
-## The files are made by tools/make_sounds.mjs, make_more_sounds.mjs, make_music.mjs and make_day_music.mjs.
+## The files are made by tools/make_sounds.mjs, make_more_sounds.mjs, make_music.mjs, make_day_music.mjs and make_bell.mjs.
 
 const Items = preload("res://src/game/items.gd")
 
@@ -236,7 +236,7 @@ func _watch_tunes(delta: float) -> void:
 
 
 func _on_kid_changed(kid: Node3D, what: String) -> void:
-	play_at(kid, {"hurt": "ouch", "healed": "plaster", "undecided": "take", "wild": "giggle", "fight": "ouch", "fall": "ouch"}[what])
+	play_at(kid, {"hurt": "ouch", "healed": "plaster", "undecided": "take", "fight": "ouch", "fall": "ouch"}[what])
 
 
 ## Someone's extinguisher makes a cloud near this place: it is heard without a break as long as clouds follow.
@@ -398,7 +398,7 @@ func _watch_cook(cook: Node3D, delta: float) -> void:
 
 func _count() -> Dictionary:
 	var service: Node = game.service
-	return {"served": service.served, "extras": service.extras, "missed": service.missed + service.mistakes, "vans": service.deliveries.size(), "over": service.over or service.closing}
+	return {"served": service.served, "extras": service.extras, "missed": service.missed + service.mistakes, "vans": service.deliveries.size(), "over": service.over or service.closing, "open": service.started and not service.preparing}
 
 
 func _watch_service() -> void:
@@ -413,6 +413,8 @@ func _watch_service() -> void:
 		return
 	if not game.service.started or before.over:
 		return
+	if now.open and not before.open:
+		play("day_start", 0.45)
 	if now.served > before.served:
 		play("coin")
 	if now.extras > before.extras:

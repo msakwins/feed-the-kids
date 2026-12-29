@@ -30,15 +30,29 @@ const FOODS := {
 	"chili": {"name": "le chili", "menu": "Chili con carne", "ready": "chili", "needs": ["red_beans", "raw_steak"]},
 	"curry": {"name": "le curry", "menu": "Curry de poulet", "ready": "curry", "needs": ["raw_rice", "curry_sauce", "raw_chicken"]},
 	"paella": {"name": "la paella", "menu": "Paella", "ready": "paella", "needs": ["raw_rice", "raw_chicken", "prawns"]},
+	"croque": {"name": "le croque-monsieur", "menu": "Croque-monsieur", "ready": "croques", "needs": ["toast", "ham", "cheese"]},
+	"quiche": {"name": "la part de quiche", "menu": "Quiche lorraine", "ready": "quiche", "needs": ["pastry", "ham", "eggs", "cream"]},
+	"cordon": {"name": "le cordon bleu", "menu": "Cordon bleu", "ready": "cordons", "needs": ["raw_cordon"]},
+	"tartiflette": {"name": "la tartiflette", "menu": "Tartiflette", "ready": "tartiflette", "needs": ["raw_potatoes", "ham", "cheese"]},
+	"beef_carrots": {"name": "le bœuf carottes", "menu": "Bœuf carottes", "ready": "beef_stew", "needs": ["raw_beef", "raw_carrots"]},
+	"ratatouille": {"name": "la ratatouille", "menu": "Ratatouille", "ready": "ratatouille", "needs": ["raw_courgettes", "raw_aubergines", "tomatoes"]},
 	"bread": {"name": "le pain", "menu": "Pain", "ready": "bread", "needs": ["baguettes"]},
 	"grated_carrots": {"name": "les carottes râpées", "menu": "Carottes râpées", "ready": "grated_carrots", "needs": ["raw_carrots"]},
 	"cucumbers": {"name": "la salade de concombre", "menu": "Salade de concombre", "ready": "cucumbers", "needs": ["raw_cucumbers"]},
+	"soup": {"name": "la soupe", "menu": "Soupe de légumes", "ready": "soup", "needs": ["raw_carrots", "raw_potatoes", "cream"]},
+	"egg_mayo": {"name": "l'œuf mayonnaise", "menu": "Œuf mayonnaise", "ready": "egg_mayo", "needs": ["eggs", "mayo", "salad"]},
+	"tomato_salad": {"name": "la salade de tomates", "menu": "Salade de tomates", "ready": "cut_tomatoes", "needs": ["tomatoes"]},
 	"yogurt": {"name": "le yaourt", "menu": "Yaourt", "ready": "yogurt", "needs": ["yogurt"]},
 	"fruit": {"name": "le fruit", "menu": "Fruit", "ready": "apples", "needs": ["apples"]},
+	"orange": {"name": "l'orange", "menu": "Orange", "ready": "oranges", "needs": ["oranges"]},
+	"pear": {"name": "la poire", "menu": "Poire", "ready": "pears", "needs": ["pears"]},
 	"galette": {"name": "la galette", "menu": "Galette des rois", "ready": "galette_slices", "needs": ["pastry", "frangipane"]},
 	"crepes": {"name": "la crêpe", "menu": "Crêpe au sucre", "ready": "crepes", "needs": ["batter"]},
 	"donuts": {"name": "le beignet", "menu": "Beignet", "ready": "donuts", "needs": ["dough"]},
 	"log": {"name": "la bûche", "menu": "Bûche de Noël", "ready": "log_slices", "needs": ["raw_log"]},
+	"tart": {"name": "la part de tarte", "menu": "Tarte aux pommes", "ready": "tart", "needs": ["pastry", "apples", "sugar"]},
+	"mousse": {"name": "la mousse au chocolat", "menu": "Mousse au chocolat", "ready": "mousse", "needs": ["chocolate", "eggs", "sugar"]},
+	"compote": {"name": "la compote", "menu": "Compote de pommes", "ready": "compote", "needs": ["apples", "sugar"]},
 }
 
 ## What is ordered, for free. One of anything is always enough for one tray of the recipe (`Config.BATCH` helpings).
@@ -66,6 +80,8 @@ const GOODS := {
 	"raw_cucumbers": {"name": "Concombres", "words": "concombres"},
 	"yogurt": {"name": "Yaourts", "words": "yaourts"},
 	"apples": {"name": "Pommes", "words": "pommes"},
+	"oranges": {"name": "Oranges", "words": "oranges"},
+	"pears": {"name": "Poires", "words": "poires"},
 	"eggs": {"name": "Œufs", "words": "œufs"},
 	"buns": {"name": "Pains à burger", "words": "pains à burger"},
 	"salad": {"name": "Salade", "unit": "salade", "of": "", "per": 8},
@@ -85,14 +101,39 @@ const GOODS := {
 	"batter": {"name": "Pâte à crêpes", "unit": "bouteille", "of": "de pâte à crêpes", "per": 8},
 	"dough": {"name": "Pâte à beignets", "unit": "paquet", "of": "de pâte à beignets", "per": 8},
 	"raw_log": {"name": "Bûches", "unit": "bûche", "of": "", "per": 8},
+	"raw_cordon": {"name": "Cordons bleus", "words": "cordons bleus"},
+	"raw_beef": {"name": "Bœuf", "words": "pièces de bœuf"},
+	"raw_courgettes": {"name": "Courgettes", "words": "courgettes"},
+	"raw_aubergines": {"name": "Aubergines", "words": "aubergines"},
+	"ham": {"name": "Jambon", "unit": "paquet", "of": "de jambon", "per": 8},
+	"toast": {"name": "Pain de mie", "unit": "paquet", "of": "de pain de mie", "per": 8},
+	"mayo": {"name": "Mayonnaise", "unit": "pot", "of": "de mayonnaise", "per": 8},
+	"sugar": {"name": "Sucre", "unit": "paquet", "of": "de sucre", "per": 8},
+	"chocolate": {"name": "Chocolat", "unit": "tablette", "of": "de chocolat", "per": 8},
 }
 
 
 ## Dishes of pasta, potatoes, rice, grain or dough: one of them is enough on a plate.
-const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella"]
+const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "croque", "quiche", "tartiflette"]
+const WITH_SIDE := ["croque", "quiche"]  # …but those want a vegetable
+const ALONE := ["tartiflette", "beef_carrots"]  # nothing beside them
 const MEATLESS := ["omelette", "tomato_pasta", "pizza", "dauphinois"]
-const DESSERTS := ["galette", "crepes", "donuts", "log"]  # those that are cooked
-const WITH_DOUGH := ["pizza", "burger"]  # no bread with those
+const CLASSICS := ["cordon", "croque", "quiche", "beef_carrots", "tartiflette"]  # main dishes that take turns with those of the menus, once known…
+const STARTERS := ["egg_mayo", "tomato_salad", "soup"]  # …the same for the starters…
+const VEGETABLES := ["ratatouille"]  # …and for the vegetables
+const DESSERTS := ["galette", "crepes", "donuts", "log", "tart", "mousse", "compote"]  # those that are cooked
+const EASY_DESSERTS := ["yogurt", "fruit"]
+const FRUITS := {"apples": "fruit", "oranges": "orange", "pears": "pear"}  # on a day with "fruit", cooks buy the ones they like -> what a kid takes
+const WITH_DOUGH := ["pizza", "burger", "croque", "quiche"]  # no bread with those
+
+
+## Made for one dish only, on the days there is one.
+const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche"]}
+
+
+## Is this worth making today?
+static func is_of_use(thing: String, day: Dictionary) -> bool:
+	return not ONLY_FOR.has(thing) or (foods(day) + cold(day)).any(func(food): return food in ONLY_FOR[thing])
 
 
 ## What a day's big dishes hold, main dishes first, bread last.
@@ -100,9 +141,19 @@ static func foods(day: Dictionary) -> Array:
 	return day.mains + day.sides + (["bread"] if day.get("bread", false) else [])
 
 
-## The day's starter ("" = none) and dessert.
+## The day's starter ("" = none) and its two desserts.
 static func cold(day: Dictionary) -> Array:
-	return [day.starter, day.dessert]
+	return [day.starter] + day.desserts
+
+
+## What can be put out for a food: any fruit will do.
+static func fills(food: String) -> Array:
+	return [] if food == "" else FRUITS.keys() if food == "fruit" else [FOODS[food].ready]
+
+
+## The other way round, for what a kid takes from the cold display.
+static func served_as(ready: String) -> String:
+	return FRUITS[ready] if FRUITS.has(ready) else FOODS.keys().filter(func(food): return FOODS[food].ready == ready)[0]
 
 
 ## Everything a day's menu is made from, each thing once.
@@ -111,15 +162,21 @@ static func goods(day: Dictionary) -> Array:
 	for food: String in foods(day) + cold(day):
 		if food == "":
 			continue
-		for good: String in FOODS[food].needs:
+		for good: String in fills(food) if food == "fruit" else FOODS[food].needs:
 			if not good in out and not good in day.get("without", []):
 				out.append(good)
 	return out
 
 
+## More to buy than a day can take. Fruits count as one.
+static func is_too_much(day: Dictionary) -> bool:
+	var fruits := goods(day).filter(func(good): return FRUITS.has(good)).size()
+	return goods(day).size() - maxi(0, fruits - 1) > Config.GOODS_MAX
+
+
 ## The day's sides that go with this main dish: no fries with pasta.
 static func sides_with(main: String, day: Dictionary) -> Array:
-	return day.sides.filter(func(side): return not (main in STARCHY and side in STARCHY))
+	return day.sides.filter(func(side): return not (main in ALONE or main in STARCHY and side in STARCHY))
 
 
 ## What one kid asks for: a main dish, a side if one goes with it, and maybe bread.
@@ -179,10 +236,10 @@ static func start_stock() -> Dictionary:
 	return out
 
 
-## The menu in lines: starter, main dishes, sides, dessert.
+## The menu in lines: starter, main dishes, sides, desserts.
 static func lines(day: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = []
-	for group: Array in [[day.starter], day.mains, day.sides, ["bread" if day.get("bread", false) else ""], [day.dessert]]:
+	for group: Array in [[day.starter], day.mains, day.sides, ["bread" if day.get("bread", false) else ""], day.desserts]:
 		group = group.filter(func(food): return food != "")
 		if not group.is_empty():
 			var text: String = " ou ".join(group.map(func(food): return FOODS[food].menu.to_lower()))

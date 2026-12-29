@@ -1,5 +1,5 @@
 extends Node3D
-## Kitchen decor around the stations: hood, sink, shelves, prep table.
+## Kitchen decor around the stations: hood, sink, shelves.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Crate = preload("res://src/art/crate.gd")
@@ -11,10 +11,6 @@ const Sink = preload("res://src/world/sink.gd")
 const WallWare = preload("res://src/world/wall_ware.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
-const TABLE := Vector3(1.3, 0.75, 0.9)  # with places for four things
-const TABLE_PLACE := Vector3(-0.72, 0, 2.2)
-const BOARD_TABLE := Vector3(1.36, 0.75, 0.9)  # next to it, for prep_board.gd
-const BOARD_PLACE := Vector3(0.68, 0, 2.2)
 const SINK := Vector3(1.42, 0.75, 0.92)
 const SINK_PLACE := Vector3(-6.54, 0, -0.1)
 const DEEP := 5.95  # z of the back wall everything here was made for
@@ -22,8 +18,6 @@ const HOOD := -3.95  # x of its left end, over the grill
 const HOODS := {false: 3.0, true: 5.8}  # how long it is, in a small kitchen and in a deep one: over what cooks there
 const HOOD_SIZE := Vector2(0.26, 0.86)  # how high, how deep
 
-var table: Node3D
-var board_table: Node3D
 var sink: Node3D
 var shelf := WallWare.new()
 var over_sink: Node3D  # the shelf and its shadow
@@ -31,7 +25,6 @@ var clock: Node3D
 var _hoods := {}  # like HOODS
 var _back: Node3D  # what goes with the back wall
 var _extras: Node3D  # only once the kitchen has grown: at first, there is little in it
-var _under_tables: Array[Node3D] = []  # the same
 
 
 func _ready() -> void:
@@ -41,10 +34,6 @@ func _ready() -> void:
 		_hoods[is_deep] = _build_hood(HOODS[is_deep])
 	_sink()
 	_wall_shelf()
-	table = _table(TABLE_PLACE, TABLE)
-	Crate.wood(Shapes.pivot(_under(table), Vector3(0, 0.315, 0)), Vector3(0.44, 0.22, 0.35))
-	board_table = _table(BOARD_PLACE, BOARD_TABLE)
-	_potato_sack(_under(board_table), Vector3(0.2, 0.3, 0))
 	_wet_floor_sign()
 	clock = Shapes.pivot(_back, Vector3(2.7, 2.08, 5.95))
 	Props.clock(clock, Vector3.ZERO, PI)
@@ -75,8 +64,6 @@ func fit(right: float, back: float) -> void:
 	_back.position.z = back - DEEP
 	clock.visible = is_deep
 	_extras.visible = is_deep
-	for it in _under_tables:
-		it.visible = is_deep
 	for deep: bool in _hoods:
 		_hoods[deep].visible = deep == is_deep
 
@@ -100,24 +87,6 @@ func _wall_shelf() -> void:
 	over_sink.add_child(shelf)
 
 
-## A steel table with a lower shelf. Things can be put down on the first one (work_counter.gd);
-## pizzas and gratins are made on the other (prep_board.gd).
-func _table(place: Vector3, size: Vector3) -> Node3D:
-	var it := Shapes.pivot(self, place)
-	Shapes.shadow(it, Vector2(size.x, size.z), Vector3(0, Blocks.KITCHEN_FLOOR, 0), 0.35, 0.35)
-	Blocks.solid(it, Vector3(size.x, 0.05, size.z), Vector3(0, 0.72, 0), Palette.STEEL)
-	Blocks.solid(it, Vector3(size.x - 0.1, 0.03, size.z - 0.1), Vector3(0, 0.3, 0), Palette.STEEL)
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-0.38, 0.38]:
-			Shapes.rbox(it, Vector3(0.05, 0.7, 0.05), Vector3(x * (size.x / 2.0 - 0.1), 0.35, z), Palette.STEEL)
-	return it
-
-
-func _under(it: Node3D) -> Node3D:
-	_under_tables.append(Shapes.pivot(it))
-	return _under_tables.back()
-
-
 ## A yellow folding sign near the sink.
 func _wet_floor_sign() -> void:
 	var sign_root := Shapes.pivot(_extras, Vector3(-5.5, 0, 0.35))
@@ -135,12 +104,3 @@ func _wet_floor_sign() -> void:
 			text.rotation.y = PI
 			leg.add_child(text)
 
-
-## Open, its edge rolled down.
-func _potato_sack(parent: Node, at: Vector3) -> void:
-	var cloth := PackedVector2Array([Vector2(0.13, 0.235), Vector2(0.142, 0.262), Vector2(0.162, 0.268), Vector2(0.178, 0.255), Vector2(0.18, 0.232), Vector2(0.166, 0.214), Vector2(0.176, 0.18), Vector2(0.196, 0.11), Vector2(0.194, 0.045), Vector2(0.17, 0.008), Vector2(0.13, 0.0), Vector2(0, 0.0)])
-	Shapes.part(parent, Shapes.lathe(cloth, 72, 7, 0.035), at, Palette.JUTE)
-	for i in 8:
-		var a := i * TAU / 7.0
-		var away := 0.0 if i == 7 else 0.092
-		Food.potato(parent, 0.056, at + Vector3(cos(a) * away, 0.222 + (0.034 if i == 7 else 0.0), sin(a) * away), Food.POTATO_SKIN).rotation.y = i * 1.9

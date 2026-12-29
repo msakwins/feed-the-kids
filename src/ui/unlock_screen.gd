@@ -19,7 +19,6 @@ const FADE := 0.25  # what was not chosen
 const ENJOY := 1.6  # how long the chosen one stays
 
 var game: Node
-var _asked := 0  # an offer that waits is forgotten when another comes
 var _kept := []  # the save and its stars, when cooks kept them
 var _cards := {}  # machine -> its card
 var _buttons: Array[Button] = []
@@ -32,13 +31,9 @@ func _ready() -> void:
 	visible = false
 
 
-## Host: shows it in a moment, if there is something to unlock. Not twice for the same stars, unless cooks ask for it.
-func offer(after: float) -> void:
-	_asked += 1
-	var asked := _asked
-	if after > 0.0:
-		await get_tree().create_timer(after).timeout
-	if asked == _asked and _kept != _savings():
+## Host: shows it if there is something to unlock. Not twice for the same stars, unless cooks ask for it.
+func offer() -> void:
+	if _kept != _savings():
 		open()
 
 
@@ -53,7 +48,6 @@ func open() -> void:
 
 
 func close() -> void:
-	_asked += 1
 	if visible:
 		visible = false
 		if not game.on_a_screen():

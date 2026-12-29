@@ -69,5 +69,5 @@ func _look() -> Array:
 
 
 func _update_look() -> void:
-	Crate.pile(_pile, crates.slice(0, SHOWN).map(func(crate): return crate[0]), func(i: int) -> Array:
+	Crate.pile(_pile, crates.slice(0, SHOWN), func(i: int) -> Array:
 		return [Vector3((1 - i % ACROSS) * 0.47, 0.024 + int(i / float(ACROSS)) * Crate.SIZE.y, 0), 0.05 * sin(i * 2.3)])

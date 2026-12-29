@@ -1,6 +1,6 @@
 extends RefCounted
 ## What food is sold in: paper bags, film bags, tins, jars, cartons and tubs. Each stands
-## around `parent`, its picture facing +z, at the size it has in the hands of a cook.
+## around `parent`, its picture facing +z.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
@@ -8,6 +8,7 @@ const Food = preload("res://src/art/food.gd")
 const Dishes = preload("res://src/art/dishes.gd")
 
 const FILM := Color(0.55, 0.78, 1.0)  # of frozen food
+const COW := Color(0.31, 0.19, 0.27)  # the dark of her coat: her face is on the milk
 ## What is inside -> [its pack, its colour, the colour of the food].
 const KINDS := {
 	"flour": ["paper", Palette.BLUE, Palette.MUSTARD],
@@ -16,12 +17,15 @@ const KINDS := {
 	"raw_fries": ["film", FILM, Palette.PAPER], "raw_beans": ["film", FILM, Palette.PAPER], "raw_broccoli": ["film", FILM, Palette.PAPER],
 	"raw_peas": ["film", FILM, Palette.PAPER], "prawns": ["film", FILM, Palette.PAPER],
 	"sauce": ["tin", Food.TOMATO, Palette.STEEL], "ragu": ["jar", Palette.YELLOW, Food.RAGU], "curry_sauce": ["jar", Palette.RED, Dishes.CURRY],
-	"carbo": ["carton", Food.BACON, Palette.BLUE], "cream": ["carton", Palette.BLUE, Palette.BLUE], "batter": ["carton", Palette.YELLOW, Palette.YELLOW],
+	"carbo": ["carton", Food.BACON, Palette.BLUE], "cream": ["carton", COW, Palette.BLUE], "batter": ["carton", Palette.YELLOW, Palette.YELLOW],
+	"mayo": ["jar", Palette.BLUE, Color(1.0, 0.92, 0.62)], "sugar": ["paper", Color(0.95, 0.6, 0.6), Palette.CHINA],
 	"frangipane": ["tub", Palette.MUSTARD, Dishes.FRANGIPANE],
 }
 ## How small each pack is on the shelves, and whether it lies on its back there.
-const STORED := {"paper": 0.62, "film": 0.62, "tin": 0.5, "jar": 0.52, "carton": 0.46, "tub": 0.5}
+const STORED := {"paper": 0.62, "film": 0.62, "tin": 0.55, "jar": 0.57, "carton": 0.52, "tub": 0.54}
+const HELD := 0.7  # …and in the hands of a cook: hardly bigger, or it would seem to grow
 const LYING := ["paper", "film"]
+const FROZEN := ["raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns"]  # in packets that fill their box
 
 
 static func has(good: String) -> bool:
@@ -38,7 +42,7 @@ static func _build(parent: Node, good: String) -> void:
 	var look: Array = KINDS[good]
 	match look[0]:
 		"paper":
-			_paper_bag(parent, look[1], look[2])
+			_paper_bag(parent, look[1], look[2], good == "sugar")
 		"film":
 			_film_bag(parent, good, look[1], look[2])
 		"tin":
@@ -51,22 +55,34 @@ static func _build(parent: Node, good: String) -> void:
 			_tub(parent, look[1], look[2])
 
 
+## The same, in the hands of a cook.
+static func held(parent: Node, good: String) -> void:
+	var it := Shapes.pivot(parent)
+	build(it, good)
+	it.scale = Vector3.ONE * HELD
+
+
 ## The same, small, as it is put away.
 static func stored(parent: Node, good: String) -> void:
 	var kind: String = KINDS[good][0]
 	var it := Shapes.pivot(parent)
 	build(it, good)
-	it.scale = Vector3.ONE * STORED[kind]
+	it.scale = Vector3.ONE * STORED[kind] if not good in FROZEN else Vector3(0.57, 0.486, 0.66)
 	if kind in LYING:
 		it.rotation.x = -PI / 2.0
 
 
-## Flat at the bottom, its top folded over twice.
-static func _paper_bag(parent: Node, band: Color, wheat: Color) -> void:
+## Flat at the bottom, its top folded over twice. Ears of wheat on it, or sugar cubes.
+static func _paper_bag(parent: Node, band: Color, wheat: Color, has_cubes := false) -> void:
 	var levels := [[-0.16, 0.0, 0.0], [-0.16, 0.108, 0.058], [-0.156, 0.114, 0.063], [-0.08, 0.119, 0.069], [0.02, 0.12, 0.07], [0.075, 0.117, 0.062], [0.115, 0.115, 0.04], [0.135, 0.114, 0.022], [0.15, 0.114, 0.018], [0.15, 0.0, 0.0]]
 	Shapes.part(parent, Shapes.sack("paper_bag", levels, 6.0), Vector3.ZERO, Palette.PAPER, "fabric")
 	Shapes.rbox(parent, Vector3(0.232, 0.042, 0.046), Vector3(0, 0.142, 0.006), Palette.PAPER.darkened(0.05), 0.012, "fabric")
 	Shapes.part(parent, Shapes.sack("paper_band", [[-0.085, 0.1205, 0.0705], [-0.03, 0.1225, 0.0725], [0.03, 0.1225, 0.0722], [0.052, 0.1205, 0.068]], 6.0), Vector3.ZERO, band)
+	if has_cubes:
+		for i in 3:
+			var cube := Shapes.rbox(parent, Vector3(0.036, 0.036, 0.012), Vector3([-0.024, 0.024, 0.001][i], -0.042 if i < 2 else -0.001, 0.073), wheat, 0.005)
+			cube.rotation.z = [0.08, -0.1, 0.2][i]
+		return
 	for side: float in [-1.0, 0.0, 1.0]:  # ears of wheat
 		var ear := Shapes.pivot(parent, Vector3(side * 0.012, -0.072, 0.076))
 		ear.rotation.z = -side * 0.42
@@ -135,12 +151,35 @@ static func _jar(parent: Node, lid: Color, inside: Color) -> void:
 static func _carton(parent: Node, band: Color, stopper: Color) -> void:
 	var levels := [[-0.125, 0.0, 0.0], [-0.125, 0.088, 0.088], [-0.12, 0.092, 0.092], [0.055, 0.092, 0.092], [0.06, 0.091, 0.09], [0.128, 0.091, 0.012], [0.132, 0.091, 0.008], [0.158, 0.091, 0.007], [0.16, 0.089, 0.005], [0.16, 0.0, 0.0]]
 	Shapes.part(parent, Shapes.sack("carton", levels, 14.0), Vector3.ZERO, Palette.CHINA)
-	Shapes.part(parent, Shapes.sack("carton_band", [[-0.075, 0.0925, 0.0925], [-0.072, 0.0936, 0.0936], [0.012, 0.0936, 0.0936], [0.015, 0.0925, 0.0925]], 14.0), Vector3.ZERO, band)
+	if band == COW:
+		_cow(parent)
+	else:
+		Shapes.part(parent, Shapes.sack("carton_band", [[-0.075, 0.0925, 0.0925], [-0.072, 0.0936, 0.0936], [0.012, 0.0936, 0.0936], [0.015, 0.0925, 0.0925]], 14.0), Vector3.ZERO, band)
+		var drop := Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, 0.03), Vector2(0.004, 0.022), Vector2(0.012, 0.006), Vector2(0.0165, -0.006), Vector2(0.0145, -0.017), Vector2(0.008, -0.023), Vector2(0, -0.025)]), 28), Vector3(0, -0.03, 0.0925), Palette.CHINA)
+		drop.scale.z = 0.35
 	var on_slope := Shapes.pivot(parent, Vector3(0, 0.094, 0.052))
 	on_slope.rotation.x = 0.85
 	Shapes.part(on_slope, Shapes.lathe(PackedVector2Array([Vector2(0, 0.026), Vector2(0.021, 0.026), Vector2(0.026, 0.022), Vector2(0.027, 0.004), Vector2(0.033, 0.003), Vector2(0.034, -0.006), Vector2(0, -0.006)]), 96, 24, 0.012), Vector3.ZERO, stopper)
-	var drop := Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, 0.03), Vector2(0.004, 0.022), Vector2(0.012, 0.006), Vector2(0.0165, -0.006), Vector2(0.0145, -0.017), Vector2(0.008, -0.023), Vector2(0, -0.025)]), 28), Vector3(0, -0.03, 0.0925), Palette.CHINA)
-	drop.scale.z = 0.35
+
+
+## Her face, printed on the front of the carton.
+static func _cow(parent: Node) -> void:
+	var face := Shapes.pivot(parent, Vector3(0, -0.028, 0))
+	for side: float in [-1.0, 1.0]:
+		_dab(face, Vector2(side * 0.057, 0.018), Vector2(0.042, 0.023), 1, COW, -side * 0.35)
+		_dab(face, Vector2(side * 0.031, 0.05), Vector2(0.014, 0.03), 1, Color(0.93, 0.8, 0.58), -side * 0.4)
+	_dab(face, Vector2.ZERO, Vector2(0.088, 0.098), 2, Palette.PAPER)
+	_dab(face, Vector2(0.022, 0.017), Vector2(0.038, 0.052), 3, COW, 0.25)
+	_dab(face, Vector2(0, -0.032), Vector2(0.082, 0.05), 4, Color(0.96, 0.62, 0.6))
+	for side: float in [-1.0, 1.0]:
+		_dab(face, Vector2(side * 0.016, -0.032), Vector2(0.011, 0.015), 5, Color(0.78, 0.4, 0.41))
+		_dab(face, Vector2(side * 0.021, 0.013), Vector2(0.013, 0.018), 5, COW if side < 0.0 else Palette.PAPER)
+
+
+## A flat oval of colour there, over those of a lower `layer`.
+static func _dab(parent: Node, at: Vector2, size: Vector2, layer: int, color: Color, turn := 0.0) -> void:
+	var it := Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, 0.0), Vector2(0.5, 0.0), Vector2(0.5, -1.0)]), 40), Vector3(at.x, at.y, 0.0922 + layer * 0.0004), color)
+	it.basis = Basis(Vector3.BACK, turn) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(size.x, 0.0004, size.y))
 
 
 ## An oval printed on something round, `half` its size, turned by `turn`.

@@ -12,7 +12,6 @@ const Characters = preload("res://src/game/characters.gd")
 const Config = preload("res://src/game/config.gd")
 
 const SPEED := 2.2
-const WILD_SPEED := 1.75  # times faster
 const IN_MESS := 0.4  # how much slower through food on the floor
 const MIND_CHANGES := 0.8  # patience left when an undecided kid asks for something else
 const SULKS_FOR := 1.5  # seconds with a sad bubble after a wrong plate
@@ -26,7 +25,7 @@ const HUNGRY := 2
 
 var kid_id := 0
 var mirror := false
-## queue, maybe strike, wild or fight, choosing, maybe fall (then queue again), no_seat, to_seat, then maybe fetching, to_tap, filling and bringing
+## queue, maybe strike or fight, choosing, maybe fall (then queue again), no_seat, to_seat, then maybe fetching, to_tap, filling and bringing
 ## (the water), eating, maybe hurt, then back_in_line or to_trolley_N (or to_table, without a trolley), maybe to_toilets, in_toilets, to_sink and washing, leaving.
 var state := "queue"
 var mood := WAITING
@@ -40,7 +39,6 @@ var character := ""  # see characters.gd
 var allergy := ""  # the food they must not eat…
 var choice: Array = []  # …when they take any other one of these
 var meal: Array = []  # what they were served
-var has_decided := false  # host: to go wild, or to stay in line
 var paid := 0  # host: what their meal brought
 var was_right := false  # host: the meal was
 var has_fallen := false  # host
@@ -179,7 +177,7 @@ func _ask() -> void:
 
 ## For the sounds, in every game.
 func _tell_changes() -> void:
-	var now := [state == "hurt", has_plaster, wants, state == "wild", state == "fight", state == "fall"]
+	var now := [state == "hurt", has_plaster, wants, state == "fight", state == "fall"]
 	if not _before.is_empty() and now != _before:
 		if now[0] and not _before[0]:
 			get_parent().changed.emit(self, "hurt")
@@ -189,10 +187,8 @@ func _tell_changes() -> void:
 			get_parent().changed.emit(self, "undecided")
 			_bubble.hop()
 		elif now[3] and not _before[3]:
-			get_parent().changed.emit(self, "wild")
-		elif now[4] and not _before[4]:
 			get_parent().changed.emit(self, "fight")
-		elif now[5] and not _before[5]:
+		elif now[4] and not _before[4]:
 			get_parent().changed.emit(self, "fall")
 	_before = now
 
@@ -238,7 +234,7 @@ func _live(delta: float) -> void:
 	if state == "queue" and not in_line and has_arrived():
 		in_line = true
 		_wait_time = patience + Config.TURN_PATIENCE * maxi(0, get_parent().queue.find(self))
-	if in_line and state in ["queue", "wild", "fight"]:
+	if in_line and state in ["queue", "fight"]:
 		patience_left = maxf(0.0, patience_left - delta / _wait_time * (Config.FIGHT_ANGER if state == "fight" else 1.0))
 	elif state == "hurt":
 		patience_left = clampf(_wait / Config.HURT_PATIENCE, 0.0, 1.0)
@@ -256,7 +252,7 @@ func _live(delta: float) -> void:
 
 func _pace() -> float:
 	var slowed: bool = get_parent().game.messes.is_near(position)
-	return SPEED * Characters.PACE.get(character, 1.0) * (WILD_SPEED if state == "wild" else IN_MESS if slowed else 1.0)
+	return SPEED * Characters.PACE.get(character, 1.0) * (IN_MESS if slowed else 1.0)
 
 
 func _faces() -> float:
