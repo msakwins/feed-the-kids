@@ -1,4 +1,4 @@
-// The music of the game, only plucked and struck instruments: assets/sounds/music_*.wav, tools/make_sounds.mjs for the rest.
+// The music of the game, only plucked and struck instruments: assets/sounds/music_calm.wav and music_rush.wav, make_day_music.mjs for the third, tools/make_sounds.mjs for the rest.
 //   node tools/make_music.mjs
 import fs from 'fs';import*as I from'./sound_kit.mjs';const{R,TAU,E,N,rnd,rng,noise,bq,env,mix,norm,fade,Desk}=I;
 const OUT=new URL('../assets/sounds/',import.meta.url),up=(n,s)=>N(n)*2**(s/12),memo=new Map(),M=(k,f)=>memo.has(k)?memo.get(k):(memo.set(k,f()),memo.get(k));
@@ -51,4 +51,4 @@ function bband(d,ch,w,b0,{full=1,stop=1e9}={}){ch.forEach((c,i)=>{const[r,f,top]
   if(full){for(let b=0;b<4;b+=.5)d.put(W(b)+h(.004),I.shaker(K()),(b%1?.04:.07)*v(),.45,.1);for(const b of i%2?[1,2.5]:[0,1.5,3])d.put(W(b)+h(.003),I.rim(),.085*v(),.28,.28);for(const b of[0,1.5,2,3.5])d.put(W(b),I.kick(),.14,0,.02)}})}
 const nl=(d,g=.6)=>(n,a,l,i,b,dd)=>{let x=pluck(N(n),Math.min(l*1.2,1.8),.62,1,2);x=bend(x,dd>=1.5?-.9:0,dd>=1.5?.16:.05,5);d.put(a+.008,x,g*v(),.1,.28)},vb=(d,g=.26)=>(n,a,l)=>d.put(a+h(),I.vibes(N(n),1.7),g*v(),.25,.35);
 const bossa=(bpm)=>{const b=60/bpm,len=128*b,d=new Desk(len+3),w=even(0,b);[UA,UA2,UB,UA2].forEach((t,i)=>{bband(d,i==2?BB:BA,w,i*32,{full:i>0});play(t,w,i*32,.5,i==1?vb(d,.34):nl(d));if(i==2)play(t,w,i*32,.5,vb(d,.15));if(i==3)play(t,w,i*32,.5,vb(d,.14))});write(d,'music_calm',len,true)};
-for(const make of[()=>swing(196,0,0),()=>swing(240,2,1),()=>bossa(126)]){memo.clear();I.reseed(23);make()}
+for(const make of[()=>swing(240,2,1),()=>bossa(126)]){memo.clear();I.reseed(23);make()}

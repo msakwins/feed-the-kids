@@ -1,7 +1,7 @@
 extends Node
 ## Everything that is heard. It watches the game and plays what goes with it, so
 ## the kitchen doesn't know about sounds, and friends hear the same as the host.
-## The files are made by tools/make_sounds.mjs, make_more_sounds.mjs and make_music.mjs.
+## The files are made by tools/make_sounds.mjs, make_more_sounds.mjs, make_music.mjs and make_day_music.mjs.
 
 const Items = preload("res://src/game/items.gd")
 
