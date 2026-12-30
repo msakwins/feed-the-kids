@@ -17,6 +17,8 @@ const CARD_ABOVE := 0.34  # over the ring
 const SPOON := Color(0.5, 0.29, 0.16)  # wood, darker than hands
 const SPOON_LONG := 0.58
 const STICK := 0.015  # how thick, from its middle
+const PIECES := 8  # that float in it: two for each helping…
+const SINGLES := ["peeled", "eggs", "beef"]  # …but one of these
 const WATER := 0.27  # above the top of the stove
 const DRAINED := 0.2  # where pasta lies once the water is gone
 const STRAINED := ["drained_pasta", "drained_spaghetti"]
@@ -58,6 +60,7 @@ const COLORS := {
 	"peeled": [Food.POTATO_PEELED, Food.MASH], "raw_broccoli": [Food.BROCCOLI_RAW, Food.BROCCOLI_DONE], "raw_peas": [Food.PEAS_RAW, Food.PEAS_DONE],
 }
 
+var _floats := 0  # how many pieces float
 var _afloat := []  # [a piece in the water, its place, what it is]
 var _added: Array = []  # what went in after the first thing…
 var _got := {}  # …and how many of each: cooks may bring them in several times
@@ -120,7 +123,7 @@ func _how_many(hand: Dictionary, most: int) -> String:
 	return " · %d / %d" % [n, most] if n < most else ""
 
 
-## What is finished with something else comes from cooks who carry eight helpings.
+## What is finished with something else comes from cooks who carry one batch.
 func holds(put := what) -> int:
 	return super(put) if recipes.get(put, "") != "" and not TO_STRAIN.has(put) and _added.is_empty() else Config.BATCH
 
@@ -373,43 +376,43 @@ func _build() -> void:
 	_add_steam(Vector3(0, top + 0.36, 0), Vector2(0.35, 0.35))
 	var beans: Array[Node3D] = []
 	var carrots: Array[Node3D] = []
-	for i in Config.BATCH:
+	for i in PIECES:
 		beans.append(Food.bean_pile(self, _floating(i), Food.BEANS_RAW, 9, 0.045, i + 1))
 		carrots.append(Food.carrot_pile(self, _floating(i), Food.CARROT_PEELED, 8, 0.05, i + 1))
 	var pasta: Array[Node3D] = []
-	for i in Config.BATCH:
+	for i in PIECES:
 		pasta.append(Food.pasta_pile(self, _floating(i), Food.PASTA_RAW, 9, 0.05, i + 1))
 	var potatoes: Array[Node3D] = []
 	var broccoli: Array[Node3D] = []
 	var peas: Array[Node3D] = []
-	for i in Config.BATCH:
+	for i in PIECES:
 		potatoes.append(Food.potato(self, 0.048, _floating(i), Food.POTATO_PEELED))
 		broccoli.append(Food.broccoli_pile(self, _floating(i), Food.BROCCOLI_RAW, 4, 0.05, i + 1))
 		peas.append(Food.pea_pile(self, _floating(i), Food.PEAS_RAW, 16, 0.06, i + 1))
 	var strained: Array[Node3D] = []
-	for i in Config.BATCH:
+	for i in PIECES:
 		strained.append(Food.pasta_pile(self, _floating(i) - Vector3(0, WATER - DRAINED, 0), Food.PASTA_DONE, 26, 0.085, i + 1))
 	var long: Array[Node3D] = []
 	var drained: Array[Node3D] = []
-	for i in Config.BATCH:
+	for i in PIECES:
 		long.append(Spaghetti.nest(self, _floating(i), 0.2, 26, 0.0048))
 		drained.append(Spaghetti.nest(self, _floating(i) - Vector3(0, WATER - DRAINED, 0), 0.27, 46, 0.0056))
 	batches = {"raw_beans": beans, "peeled_carrots": carrots, "raw_pasta": pasta, "drained_pasta": strained, "raw_spaghetti": long, "drained_spaghetti": drained, "peeled": potatoes, "raw_broccoli": broccoli, "raw_peas": peas}
 	for grain: String in ["raw_lentils", "semolina", "red_beans", "raw_rice"]:
 		var mounds: Array[Node3D] = []
-		for i in Config.BATCH:
+		for i in PIECES:
 			mounds.append(Dishes.mound(self, _floating(i) - Vector3(0, 0.02, 0), grain, 0.085))
 		batches[grain] = mounds
 	for each: Array in [["cut_courgettes", "courgette"], ["cut_aubergines", "aubergine"], ["cut_tomatoes", "tomato"]]:
 		var rounds: Array[Node3D] = []
-		for i in Config.BATCH:
+		for i in PIECES:
 			rounds.append(Classics.round_pile(self, _floating(i), each[1], 5, 0.055, i + 1))
 		batches[each[0]] = rounds
 	var eggs: Array[Node3D] = []
 	var squares: Array[Node3D] = []
 	var apples: Array[Node3D] = []
 	var meat: Array[Node3D] = []
-	for i in Config.BATCH:
+	for i in PIECES:
 		eggs.append(Shapes.pivot(self, _floating(i)))
 		Dishes.egg(eggs[i], Vector3.ZERO, 0.036)
 		squares.append(Shapes.pivot(self, _floating(i)))
@@ -464,10 +467,10 @@ func _move_lid(delta: float) -> void:
 	_spoon.visible = _open > 0.5 and not _is_away()
 
 
-## Where each helping floats: seven around, one in the middle.
-func _floating(i: int) -> Vector3:
-	var a := i * TAU / 7.0
-	return Vector3(cos(a), 0, sin(a)) * (0.0 if i == 7 else 0.16) + Vector3(0, top + WATER - 0.008, 0)
+## Where each piece floats: seven around, one in the middle; when there are few of them, all around.
+func _floating(i: int, all := PIECES) -> Vector3:
+	var a := i * TAU / (7.0 if all > 4 else 4.0)
+	return Vector3(cos(a), 0, sin(a)) * (0.0 if i == 7 else 0.16 if all > 4 else 0.12) + Vector3(0, top + WATER - 0.008, 0)
 
 
 func _update_look() -> void:
@@ -510,11 +513,14 @@ func _share_water() -> void:
 	if state == "idle":
 		return
 	var things := ([what] + (_added if MIXES.values().any(func(mix): return what in mix) else [])).filter(func(thing): return batches.has(thing))
+	_floats = count if what in SINGLES and things.size() == 1 else count * 2
 	for k in things.size():
 		var pieces: Array = batches[things[k]]
 		for i in pieces.size():
-			pieces[i].visible = i < count and i % things.size() == k
+			pieces[i].visible = i < _floats and i % things.size() == k
 			if pieces[i].visible:
+				if what in SINGLES:
+					pieces[i].position = _floating(i, _floats)
 				_afloat.append([pieces[i], i, things[k]])
 
 
@@ -542,7 +548,7 @@ func _process(delta: float) -> void:
 		return
 	for each: Array in _afloat:
 		var i: int = each[1]
-		each[0].position = _floating(i).rotated(Vector3.UP, _turn) + Vector3(0, sin(_clock * 2.5 + i * 1.9) * 0.005, 0)
+		each[0].position = _floating(i, _floats).rotated(Vector3.UP, _turn) + Vector3(0, sin(_clock * 2.5 + i * 1.9) * 0.005, 0)
 		each[0].rotation = Vector3(0.05 * sin(_clock * 2.0 + i), _turn * 1.5, 0.05 * cos(_clock * 1.7 + i))
 
 

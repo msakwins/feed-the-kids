@@ -101,7 +101,7 @@ func _sheet_of_sponge(at: Vector3) -> Node3D:
 	return it
 
 
-## Eight chicken legs in each roasting tin.
+## The chicken legs of one cooking in each roasting tin.
 func _build_chicken(places: Array) -> void:
 	var legs: Array[Node3D] = []
 	for at: Vector3 in places:
@@ -109,7 +109,7 @@ func _build_chicken(places: Array) -> void:
 		Shapes.rbox(tin, Vector3(0.74, 0.012, 0.54), Vector3.ZERO, Palette.STEEL_DARK, 0.004)
 		Shapes.frame(tin, Vector2(0.76, 0.56), 0.0, 0.016, 0.045, Palette.STEEL_DARK)
 		for i in Config.BATCH:
-			var leg := Food.drumstick(tin, Vector3(-0.26 + (i % 4) * 0.175, 0.045, -0.12 if i < 4 else 0.13), Food.CHICKEN_RAW, 0.178)
+			var leg := Food.drumstick(tin, Vector3(-0.15 + (i % 2) * 0.3, 0.045, -0.12 if i < 2 else 0.13), Food.CHICKEN_RAW, 0.178)
 			leg.rotation.y = 1.2 if i % 2 == 0 else -1.9
 			legs.append(leg)
 		_tins.append(tin)

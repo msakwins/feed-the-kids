@@ -199,7 +199,7 @@ const COIN := "¤"  # stands for money in a text; shown as the coin icon (rich_l
 const MEAL_PRICE := 2  # what kids pay goes to the savings
 const EXTRA_PRICE := 1  # for a starter or a dessert
 const STAR_PRIZE := 10  # for the savings, on top of what kids paid
-const LOT := 4  # helpings that one order of any food makes (menu.gd)
+const LOT := 4  # helpings that one order of any food makes (menu.gd), and what a cook takes at once from where it is kept
 const TRAYS_MAX := 8  # orders of each food on their way at once: food is free
 const STOCK_MAX := 16  # orders of each food the kitchen keeps, from one day to the next, with what is on its way
 const CRATE := 8  # how many fit in one, for what is counted one by one…
@@ -207,7 +207,8 @@ const BAGS_IN_A_CRATE := 6  # …and for what comes in bags
 const DELIVERY_TIME := 9.0  # and the truck needs a few seconds to park
 const BIN_HOLDS := 24  # trays emptied and things thrown away, before the bag has to go out
 
-const BATCH := 8  # how much a cook carries at once, and what a machine takes until the shop improves it
+const BATCH := LOT  # what one cooking makes, and what a machine takes until the shop improves it
+const TRAY := 8  # helpings in one big dish on the counter; dirty trays a cook carries
 const DISH_MAX := 16
 const DISH_FAST := 4  # dishes start empty, except with the `fast` start-up option
 const ON_PLATE := 2  # foods on one plate, besides bread
@@ -237,11 +238,11 @@ const UPGRADES := {
 		{"price": 100, "time": 5.0, "text": "Cuisson plus rapide", "was": "9 s", "now": "5 s"},
 		{"price": 300, "time": 5.0, "burn": 36.0, "text": "Brûle deux fois moins vite", "was": "", "now": ""}]},
 	"fryer": {"name": "Friteuse", "levels": [
-		{"price": 150, "holds": 16, "text": "Deux paniers en même temps", "was": "1 panier", "now": "2 paniers"},
-		{"price": 300, "holds": 16, "time": 4.0, "burn": 30.0, "text": "Cuit plus vite, brûle moins vite", "was": "8 s", "now": "4 s"}]},
+		{"price": 150, "holds": 8, "text": "Deux paniers en même temps", "was": "1 panier", "now": "2 paniers"},
+		{"price": 300, "holds": 8, "time": 4.0, "burn": 30.0, "text": "Cuit plus vite, brûle moins vite", "was": "8 s", "now": "4 s"}]},
 	"oven": {"name": "Four", "levels": [
-		{"price": 150, "holds": 16, "text": "Deux plats en même temps", "was": "1 plat", "now": "2 plats"},
-		{"price": 300, "holds": 16, "time": 8.0, "text": "Cuisson plus rapide", "was": "14 s", "now": "8 s"}]},
+		{"price": 150, "holds": 8, "text": "Deux plats en même temps", "was": "1 plat", "now": "2 plats"},
+		{"price": 300, "holds": 8, "time": 8.0, "text": "Cuisson plus rapide", "was": "14 s", "now": "8 s"}]},
 }
 const SINK_MAX := 8  # plates in the sink, and as many that dry beside it
 const PLATE_WASH := 1.2  # seconds to wash one

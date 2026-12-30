@@ -106,7 +106,7 @@ func take(most: int) -> Dictionary:
 func words_to_take(hand, _what: String) -> String:
 	if not crates.is_empty():
 		return "Prendre · " + Menu.GOODS[crates[-1][0]].name if hand == null else ""
-	return "Prendre les plateaux" if count > 0 and (hand == null or Items.is_type(hand, "dirty") and hand.n < Config.BATCH) else ""
+	return "Prendre les plateaux" if count > 0 and (hand == null or Items.is_type(hand, "dirty") and hand.n < Config.TRAY) else ""
 
 
 func hand_over(hand, _what: String) -> Dictionary:
@@ -114,7 +114,7 @@ func hand_over(hand, _what: String) -> Dictionary:
 		var crate: Array = crates[-1]
 		take_off(crate)
 		return {"t": "crate", "good": crate[0], "n": crate[1]}
-	return take(Config.BATCH - (0 if hand == null else hand.n))
+	return take(Config.TRAY - (0 if hand == null else hand.n))
 
 
 func to_scrape() -> int:

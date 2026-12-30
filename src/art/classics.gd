@@ -249,7 +249,7 @@ static func croques(parent: Node, pos: Vector3, wide: float, n := 8, layers := 3
 	Shapes.rbox(whole, Vector3(wide, 0.01, wide * 0.68), Vector3(0, 0.005, 0), Palette.STEEL_DARK, 0.004, "steel")
 	Shapes.frame(whole, Vector2(wide, wide * 0.68), 0.0, 0.014, 0.024, Palette.STEEL_DARK)
 	for i in mini(n, 8):
-		croque(whole, Vector3((i % 4 - 1.5) * wide * 0.238, 0.01, (int(i / 4.0) - 0.5) * wide * 0.31), wide * 0.215, layers, baked)
+		croque(whole, Vector3(Shapes.in_rows(i, n).x * wide * 0.238, 0.01, Shapes.in_rows(i, n).y * wide * 0.31), wide * 0.215, layers, baked)
 	return whole
 
 

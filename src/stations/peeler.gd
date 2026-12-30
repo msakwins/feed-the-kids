@@ -80,10 +80,10 @@ func _build_peel_tray() -> void:
 		_peels.append(peel)
 
 
-## Where each vegetable lies in the drum: a ring of six, two on top.
+## Where each vegetable lies in the drum: a ring.
 func _resting(i: int) -> Vector3:
-	var a := i * TAU / 6.0
-	return Vector3(cos(a), 0, sin(a)) * (0.155 if i < 6 else 0.05) + Vector3(0, 0.09 if i < 6 else 0.16, 0)
+	var a := i * TAU / Config.BATCH
+	return Vector3(cos(a), 0, sin(a)) * 0.135 + Vector3(0, 0.09, 0)
 
 
 ## They turn paler as they get peeled, and the peelings pile up.

@@ -138,6 +138,14 @@ static func ring(parent: Node, inner: float, outer: float, pos: Vector3, color: 
 
 
 ## An empty node to turn or move several pieces together.
+## Where the piece `i` of `n` lies, 1 = from one to the next: two rows, never four in a line. Up to four fill what they lie on; of
+## eight, the first four are in the middle.
+static func in_rows(i: int, n: int) -> Vector2:
+	if n <= 4:
+		return Vector2((i % 2 - 0.5) * 2.0, int(i / 2.0) - 0.5)
+	return Vector2([-0.5, 0.5][i % 2] * (1.0 if i < 4 else 3.0), int(i / 2.0) % 2 - 0.5)
+
+
 static func pivot(parent: Node, pos := Vector3.ZERO) -> Node3D:
 	var n := Node3D.new()
 	n.position = pos

@@ -59,7 +59,7 @@ func _is_the_same(_hand: Dictionary) -> bool:
 
 ## How many more trays it takes now.
 func room() -> int:
-	return 0 if broken > 0 else Config.BATCH if state == "idle" else Config.BATCH - count if state == "loaded" else 0
+	return 0 if broken > 0 else Config.TRAY if state == "idle" else Config.TRAY - count if state == "loaded" else 0
 
 
 func _build() -> void:
@@ -103,7 +103,7 @@ func _build_rack() -> void:
 	for i in 7:  # open, so that the water shows through
 		Shapes.rbox(self, Vector3(0.012, 0.012, RACK.y), Vector3((i - 3) * 0.11, base + 0.02, 0), Palette.COUNTER_BLUE, 0.005)
 	Shapes.frame(self, RACK, base, 0.018, 0.07, Palette.COUNTER_BLUE)
-	for i in Config.BATCH:
+	for i in Config.TRAY:
 		var x := -0.27 + (i % 4) * 0.18
 		var z := -0.02 if i < 4 else 0.17
 		for soiled: bool in [true, false]:

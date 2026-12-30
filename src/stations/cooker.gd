@@ -32,7 +32,7 @@ var sign_above := 0.0  # more room under what floats over it, for what stands on
 var what := ""  # what went in
 var is_kept := false  # done, and turned off by a cook or by the robot: it does not burn
 var broken := 0  # turns of the wrench it still needs; 0 = it works
-var batches := {}  # what goes in -> its eight pieces, for machines where it shows
+var batches := {}  # what goes in -> its pieces, for machines where it shows
 var _lamp: MeshInstance3D
 var _pips: Array[MeshInstance3D] = []  # around the lamp: one more lights up as it cooks
 var _knobs: Array[Node3D] = []
@@ -398,8 +398,8 @@ func _is_the_same(hand: Dictionary) -> bool:
 
 
 func _how_full() -> String:
-	if what in Items.ONE:  # whole dishes
-		return " · 1 / 2" if holds() > Config.BATCH and count <= Config.BATCH else ""
+	if holds() > Config.BATCH and (count == Config.BATCH or what in Items.ONE and count < Config.BATCH):  # one dish or one basket out of two
+		return " · 1 / 2"
 	return " · %d / %d" % [count, holds()] if count < holds() else ""
 
 

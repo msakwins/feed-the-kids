@@ -41,10 +41,10 @@ const RECIPES := {
 ## What is cut here: [the dish, what it becomes]
 const CUTS := {"baked_galette": ["galette", "galette_slices"], "raw_log": ["log", "log_slices"],
 	"onions": ["onions", "cut_onions"], "peppers": ["peppers", "cut_peppers"], "tomatoes": ["tomatoes", "cut_tomatoes"], "raw_courgettes": ["raw_courgettes", "cut_courgettes"], "dough": ["dough", "raw_donuts"]}
-## What is chopped with a knife -> how its pieces lie: [see heap in food.gd, their colour, how many in each of the four heaps].
+## What is chopped with a knife -> how its pieces lie: [see heap in food.gd, their colour, how many in each heap].
 const CHOPPED := {"onions": ["onion", Market.ONION, 24], "peppers": ["pepper", Market.PEPPER, 20], "tomatoes": ["tomato", Classics.CUT_TOMATO, 16], "raw_courgettes": ["courgette", Classics.COURGETTE, 20], "dough": []}
-const CHOPS := 4  # as many heaps, from the left of the cook
-const CHOP_APART := 0.125
+const CHOPS := 2  # as many heaps, from the left of the cook
+const CHOP_APART := 0.17
 
 const NO_OVEN := {"burger": "burgers", "egg_mayo": "egg_mayo", "mousse": "mousse"}  # the dish, what it becomes
 const TAKE := {"burger": "prendre les burgers", "egg_mayo": "prendre les œufs mayonnaise", "mousse": "prendre les mousses"}
@@ -387,16 +387,15 @@ func _lay_one(on: Node3D, at: Vector3) -> void:
 		"tomatoes":
 			Burger.tomato(on, at + Vector3(0, 0.038, 0), 0.043)
 		"raw_courgettes":
-			if at.z < 0.0:  # one long one
-				Classics.courgette(on, Vector3(0, 0.024, 0), 0.22).rotation.y = PI / 2.0
+			Classics.courgette(on, at + Vector3(0, 0.022, 0), 0.125).rotation.y = PI / 2.0
 		"dough":
 			if at.z < 0.0:
 				Shapes.rbox(on, Vector3(CHOP_APART + 0.004, 0.034, 0.27), Vector3(0, 0.017, 0), Dishes.DOUGH_RAW, 0.014)
 
 
-## x of each of the four: from the left of the cook, who stands on the other side.
+## x of each heap: from the left of the cook, who stands on the other side.
 static func _chop_at(i: float) -> float:
-	return (1.5 - i) * CHOP_APART
+	return ((CHOPS - 1) / 2.0 - i) * CHOP_APART
 
 
 func _show_chopped() -> void:
@@ -406,7 +405,7 @@ func _show_chopped() -> void:
 		_heaps[i].visible = not _uncut[i].visible
 
 
-## How many of the four are done.
+## How many of them are done.
 func _chopped() -> float:
 	return float(CHOPS) if state == "sliced" else clampf((timer - CUTS_FROM) / (CUT_TIME - CUTS_FROM - 0.2), 0.0, 1.0) * CHOPS
 
@@ -418,7 +417,7 @@ func _chop() -> void:
 		return
 	_show_chopped()
 	var done := minf(_chopped(), CHOPS - 0.01)
-	var up := absf(cos(done * PI * 3.0))
+	var up := absf(cos(done * PI * 6.0))
 	_knife.position = Vector3(_chop_at(done - 0.5), top + 0.014 + 0.075 * up, DISH_AT + 0.02)
 	_knife.rotation = Vector3(-0.18 * up, PI, 0)  # its handle toward the cook
 
@@ -428,13 +427,13 @@ func _layers() -> int:
 	return mini(_step, 3) if _dish == "galette" else [0, 1, 2, Food.WITH_HAM if _in.is_empty() else Food.WITH_CHEESE, 3][_step]
 
 
-## Eight bowls filled little by little, or a big one for the mousse until it is ready.
+## Bowls filled little by little, or a big one for the mousse until it is ready.
 func _lay_bowls() -> void:
 	if _dish == "mousse" and state != "sliced":
 		Classics.mixing_bowl(_made, Vector3(0, 0.055, 0), _step)
 		return
 	for i in count:
-		var at := Vector3((i % 4 - 1.5) * 0.14, 0, -0.08 + int(i / 4.0) * 0.16)
+		var at := Vector3(Shapes.in_rows(i, count).x * 0.14, 0, Shapes.in_rows(i, count).y * 0.16)
 		if _dish == "mousse":
 			Classics.mousse(_made, at).scale *= 1.35
 		else:
@@ -442,8 +441,9 @@ func _lay_bowls() -> void:
 
 
 func _lay_burgers() -> void:
-	for i in count if state in ["closing", "sliced"] else BurgerTray.most(_tray()):
-		var at := Vector3((i % 4 - 1.5) * 0.15, 0, -0.12 + int(i / 4.0) * 0.24)
+	var all: int = count if state in ["closing", "sliced"] else BurgerTray.most(_tray())
+	for i in all:
+		var at := Vector3(Shapes.in_rows(i, all).x * 0.15, 0, Shapes.in_rows(i, all).y * 0.24)
 		var under := Burger.open(_made, at, BURGER, _in.filter(func(part): return _amounts[_in.find(part)] > i))
 		if state in ["closing", "sliced"]:
 			_tops.append(Burger.lid(under, BURGER))

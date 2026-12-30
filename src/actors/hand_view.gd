@@ -51,6 +51,7 @@ const PAN_FLOOR := -0.02
 const GRATIN_HANDLES := Vector3(0.256, 0.049, 0.035)
 const BASKET := Vector3(0.28, 0.11, 0.22)  # fries come in it
 const BAG_TOP := 0.13
+const LONG := ["raw_carrots", "peeled_carrots", "raw_cucumbers", "raw_courgettes", "raw_aubergines", "baguettes"]  # few of them lie along their crate
 const ROUND_ONES := {"plate": 0.128, "toilet_paper": 0.062, "salad": 0.13, "rubbish": 0.213, "raw_pizza": 0.224, "raw_galette": 0.224, "baked_galette": 0.224, "raw_quiche": 0.224, "quiche": 0.224, "raw_tart": 0.224, "tart": 0.224}  # how far out they are held
 const ON_A_TRAY := ["dirty", "clean"]  # held by the tray, however high what is on it
 const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
@@ -139,6 +140,8 @@ func leave(n: int) -> void:
 		_:
 			if _on_a_sheet:
 				pieces = _items.get_children().slice(_dish_parts)
+	if what() == "quiche":  # each helping is two of its slices, and one quiche looks whole
+		n *= 2
 	for i in pieces.size():
 		pieces[i].visible = i < n
 
@@ -480,7 +483,7 @@ func _build(hand: Dictionary) -> void:
 		"bread":
 			_pan()
 			for i in mini(hand.n, 8):
-				Dishes.in_dish(Shapes.pivot(_items, Vector3(0, PAN_FLOOR, 0)), Vector3(-0.144 + (i % 4) * 0.096, -0.012, -0.055 + int(i / 4.0) * 0.12), "bread", i)
+				Dishes.in_dish(Shapes.pivot(_items, Vector3(0, PAN_FLOOR, 0)), Vector3(Shapes.in_rows(i, hand.n).x * 0.096, -0.012, Shapes.in_rows(i, hand.n).y * 0.12), "bread", i)
 		"baguettes":
 			_in_crate(Menu.units("baguettes", hand.n), func(on: Node3D, at: Vector3): Dishes.baguette(on, at + Vector3(0, 0.01, 0), 0.2).rotation.y = PI / 2.0)
 		"burgers":
@@ -522,7 +525,7 @@ func _build(hand: Dictionary) -> void:
 			Classics.croques(_items, Vector3(0, -0.01, 0), 0.46, hand.n, 3, 0.0 if hand.t == "raw_croque" else 1.0)
 			_handles = Vector3(0.236, 0.006, 0.08)
 		"raw_quiche", "quiche", "raw_tart", "tart":
-			_in_tin(hand.t.trim_prefix("raw_"), hand.n, 0.0 if hand.t.begins_with("raw_") else 1.0)
+			_in_tin(hand.t.trim_prefix("raw_"), hand.n * 2, 0.0 if hand.t.begins_with("raw_") else 1.0)
 		"raw_cordon", "cordons":
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Classics.cordon(on, at + Vector3(0, 0.006, 0), Classics.CORDON_DONE if hand.t == "cordons" else Classics.CORDON_RAW, 0.12).rotation.y = 0.75)
 		"raw_beef", "beef":
@@ -639,12 +642,12 @@ func _build_burnt(what: String, n: int) -> void:
 			Classics.croques(_items, Vector3(0, -0.01, 0), 0.46, n, 3, 2.0)
 			_handles = Vector3(0.236, 0.006, 0.08)
 		"tart":
-			_in_tin(what, Config.BATCH, 2.0)
+			_in_tin(what, Food.SLICES, 2.0)
 		"quiche":
-			_in_tin(what, Config.BATCH, 1.0)
+			_in_tin(what, Food.SLICES, 1.0)
 			_burn_after(1)
 		"slices":
-			_on_sheet(Config.BATCH, func(on: Node3D, at: Vector3): Burnt.burn(Food.pizza_slice(on, at + Vector3(0, -0.005, -0.06), 0.125)))
+			_on_sheet(n, func(on: Node3D, at: Vector3): Burnt.burn(Food.pizza_slice(on, at + Vector3(0, -0.005, -0.06), 0.125)))
 		"baked_galette":
 			Shapes.cylinder(_items, 0.21, 0.015, Vector3.ZERO, Palette.WOOD)
 			Dishes.galette(_items, Vector3(0, 0.01, 0), ROUND, 3, 1.0)
@@ -690,7 +693,8 @@ func _on_sheet(n: int, put: Callable) -> void:
 	_handles = Vector3(0.226, 0.0, 0.1)  # its edge, whatever sticks out of it
 	_on_a_sheet = true
 	for i in mini(n, 8):
-		_one_of_many(put, Vector3(-0.159 + (i % 4) * 0.106, 0.025, -0.072 if i < 4 else 0.072))
+		var at := Shapes.in_rows(i, n) * Vector2(0.106, 0.144)
+		_one_of_many(put, Vector3(at.x, 0.025, at.y))
 
 
 ## Up to eight vegetables in a wooden crate.
@@ -701,7 +705,10 @@ func _in_crate(n: int, put: Callable) -> void:
 		Settle.whole(wood, "held|crate")
 	_dish_parts = _items.get_child_count()
 	for i in mini(n, 8):
-		_one_of_many(put, Vector3(-0.12 + (i % 4) * 0.08, 0.07, -0.05 + int(i / 4.0) * 0.1))
+		var at := Shapes.in_rows(i, n) * Vector2(0.08, 0.1)
+		_one_of_many(put, Vector3(at.x, 0.07, at.y))
+		if n <= 4 and _shown.t in LONG:
+			_items.get_child(-1).rotation.y = PI / 2.0
 
 
 ## Each piece is made once, then shown again: taking food must not make the game wait.
@@ -720,7 +727,7 @@ func _one_of_many(put: Callable, at: Vector3) -> void:
 ## Loose cooked food filling a serving tray; `n` pieces make a full one.
 func _in_pan(kind: String, color: Color, n: int, portions: int) -> void:
 	_pan()
-	Food.heap(_items, Vector3(0, PAN_FLOOR, 0), kind, color, n, PAN - Vector2.ONE * 0.03, false).show_part(portions / float(Config.BATCH))
+	Food.heap(_items, Vector3(0, PAN_FLOOR, 0), kind, color, n, PAN - Vector2.ONE * 0.03, false).show_part(minf(portions / float(Config.BATCH), 1.0))
 
 
 ## The same with a dish from the pot, see big_dish.gd.
@@ -740,7 +747,7 @@ func _in_pot(is_wet: bool, is_long: bool) -> void:
 	inside.scale = pot.scale
 	if is_long:
 		Shapes.cylinder(inside, 0.255, 0.02, Vector3(0, 0.166, 0), Spaghetti.NOODLE.darkened(0.2), "smooth")
-		for i in Config.BATCH:  # nests, as on the stove
+		for i in 8:  # nests, as on the stove
 			var at := Vector3.ZERO if i == 0 else Vector3(cos(i * TAU / 7.0), 0, sin(i * TAU / 7.0)) * 0.17
 			Spaghetti.nest(inside, at + Vector3(0, 0.2 if is_wet else 0.178, 0), 0.2 if is_wet else 0.27, 26 if is_wet else 46, 0.0048 if is_wet else 0.0056)
 	else:

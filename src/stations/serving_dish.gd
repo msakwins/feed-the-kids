@@ -75,7 +75,7 @@ func _use(peer: int, hand) -> void:
 		if hand.n <= 0:
 			game.hands.empty(peer)
 	elif hand == null and count > 0:
-		var n := mini(count, Config.BATCH)
+		var n := mini(count, Config.TRAY)
 		game.hands.give(peer, {"t": Menu.FOODS[food()].ready, "n": n})
 		count -= n
 	elif _can_serve(hand):
@@ -129,12 +129,12 @@ func _update_look() -> void:
 		_made[each][0].visible = each == food()
 	if food() != "":
 		for i in 2:
-			var here := clampi(count - i * Config.BATCH, 0, Config.BATCH)
+			var here := clampi(count - i * Config.TRAY, 0, Config.TRAY)
 			_made[food()][1][i].visible = here > 0
 			if here > 0:
 				_made[food()][1][i].leave(here)
 			_made[food()][1][i].position *= Vector3(0, 1, 0)
-			if count > Config.BATCH:  # alone, it is in the middle
+			if count > Config.TRAY:  # alone, it is in the middle
 				_made[food()][1][i].position += _made[food()][2] * (-1.0 if i == 0 else 1.0)
 	super()
 
@@ -150,7 +150,7 @@ func _make(what: String) -> void:
 		view.is_near = false
 		view.is_served = true
 		all.add_child(view)
-		view.show_hand({"t": Menu.FOODS[what].ready, "n": Config.BATCH})
+		view.show_hand({"t": Menu.FOODS[what].ready, "n": Config.TRAY})
 		var room: AABB = view.bounds()
 		if room.size.z > 0.36:  # round ones, slantwise: they fit in a short place
 			view.scale = Vector3.ONE * ROUND

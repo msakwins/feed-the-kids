@@ -152,7 +152,7 @@ static func is_unscraped(hand) -> bool:
 static func can_pile(hand, more: Dictionary) -> bool:
 	if hand == null or hand.t != more.t or not (hand.t == "dirty" or hand.t in CARAFES):
 		return false
-	return hand.n + more.n <= (Config.BATCH if hand.t == "dirty" else Config.CARAFES_HELD)
+	return hand.n + more.n <= (Config.TRAY if hand.t == "dirty" else Config.CARAFES_HELD)
 
 
 static func pile(hand: Dictionary, more: Dictionary) -> void:

@@ -1,6 +1,6 @@
 extends "res://src/stations/station.gd"
 ## Where food is kept. Deliveries are put away here. Cooks aim at what they
-## want: E takes a batch of it, or puts it back. E first opens the door, if there is one; the second key shuts it, or it shuts once nobody is there.
+## want: E takes one pack of it (four helpings), or puts it back. E first opens the door, if there is one; the second key shuts it, or it shuts once nobody is there.
 
 const Menu = preload("res://src/game/menu.gd")
 const BoxShelves = preload("res://src/art/box_shelves.gd")
