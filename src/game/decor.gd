@@ -30,6 +30,7 @@ const RIGHT_BIG := [["hall_side_right", Rect2(-10.1, 0.0, 1.5, 2.6)], ["hall_sid
 ## Where the hall's own plant stands; layout.gd keeps the rest free.
 const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 const STEP := 0.2  # between two places tried for what has to move
+const KITCHEN_MENU_AT := [0.6, 0.0, -1.3, -3.2, -5.0]  # along the back wall, the best first
 
 var game: Node
 var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away}
@@ -86,13 +87,23 @@ func _home(kind: String) -> Array:
 			return [walls.hall_side_right - 0.01, 1.75, -7.3, 3]
 		"clock_hall":
 			return [-3.0, 2.08, walls.hall_far, 0]
+		"kitchen_menu":
+			return [_free_x(KITCHEN_MENU_AT, about(kind).size.x, 2), 1.95, walls.back - 0.05, 2]
 		"clock_kitchen":
 			return [2.7, 2.08, walls.back, 2]
 		"shelf":
 			return [walls.left, 1.69, -0.1, 1]
 		"extinguisher":
-			return [walls.right, 1.3, 3.2, 3]
+			return [walls.right, 1.3, minf(3.2, walls.back - 0.75), 3]
 	return [walls.right - 0.04, 1.8, 0.5, 3]  # the recipes
+
+
+## The first of these places along the back wall of the kitchen where nothing hangs that was put there before.
+func _free_x(places: Array, wide: float, turn: int) -> float:
+	for x: float in places:
+		if x + wide / 2.0 < game.layout.kitchen_right() and not all.any(func(piece): return is_for_walls(piece.kind) and not piece.place.is_empty() and piece.place[3] == turn and piece.place[2] > 0.0 and absf(piece.place[0] - x) < (wide + about(piece.kind).size.x) / 2.0):
+			return x
+	return places[0]
 
 
 func _entry(kind: String) -> int:

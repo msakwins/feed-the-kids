@@ -153,16 +153,19 @@ func drop_meal() -> void:
 	glass_no = 0
 
 
-## Back in line with the same plate, for one more helping.
-func ask_for_more() -> void:
+## Back in line with the same plate, for one more helping: of what the strike was for if there was one, or else of the main
+## dish, whatever was served first. `mains`: the day's.
+func ask_for_more(mains: Array, strike := "") -> void:
 	had_seconds = true
 	keeps_plate = true
 	has_food = false
 	has_eaten = false
 	extras = []
-	var hot := meal.filter(func(food): return food != "bread")
-	if not meal.is_empty():
-		wants = [hot[0] if not hot.is_empty() else meal[0]]
+	var hot := meal.filter(func(food): return food in mains) + meal.filter(func(food): return food != "bread") + meal
+	if strike != "":
+		wants = [strike]
+	elif not hot.is_empty():
+		wants = [hot[0]]
 	mood = WAITING
 	patience *= Config.SECONDS_PATIENCE
 	patience_left = 1.0

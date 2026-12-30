@@ -12,7 +12,7 @@ const CARD_WIDTH := 292.0
 const REPEAT_AFTER := 0.35  # seconds a + or - is held before it goes on by itself…
 const REPEAT_EVERY := 0.1  # …this quickly
 const NARROW := 262.0  # with more than six of them…
-const NARROWEST := 222.0  # …and with more than twelve
+const NARROWEST := 222.0  # …and with more than eight
 
 var game: Node
 var _boxes := {}  # good -> how many trays' worth to order
@@ -125,7 +125,7 @@ func _fill(goods: Array) -> void:
 		_grid.remove_child(old)
 		old.queue_free()
 	_cards.clear()
-	_grid.columns = 3 if goods.size() <= 6 else 4 if goods.size() <= 12 else 5
+	_grid.columns = 3 if goods.size() <= 6 else 4 if goods.size() <= 8 else 5  # never more than three lines: the button below stays on the screen
 	for good: String in goods:
 		_cards[good] = _build_card(good)
 
@@ -147,6 +147,7 @@ func _build_card(good: String) -> Dictionary:
 	var truck := Icon.new("truck", 30)
 	left.add_child(truck)
 	var coming := Kit.title(left, "", 17, Kit.GREEN.darkened(0.2))
+	top.size_flags_vertical = Control.SIZE_EXPAND_FILL  # the buttons sit at the bottom, however long the name is
 	var row := Kit.row(column, 6)
 	var less := _plain(Kit.button(row, "−", Kit.PLAIN, Callable(), 46))
 	var count := Kit.title(row, "", 20)

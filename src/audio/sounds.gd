@@ -22,6 +22,7 @@ const CHOPS := 6  # a hand never cuts twice the same
 const ROLLS_AT := 5.6  # m/s: a trolley is as loud as it gets
 const TUNES := ["music_calm", "music_service", "music_rush"]
 const RUSH := 40.0  # the last seconds of the service, when the music hurries
+const Config = preload("res://src/game/config.gd")
 const FADE := 1.2  # seconds from one tune to the other
 const LOOPING := TUNES + ["fire", "roll", "sizzle", "fry", "boil", "wash", "oven", "peel", "spray"]
 const DOOR_CLOSES := 1.65  # seconds after it began to open, when it is shut again, see station.gd
@@ -168,9 +169,9 @@ func _listen() -> void:
 		if station.has_signal("door_moved"):
 			station.door_moved.connect(func(open: bool): play_at(station, kind if open else "close", 0.8))
 		_states[kind] = station.state
-		if WORKING.has(kind):
+		if WORKING.has(Config.model(kind)):
 			var player := _player_3d(0.0)
-			player.stream = _stream(WORKING[kind])
+			player.stream = _stream(WORKING[Config.model(kind)])
 			player.process_mode = PROCESS_MODE_PAUSABLE
 			station.add_child(player)
 			_loops[kind] = player
@@ -302,8 +303,8 @@ func _watch_station(station: Node3D, delta: float) -> void:
 			play_at(station, TRUCK[station.state])
 		match station.state:
 			"cooking":
-				if STARTS.has(kind):
-					play_at(station, STARTS[kind])
+				if STARTS.has(Config.model(kind)):
+					play_at(station, STARTS[Config.model(kind)])
 			"ready", "sliced":
 				play_at(station, "ding")
 			"burnt":

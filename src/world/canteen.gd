@@ -23,6 +23,7 @@ const ChangingRoom = preload("res://src/world/changing_room.gd")
 const BigBox = preload("res://src/art/big_box.gd")
 const BigBoxStation = preload("res://src/stations/big_box.gd")
 const RecipeBoard = preload("res://src/world/recipe_board.gd")
+const KitchenMenu = preload("res://src/world/kitchen_menu.gd")
 const WorkCounter = preload("res://src/world/work_counter.gd")
 
 const SinkStation = preload("res://src/stations/sink.gd")
@@ -85,7 +86,10 @@ const STATIONS := [
 	# (fridge next to the grill, freezer next to the fryer).
 	["fridge", Fridge, Vector3(1.2, 1.68, 0.85), Vector3(-4.6, 0.84, 5.4), Color.TRANSPARENT],
 	["grill", Grill, Vector3(1.12, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
+	["grill_2", Grill, Vector3(1.12, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
+	["grill_3", Grill, Vector3(1.12, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
 	["pot", Pot, Vector3(0.8, 0.72, 0.9), Vector3(-1.35, 0.36, 5.4), Palette.CREAM],
+	["pot_2", Pot, Vector3(0.8, 0.72, 0.9), Vector3(-1.35, 0.36, 5.4), Palette.CREAM],
 	["oven", Oven, Vector3(1.1, 1.24, 0.9), Vector3(-0.3, 0.62, 5.4), Color.TRANSPARENT],
 	["fryer", Fryer, Vector3(1.4, 0.72, 0.9), Vector3(1.05, 0.36, 5.4), Color.TRANSPARENT],
 	["freezer", Freezer, Vector3(1.2, 0.76, 0.85), Vector3(2.45, 0.38, 5.4), Color.TRANSPARENT],
@@ -141,8 +145,8 @@ const STATIONS := [
 	["fountain", Fountain, Vector3(0.4, 0.85, 0.45), Config.WATER + Vector3(0, 0.425, 0.425), Color.TRANSPARENT, FROM_LEFT],
 	["carafes", CarafeRack, Vector3(0.66, 0.8, 0.46), Config.WATER + Vector3(0, 0.4, -0.295), Palette.CREAM, FROM_LEFT],
 	# In the kids' toilets, which say where (toilets.gd).
-	["cabin_1", CabinDoor, Vector3(0.05, 1.81, 1.34), Vector3(0, 1.01, -5), Color.TRANSPARENT],
-	["cabin_2", CabinDoor, Vector3(0.05, 1.81, 1.34), Vector3(0, 1.01, -5), Color.TRANSPARENT],
+	["cabin_1", CabinDoor, Vector3(0.05, 1.81, 1.6), Vector3(0, 1.01, -5), Color.TRANSPARENT],
+	["cabin_2", CabinDoor, Vector3(0.05, 1.81, 1.6), Vector3(0, 1.01, -5), Color.TRANSPARENT],
 	["paper_1", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
 	["paper_2", ToiletSupply, Vector3(0.24, 0.22, 0.12), Vector3(0, 0.62, -5), Color.TRANSPARENT],
 	["soap", ToiletSupply, Vector3(0.18, 0.3, 0.12), Vector3(0, 0.92, -5), Color.TRANSPARENT],
@@ -167,7 +171,7 @@ const ON_THE_SIDE := ["extinguisher"]
 const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench", "handbook"]
 ## What goes with the stock room, besides its shelves (layout.gd).
 const IN_STOCK := ["cart"]
-const BACK_WALL := ["fridge", "grill", "fryer", "pot", "freezer", "oven"]
+const BACK_WALL := ["fridge", "grill", "grill_2", "grill_3", "fryer", "pot", "pot_2", "freezer", "oven"]
 ## Cooks can move these and the counters (layout.gd).
 const MOVABLE := BACK_WALL + ["bin", "dishwasher"] + Pantry.SHELVES
 const STEP_TIME := 6  # milliseconds of work between two frames, while loading
@@ -348,11 +352,16 @@ func _build_kitchen() -> void:
 	_recipes.position = Vector3(game.layout.kitchen_right() - 0.05, 1.8, 0.5)
 	_recipes.rotation.y = FROM_RIGHT
 	add_child(_recipes)
-	for it: Array in [["recipes", _recipes, false], ["clock_kitchen", _kitchen.clock, false], ["shelf", _kitchen.over_sink, true]]:
+	var menu := KitchenMenu.new()
+	menu.position = game.decor.first_place("kitchen_menu").origin
+	add_child(menu)
+	for it: Array in [["recipes", _recipes, false], ["kitchen_menu", menu, false], ["clock_kitchen", _kitchen.clock, false], ["shelf", _kitchen.over_sink, true]]:
 		game.decor.add_fixture(it[0], it[1], it[2])
 	var write := func():
 		_recipes.show_day(game.service.level, game.service.owned, game.service.recipes, game.service.strike)
 		game.decor.light("recipes")
+		menu.show_day(game.service.foods())
+		game.decor.light("kitchen_menu")
 	game.service.began.connect(write)
 	game.service.strike_changed.connect(write)
 
@@ -389,7 +398,7 @@ func counters() -> Array:
 func _add_station(s: Array) -> void:
 	var station: StaticBody3D = s[1].new()
 	station.setup(s[0], game, s[2])
-	if station.is_in_group("toys"):  # with their own shadows
+	if station.is_in_group("toys") or station is ServingDish:  # with their own shadows
 		station.position = s[3]
 		Blocks.shape(station, s[2])
 	else:

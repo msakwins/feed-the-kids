@@ -1,5 +1,5 @@
 extends Node3D
-## The school inspector. Some days they come in from the playground by surprise, look at the dining hall, then at the kitchen,
+## The school inspector. Some days they come in from the playground, look at the dining hall, then at the kitchen,
 ## and give a grade out of 20. Only what is still dirty when they look at it counts.
 ## The host moves them; friends' games follow the snapshots. Like the kids, they face +z.
 
@@ -90,9 +90,9 @@ func reset() -> void:
 	_comes_at = INF
 
 
-## Host: will they come today? Always the first day they can.
+## Host: will they come today? Always the day the morning page shows them (steps.gd), never before.
 func plan() -> void:
-	if game.service.happens("inspector") and (game.service.is_new("inspector") or randf() < Config.INSPECTOR_CHANCE * game.service.often("inspector")):
+	if game.service.happens("inspector") and (game.service.is_new("inspector") or "inspector" in game.progress.known and randf() < Config.INSPECTOR_CHANCE * game.service.often("inspector")):
 		_comes_at = game.service.rules().kids * game.service.rules().every * randf_range(0.3, 0.6)
 
 

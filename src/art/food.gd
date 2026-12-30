@@ -37,6 +37,7 @@ const PASTA_RAW := Color(0.94, 0.77, 0.42)
 const PASTA_DONE := Color(1.0, 0.87, 0.58)
 const PASTA_SAUCED := Color(0.93, 0.55, 0.27)
 const RAGU := Color(0.68, 0.25, 0.15)
+const FRIES_GOLD := Color(0.96, 0.58, 0.13)  # the same, painted on points: they come out paler
 const CUCUMBER := Color(0.8, 0.92, 0.62)
 const CUCUMBER_SKIN := Color(0.3, 0.52, 0.27)
 const APPLE := Color(0.87, 0.3, 0.26)
@@ -54,6 +55,10 @@ const PEAS_DONE := Color(0.48, 0.74, 0.26)
 const FROZEN := {"raw_fries": FRIES_RAW, "raw_beans": BEANS_RAW, "raw_broccoli": BROCCOLI_DONE, "raw_peas": PEAS_DONE, "prawns": Color(0.98, 0.58, 0.42)}
 
 const CLASSICS := "res://src/art/classics.gd"
+const GratinTop = preload("res://src/art/gratin_top.gd")
+const Sculpt = preload("res://src/art/sculpt.gd")
+const GRATIN_RAW := "gratin_raw"  # until it melts
+const DONE := "done"  # what is only seen once it is baked, instead of the rest
 const SLICES := 8  # in a pizza
 
 # Groups that tell `paint` what each piece is.
@@ -126,6 +131,17 @@ static func _potato_mesh(which: int) -> ArrayMesh:
 ## "tomato_pasta", "carbonara", "broccoli", "peas", "grated" or "cucumber".
 ## `area`: the room inside; the pieces lie at `pos` and above.
 static func heap(parent: Node, pos: Vector3, kind: String, color: Color, n: int, area: Vector2, is_round := false, seed := 1) -> Heap:
+	var pile := Heap.new()
+	pile.position = pos
+	parent.add_child(pile)
+	pile.fill(loose(kind), n, area, is_round, seed)
+	pile.add_to_group(PLAIN)
+	paint(pile, color)
+	return pile
+
+
+## One piece of it, and how it lies, see heap.gd.
+static func loose(kind: String) -> Dictionary:
 	var piece := {}
 	match kind:
 		"fries":
@@ -156,13 +172,7 @@ static func heap(parent: Node, pos: Vector3, kind: String, color: Color, n: int,
 			piece = {"mesh": load(CLASSICS).moon(), "turn": Basis.from_scale(Vector3(0.034, 0.022, 0.028)), "half": 0.026, "thick": 0.01, "roll": 0.6}
 		"pepper":
 			piece = {"mesh": fry_stick(0.055, 2), "turn": Basis(Vector3.BACK, PI / 2.0), "half": 0.026, "thick": 0.014, "roll": 0.5}
-	var pile := Heap.new()
-	pile.position = pos
-	parent.add_child(pile)
-	pile.fill(piece, n, area, is_round, seed)
-	pile.add_to_group(PLAIN)
-	paint(pile, color)
-	return pile
+	return piece
 
 
 ## Fries served the French canteen way: a little heap lying on the plate.
@@ -358,7 +368,7 @@ static func gratin(parent: Node, pos: Vector3, kind: String, size: Vector2, laye
 		Shapes.rbox(dish, Vector3(room.x, 0.022, room.y), Vector3(0, 0.026 + i * 0.02, 0), GRATINS[kind][0 if kind == "tartiflette" and layers < 3 else i], 0.008)
 		if i == 1 and kind == "tartiflette":  # ham, also seen through the cheese
 			for k in 14:
-				var one := Shapes.rbox(dish, Vector3(0.034, 0.018, 0.028), Vector3(room.x * 0.42 * sin(k * 2.4), 0.056 if layers < 3 else 0.067, room.y * 0.4 * cos(k * 3.7)), BACON.lightened(0.12), 0.006)
+				var one := Shapes.rbox(dish, Vector3(0.034, 0.018, 0.028), Vector3(room.x * 0.42 * sin(k * 2.4), 0.056, room.y * 0.4 * cos(k * 3.7)), BACON.lightened(0.12), 0.006)
 				one.rotation = Vector3(0.2 * sin(k * 2.0), k * 1.3, 0.2)
 				one.set_meta(OWN, BACON.lightened(0.12))
 		if i == 0 or kind != "lasagna" or layers > 2:
@@ -380,13 +390,12 @@ static func gratin(parent: Node, pos: Vector3, kind: String, size: Vector2, laye
 					Shapes.rod(dish, last, at, 0.004, WHITE_SAUCE.darkened(0.1))
 				last = at
 	if layers == 3:
-		var melted := Shapes.rbox(dish, Vector3(room.x, 0.014, room.y), Vector3(0, 0.058, 0), CHEESE_DONE, 0.006)
-		melted.add_to_group(GRATIN_TOP)
-		var crust := Shapes.part(dish, GratinDish.crust(room), Vector3(0, 0.064, 0), DOUGH)
-		crust.add_to_group(GRATIN_SPOT)
-		for piece: Node in [melted, crust]:
+		for piece in GratinTop.lay(dish, kind, room, Vector3(0, 0.0655, 0), sqrt(room.x * room.y / 8.0) / 0.118):
 			piece.add_to_group(GRATIN_MELTED)
-		Shapes.part(dish, GratinDish.shreds(room), Vector3(0, 0.06, 0), CHEESE).add_to_group(GRATIN_TOP)
+			piece.set_meta(BROWNS, Color(0.99, 0.99, 0.99))
+		var grated := Shapes.part(dish, GratinDish.shreds(room), Vector3(0, 0.06, 0), CHEESE)
+		grated.add_to_group(GRATIN_TOP)
+		grated.add_to_group(GRATIN_RAW)
 	bake_pizza(dish, baked)
 	return dish
 
@@ -401,12 +410,9 @@ static func portion(parent: Node, pos: Vector3, kind: String, size := Vector2(0.
 	for i in layers.size():
 		var out := 0.0 if i % 2 == 0 else -0.004
 		Shapes.rbox(square, Vector3(size.x + out, thick + 0.002, size.y + out), Vector3(0, thick * (i + 0.5), 0), layers[i], 0.003)
-	Shapes.rbox(square, Vector3(size.x, 0.01, size.y), Vector3(0, 0.038, 0), CHEESE_DONE, 0.004).add_to_group(GRATIN_TOP)
-	for k in 7:
-		Shapes.sphere(square, 0.004 + 0.002 * (k % 3), 0.005, Vector3(size.x * 0.36 * sin(k * 2.4), 0.043, size.y * 0.36 * cos(k * 3.7)), DOUGH).add_to_group(GRATIN_SPOT)
-	for k in 4 if kind == "tartiflette" else 0:
-		Shapes.rbox(square, Vector3(0.019, 0.012, 0.016), Vector3(size.x * 0.3 * sin(k * 2.1 + 0.6), 0.045, size.y * 0.3 * cos(k * 3.3)), BACON.lightened(0.12), 0.004).rotation = Vector3(0.15, k * 1.3, 0.12)
+	Shapes.rbox(square, Vector3(size.x, 0.008, size.y), Vector3(0, 0.036, 0), CHEESE_DONE, 0.003).add_to_group(GRATIN_TOP)
 	bake_pizza(square, 1.0)
+	GratinTop.lay(square, kind, size, Vector3(0, 0.0405, 0), sqrt(size.x * size.y) / 0.118)
 	Shapes.shadow(square, size, Vector3(0, 0.001, 0), 0.02, 0.4, true)
 	return square
 
@@ -586,6 +592,7 @@ static func _plain(piece: MeshInstance3D, shade: float, surface := "") -> MeshIn
 ## `layers`: 1 = dough, 2 = with sauce, 3 = with cheese, tomato and basil.
 const HAM := Color(0.95, 0.6, 0.58)
 const WITH_HAM := 4  # `layers` of a pizza that waits for its cheese…
+const WITH_CHEESE := 5  # …or for its ham…
 const WITH_WHITE := 4  # …and of lasagna, their white sauce on
 const WHITE_SAUCE := Color(0.93, 0.83, 0.64)
 
@@ -598,11 +605,11 @@ static func pizza_slice(parent: Node, pos: Vector3, radius: float, layers := 3, 
 	Shapes.part(slice, _crust_mesh(ANGLE), Vector3.ZERO, DOUGH).add_to_group(PIZZA_DOUGH)
 	if layers >= 2:
 		Shapes.part(slice, Shapes.wedge(0.87, ANGLE, 0.012), Vector3(0, 0.06, 0), TOMATO)
-	if layers >= 3:  # ham, under the cheese or showing through it
+	if layers in [3, WITH_HAM]:  # ham, under the cheese or showing through it
 		for i in 4:
 			var ham := Shapes.rbox(slice, Vector3(0.13, 0.035, 0.1), Vector3(sin([0.27, -0.3, 0.05, -0.02][i]), 0, 1).normalized() * [0.45, 0.7, 0.8, 0.3][i] + Vector3(0, 0.072 if layers == WITH_HAM else 0.092, 0), HAM, 0.02)
 			ham.rotation.y = i * 1.3
-	if layers == 3:
+	if layers in [3, WITH_CHEESE]:
 		Shapes.part(slice, Shapes.wedge(0.82, ANGLE * 0.97, 0.018), Vector3(0, 0.068, 0.012), CHEESE).add_to_group(PIZZA_CHEESE)
 		for spot: Vector2 in [Vector2(0.66, 0.2), Vector2(0.47, -0.17)]:
 			var at := Vector3(sin(spot.y), 0, cos(spot.y)) * spot.x + Vector3(0, 0.088, 0)
@@ -650,8 +657,13 @@ static func bake_pizza(slice: Node3D, baked: float) -> void:
 	baked = minf(baked, 1.0)
 	var dough := DOUGH.lerp(CRUST, baked)
 	var cheese := CHEESE.lerp(CHEESE_DONE, baked)
+	var is_done := baked >= 1.0 and slice.get_children().any(func(piece): return piece.is_in_group(DONE))
 	for piece in slice.get_children():
-		if piece.is_in_group(GRATIN_MELTED):
+		if slice.has_meta(DONE):
+			piece.visible = is_done == piece.is_in_group(DONE)
+		if piece.is_in_group(GRATIN_RAW):
+			piece.visible = baked <= MELTS
+		if piece.is_in_group(GRATIN_MELTED) and not is_done:
 			piece.visible = baked > MELTS
 		if piece.has_meta(OWN):
 			piece.material_override = Materials.of(Materials.snapped_color(piece.get_meta(OWN)))
@@ -669,6 +681,12 @@ static func bake_pizza(slice: Node3D, baked: float) -> void:
 		Burnt.burn(slice)
 
 
+static func basil(parent: Node, pos: Vector3, size: float, turn: float) -> void:
+	var leaf := Shapes.part(parent, GratinTop.leaf(), pos, GratinTop.LEAF, "clean")
+	leaf.scale = Vector3(size * 0.8, size, size)
+	leaf.rotation = Vector3(0.12, turn, 0.12)
+
+
 ## One helping, cooked, as it lies on a plate. `food`: see menu.gd.
 static func helping(parent: Node, pos: Vector3, food: String) -> Node3D:
 	match food:
@@ -681,17 +699,15 @@ static func helping(parent: Node, pos: Vector3, food: String) -> Node3D:
 		"chicken":
 			return drumstick(parent, pos + Vector3(0, 0.026, 0), CHICKEN_DONE, 0.135)
 		"pasta":
-			var plate := pasta_pile(parent, pos, PASTA_DONE, 26, 0.075)
-			for i in 14:  # the sauce, with its bits of meat
-				var a := i * 2.4
-				Shapes.sphere(plate, 0.013 + 0.004 * (i % 3), 0.016, Vector3(cos(a), 0, sin(a)) * 0.012 * sqrt(i) + Vector3(0, 0.044 - i * 0.0008, 0), Materials.shaded(RAGU, 0.12 * sin(i * 1.7)))
-			return plate
+			return load("res://src/art/spaghetti.gd").helping(parent, pos)
 		"tomato_pasta":
 			var plate := pasta_pile(parent, pos, PASTA_TOMATO, 26, 0.075)
-			for side: float in [-1.0, 1.0]:  # basil
-				var leaf := Shapes.sphere(plate, 0.014, 0.007, Vector3(side * 0.012, 0.05, 0), LEAF)
-				leaf.scale.x = 1.5
-				leaf.rotation = Vector3(0, 0.5, side * 0.35)
+			for i in 7:  # tomato, then basil
+				var a := i * 2.4 + 0.5
+				var at := Vector3(cos(a), 0, sin(a)) * 0.0215 * sqrt(i) + Vector3(0, 0.046 - i * 0.0034, 0)
+				Shapes.rbox(plate, Vector3(0.0165, 0.011, 0.0135), at, Materials.shaded(TOMATO, 0.08 * sin(i * 1.7)), 0.0036).rotation = Vector3(0.3 * sin(i), i * 1.3, 0.3 * cos(i * 2.0))
+			for i in 3:
+				basil(plate, Vector3([0.004, -0.021, 0.024][i], [0.055, 0.047, 0.045][i], [0.004, 0.018, -0.017][i]), 0.0145, [0.5, 2.5, 4.4][i])
 			return plate
 		"carbonara":
 			var plate := pasta_pile(parent, pos, PASTA_CREAM, 26, 0.075)
@@ -732,7 +748,7 @@ static func helping(parent: Node, pos: Vector3, food: String) -> Node3D:
 		"beans":
 			return bean_pile(parent, pos, BEANS_DONE)
 		"fries":
-			return fries_pile(parent, pos, FRIES_DONE)
+			return fries_pile(parent, pos, FRIES_GOLD)
 	return load("res://src/art/dishes.gd").serving(parent, pos, food)
 
 
@@ -742,7 +758,7 @@ static func sample(parent: Node, pos: Vector3, good: String) -> Node3D:
 	match good:
 		"raw_steak":
 			patty(n, Vector3.ZERO, STEAK_RAW, 0.069).rotation.y = pos.x * 9.0 + pos.y * 5.0
-		"flour", "sauce", "raw_pasta", "ragu", "raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns":
+		"flour", "sauce", "raw_pasta", "raw_spaghetti", "ragu", "raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns":
 			load("res://src/art/packs.gd").stored(n, good)
 		"cheese":
 			Shapes.part(n, Shapes.wedge(0.19, 0.9, 0.07), Vector3(0, -0.03, -0.1), CHEESE_DONE)

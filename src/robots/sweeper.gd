@@ -1,31 +1,36 @@
 extends "res://src/robots/robot.gd"
 ## The cleaning robot: low and round. It goes to the closest food, spill or puddle, and cleans it.
+## There can be one for each room: they leave each other's work alone, until the other one has too much of it.
 
+var room := 0  # its own: 0 the dining hall, 1 the kitchen, 2 the toilets
+var job := -1  # what it goes to, -1 = nothing
 var _brushes: Array[Node3D] = []
 
 
 func reset() -> void:
 	super()
+	job = -1
 	_left = Config.ROBOT_CLEANS
 
 
 func _think(delta: float) -> void:
-	var job := _closest()
-	if job.is_empty():
+	var next := _closest()
+	job = next.get("id", -1)
+	if next.is_empty():
 		is_working = false
 		go_home()
-	elif not is_at(job.at):
+	elif not is_at(next.at):
 		_left = Config.ROBOT_CLEANS
-		go(job.at)
+		go(next.at)
 	else:
 		is_working = true
 		_left -= delta
 		if _left <= 0.0:
 			_left = Config.ROBOT_CLEANS
-			if job.id == 0:
+			if next.id == 0:
 				game.stations.fountain.mop()
 			else:
-				game.messes.wipe(job.id)
+				game.messes.wipe(next.id)
 
 
 ## {"id", "at"}: something on the floor; id 0 = water by the fountain.
@@ -37,11 +42,21 @@ func _closest() -> Dictionary:
 		jobs.append({"id": id, "at": game.messes.spills[id][0]})
 	if game.stations.fountain.puddles > 0:
 		jobs.append({"id": 0, "at": game.stations.fountain.last_puddle()})
-	jobs.sort_custom(func(a, b): return a.at.distance_to(position) < b.at.distance_to(position))
-	for job: Dictionary in jobs:
-		if is_at(job.at) or can_reach(job.at):
-			return job
+	var others: Array = game.robots.sweepers().filter(func(other): return other != self)
+	jobs = jobs.filter(func(one): return not others.any(func(other): return other.job == one.id or other.job < 0 and other.room == _room_of(one.at)))
+	jobs.sort_custom(func(a, b): return _far(a.at) < _far(b.at))
+	for one: Dictionary in jobs:
+		if is_at(one.at) or can_reach(one.at):
+			return one
 	return {}
+
+
+func _room_of(at: Vector3) -> int:
+	return 2 if game.canteen.hall.toilets.holds(at) else 1 if at.z > Messes.KITCHEN else 0
+
+
+func _far(at: Vector3) -> float:
+	return at.distance_to(position) + (0.0 if _room_of(at) == room else 100.0 if game.robots.sweepers().size() > 1 else 0.0)
 
 
 func _process(delta: float) -> void:

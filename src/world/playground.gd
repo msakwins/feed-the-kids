@@ -8,6 +8,7 @@ const Palette = preload("res://src/art/palette.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Trees = preload("res://src/art/trees.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const Snowfall = preload("res://src/art/snowfall.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
 const Settle = preload("res://src/art/settle.gd")
 const Config = preload("res://src/game/config.gd")
@@ -15,7 +16,7 @@ const FloorLook = preload("res://src/world/floor_look.gd")
 const SchoolDoor = preload("res://src/world/school_door.gd")
 
 const WALL := -12.3  # z of the canteen, seen from outside
-const CANTEEN_END := 6.9  # x: its wall is not solid farther
+const OUT := 0.71  # how far the kids' toilets come out of it
 const AREA := Rect2(-7.6, -30.4, 22.4, 18.1)  # where cooks can go in the biggest one: x and z
 const MIDDLE := Vector3(3.6, 0, -21.35)
 const DOOR := [Config.ENTRANCE.x - 0.75, Config.ENTRANCE.x + 0.75, 2.25]  # of the canteen: from, to, height
@@ -65,6 +66,7 @@ var game: Node
 var ground := FloorLook.new(FloorLook.PLAYGROUND)
 var _season := -1
 var _size := SIZES.size() - 1
+var _right: float = Config.SCHOOLS[-1].right
 var _edges: Node3D  # its ground and what nobody walks through
 var _far: Node3D  # always there
 var _near: Node3D  # only when it can be seen
@@ -128,12 +130,28 @@ func resize(size: int) -> void:
 	if size == _size:
 		return
 	_size = size
+	_build_again()
+
+
+func _build_again() -> void:
 	_build_edges()
 	for toy: Node in get_tree().get_nodes_in_group("toys"):
 		toy.refresh()
 	var season := _season
 	_season = -1
 	show_season(season)
+
+
+## The kids' toilets come out of the wall, from x to x.
+func toilets_out() -> Vector2:
+	return Vector2(_right, _right + 6.5)
+
+
+## `right`: x of the wall of the hall they are behind.
+func toilets_at(right: float) -> void:
+	if right != _right:
+		_right = right
+		_build_again()
 
 
 ## The floor, and what nobody walks through.
@@ -145,10 +163,16 @@ func _build_edges() -> void:
 	var at := there.get_center()
 	Blocks.barrier(_edges, Vector3(there.size.x + 4.0, 0.2, there.size.y + 0.85), Vector3(at.x - 1.0, -0.1, at.y - 0.075)).set_meta(FloorLook.PIECE, "floor_playground")
 	Blocks.barrier(_edges, Vector3(there.size.x + 1.0, 5, 0.3), Vector3(at.x, 2.5, there.position.y - 0.15))
-	Blocks.barrier(_edges, Vector3(0.3, 5, there.size.y + 1.0), Vector3(there.end.x + 0.15, 2.5, at.y))
 	Blocks.barrier(_edges, Vector3(0.3, 5, there.size.y + 1.0), Vector3(there.position.x - 0.15, 2.5, at.y))
-	if there.end.x > CANTEEN_END:
-		Blocks.barrier(_edges, Vector3(there.end.x - CANTEEN_END, 5, 0.3), Vector3((there.end.x + CANTEEN_END) / 2.0, 2.5, WALL + 0.15))
+	var out := toilets_out()
+	var until := WALL - OUT + 0.1 if there.end.x > out.x and there.end.x < out.y else WALL + 0.5
+	var from := there.position.y - 0.5
+	Blocks.barrier(_edges, Vector3(0.3, 5, until - from), Vector3(there.end.x + 0.15, 2.5, (from + until) / 2.0))
+	if there.end.x > out.x:  # they come out: their back, and their side
+		Blocks.barrier(_edges, Vector3(there.end.x - out.x + 0.06, 5, 0.25), Vector3((there.end.x + out.x - 0.06) / 2.0, 2.5, WALL - OUT + 0.125))
+		Blocks.barrier(_edges, Vector3(0.2, 5, OUT), Vector3(out.x + 0.04, 2.5, WALL - OUT / 2.0))
+	if there.end.x > out.y:  # past them, the canteen has no solid wall
+		Blocks.barrier(_edges, Vector3(there.end.x - out.y, 5, 0.3), Vector3((there.end.x + out.y) / 2.0, 2.5, WALL + 0.15))
 	ground.show_area(there, has_game("roundabout"), has_game("goal"))
 
 
@@ -249,6 +273,7 @@ func show_season(season: int) -> void:
 	if has_game("bench"):
 		_bench()
 	if season == Seasons.WINTER:
+		_near.add_child(Snowfall.new(Rect2(AREA.position, AREA.size - Vector2(0, OUT + 0.2))))  # not in the toilets
 		_snowman(Shapes.pivot(_near, SIZES[_size].snowman))
 	else:
 		var there := area()
@@ -300,7 +325,7 @@ func _landscape(season: int) -> void:
 		else:
 			Trees.tree(_far, at, 4.2 + 0.5 * (i % 2), season, i)
 	for i in 4:
-		Trees.tree(_far, Vector3(there.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.8), 4.0 + 0.4 * (i % 2), season, i + 2)
+		Trees.tree(_far, Vector3(there.end.x + 2.8 + 0.6 * (i % 2), -0.05, -28.4 + i * 4.0), 4.0 + 0.4 * (i % 2), season, i + 2)
 	if not snowy and has_game("slide"):
 		Shapes.cylinder(_looks.spider_net, 2.3, 0.03, Vector3(0, 0.004, 0), SAND, "smooth")
 		Shapes.cylinder(_looks.slide, 1.9, 0.03, Vector3(0, 0.004, 1.3), SAND, "smooth")
@@ -309,7 +334,7 @@ func _landscape(season: int) -> void:
 ## Houses behind the fence.
 func _village(season: int) -> void:
 	_slab(_far, Vector3(110, 0.08, 90), Vector3(4, -0.14, -36), Seasons.GRASS[season])
-	Surroundings.sky(_far, Vector3(30, 30, 0.1), Vector3(33.2, 14.5, WALL + 0.1), season)  # between the wall and the back of the toilets
+	Surroundings.sky(_far, Vector3(30, 30, 0.1), Vector3(34.4, 14.5, WALL + 0.1), season)  # between the wall and the back of the toilets
 	for i in HOUSES.size():
 		var at: Array = HOUSES[i]
 		Surroundings.house(_far, Vector3(at[0], 0, at[1]), -PI / 2.0 if at[0] > AREA.end.x + 5.0 else 0.0, Vector3(5.4, 4.8 if i % 2 == 0 else 3.4, 4.4), i, season)
@@ -318,16 +343,27 @@ func _village(season: int) -> void:
 ## The canteen from outside, and the school on the left, where kids come from.
 func _buildings(season: int) -> void:
 	var snowy := season == Seasons.WINTER
-	for part: Array in [[-9.0, DOOR[0], 0.0], [DOOR[1], AREA.end.x + 3.1, 0.0], [DOOR[0], DOOR[1], DOOR[2]]]:  # along x, and from which height
+	var out := toilets_out()
+	for part: Array in [[-9.0, DOOR[0], 0.0], [DOOR[1], out.x, 0.0], [out.y, maxf(out.y + 0.1, AREA.end.x + 3.1), 0.0], [DOOR[0], DOOR[1], DOOR[2]]]:  # along x, and from which height
 		_slab(_near, Vector3(part[1] - part[0], 3.4 - part[2], 0.06), Vector3((part[0] + part[1]) / 2.0, (3.4 + part[2]) / 2.0, WALL - 0.03), Palette.HALL_WALL, "plaster")
 		if part[2] == 0.0:
 			_slab(_near, Vector3(part[1] - part[0], 0.7, 0.05), Vector3((part[0] + part[1]) / 2.0, 0.35, WALL - 0.075), Palette.BRICK)
 	_slab(_near, Vector3(AREA.end.x + 12.5, 0.16, 0.5), Vector3((AREA.end.x - 6.1) / 2.0, 3.46, WALL - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
+	var middle_out := (out.x + out.y) / 2.0
+	var front := WALL - OUT
+	_slab(_near, Vector3(out.y - out.x + 0.1, 3.4, 0.06), Vector3(middle_out, 1.7, front + 0.03), Palette.HALL_WALL, "plaster")
+	_slab(_near, Vector3(out.y - out.x + 0.14, 0.7, 0.05), Vector3(middle_out, 0.35, front - 0.015), Palette.BRICK)
+	for x: float in [out.x - 0.03, out.y + 0.03]:
+		_slab(_near, Vector3(0.06, 3.4, OUT - 0.06), Vector3(x, 1.7, WALL - OUT / 2.0 + 0.03), Palette.HALL_WALL, "plaster")
+		_slab(_near, Vector3(0.12, 0.7, OUT), Vector3(x, 0.35, WALL - OUT / 2.0), Palette.BRICK)
+	_slab(_near, Vector3(out.y - out.x + 0.5, 0.16, OUT + 0.4), Vector3(middle_out, 3.465, WALL - OUT / 2.0 - 0.05), Seasons.SNOW if snowy else Palette.BRICK)
 	for side: float in [DOOR[0], DOOR[1]]:
 		Shapes.rbox(_near, Vector3(0.12, DOOR[2], 0.1), Vector3(side, DOOR[2] / 2.0, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
 	Shapes.rbox(_near, Vector3(1.74, 0.12, 0.1), Vector3(Config.ENTRANCE.x, DOOR[2] + 0.04, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
-	for x: float in [-1.8, 1.6, 5.0, 8.4, 11.8]:
+	for x: float in [-1.8, 1.6, 5.0, 8.4, 11.4].filter(func(x): return x < out.x - 0.9):
 		_window(Vector3(x, 1.85, WALL - 0.07), 0.0, snowy)
+	for x: float in [out.x + 1.35, out.x + 4.35]:
+		_window(Vector3(x, 1.85, front - 0.01), 0.0, snowy)
 	var left := AREA.position.x
 	for part: Array in [[AREA.position.y - 0.4, SCHOOL_DOOR.x, 0.0], [SCHOOL_DOOR.y, WALL, 0.0], [SCHOOL_DOOR.x, SCHOOL_DOOR.y, 2.35]]:  # along z
 		_slab(_near, Vector3(0.1, 4.2 - part[2], part[1] - part[0]), Vector3(left - 0.05, (4.2 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL.lightened(0.18), "plaster")
@@ -360,7 +396,7 @@ func _fence(season: int) -> void:
 	var there := area()
 	var corner := Vector3(there.position.x, 0, there.position.y)
 	var other := Vector3(there.end.x, 0, there.position.y)
-	for side: Array in [[corner, other], [other, Vector3(there.end.x, 0, WALL)]]:
+	for side: Array in [[corner, other], [other, Vector3(there.end.x, 0, WALL - (OUT + 0.03 if there.end.x > toilets_out().x and there.end.x < toilets_out().y else 0.0))]]:
 		var from: Vector3 = side[0]
 		var long: float = from.distance_to(side[1])
 		var way: Vector3 = (side[1] - from) / long

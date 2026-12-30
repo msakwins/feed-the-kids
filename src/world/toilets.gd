@@ -13,18 +13,18 @@ const Washroom = preload("res://src/art/washroom.gd")
 
 const AT_Z := -8.4  # in the canteen: next to the playground
 const NEAR := -0.3
-const FAR := -5.9
+const FAR := -6.2
 const FRONT := 0.0
-const BACK := 3.6
+const BACK := 4.3
 const CEILING := 2.93
 const DOOR := Vector2(1.05, 1.5)  # middle and width, along z
 const WAY_IN := Vector2(AT_Z - DOOR.x - DOOR.y / 2.0, AT_Z - DOOR.x + DOOR.y / 2.0)  # the same in the canteen, from z to z
 const DOOR_HIGH := 2.45
 const SIGN := 0.03  # z of the sign, beside the door
 const TILES := 1.14  # how high
-const CABIN := 1.4
+const CABIN := 1.66
 const CABINS := FAR + 1.8  # x of their doors
-const DOOR_WIDE := 1.34
+const DOOR_WIDE := 1.6
 const STANDS := 0.72  # how far a kid is behind the door: the peak of a cap stays inside
 const BESIDE := 0.01  # they walk a little away from the open door
 const TOILET := 1.12  # how big one is
@@ -37,10 +37,11 @@ const COOK := 0.39  # from the middle of a cook to a door that stops against the
 const STEPS_BACK := 2.6  # …and how fast they step back from one that opens, in metres a second
 const COMES := 2.13  # how far from its cabin a kid is when its door opens…
 const CLEAR := 0.55  # …and how far past it, when it shuts again
-const SINKS := -1.85  # x of the cupboard
+const SINKS := -2.0  # x of the cupboard
 const APART := 0.45  # each sink, from its middle
-const PLANT := Vector3(-3.42, 0, 3.24)
-const SHELF := 2.42  # z of the middle of the shelves, next to the way in
+const BENCH := -2.35  # x of its middle
+const PLANT := Vector3(-3.5, 0, 3.92)
+const SHELF := 2.75  # z of the middle of the shelves, next to the way in
 ## Its stations: where, and which way they face.
 const STATIONS := {
 	"paper_1": [Vector3(FAR + 0.74, 0.62, CABIN - 0.08), 0.0], "paper_2": [Vector3(FAR + 0.74, 0.62, CABIN * 2.0 - 0.08), 0.0],
@@ -59,20 +60,21 @@ func _ready() -> void:
 	_make_solid()
 	for i in 2:
 		_cabin(FRONT + 0.02 + i * CABIN)
+	_furnish()
 	_trough()
 	_shelf()
 	var drawings := Shapes.pivot(self, Vector3(NEAR - 0.03, 1.72, SHELF))
 	drawings.rotation.y = -PI / 2.0
 	drawings.scale = Vector3.ONE * 0.78
 	Decor.build("drawings", drawings)
-	var lamps := Shapes.pivot(self, Vector3(-2.5, CEILING, 1.8))
+	var lamps := Shapes.pivot(self, Vector3(-2.2, CEILING, 2.2))
 	lamps.rotation.y = PI / 2.0
 	lamps.scale = Vector3.ONE * 0.85
 	Decor.build("lamps_glass", lamps)
 	var plant := Shapes.pivot(self, PLANT + Vector3(0, 0.02, 0))
 	plant.scale = Vector3.ONE * 0.85
 	Decor.build("ficus", plant)
-	Lighting.lamp(self, Vector3(-2.5, 2.3, 1.8), 0.5, 6.0, Lighting.WARM)
+	Lighting.lamp(self, Vector3(-2.4, 2.3, 2.2), 0.6, 7.5, Lighting.WARM)
 
 
 func _door(i: int) -> Node3D:
@@ -104,6 +106,12 @@ func floor_area() -> Rect2:
 ## Where the doors of the cabins never come.
 func is_before_cabins(at: Vector3) -> bool:
 	return holds(at) and (transform.affine_inverse() * at).x > CABINS + DOOR_WIDE + 0.2
+
+
+## In the way in, through the wall of the hall?
+func is_way_in(at: Vector3) -> bool:
+	var it := transform.affine_inverse() * at
+	return it.x >= NEAR / 2.0 and it.x <= 0.05 and absf(it.z - DOOR.x) < DOOR.y / 2.0
 
 
 ## Where the robot waits: along the wall, beside the way in, and turned toward the cabins.
@@ -145,8 +153,9 @@ func by_sink() -> Vector3:
 	return transform * Vector3(SINKS + randf_range(-0.55, 0.55), 0, randf_range(2.3, 2.7))
 
 
+## Past its door: the robot cleans there too.
 func by_cabin(i: int) -> Vector3:
-	return transform * Vector3(CABINS + randf_range(0.3, 0.6), 0, _middle(i) + randf_range(0.0, 0.2))
+	return transform * Vector3(CABINS + DOOR_WIDE + randf_range(0.35, 0.65), 0, _middle(i) + randf_range(0.0, 0.2))
 
 
 func _middle(i: int) -> float:
@@ -222,6 +231,7 @@ func _make_solid() -> void:
 	for z: float in [FRONT - 0.075, BACK + 0.075]:
 		Blocks.barrier(self, Vector3(NEAR - FAR, 3, 0.2), Vector3(mid.x, 1.5, z))
 	Blocks.barrier(self, Vector3(0.3, 1.2, 0.3), PLANT + Vector3(0, 0.6, 0))
+	Blocks.barrier(self, Vector3(1.7, 0.4, 0.38), Vector3(BENCH, 0.2, 0.22))
 
 
 ## Square tiles that stay square on any box.
@@ -344,6 +354,24 @@ func _trough() -> void:
 		_tap(at, Vector3(x, 0.55, -0.06))
 		_mirror(at, Vector3(x, 1.08, -0.016))
 	Blocks.barrier(at, Vector3(1.8, 0.62, 0.46), Vector3(0, 0.31, -0.23))
+
+
+## A bench with baskets under it and towels over it.
+func _furnish() -> void:
+	var it := Shapes.pivot(self, Vector3(BENCH, 0.02, 0.03))
+	Shapes.shadow(it, Vector2(1.7, 0.36), Vector3(0, 0.004, 0.2), 0.1, 0.45)
+	Shapes.rbox(it, Vector3(1.7, 0.055, 0.36), Vector3(0, 0.36, 0.21), Palette.WOOD, 0.02, "wood")
+	for x: float in [-0.72, 0.0, 0.72]:
+		Shapes.rbox(it, Vector3(0.05, 0.35, 0.32), Vector3(x, 0.175, 0.2), Palette.WOOD, 0.014, "wood")
+	Shapes.rbox(it, Vector3(1.7, 0.1, 0.035), Vector3(0, 1.3, 0.02), Palette.WOOD, 0.014, "wood")
+	var tints := [Palette.YELLOW, Palette.COUNTER_BLUE, Palette.COTTON, Palette.YELLOW, Palette.COUNTER_BLUE]
+	for i in 5:
+		var x := -0.66 + i * 0.33
+		Shapes.sphere(it, 0.022, 0.044, Vector3(x, 1.3, 0.055), Palette.COTTON, "smooth")
+		Shapes.rbox(it, Vector3(0.19, 0.4, 0.035), Vector3(x, 1.08, 0.06), tints[i], 0.016, "fabric")
+	for i in 2:
+		var basket := Shapes.pivot(it, Vector3(-0.36 + i * 0.72, 0.0, 0.2))
+		Shapes.rbox(basket, Vector3(0.5, 0.2, 0.28), Vector3(0, 0.11, 0), [Palette.COUNTER_BLUE, Palette.YELLOW][i], 0.03, "smooth")
 
 
 ## Oak shelves: two baskets, towels, and on top the paper and the soap to take, which are stations.

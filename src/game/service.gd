@@ -26,7 +26,7 @@ const GROUP_GAP := Vector2(1.5, 3.0)  # seconds between two of the same group
 const LINE := 3  # nobody else comes while that many wait, plus one for each cook and each week
 const SNAPSHOT_MAX := 1 << 18  # bytes, once unpacked
 const PACKET_MAX := 1300  # bytes: more would be cut in two on the way
-const SHARED := ["difficulty", "alone", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "seconds", "missed", "mistakes", "extras",
+const SHARED := ["kids_left", "difficulty", "alone", "owned", "boxed", "recipes", "level", "runs", "started", "over", "elapsed", "first_kid_in", "served", "seconds", "missed", "mistakes", "extras",
 	"preparing", "closing", "bell_rang", "stars", "earned", "clean", "gift", "takings", "stock", "deliveries", "powered", "strike", "striking"]
 
 var game: Node
@@ -125,12 +125,14 @@ var all_machines := false  # whatever the stars, and with nothing left from the 
 var fast := false  # the first kid comes at once
 var surprises := true  # false: no characters, allergies, power cuts… (for the tests)
 var spawned := 0
+var kids_left := 0  # those who still have to eat, in line or on their way
 var _spawn_in := 0.0
 var _group := 0  # how many more kids come right behind the last one
 var _snapshot_in := 0.0
 var _cuts: Array = []  # when the power will go off today
 var _breaks: Array = []  # when a machine will break down today
 var _strike_at := INF
+var _firsts: Array = []  # of Steps.WHEN_FIRST, those that are new today
 var _has_met := false  # did what is new today happen?
 var _tidy_for := 0.0  # seconds since the last kid is out, and since nobody waits any more
 var _closed_for := 0.0
@@ -193,7 +195,7 @@ func is_picnic() -> bool:
 
 ## Can this machine run?
 func has_power(kind: String) -> bool:
-	return powered or not kind in Config.ELECTRIC
+	return powered or not Config.model(kind) in Config.ELECTRIC
 
 
 func time_left() -> float:
@@ -262,11 +264,12 @@ func _is_alone() -> bool:
 
 ## When things will happen.
 func _plan_day() -> void:
+	_firsts = Steps.firsts(level, game.progress.known, not Calendar.strike_options(level, owned, recipes).is_empty())
 	_group = _pick_group(rules().kids) - 1 if surprises else 0
 	_spawn_in = 0.2 if fast else _time_to_cook()
 	_cuts = _plan("power")
 	_breaks = _plan("breaks")
-	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and (is_new("strike") or randf() < Config.STRIKE_CHANCE * often("strike")) else INF
+	_strike_at = rules().kids * rules().every * randf_range(0.25, 0.5) if happens("strike") and (is_new("strike") or "strike" in game.progress.known and randf() < Config.STRIKE_CHANCE * often("strike")) else INF
 	_has_met = false
 	game.inspector.plan()
 
@@ -466,7 +469,7 @@ func finish() -> void:
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
 	game.progress.shelves = game.stations.pantry.layout_of()
-	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes) + (["toilets"] if level >= Config.FROM_DAY.toilets else []), _left())
+	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes) + (["toilets"] if level >= Config.FROM_DAY.toilets else []) + (["inspector"] if game.inspector.grade >= 0 else []) + (["strike"] if strike != "" else []), _left())
 	if is_first:
 		gift = Gifts.next(game.progress, level, next_owned())
 	if not gift.is_empty():
@@ -479,7 +482,7 @@ func finish() -> void:
 func _left() -> Dictionary:
 	var out := {}
 	for good: String in stock:
-		var n: int = stock[good] + on_the_way(good)
+		var n: int = stock[good] + on_the_way(good) + game.robots.saver().holds(good)
 		for hand: Dictionary in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):
 			if hand.t == good and not hand.get("fresh", false):
 				n += hand.n
@@ -504,6 +507,7 @@ func _tick_deliveries(delta: float) -> void:
 
 
 func _tick_kids(delta: float) -> void:
+	kids_left = rules().kids - spawned + game.kids.waiting().size()
 	_spawn_in -= delta
 	first_kid_in = maxf(0.0, _spawn_in) if spawned == 0 else 0.0
 	if spawned < rules().kids and _spawn_in <= 0.0 and game.kids.waiting().size() < _longest_line():
@@ -594,6 +598,7 @@ func _tick_breaks() -> void:
 	var machines := Steps.used_on(level, owned, recipes).filter(func(kind): return kind in Config.BREAKABLE)
 	if game.layout.washer() == "dishwasher":
 		machines.append("dishwasher")
+	machines += Config.MORE_MACHINES.filter(func(kind): return Config.model(kind) in machines and game.layout.owns(kind))
 	if machines.any(func(kind): return game.stations[kind].broken > 0):
 		return
 	machines = machines.filter(func(kind): return not game.layout.is_away(kind) and not game.stations[kind].is_burnt())
@@ -708,7 +713,7 @@ func happens(what: String) -> bool:
 
 ## Is this its first day?
 func is_new(what: String) -> bool:
-	return level == Config.FROM_DAY[what]
+	return what in _firsts if what in Steps.WHEN_FIRST else level == Config.FROM_DAY[what]
 
 
 ## Is it still to happen, on its first day? A few kids come before.

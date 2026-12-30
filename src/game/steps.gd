@@ -7,56 +7,55 @@ const Menu = preload("res://src/game/menu.gd")
 const Config = preload("res://src/game/config.gd")
 const Items = preload("res://src/game/items.gd")
 
-## The steps: [where, what to do]. Where = the station, drawn in assets/icons as at_…;
-## "" for another of these icons, given last. Six at most: fetching a thing is only said
-## where there is little else to do.
+## The steps of a dish: [where, what to do, what to take there], where = one of PLACES.
+## The others: [where, what to do], where = the station, drawn in assets/icons as at_…; "" for another of these icons, given last.
 const HOW := {
-	"steak": [["order", "Commander\nles steaks"], ["", "Ranger les caisses\nau frigo", "dolly"], ["grill", "Griller\nles steaks"], ["dish", "Poser le plat\nau comptoir"]],
-	"fish": [["", "Paner le poisson,\nœufs et chapelure", "raw_fish"], ["fryer", "Plonger le poisson\ndans l'huile"], ["", "Ajouter\ndu citron", "lemons"], ["dish", "Poser le plat\nau comptoir"]],
-	"chicken": [["", "Ajouter\nbeurre et herbes", "herbs"], ["oven", "Rôtir le poulet\nau four"], ["dish", "Poser le plat\nau comptoir"]],
-	"pasta": [["grill", "Griller\nles steaks"], ["", "Mélanger steaks,\nsauce et oignons", "ragu"], ["pot", "Cuire les pâtes\ndans la marmite"], ["", "Égoutter les pâtes\ndans l'évier", "at_sink"], ["pot", "Ajouter\nla sauce bolognaise"], ["dish", "Poser le plat\nau comptoir"]],
-	"tomato_pasta": [["prep_board", "Couper tomates\net oignons"], ["", "Mélanger\nles deux", "cut_tomatoes"], ["pot", "Cuire les pâtes\ndans la marmite"], ["", "Égoutter les pâtes\ndans l'évier", "at_sink"], ["pot", "Ajouter\nla sauce tomate"], ["dish", "Poser le plat\nau comptoir"]],
-	"carbonara": [["grill", "Griller\nles lardons"], ["", "Mélanger lardons,\nœufs et crème", "carbo"], ["pot", "Cuire les pâtes\ndans la marmite"], ["", "Égoutter les pâtes\ndans l'évier", "at_sink"], ["pot", "Ajouter\nla sauce carbonara"], ["dish", "Poser le plat\nau comptoir"]],
-	"pizza": [["mixer", "Pétrir\nla pâte"], ["cutter", "Couper jambon\net fromage"], ["prep_board", "Garnir la pâte de sauce,\njambon et fromage"], ["oven", "Cuire la pizza\nau four"], ["", "Couper la pizza\nen parts", "slices"], ["dish", "Poser le plat\nau comptoir"]],
-	"lasagna": [["mixer", "Mélanger farine,\nlait et beurre"], ["prep_board", "Poser les feuilles et\nla sauce bolognaise"], ["", "Étaler\nla sauce blanche", "white_sauce"], ["", "Parsemer\nde fromage", "cheese"], ["oven", "Cuire les lasagnes\nau four"], ["dish", "Poser le plat\nau comptoir"]],
-	"hachis": [["pot", "Éplucher et cuire\nles pommes de terre"], ["mixer", "Mélanger avec\nlait et beurre"], ["grill", "Griller\nles steaks"], ["prep_board", "Superposer viande,\npurée et fromage"], ["oven", "Cuire au four\npuis servir"]],
-	"burger": [["grill", "Griller\nles steaks"], ["cutter", "Couper fromage\net tomates"], ["", "Garnir les pains\nsur un comptoir", "buns"], ["", "Fermer\nles burgers", "burgers"], ["dish", "Poser le plat\nau comptoir"]],
-	"plain_burger": [["grill", "Griller\nles steaks"], ["prep_board", "Couper\nles tomates"], ["", "Garnir les pains\nsur un comptoir", "buns"], ["", "Fermer\nles burgers", "burgers"], ["dish", "Poser le plat\nau comptoir"]],
-	"mash": [["peeler", "Éplucher les\npommes de terre"], ["pot", "Cuire les pommes de terre\ndans la marmite"], ["mixer", "Mélanger avec\nlait et beurre"], ["dish", "Poser le plat\nau comptoir"]],
-	"broccoli": [["pot", "Cuire les brocolis\ndans la marmite"], ["", "Ajouter\ndu beurre", "butter"], ["dish", "Poser le plat\nau comptoir"]],
-	"peas": [["pot", "Cuire les petits pois\ndans la marmite"], ["", "Ajouter\ndu beurre", "butter"], ["dish", "Poser le plat\nau comptoir"]],
-	"beans": [["pot", "Cuire les haricots\ndans la marmite"], ["", "Ajouter\ndu beurre", "butter"], ["dish", "Poser le plat\nau comptoir"]],
-	"carrots": [["peeler", "Éplucher\nles carottes"], ["pot", "Cuire les carottes\ndans la marmite"], ["", "Ajouter\ndu beurre", "butter"], ["dish", "Poser le plat\nau comptoir"]],
-	"fries": [["freezer", "Sortir les frites\ndu congélateur"], ["fryer", "Plonger les frites\ndans l'huile"], ["dish", "Poser le plat\nau comptoir"]],
-	"fresh_fries": [["peeler", "Éplucher les\npommes de terre"], ["cutter", "Couper\nles frites"], ["fryer", "Plonger les frites\ndans l'huile"], ["dish", "Poser le plat\nau comptoir"]],
-	"grated_carrots": [["peeler", "Éplucher\nles carottes"], ["cutter", "Râper\nles carottes"], ["", "Ajouter\ndu citron", "lemons"], ["cold_0", "Garnir les étagères\nde la salle"]],
-	"cucumbers": [["cutter", "Couper les concombres\nen rondelles"], ["", "Ajouter\ncitron et crème", "lemons"], ["cold_0", "Garnir les étagères\nde la salle"]],
-	"yogurt": [["", "Charger les yaourts\ndans le chariot", "cart"], ["cold_1", "Remplir\nle frigo"]],
-	"fruit": [["", "Charger les fruits\ndans le chariot", "cart"], ["cold_1", "Remplir\nle frigo"]],
-	"omelette": [["mixer", "Mélanger\nœufs et lait"], ["grill", "Cuire les omelettes\nsur la plaque"], ["dish", "Poser le plat\nau comptoir"]],
-	"lentils": [["pot", "Cuire les lentilles\ndans la marmite"], ["grill", "Griller\nles saucisses"], ["prep_board", "Couper\nles oignons"], ["", "Ajouter saucisses\net oignons", "sausages"], ["dish", "Poser le plat\nau comptoir"]],
-	"dauphinois": [["peeler", "Éplucher les\npommes de terre"], ["prep_board", "Garnir le plat\nde pommes de terre"], ["", "Ajouter ail\net crème", "garlic"], ["", "Parsemer\nde fromage", "cheese"], ["oven", "Cuire au four\npuis servir"]],
-	"couscous": [["pot", "Cuire la semoule\ndans la marmite"], ["grill", "Griller\nles merguez"], ["prep_board", "Couper\nles courgettes"], ["", "Ajouter merguez\net courgettes", "merguez"], ["dish", "Poser le plat\nau comptoir"]],
-	"chili": [["pot", "Cuire les haricots\ndans la marmite"], ["prep_board", "Couper\nles oignons"], ["grill", "Griller\nles steaks"], ["", "Ajouter steaks\net oignons", "steaks"], ["dish", "Poser le plat\nau comptoir"]],
-	"curry": [["pot", "Cuire le riz\ndans la marmite"], ["oven", "Cuire le poulet\nau four"], ["prep_board", "Couper\nles oignons"], ["", "Ajouter poulet\net oignons", "roast_chicken"], ["", "Ajouter\nla sauce curry", "curry_sauce"], ["dish", "Poser le plat\nau comptoir"]],
-	"paella": [["pot", "Cuire le riz\ndans la marmite"], ["oven", "Cuire le poulet\nau four"], ["prep_board", "Couper\nles poivrons"], ["", "Ajouter poulet\net poivrons", "roast_chicken"], ["", "Ajouter\nles crevettes", "prawns"], ["dish", "Poser le plat\nau comptoir"]],
-	"bread": [["pantry", "Prendre\nles baguettes"], ["cutter", "Couper le pain\nen tranches"], ["dish", "Poser le plat\nau comptoir"]],
-	"galette": [["mixer", "Mélanger amandes,\nsucre et beurre"], ["prep_board", "Garnir une pâte\nde frangipane"], ["", "Recouvrir, puis\nmettre l'œuf", "eggs"], ["oven", "Cuire la galette\nau four"], ["", "Couper la galette\nen parts", "galette_slices"], ["cold_1", "Garnir le frigo\nde la salle"]],
-	"crepes": [["mixer", "Mélanger farine, œufs,\nlait et sucre"], ["grill", "Cuire les crêpes\nsur la plaque"], ["", "Ajouter\ndu sucre", "sugar"], ["cold_1", "Garnir le frigo\nde la salle"]],
-	"donuts": [["mixer", "Mélanger farine, œufs,\nlait et sucre"], ["prep_board", "Découper\nles beignets"], ["fryer", "Cuire les beignets\ndans la friteuse"], ["", "Ajouter\ndu sucre", "sugar"], ["cold_1", "Garnir le frigo\nde la salle"]],
-	"log": [["mixer", "Mélanger farine,\nœufs et sucre"], ["oven", "Cuire le biscuit\nau four"], ["", "Ajouter crème\net chocolat", "chocolate"], ["prep_board", "Couper la bûche\nen parts"], ["cold_1", "Garnir le frigo\nde la salle"]],
-	"croque": [["cutter", "Couper\nle fromage"], ["prep_board", "Poser le jambon\nsur le pain"], ["", "Ajouter pain\net fromage", "grated_cheese"], ["oven", "Cuire les croques\nau four"], ["dish", "Poser le plat\nau comptoir"]],
-	"quiche": [["cutter", "Couper\nle jambon"], ["prep_board", "Étaler la pâte\net le jambon"], ["", "Verser\nles œufs", "eggs"], ["", "Verser\nla crème", "cream"], ["oven", "Cuire la quiche\nau four"], ["dish", "Poser le plat\nau comptoir"]],
-	"cordon": [["fridge", "Sortir les cordons\nbleus du frigo"], ["fryer", "Plonger les cordons\nbleus dans l'huile"], ["dish", "Poser le plat\nau comptoir"]],
-	"tartiflette": [["peeler", "Éplucher les\npommes de terre"], ["prep_board", "Garnir le plat\nde pommes de terre"], ["", "Ajouter\nle jambon", "ham"], ["", "Poser\nle fromage", "cheese"], ["oven", "Cuire au four\npuis servir"]],
-	"beef_carrots": [["peeler", "Éplucher\nles carottes"], ["grill", "Griller\nle bœuf"], ["pot", "Cuire bœuf et carottes\ndans la marmite"], ["dish", "Poser le plat\nau comptoir"]],
-	"ratatouille": [["cutter", "Couper courgettes\net aubergines"], ["", "Couper\nles tomates", "cut_tomatoes"], ["pot", "Cuire le tout\ndans la marmite"], ["dish", "Poser le plat\nau comptoir"]],
-	"soup": [["peeler", "Éplucher carottes\net pommes de terre"], ["pot", "Mettre les légumes\ndans la marmite"], ["", "Ajouter\nla crème", "cream"], ["cold_0", "Garnir les étagères\nde la salle"]],
-	"egg_mayo": [["pot", "Cuire les œufs\ndans la marmite"], ["prep_board", "Poser les œufs\nsur la salade"], ["", "Ajouter\nla mayonnaise", "mayo"], ["cold_0", "Garnir les étagères\nde la salle"]],
-	"tomato_salad": [["fridge", "Sortir les tomates\ndu frigo"], ["cutter", "Couper les tomates\nen rondelles"], ["cold_0", "Garnir les étagères\nde la salle"]],
-	"tart": [["cutter", "Couper\nles pommes"], ["prep_board", "Poser les pommes\nsur la pâte"], ["", "Ajouter\nle sucre", "sugar"], ["oven", "Cuire la tarte\nau four"], ["cold_1", "Garnir le frigo\nde la salle"]],
-	"mousse": [["pot", "Fondre le chocolat\ndans la marmite"], ["prep_board", "Ajouter les œufs\nau chocolat"], ["", "Ajouter\nle sucre", "sugar"], ["cold_1", "Garnir le frigo\nde la salle"]],
-	"compote": [["peeler", "Éplucher\nles pommes"], ["pot", "Cuire pommes et sucre\ndans la marmite"], ["cold_1", "Garnir le frigo\nde la salle"]],
+	"steak": [["grill", "Griller", ["raw_steak"]], ["dish", "Poser le plat", ["steaks"]]],
+	"fish": [["counter", "Mélanger", ["fillets", "eggs"]], ["counter", "Ajouter la chapelure", ["breadcrumbs"]], ["fryer", "Frire", ["raw_fish"]], ["dish", "Poser le plat", ["cooked_fish"]]],
+	"chicken": [["counter", "Mélanger", ["raw_chicken", "butter", "herbs"]], ["oven", "Rôtir", ["herb_chicken"]], ["dish", "Poser le plat", ["roast_chicken"]]],
+	"pasta": [["grill", "Griller", ["raw_steak"]], ["prep_board", "Couper", ["onions"]], ["counter", "Mélanger", ["steaks", "sauce", "cut_onions"]], ["pot", "Cuire", ["raw_spaghetti"]], ["sink", "Égoutter", ["boiled_spaghetti"]], ["pot", "Ajouter la sauce", ["ragu"]], ["dish", "Poser le plat", ["bolognese"]]],
+	"tomato_pasta": [["prep_board", "Couper", ["tomatoes", "onions"]], ["counter", "Mélanger", ["sliced_tomatoes", "cut_onions"]], ["pot", "Cuire", ["raw_pasta"]], ["sink", "Égoutter", ["boiled_pasta"]], ["pot", "Ajouter la sauce", ["tomato_onions"]], ["dish", "Poser le plat", ["napolitana"]]],
+	"carbonara": [["grill", "Griller", ["bacon"]], ["counter", "Mélanger", ["grilled_bacon", "eggs", "cream"]], ["pot", "Cuire", ["raw_pasta"]], ["sink", "Égoutter", ["boiled_pasta"]], ["pot", "Ajouter la sauce", ["carbo"]], ["dish", "Poser le plat", ["carbonara"]]],
+	"pizza": [["mixer", "Pétrir la pâte", ["flour"]], ["cutter", "Couper", ["ham", "cheese"]], ["prep_board", "Étaler la pâte", ["pizza_dough"]], ["prep_board", "Garnir", ["sauce", "diced_ham", "grated_cheese"]], ["oven", "Cuire", ["raw_pizza"]], ["dish", "Poser le plat", ["slices"]]],
+	"lasagna": [["mixer", "Mélanger", ["flour", "milk", "butter"]], ["prep_board", "Garnir", ["sheets", "ragu"]], ["prep_board", "Recouvrir", ["white_sauce", "cheese"]], ["oven", "Cuire", ["raw_lasagna"]], ["dish", "Poser le plat", ["lasagna"]]],
+	"hachis": [["peeler", "Éplucher", ["raw_potatoes"]], ["pot", "Cuire", ["peeled"]], ["mixer", "Mélanger", ["boiled_potatoes", "milk", "butter"]], ["grill", "Griller", ["raw_steak"]], ["cutter", "Râper", ["cheese"]], ["prep_board", "Garnir", ["steaks", "mash", "grated_cheese"]], ["oven", "Cuire", ["raw_hachis"]], ["dish", "Poser le plat", ["hachis"]]],
+	"burger": [["grill", "Griller", ["raw_steak"]], ["cutter", "Couper", ["cheese", "tomatoes"]], ["counter", "Garnir", ["buns", "steaks", "salad"]], ["counter", "Ajouter", ["grated_cheese", "sliced_tomatoes"]], ["counter", "Fermer", ["buns"]], ["dish", "Poser le plat", ["burgers"]]],
+	"plain_burger": [["grill", "Griller", ["raw_steak"]], ["prep_board", "Couper", ["tomatoes"]], ["counter", "Garnir", ["buns", "steaks", "salad"]], ["counter", "Ajouter", ["sliced_tomatoes"]], ["counter", "Fermer", ["buns"]], ["dish", "Poser le plat", ["burgers"]]],
+	"mash": [["peeler", "Éplucher", ["raw_potatoes"]], ["pot", "Cuire", ["peeled"]], ["mixer", "Mélanger", ["boiled_potatoes", "milk", "butter"]], ["dish", "Poser le plat", ["mash"]]],
+	"broccoli": [["pot", "Cuire", ["raw_broccoli"]], ["counter", "Ajouter du beurre", ["bowl_broccoli", "butter"]], ["dish", "Poser le plat", ["bowl_broccoli"]]],
+	"peas": [["pot", "Cuire", ["raw_peas"]], ["counter", "Ajouter du beurre", ["bowl_peas", "butter"]], ["dish", "Poser le plat", ["bowl_peas"]]],
+	"beans": [["pot", "Cuire", ["raw_beans"]], ["counter", "Ajouter du beurre", ["bowl_beans", "butter"]], ["dish", "Poser le plat", ["bowl_beans"]]],
+	"carrots": [["peeler", "Éplucher", ["raw_carrots"]], ["pot", "Cuire", ["peeled_carrots"]], ["counter", "Ajouter du beurre", ["bowl_carrots", "butter"]], ["dish", "Poser le plat", ["bowl_carrots"]]],
+	"fries": [["fryer", "Frire", ["raw_fries"]], ["dish", "Poser le plat", ["fries"]]],
+	"fresh_fries": [["peeler", "Éplucher", ["raw_potatoes"]], ["cutter", "Couper", ["peeled"]], ["fryer", "Frire", ["raw_fries"]], ["dish", "Poser le plat", ["fries"]]],
+	"grated_carrots": [["peeler", "Éplucher", ["raw_carrots"]], ["cutter", "Râper", ["peeled_carrots"]], ["counter", "Ajouter du citron", ["grated_carrots", "lemons"]], ["cold_0", "Remplir", ["grated_carrots"]]],
+	"cucumbers": [["cutter", "Couper", ["raw_cucumbers"]], ["counter", "Mélanger", ["bowl_cucumbers", "lemons", "cream"]], ["cold_0", "Remplir", ["bowl_cucumbers"]]],
+	"yogurt": [["cart", "Charger", ["yogurt"]], ["cold_1", "Remplir", ["yogurt"]]],
+	"fruit": [["cart", "Charger", ["apples", "oranges", "pears"]], ["cold_1", "Remplir", ["apples", "oranges", "pears"]]],
+	"omelette": [["mixer", "Mélanger", ["eggs", "milk"]], ["grill", "Cuire", ["beaten_eggs"]], ["dish", "Poser le plat", ["omelettes"]]],
+	"lentils": [["grill", "Griller", ["raw_sausage"]], ["prep_board", "Couper", ["onions"]], ["pot", "Cuire", ["raw_lentils"]], ["pot", "Ajouter", ["sausages", "cut_onions"]], ["dish", "Poser le plat", ["lentil_dish"]]],
+	"dauphinois": [["peeler", "Éplucher", ["raw_potatoes"]], ["prep_board", "Garnir", ["peeled", "garlic"]], ["prep_board", "Recouvrir", ["cream", "cheese"]], ["oven", "Cuire", ["raw_dauphinois"]], ["dish", "Poser le plat", ["dauphinois"]]],
+	"couscous": [["grill", "Griller", ["raw_merguez"]], ["prep_board", "Couper", ["raw_courgettes"]], ["pot", "Cuire", ["semolina"]], ["pot", "Ajouter", ["merguez", "cut_courgettes"]], ["dish", "Poser le plat", ["couscous"]]],
+	"chili": [["grill", "Griller", ["raw_steak"]], ["prep_board", "Couper", ["onions"]], ["pot", "Cuire", ["red_beans"]], ["pot", "Ajouter", ["steaks", "cut_onions"]], ["dish", "Poser le plat", ["chili"]]],
+	"curry": [["oven", "Rôtir", ["raw_chicken"]], ["prep_board", "Couper", ["onions"]], ["pot", "Cuire", ["raw_rice"]], ["pot", "Ajouter", ["roast_chicken", "cut_onions", "curry_sauce"]], ["dish", "Poser le plat", ["curry"]]],
+	"paella": [["oven", "Rôtir", ["raw_chicken"]], ["prep_board", "Couper", ["peppers"]], ["pot", "Cuire", ["raw_rice"]], ["pot", "Ajouter", ["roast_chicken", "cut_peppers", "prawns"]], ["dish", "Poser le plat", ["paella"]]],
+	"bread": [["cutter", "Couper", ["baguettes"]], ["dish", "Poser le plat", ["bread"]]],
+	"galette": [["mixer", "Mélanger", ["almonds", "sugar", "butter"]], ["prep_board", "Garnir", ["pastry", "frangipane"]], ["prep_board", "Recouvrir", ["pastry", "eggs"]], ["oven", "Cuire", ["raw_galette"]], ["prep_board", "Couper", ["galette"]], ["cold_1", "Remplir", ["galette_slices"]]],
+	"crepes": [["mixer", "Mélanger", ["flour", "eggs", "milk", "sugar"]], ["grill", "Cuire", ["batter"]], ["counter", "Ajouter du sucre", ["plain_crepes", "sugar"]], ["cold_1", "Remplir", ["crepes"]]],
+	"donuts": [["mixer", "Mélanger", ["flour", "eggs", "milk", "sugar"]], ["prep_board", "Découper", ["dough"]], ["fryer", "Frire", ["raw_donuts"]], ["counter", "Ajouter du sucre", ["plain_donuts", "sugar"]], ["cold_1", "Remplir", ["donuts"]]],
+	"log": [["mixer", "Mélanger", ["flour", "eggs", "sugar"]], ["oven", "Cuire", ["log_batter"]], ["counter", "Garnir", ["sponge", "cream", "chocolate"]], ["prep_board", "Couper", ["raw_log"]], ["cold_1", "Remplir", ["log_slices"]]],
+	"croque": [["cutter", "Râper", ["cheese"]], ["prep_board", "Garnir", ["toast", "ham"]], ["prep_board", "Recouvrir", ["grated_cheese"]], ["oven", "Cuire", ["raw_croque"]], ["dish", "Poser le plat", ["croques"]]],
+	"quiche": [["cutter", "Couper", ["ham"]], ["prep_board", "Garnir", ["pastry", "diced_ham"]], ["prep_board", "Verser", ["eggs", "cream"]], ["oven", "Cuire", ["raw_quiche"]], ["dish", "Poser le plat", ["quiche"]]],
+	"cordon": [["fryer", "Frire", ["raw_cordon"]], ["dish", "Poser le plat", ["cordons"]]],
+	"tartiflette": [["peeler", "Éplucher", ["raw_potatoes"]], ["prep_board", "Garnir", ["peeled", "ham", "cheese"]], ["oven", "Cuire", ["raw_tartiflette"]], ["dish", "Poser le plat", ["tartiflette"]]],
+	"beef_carrots": [["peeler", "Éplucher", ["raw_carrots"]], ["grill", "Griller", ["raw_beef"]], ["pot", "Cuire", ["beef", "peeled_carrots"]], ["dish", "Poser le plat", ["beef_stew"]]],
+	"ratatouille": [["cutter", "Couper", ["raw_courgettes", "raw_aubergines", "tomatoes"]], ["pot", "Cuire", ["cut_courgettes", "cut_aubergines", "sliced_tomatoes"]], ["dish", "Poser le plat", ["ratatouille"]]],
+	"soup": [["peeler", "Éplucher", ["raw_carrots", "raw_potatoes"]], ["pot", "Cuire", ["peeled_carrots", "peeled", "cream"]], ["cold_0", "Remplir", ["soup"]]],
+	"egg_mayo": [["pot", "Cuire", ["eggs"]], ["prep_board", "Garnir", ["salad", "boiled_eggs", "mayo"]], ["cold_0", "Remplir", ["egg_mayo"]]],
+	"tomato_salad": [["cutter", "Couper", ["tomatoes"]], ["cold_0", "Remplir", ["cut_tomatoes"]]],
+	"tart": [["cutter", "Couper", ["apples"]], ["prep_board", "Garnir", ["pastry", "cut_apples", "sugar"]], ["oven", "Cuire", ["raw_tart"]], ["cold_1", "Remplir", ["tart"]]],
+	"mousse": [["pot", "Fondre", ["chocolate"]], ["prep_board", "Mélanger", ["melted_chocolate", "eggs", "sugar"]], ["cold_1", "Remplir", ["mousse"]]],
+	"compote": [["peeler", "Éplucher", ["apples"]], ["pot", "Cuire", ["peeled_apples", "sugar"]], ["cold_1", "Remplir", ["compote"]]],
 	# What every day needs.
 	"shop": [["order", "Commander\nles ingrédients"], ["", "Charger les caisses\nsur le chariot", "dolly"], ["fridge", "Tout ranger\nau bon endroit"]],
 	"serve": [["plates", "Préparer l'assiette\ncommandée"], ["", "Servir\nl'enfant", "kid"]],
@@ -68,6 +67,7 @@ const HOW := {
 	"allergies": [["", "L'aliment barré\nest interdit", "allergy"], ["dish", "Servir\nautre chose"], ["bin", "Jeter une assiette\nmal servie"]],
 	"picnic": [["", "Prendre\nun sac", "bag"], ["dish", "Mettre les plats\ndans le sac"], ["", "Donner le sac\nà l'enfant", "kid"]],
 	"toilets": [["", "Balayer\nle papier", "broom"], ["", "Éponger\nles flaques", "puddle"], ["", "Remettre\ndu papier", "toilet_paper"], ["", "Remettre\ndu savon", "soap"]],
+	"inspector": [["", "Balayer et éponger\npartout", "broom"], ["bin", "Vider\nla poubelle"], ["", "Remettre\npapier et savon", "toilet_paper"], ["", "Plus de 10 / 20\nrapporte des pièces", "inspection"]],
 	"power": [["", "Le courant\nest coupé", "power"], ["", "Relever les manettes\nau local électrique", "lever"]],
 	"breaks": [["", "Une machine\nest en panne", "broken"], ["", "Prendre la clé\nau local électrique", "wrench"], ["", "Réparer\nla machine", "repair"]],
 	"strike": [["", "Les enfants\nfont grève", "strike"], ["", "Ils refusent\nles légumes", "no_vegetables"], ["dish", "Cuisiner le plat\nréclamé"], ["", "Le service\nreprend", "kid"]],
@@ -78,12 +78,12 @@ const HOW := {
 ## machine that everything written before it goes in.
 const IN_SHORT := {
 	"steak": ["raw_steak", "grill"],
-	"fish": ["fillets", "eggs", "breadcrumbs", "fryer", "lemons"],
+	"fish": ["fillets", "eggs", "breadcrumbs", "fryer"],
 	"chicken": ["raw_chicken", "butter", "herbs", "oven"],
-	"pasta": ["raw_pasta", "pot", "sink", "raw_steak", "grill", "sauce", "onions", "pot"],
+	"pasta": ["raw_spaghetti", "pot", "sink", "raw_steak", "grill", "sauce", "onions", "pot"],
 	"tomato_pasta": ["raw_pasta", "pot", "sink", "tomatoes", "onions", "pot"],
 	"carbonara": ["raw_pasta", "pot", "sink", "bacon", "grill", "eggs", "cream", "pot"],
-	"pizza": ["flour", "mixer", "sauce", "ham", "cheese", "cutter", "prep_board", "oven", "prep_board"],
+	"pizza": ["flour", "mixer", "sauce", "ham", "cheese", "cutter", "prep_board", "oven"],
 	"lasagna": ["flour", "milk", "butter", "mixer", "sheets", "ragu", "cheese", "prep_board", "oven"],
 	"hachis": ["raw_potatoes", "peeler", "pot", "milk", "butter", "mixer", "raw_steak", "grill", "cheese", "cutter", "prep_board", "oven"],
 	"burger": ["buns", "raw_steak", "grill", "cheese", "cutter", "salad", "tomatoes"],
@@ -127,16 +127,33 @@ const TOPICS := {"shop": ["Commander", "truck", 0], "serve": ["Servir", "plate",
 	"messes": ["Ménage", "broom", Config.FROM_DAY.messes], "rubbish": ["Poubelle", "rubbish", Config.FROM_DAY.rubbish], "allergies": ["Allergies", "allergy", Config.FROM_DAY.allergies],
 	"picnic": ["Pique-nique", "bag", Config.FROM_DAY.picnic],
 	"power": ["Courant", "power", Config.FROM_DAY.power], "cuts": ["Bobos", "plaster", Config.FROM_DAY.cuts], "fights": ["Bagarres", "fight", Config.FROM_DAY.fights],
-	"strike": ["Grève", "strike", Config.FROM_DAY.strike],
-	"toilets": ["Toilettes", "toilets", -1],  # see FROM_DAY
+	"strike": ["Grève", "strike", -1],
+	"toilets": ["Toilettes", "toilets", -1], "inspector": ["Inspection", "inspection", -1],  # see firsts()
 	"breaks": ["Pannes", "wrench", Config.FROM_DAY.breaks]}
 ## How many steps on each row, for so many of them.
-const ROWS := {4: [2, 2], 5: [3, 2], 6: [3, 3]}
+const ROWS := {4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4]}
+## The name of each place, as it is said on a step.
+const PLACES := {"mixer": "Batteur", "cutter": "Découpeuse", "prep_board": "Planche", "oven": "Four", "pot": "Marmite", "grill": "Plaque", "fryer": "Friteuse", "peeler": "Éplucheuse",
+	"sink": "Évier", "counter": "Plan de travail", "dish": "Comptoir", "cart": "Chariot", "cold_0": "Entrées", "cold_1": "Desserts"}
 ## These stay hidden until they are there: Config.FIRST_MACHINES and Config.MACHINES.
 const UNLOCKED := ["fridge", "grill", "pot", "oven", "fryer", "freezer", "cutter", "peeler", "pantry"]
 ## What a new machine is wanted for, the best first (`brings`).
 const WANTED := ["chicken", "pizza", "lasagna", "fresh_fries", "fries", "mash", "grated_carrots", "donuts", "cucumbers", "carrots", "bread",
 	"galette", "curry", "paella", "hachis", "dauphinois", "croque", "quiche", "tart", "tartiflette", "cordon", "ratatouille", "soup", "compote", "beef_carrots", "tomato_salad"]
+
+
+## The picture of one step: where it is done, or what comes out. On the board, a knife for what is cut and a rolling pin for the rest.
+static func picture_of(step: Array) -> String:
+	if step[0] == "":
+		return step[2]
+	if step[0] == "cart":
+		return "cart"
+	return "at_cutting" if step[0] == "prep_board" and step[1].begins_with("Couper") else "at_" + step[0]
+
+
+## Is it a step of a dish, with what to take?
+static func is_of_dish(step: Array) -> bool:
+	return step.size() > 2 and step[2] is Array
 
 
 ## What a day asks cooks to make, main dishes first.
@@ -148,6 +165,19 @@ static func dishes(level: int, owned: Array = Config.MACHINES.keys(), recipes: V
 			out.append("plain_burger" if food == "burger" and not "cheese" in Menu.goods(day) else food)
 		if food == "fries" and "raw_potatoes" in Menu.goods(day) and "cutter" in owned:
 			out.append("fresh_fries")
+	return out
+
+
+## Explained the first day they can happen, whenever this kitchen gets there: older saves are past that day.
+const WHEN_FIRST := ["toilets", "strike", "inspector"]
+
+
+## Those of today. The strike and the inspector wait for a day when nothing else is new. `can_strike`: does the menu fit?
+static func firsts(level: int, known: Array, can_strike: bool) -> Array:
+	var is_quiet: bool = not Config.TROUBLES.any(func(other): return not other in WHEN_FIRST and Config.FROM_DAY[other] == level)
+	var out := WHEN_FIRST.filter(func(what): return level >= Config.FROM_DAY[what] and not what in known and (what == "toilets" or is_quiet) and (what != "strike" or can_strike))
+	if "strike" in out:
+		out.erase("inspector")
 	return out
 
 

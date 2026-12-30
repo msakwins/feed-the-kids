@@ -9,6 +9,7 @@ const Fire = preload("res://src/art/fire.gd")
 const Damage = preload("res://src/stations/damage.gd")
 const FloatCard = preload("res://src/stations/float_card.gd")
 
+const PALE := Color(0.96, 0.92, 0.85)
 const RING_ABOVE := 0.42  # the time left before food burns, over what stands on the machine
 
 const PIPS := 10
@@ -44,6 +45,9 @@ var _ring: FloatCard  # …and so the time left
 var _damage: Damage  # only on machines that break down
 var _loose: Array[Node3D] = []  # the parts of the door that comes off…
 var _loose_at := []  # …where it is, and its size
+var _doors := []  # [where, its size, it]
+var _door_handles: Array[Node3D] = []
+var _only := {}  # part -> the first and the last improvement it shows with
 
 
 func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
@@ -58,15 +62,68 @@ func holds(_put := what) -> int:
 
 ## What the shop did last to it, see Config.UPGRADES.
 func _improved() -> Dictionary:
-	var times: int = game.layout.upgrades.get(kind, 0)
-	return Config.UPGRADES[kind].levels[times - 1] if times > 0 and Config.UPGRADES.has(kind) else {}
+	var model := Config.model(kind)
+	var times: int = game.layout.upgrades.get(model, 0)
+	return Config.UPGRADES[model].levels[times - 1] if times > 0 and Config.UPGRADES.has(model) else {}
 
 
 func equip() -> void:
 	if _usual_time == 0.0:
 		_usual_time = cook_time
 	cook_time = _improved().get("time", _usual_time)
+	_dress()
 	super()
+
+
+## How many times the shop improved it.
+func _level() -> int:
+	return 0 if game.layout == null else game.layout.upgrades.get(Config.model(kind), 0)
+
+
+## All of its looks are there, one shows.
+func _dress() -> void:
+	var level := _level()
+	for part: Node3D in _only:
+		part.visible = level >= _only[part][0] and level <= _only[part][1]
+
+
+## This part is there from one improvement to another (0 = none yet).
+func _when(part: Node3D, from: int, to := 2) -> Node3D:
+	_only[part] = [from, to]
+	return part
+
+
+func _improve() -> void:
+	if Config.UPGRADES.has(Config.model(kind)):
+		_finer_front()
+		_dress_up()
+
+
+## What each machine gets besides its front.
+func _dress_up() -> void:
+	pass
+
+
+## The colours change places: a pale band with coloured buttons, coloured doors with long pale handles.
+func _finer_front() -> void:
+	var y := _lamp.position.y
+	Shapes.rbox(_when(Shapes.pivot(self), 1), Vector3(size.x - 0.02, 0.172, 0.052), Vector3(0, y - 0.005, front - 0.0055), PALE, 0.025, "enamel")
+	for knob in _knobs:
+		for part in knob.get_children():
+			_when(part, 0, 0)
+		var new := _when(Shapes.pivot(knob), 1)
+		Shapes.part(new, Shapes.lathe(PackedVector2Array([Vector2(0, 0.05), Vector2(0.024, 0.05), Vector2(0.034, 0.046), Vector2(0.04, 0.036), Vector2(0.044, 0.014), Vector2(0.05, 0.008), Vector2(0.05, 0.0), Vector2(0, 0.0)])), Vector3.ZERO, accent, "enamel").rotation.x = -PI / 2.0
+		Shapes.rbox(new, Vector3(0.013, 0.036, 0.008), Vector3(0, 0.014, -0.05), PALE, 0.004)
+	for handle: Node3D in _door_handles:
+		_when(handle, 0, 0)
+	for door: Array in _doors:  # on the plain one: it hangs with it when the machine is broken
+		_colored_door(_when(Shapes.pivot(door[2]), 1), Vector3(door[0].x, door[0].y, front - 0.004), door[1])
+
+
+func _colored_door(on: Node3D, at: Vector3, door: Vector2) -> void:
+	Shapes.rbox(on, Vector3(door.x, door.y, Fittings.DOOR_DEEP * 2.0), at, accent, 0.03, "enamel")
+	Shapes.rbox(on, Vector3(door.x - 0.1, door.y - 0.16, 0.02), at + Vector3(0, -0.035, -Fittings.DOOR_DEEP), accent.lightened(0.08), 0.0095, "enamel")
+	Fittings.handle(on, at + Vector3(0, door.y / 2.0 - 0.055, -Fittings.DOOR_DEEP + 0.012), door.x - 0.12, false, PALE, 0.013)
 
 
 ## `n` more of the same. It does not start yet.
@@ -96,10 +153,11 @@ func _ready() -> void:
 		_ring = FloatCard.new()
 		_ring.position = Vector3(0, top + sign_above + RING_ABOVE, 0)
 		add_child(_ring)
-	if kind in Config.BREAKABLE:
+	if Config.model(kind) in Config.BREAKABLE:
 		_damage = Damage.new(_loose_at, _loose_knob(), front, top + sign_above)
 		add_child(_damage)
 		_damage.hang(self, _loose)
+	_dress()
 
 
 func reset() -> void:
@@ -144,7 +202,7 @@ func turn_off() -> void:
 
 ## Seconds once ready.
 func _burns_in() -> float:
-	return burn_time * game.service.pace().burn
+	return _improved().get("burn", burn_time) * game.service.pace().burn
 
 
 ## How far it is from being burnt, 0 to 1…
@@ -206,6 +264,10 @@ func progress() -> float:
 		"cooking":
 			return timer / cook_time
 	return 1.0
+
+
+func list_card() -> Node3D:
+	return _ring if _ring != null and _ring.visible else null
 
 
 func _process(delta: float) -> void:
@@ -416,12 +478,14 @@ func _add_steam(at: Vector3, area: Vector2) -> void:
 ## The first door of a machine is the one that comes off.
 func _door(at: Vector2, door: Vector2) -> void:
 	super(at, door)
+	_doors.append([at, door, get_child(-1)])
 	if _loose.is_empty():
 		_come_off(get_child(-1), at, door)
 
 
 func _door_handle(at: Vector2, door: Vector2, length: float, side := 0.0) -> void:
 	super(at, door, length, side)
+	_door_handles.append(get_child(-1))
 	if at == _loose_at[0]:
 		_loose.append(get_child(-1))
 

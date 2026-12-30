@@ -101,6 +101,11 @@ func leads(from: Vector3, to: Vector3) -> bool:
 	return _is_free(goal) and not _grid.get_id_path(_free_near(from), goal).is_empty()
 
 
+## The same, to the free place closest to there. Without one, route() goes straight on, through walls.
+func leads_near(from: Vector3, to: Vector3) -> bool:
+	return not _grid.get_id_path(_free_near(from), _free_near(to)).is_empty()
+
+
 ## The corners of the shortest way, without `from`. Ends next to `to` when
 ## something stands there.
 func route(from: Vector3, to: Vector3) -> Array[Vector3]:

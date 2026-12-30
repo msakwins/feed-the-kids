@@ -13,16 +13,17 @@ const NAMES := {
 	"steaks": "%d steaks cuits",
 	"cooked_fish": "%d poissons panés cuits",
 	"grated_cheese": "du fromage coupé",
-	"raw_pizza": "une pizza crue", "baked_pizza": "une pizza cuite, à couper", "slices": "%d parts de pizza",
+	"raw_pizza": "une pizza crue", "slices": "%d parts de pizza",
 	"fries": "%d portions de frites", "peeled": "%d pommes de terre épluchées",
 	"peeled_carrots": "%d carottes épluchées", "cooked_carrots": "%d portions de carottes",
 	"cooked_beans": "%d portions de haricots verts",
 	"roast_chicken": "%d cuisses de poulet rôties",
-	"bolognese": "%d portions de pâtes bolognaise",
+	"bolognese": "%d portions de spaghettis bolognaise",
 	"grated_carrots": "%d portions de carottes râpées", "cucumbers": "%d salades de concombre",
 	"napolitana": "%d portions de pâtes à la tomate",
 	"carbonara": "%d portions de pâtes carbonara",
 	"boiled_pasta": "la marmite de pâtes, à égoutter", "drained_pasta": "la marmite de pâtes",
+	"boiled_spaghetti": "la marmite de spaghettis, à égoutter", "drained_spaghetti": "la marmite de spaghettis",
 	"raw_lasagna": "un plat de lasagnes à mettre au four", "lasagna": "%d parts de lasagnes",
 	"raw_hachis": "un hachis parmentier à mettre au four", "hachis": "%d parts de hachis parmentier", "mash": "%d portions de purée",
 	"burgers": "%d burgers", "burger_tray": "le plateau de burgers",
@@ -38,7 +39,7 @@ const NAMES := {
 	"soup": "%d bols de soupe", "boiled_eggs": "%d œufs durs", "egg_mayo": "%d œufs mayonnaise", "cut_apples": "%d pommes coupées", "peeled_apples": "%d pommes épluchées",
 	"raw_tart": "une tarte à mettre au four", "tart": "%d parts de tarte", "melted_chocolate": "du chocolat fondu", "mousse": "%d mousses au chocolat", "compote": "%d compotes",
 	"boiled_potatoes": "%d pommes de terre cuites", "beaten_eggs": "des œufs battus", "batter": "de la pâte à crêpes", "dough": "de la pâte à beignets", "frangipane": "de la frangipane", "white_sauce": "de la sauce blanche", "pizza_dough": "de la pâte à pizza",
-	"raw_steak": "%d steaks crus", "raw_fish": "%d poissons panés crus", "fried_fish": "%d poissons panés sans citron", "herb_chicken": "%d cuisses de poulet aux herbes",
+	"raw_steak": "%d steaks crus", "raw_fish": "%d poissons panés crus", "herb_chicken": "%d cuisses de poulet aux herbes",
 	"plain_beans": "%d portions de haricots verts", "plain_peas": "%d portions de petits pois", "plain_broccoli": "%d portions de brocolis", "plain_carrots": "%d portions de carottes",
 	"ragu": "de la sauce bolognaise", "sauce": "de la sauce tomate", "carbo": "de la sauce carbonara", "cut_onions": "%d oignons coupés", "cut_peppers": "%d poivrons coupés",
 	"cut_cucumbers": "%d concombres coupés", "shredded_carrots": "%d portions de carottes râpées", "plain_crepes": "%d crêpes sans sucre", "raw_donuts": "%d beignets crus", "plain_donuts": "%d beignets sans sucre",
@@ -51,14 +52,15 @@ const NAMES := {
 ## The card at the bottom of the screen: type -> [picture, name, how it is].
 const CARDS := {
 	"raw_steak": ["raw_steak", "Steaks", "crus"], "steaks": ["steaks", "Steaks", "cuits"],
-	"raw_fish": ["raw_fish", "Poisson pané", "cru"], "fried_fish": ["fried_fish", "Poisson pané", "sans citron"], "cooked_fish": ["cooked_fish", "Poisson pané", "cuit"], "fillets": ["fillets", "Poisson", "cru"], "breadcrumbs": ["breadcrumbs", "Chapelure", ""], "lemons": ["lemons", "Citrons", ""],
+	"raw_fish": ["raw_fish", "Poisson pané", "cru"], "cooked_fish": ["cooked_fish", "Poisson pané", "cuit"], "fillets": ["fillets", "Poisson", "cru"], "breadcrumbs": ["breadcrumbs", "Chapelure", ""], "lemons": ["lemons", "Citrons", ""],
 	"onions": ["onions", "Oignons", "entiers"], "cut_onions": ["cut_onions", "Oignons", "coupés"], "peppers": ["peppers", "Poivrons", "entiers"], "cut_peppers": ["cut_peppers", "Poivrons", "coupés"],
 	"garlic": ["garlic", "Ail", ""], "herbs": ["herbs", "Herbes", ""], "bacon": ["bacon", "Lardons", "crus"], "grilled_bacon": ["grilled_bacon", "Lardons", "grillés"],
 	"raw_chicken": ["raw_chicken", "Poulet", "cru"], "herb_chicken": ["herb_chicken", "Poulet", "aux herbes"], "roast_chicken": ["roast_chicken", "Poulet", "rôti"],
 	"flour": ["flour", "Farine", ""], "sauce": ["sauce", "Sauce tomate", ""], "cheese": ["cheese", "Fromage", "entier"], "grated_cheese": ["grated_cheese", "Fromage", "coupé"],
-	"raw_pizza": ["raw_pizza", "Pizza", "crue"], "baked_pizza": ["pizza", "Pizza", "à couper"], "slices": ["slices", "Pizza", "en parts"],
-	"raw_pasta": ["raw_pasta", "Pâtes", "crues"], "boiled_pasta": ["boiled_pasta", "Pâtes", "à égoutter"], "drained_pasta": ["boiled_pasta", "Pâtes", "égouttées"], "ragu": ["ragu", "Sauce bolognaise", ""], "carbo": ["carbo", "Sauce carbonara", ""],
-	"bolognese": ["bolognese", "Pâtes", "bolognaise"], "napolitana": ["napolitana", "Pâtes", "à la tomate"], "carbonara": ["carbonara", "Pâtes", "carbonara"],
+	"raw_pizza": ["raw_pizza", "Pizza", "crue"], "slices": ["slices", "Pizza", "en parts"],
+	"raw_pasta": ["raw_pasta", "Pâtes", "crues"], "boiled_pasta": ["boiled_pasta", "Pâtes", "à égoutter"], "drained_pasta": ["boiled_pasta", "Pâtes", "égouttées"],
+	"raw_spaghetti": ["raw_spaghetti", "Spaghettis", "crus"], "boiled_spaghetti": ["boiled_spaghetti", "Spaghettis", "à égoutter"], "drained_spaghetti": ["boiled_spaghetti", "Spaghettis", "égouttés"], "ragu": ["ragu", "Sauce bolognaise", ""], "carbo": ["carbo", "Sauce carbonara", ""],
+	"bolognese": ["bolognese", "Spaghettis", "bolognaise"], "napolitana": ["napolitana", "Pâtes", "à la tomate"], "carbonara": ["carbonara", "Pâtes", "carbonara"],
 	"sheets": ["sheets", "Feuilles de lasagne", ""], "raw_lasagna": ["raw_lasagna", "Lasagnes", "crues"], "lasagna": ["lasagna", "Lasagnes", "en parts"],
 	"raw_hachis": ["raw_hachis", "Hachis parmentier", "cru"], "hachis": ["hachis", "Hachis parmentier", "en parts"],
 	"raw_fries": ["raw_fries", "Frites", "surgelées"], "fries": ["fries", "Frites", "cuites"], "mash": ["mash", "Purée", ""],
@@ -111,9 +113,10 @@ const CARTS := ["cart", "dolly"] + TRAY_CARTS
 ## There is one of each, with a place of its own on a wall (hook.gd).
 const TOOLS := ["broom", "medikit", "extinguisher", "wrench"]
 const FOR_TOILETS := ["toilet_paper", "soap"]
-const POTS := ["boiled_pasta", "drained_pasta"]  # the whole pot, off the stove (pot.gd)
+const STRAINS := {"boiled_pasta": "drained_pasta", "boiled_spaghetti": "drained_spaghetti"}  # at the sink
+const POTS := ["boiled_pasta", "drained_pasta", "boiled_spaghetti", "drained_spaghetti"]  # the whole pot, off the stove (pot.gd)
 const CARAFES := ["used_carafe", "clean_carafe"]
-const ONE := ["raw_pizza", "baked_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "raw_croque", "raw_quiche", "raw_tartiflette", "raw_tart", "log_batter", "sponge", "raw_log", "burnt", "rubbish"] + CARTS + TOOLS + FOR_TOILETS  # never counted
+const ONE := ["raw_pizza", "raw_lasagna", "raw_hachis", "raw_dauphinois", "raw_galette", "baked_galette", "raw_croque", "raw_quiche", "raw_tartiflette", "raw_tart", "log_batter", "sponge", "raw_log", "burnt", "rubbish"] + CARTS + TOOLS + FOR_TOILETS  # never counted
 
 
 static func new_plate(foods := []) -> Dictionary:

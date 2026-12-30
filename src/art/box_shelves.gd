@@ -3,19 +3,22 @@ extends Node3D
 ## each other, and as many boxes as it takes.
 
 const FoodBox = preload("res://src/art/food_box.gd")
+const ShelfFood = preload("res://src/art/shelf_food.gd")
 const OpenCrate = preload("res://src/art/open_crate.gd")
 
 var _places: Array  # where the bottom of each box can be
 var _size: Vector3
 var _has_lid: bool
+var _is_bare: bool  # no boxes: the food is right on the shelves
 var _boxes := {}  # good -> its boxes
 var _out := {}  # good -> how far its boxes are pulled out
 
 
-func _init(places: Array, size: Vector3, has_lid := true) -> void:
+func _init(places: Array, size: Vector3, has_lid := true, is_bare := false) -> void:
 	_places = places
 	_size = size
 	_has_lid = has_lid
+	_is_bare = is_bare
 
 
 func fill(goods: Array) -> void:
@@ -27,9 +30,11 @@ func fill(goods: Array) -> void:
 		_boxes[goods[i]] = []
 		var each := int(_places.size() / float(goods.size()))
 		for k in each:
-			var box: FoodBox = OpenCrate.new() if goods[i] in OpenCrate.Crate.VEGETABLES else FoodBox.new()
+			var box: FoodBox = ShelfFood.new() if _is_bare else OpenCrate.new() if goods[i] in OpenCrate.Crate.VEGETABLES else FoodBox.new()
 			box.position = _places[i * each + k]
 			add_child(box)
+			if _is_bare:
+				box.is_lowest = _places.all(func(place): return place.y >= box.position.y - 0.01)
 			box.build(goods[i], _size, _has_lid)
 			box.set_meta("place", box.position)
 			_boxes[goods[i]].append(box)

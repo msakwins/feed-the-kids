@@ -2,7 +2,7 @@ extends "res://src/art/dishes.gd"
 ## The classics of French canteens: quiche, tartiflette, ratatouille, soup, tarts… and what goes in
 ## them. Same rules as food.gd; dishes.gd asks for what it does not know from here.
 
-const Sculpt = preload("res://src/art/sculpt.gd")
+const Settle = preload("res://src/art/settle.gd")
 
 const MARKET := "res://src/art/market.gd"
 const HAM_FAT := Color(0.98, 0.83, 0.79)
@@ -232,8 +232,15 @@ static func croque(parent: Node, pos: Vector3, size: float, layers := 3, baked :
 			var spot := Shapes.sphere(it, 0.07 + 0.02 * (i % 3), 0.03, Vector3(0.3 * sin(i * 2.4), 0.322, 0.3 * cos(i * 2.9)), CHEESE_DONE)
 			spot.add_to_group(GRATIN_SPOT)
 			spot.add_to_group(GRATIN_MELTED)
+		_once_baked(it, "croque", func(on: Node3D): baked_croque(on, Vector3.ZERO, 1.04))
 	bake_pizza(it, baked)
 	return it
+
+
+## What is seen instead of the rest once it is baked: the same as on a plate.
+static func _once_baked(it: Node3D, key: String, put: Callable) -> void:
+	it.set_meta(DONE, true)
+	Settle.copy(it, Vector3.ZERO, "once_baked|" + key, put).add_to_group(DONE)
 
 
 ## Up to eight on a baking tray, `wide` for all of it.
@@ -290,6 +297,7 @@ static func quiche_slice(parent: Node, pos: Vector3, radius: float, layers := 4,
 			var spot := Shapes.sphere(slice, 0.055 + 0.015 * i, 0.014, Vector3([0.0, 0.08, -0.1][i], high, [0.48, 0.63, 0.72][i]), CHEESE_DONE)
 			spot.add_to_group(GRATIN_SPOT)
 			spot.add_to_group(GRATIN_MELTED)
+		_once_baked(slice, "quiche", func(on: Node3D): quiche(on, Vector3.ZERO, 1.0))
 	bake_pizza(slice, baked)
 	return slice
 
@@ -603,7 +611,7 @@ static func beef_stew(parent: Node, pos: Vector3, radius := 0.083, turned := 0.0
 		chunk(one, Vector3(0, -0.36, 0))
 	for i in 8:
 		var a: float = [0.35, 1.05, 1.75, 2.5, 3.2, 4.0, 4.75, 5.6][i]
-		var one := Shapes.part(it, _carrot_round(1.0), _around(a, 0.058 + 0.005 * (i % 2), 0.0165), Color(1.0, 0.5, 0.12), "clean")
+		var one := Shapes.part(it, _carrot_round(1.0), _around(a, 0.058 + 0.005 * (i % 2), 0.0165), CARROT_DONE, "clean")
 		one.scale = Vector3(0.86, 1.0, 0.86) * (1.0 + 0.1 * (i % 2))
 		one.rotation = Vector3(0.45 * sin(a), 0, -0.45 * cos(a)) + Vector3(0.12 * sin(i * 2.0), 0, 0.1)
 	for i in 9:

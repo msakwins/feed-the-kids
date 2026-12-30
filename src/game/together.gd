@@ -9,8 +9,7 @@ const STARTED := "started"
 ## What is made -> the dishes it is for, what it takes, and what is said to who forgets the rest. Of what it takes, the first
 ## is the main thing. The number: how many helpings one of them is enough for, 0 = any amount is enough.
 const JOINS := {
-	"raw_fish": {"for": ["fish"], "of": {"fillets": 1, "eggs": 0, "breadcrumbs": 0}, "left": "Poisson à paner"},
-	"cooked_fish": {"for": ["fish"], "of": {"fried_fish": 1, "lemons": 0}, "left": "Citron à ajouter"},
+	"raw_fish": {"for": ["fish"], "of": {"fillets": 1, "eggs": 0, "breadcrumbs": 0}, "left": "Œufs et chapelure à ajouter"},
 	"herb_chicken": {"for": ["chicken"], "of": {"raw_chicken": 1, "butter": 0, "herbs": 0}, "left": "Beurre et herbes à ajouter"},
 	"cooked_beans": {"for": ["beans"], "of": {"plain_beans": 1, "butter": 0}, "left": "Beurre à ajouter"},
 	"cooked_peas": {"for": ["peas"], "of": {"plain_peas": 1, "butter": 0}, "left": "Beurre à ajouter"},

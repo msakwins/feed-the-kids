@@ -61,8 +61,19 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 
 func _ready() -> void:
 	_build()
+	_improve()
 	Settle.still(self)
 	reset()
+
+
+## What floats over it now: the list of a dish, or the time left. See guide.gd.
+func list_card() -> Node3D:
+	return null
+
+
+## What the shop will change to its look.
+func _improve() -> void:
+	pass
 
 
 ## Its room moved along x, and it with the room.
@@ -200,6 +211,8 @@ func broken_turns() -> int:
 
 ## Machines come with the first day that needs them, then stay.
 func used_today() -> bool:
+	if kind in Config.MORE_MACHINES:  # it was bought, and is not in the inventory
+		return game.layout != null and game.layout.owns(kind) and not game.layout.is_away(kind)
 	return not kind in Steps.UNLOCKED or kind in game.service.machines and (game.layout == null or not game.layout.is_away(kind))
 
 

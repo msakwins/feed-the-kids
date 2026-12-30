@@ -46,6 +46,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Settle = preload("res://src/art/settle.gd")
 const OrderScreen = preload("res://src/ui/order_screen.gd")
 const Handbook = preload("res://src/ui/handbook.gd")
+const RobotScreen = preload("res://src/ui/robot_screen.gd")
 const Guide = preload("res://src/world/guide.gd")
 const Sounds = preload("res://src/audio/sounds.gd")
 const OptionsScreen = preload("res://src/ui/options_screen.gd")
@@ -94,6 +95,7 @@ var join_screen: CanvasLayer
 var cook_screen: CanvasLayer
 var order_screen: CanvasLayer
 var handbook: CanvasLayer
+var robot_screen: CanvasLayer
 var _from_shop := false  # this cook is placing what they just bought
 var sounds: Node
 
@@ -148,8 +150,9 @@ func _ready() -> void:
 	cook_screen = _part(CookScreen, "CookScreen")
 	order_screen = _part(OrderScreen, "OrderScreen")
 	handbook = _part(Handbook, "Handbook")
-	_part(Guide, "Guide")
-	_part(Pointer, "Pointer")
+	robot_screen = _part(RobotScreen, "RobotScreen")
+	var guide: Guide = _part(Guide, "Guide")
+	guide.pointer = _part(Pointer, "Pointer")
 
 	service.fast = options.fast
 	service.surprises = not options.calm
@@ -221,7 +224,7 @@ func on_a_screen() -> bool:
 
 
 func _screens_open() -> Array:
-	return [main_menu, level_screen, unlock_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen, handbook].filter(func(screen): return screen.visible)
+	return [main_menu, level_screen, unlock_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen, handbook, robot_screen].filter(func(screen): return screen.visible)
 
 
 ## The wheel goes through the inventory.
@@ -298,6 +301,7 @@ func _on_service_began() -> void:
 		everyone.ask()
 	order_screen.visible = false
 	handbook.visible = false
+	robot_screen.visible = false
 	level_screen.close()
 	unlock_screen.close()
 	hall_choice.close()

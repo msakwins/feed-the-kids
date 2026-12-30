@@ -11,6 +11,7 @@ const Calendar = preload("res://src/game/calendar.gd")
 const Steps = preload("res://src/game/steps.gd")
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
+const StepCard = preload("res://src/ui/step_card.gd")
 const ReadyCooks = preload("res://src/ui/ready_cooks.gd")
 
 const CARD := Vector2(1064, 488)  # room for the longest recipe: nothing moves from one tab to the next
@@ -20,6 +21,7 @@ const TAB := Vector2(250, 50)  # lower when there are many
 const THREE := [228.0, 138.0, 20]
 const TWO := [290.0, 142.0, 22]
 const ALONE := 160.0  # the picture, on a single row
+const RECIPE := [Vector2(240, 212), Vector2(176, 200)]  # a step of a dish: up to three on a row, or four
 const POP := 0.09  # seconds between two steps
 
 var game: Node
@@ -66,8 +68,7 @@ func open(level: int) -> void:
 	var owned: Array = game.service.next_owned()
 	var dishes := Steps.dishes(level, owned, game.service.next_recipes())
 	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
-	if level >= Config.FROM_DAY.toilets and not "toilets" in game.progress.known:
-		fresh.append("toilets")
+	fresh.append_array(Steps.firsts(level, game.progress.known, not Calendar.strike_options(level, owned, game.service.next_recipes()).is_empty()))
 	var machine := ""
 	if game.service.brings_machine():
 		fresh.append("machine")
@@ -134,7 +135,7 @@ func _build(level: int) -> void:
 	var inside := Kit.row(card, 0)
 	var list := Kit.column(inside, 4)
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var topics := Steps.topics(level) + (["toilets"] if "toilets" in _new else [])
+	var topics := Steps.topics(level) + Steps.WHEN_FIRST.filter(func(what): return what in _new)
 	var shop := topics.filter(func(what): return what == "shop")  # nothing to cook without it
 	var todo := _new.filter(func(what): return what == "machine") + shop + _dishes + topics.filter(func(what): return what != "shop")
 	for what: String in todo:
@@ -206,9 +207,9 @@ func _select(what: String) -> void:
 		sizes = [sizes[0], ALONE, TWO[2] if steps.size() < 3 else THREE[2]]
 	var i := 0
 	for n: int in rows:
-		var row := Kit.row(_page, 14)
+		var row := Kit.row(_page, 14 if not Steps.is_of_dish(steps[0]) else 8)
 		for _k in n:
-			_pop(_step(row, steps[i], sizes), i)
+			_pop(StepCard.build(row, i + 1, steps[i], RECIPE[0 if rows.max() < 4 else 1], _tint) if Steps.is_of_dish(steps[i]) else _step(row, steps[i], sizes), i)
 			i += 1
 
 
@@ -220,7 +221,7 @@ func _step(parent: Node, step: Array, sizes: Array) -> VBoxContainer:
 	column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # pictures stay in line, however long the words
 	var behind := Kit.inset(column, _tint, roundi(width / 2.0), Vector2.ZERO)
 	behind.custom_minimum_size = Vector2.ONE * width
-	var picture := Icon.new(step[2] if step[0] == "" else "at_" + step[0], width * 0.66)
+	var picture := Icon.new(Steps.picture_of(step), width * 0.66)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	behind.add_child(picture)
 	Kit.label(column, step[1], sizes[2]).add_theme_constant_override("line_spacing", -3)

@@ -7,7 +7,7 @@ const Tableware = preload("res://src/art/tableware.gd")
 
 const PAUSE := 0.35  # seconds between two plates
 const LETS_BY := 1.6  # how close a cook with something for the sink is
-const FOR_SINK := ["boiled_pasta", "used_carafe"]
+const FOR_SINK := ["boiled_pasta", "boiled_spaghetti", "used_carafe"]
 
 
 func _think(delta: float) -> void:

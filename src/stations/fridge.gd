@@ -46,7 +46,7 @@ func _build_inside() -> void:
 		Shapes.rbox(self, Vector3(size.x - WALL * 2.0, 0.02, 0.6), Vector3(0, _shelf_y(row), 0.02), Palette.CHINA, 0.005)
 		for side: float in [1.0, -1.0]:
 			spots.append(Vector3(side * 0.26, _shelf_y(row) + 0.01, -0.02))
-	_shelves = BoxShelves.new(spots, BOX)
+	_shelves = BoxShelves.new(spots, BOX, true, true)
 	places = spots.size()
 	_shelves.visible = false
 	add_child(_shelves)

@@ -87,7 +87,7 @@ func _back_door() -> void:
 	for side: float in [-1.0, 1.0]:
 		Shapes.rbox(self, Vector3(0.38, OUT.y, 0.08), at + Vector3(0, OUT.y / 2.0, side * (OUT.x / 2.0 - 0.03)), Palette.WOOD, 0.02)
 	Shapes.rbox(self, Vector3(0.38, 0.08, OUT.x), at + Vector3(0, OUT.y - 0.03, 0), Palette.WOOD, 0.02)
-	Shapes.rbox(self, Vector3(0.36, 0.012, OUT.x), at + Vector3(0, 0.018, 0), Palette.STEEL_DARK, 0.004)
+	Shapes.rbox(self, Vector3(0.42, 0.02, OUT.x), at + Vector3(-0.01, 0.022, 0), Palette.STEEL_DARK, 0.004)  # over the shadows on the floor, or they would flicker through it
 	for side: float in [-1.0, 1.0]:
 		_doors.append(_leaf(side))
 

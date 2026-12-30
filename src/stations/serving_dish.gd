@@ -1,29 +1,19 @@
 extends "res://src/stations/station.gd"
-## A big dish on the counter: cooks fill it with a batch, then fill kids'
-## plates from it. Any of today's foods goes in any empty one, and more of the same after that.
+## A place on the counter for the dish that cooks carry, or two of the same, to fill kids' plates from.
+## Any of today's foods goes in any empty one, and more of the same after that.
 ## With empty hands they take the food out again, to put it elsewhere.
 
 const Menu = preload("res://src/game/menu.gd")
 
-const Dishes = preload("res://src/art/dishes.gd")
-const BigDish = preload("res://src/art/big_dish.gd")
-
-const FLOOR := -0.012  # how deep the pan is, from the middle of the station
-const WALL := 0.02
-## Loose food: how many pieces fill the pan, and their colour.
-const LOOSE := {"fries": [230, Food.FRIES_DONE], "carrots": [330, Food.CARROT_DONE], "beans": [300, Food.BEANS_DONE],
-	"pasta": [360, Food.PASTA_SAUCED], "tomato_pasta": [360, Food.PASTA_TOMATO], "carbonara": [360, Food.PASTA_CREAM],
-	"broccoli": [110, Food.BROCCOLI_DONE], "peas": [420, Food.PEAS_DONE]}
+const ROUND := 0.9  # so that two tarts have room
 
 const APART := 5  # pictures between two foods that are made ready: together, they would be felt
 
 var _index := 0
-var _made := {}  # food of today -> [all of it, its heap or big dish or null, its pieces], hidden until it is brought
+var _made := {}  # food of today -> [all of it, its two dishes, how far they are from the middle], hidden until it is brought
 var _wait := 0
 var _holds := ""  # the last food put in it
-var _filled_with := ""
 var _contents: Node3D
-var _heap: Node3D  # loose food, or one big dish; the rest is laid out piece by piece in `units`
 
 
 func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
@@ -68,11 +58,9 @@ func _brought(hand) -> String:
 func prompt(hand) -> String:
 	var brought := _brought(hand)
 	if brought != "":
-		return "E : remplir le plat" if food() in ["", brought] and count < Config.DISH_MAX else ""
+		return "E : poser le plat" if food() in ["", brought] and count < Config.DISH_MAX else ""
 	if hand == null and count > 0:
 		return "E : reprendre · " + Menu.FOODS[food()].menu
-	if Items.is_type(hand, "baked_pizza") and food() in ["", "pizza"] and "pizza" in game.service.foods():
-		return "Pizza à couper"
 	return "E : servir " + Menu.FOODS[food()].name if _can_serve(hand) else ""
 
 
@@ -101,17 +89,8 @@ func _can_serve(hand) -> bool:
 	return count > 0 and Items.is_meal(hand) and Items.has_room_for(hand, food())
 
 
-## A gastronorm pan, open: four walls, a rolled lip, two handles, and a floor well below.
 func _build() -> void:
-	Shapes.rbox(self, Vector3(size.x - 0.01, 0.01, size.z - 0.01), Vector3(0, FLOOR - 0.005, 0), Palette.STEEL, 0.002)
-	Shapes.frame(self, Vector2(size.x, size.z), -top, WALL, size.y, Palette.STEEL)
-	Shapes.frame(self, Vector2(size.x + 0.03, size.z + 0.03), top - 0.006, 0.036, 0.014, Palette.STEEL.lightened(0.25))
-	# Shade along the foot of the walls.
-	for side: float in [-1.0, 1.0]:
-		Shapes.shadow(self, Vector2(size.x - 0.06, 0.005), Vector3(0, FLOOR + 0.002, side * (size.z / 2.0 - WALL)), 0.06, 0.4)
-		Shapes.shadow(self, Vector2(0.005, size.z - 0.06), Vector3(side * (size.x / 2.0 - WALL), FLOOR + 0.003, 0), 0.06, 0.4)
-		Shapes.rbox(self, Vector3(0.02, 0.018, 0.16), Vector3(side * (size.x / 2.0 + 0.026), top - 0.01, 0), Palette.STEEL_DARK, 0.007)
-	_contents = Shapes.pivot(self, Vector3(0, FLOOR, 0))
+	_contents = Shapes.pivot(self, Vector3(0, -top + 0.001, 0))
 
 
 ## Each food of the day is made ready before anyone brings it.
@@ -125,10 +104,6 @@ func _process(_delta: float) -> void:
 		if not old in today and old != food():
 			_made[old][0].queue_free()
 			_made.erase(old)
-			if old == _filled_with:
-				_filled_with = ""
-				_heap = null
-				units = []
 	for each: String in today:
 		if not _made.has(each):
 			_make(each)
@@ -149,62 +124,46 @@ func _look() -> Array:
 
 
 func _update_look() -> void:
-	if _filled_with != food() and food() != "":
-		_filled_with = food()
-		_fill()
-	if _heap != null:
-		_heap.show_part(count / float(Config.DISH_MAX))
-	super()
-
-
-## Shows the food it holds; `count` says how much of it.
-func _fill() -> void:
-	if not _made.has(food()):
+	if food() != "" and not _made.has(food()):
 		_make(food())
 	for each: String in _made:
 		_made[each][0].visible = each == food()
-	_heap = _made[food()][1]
-	units = _made[food()][2]
+	if food() != "":
+		for i in 2:
+			var here := clampi(count - i * Config.BATCH, 0, Config.BATCH)
+			_made[food()][1][i].visible = here > 0
+			if here > 0:
+				_made[food()][1][i].leave(here)
+			_made[food()][1][i].position *= Vector3(0, 1, 0)
+			if count > Config.BATCH:  # alone, it is in the middle
+				_made[food()][1][i].position += _made[food()][2] * (-1.0 if i == 0 else 1.0)
+	super()
 
 
+## What cooks carry it in: one, and room for another one.
 func _make(what: String) -> void:
 	var all := Shapes.pivot(_contents)
 	all.visible = false
-	var heap: Node3D = null
-	var pieces: Array[Node3D] = []
-	if what in LOOSE:
-		var look: Array = LOOSE[what]
-		var room := Vector2(size.x, size.z) - Vector2.ONE * (WALL * 2.0 + 0.01)
-		heap = Food.heap(all, Vector3.ZERO, what, look[1], look[0], room, false)
-	elif what in BigDish.KINDS:
-		heap = BigDish.new().fill(all, Vector3.ZERO, what, Vector2(size.x, size.z) - Vector2.ONE * (WALL * 2.0 + 0.004), Config.DISH_MAX, top - FLOOR - 0.014)
-	else:
-		for i in Config.DISH_MAX:
-			var at := Vector3(-0.27 + (i % 4) * 0.18, 0.003, -0.21 + int(i / 4.0) * 0.14)
-			pieces.append(Settle.copy(all, Vector3.ZERO, "served|%s|%d" % [what, i], _unit.bind(what, at, i)))
-	_made[what] = [all, heap, pieces]
-
-
-func _unit(all: Node3D, what: String, at: Vector3, i: int) -> Node3D:
-	match what:
-		"fish":
-			var fish := Food.fish(all, at + Vector3(0, 0.025, 0), Food.FISH_DONE, 0.145)
-			fish.rotation.y = 0.35 + (i % 3) * 0.12
-			return fish
-		"chicken":
-			var leg := Food.drumstick(all, at + Vector3(0, 0.03, 0), Food.CHICKEN_DONE, 0.155)
-			leg.rotation.y = 0.4 if i % 2 == 0 else 0.4 + PI
-			return leg
-		"lasagna", "hachis", "dauphinois", "tartiflette":  # one big gratin, cut into squares
-			return Food.portion(all, Vector3(at.x * 0.98, at.y, at.z), what, Vector2(0.17, 0.134))
-		"pizza":  # every other slice points the other way, so they fit
-			var turned := i % 2 == 1
-			var slice := Food.pizza_slice(all, at + Vector3(0, 0, 0.075 if turned else -0.075), 0.155)
-			slice.rotation.y = PI if turned else 0.0
-			return slice
-		"steak":
-			return Food.patty(all, at + Vector3(0, 0.02, 0), Food.STEAK_DONE, 0.067)
-	return Dishes.in_dish(all, at, what, i)
+	var both: Array[Node3D] = []
+	var aside := Vector3.ZERO  # how far from the middle, when there are two
+	for i in 2:
+		var view := HandView.new()
+		view.is_near = false
+		view.is_served = true
+		all.add_child(view)
+		view.show_hand({"t": Menu.FOODS[what].ready, "n": Config.BATCH})
+		var room: AABB = view.bounds()
+		if room.size.z > 0.36:  # round ones, side by side
+			view.scale = Vector3.ONE * ROUND
+			view.position.y = -room.position.y * ROUND
+			aside = Vector3(0.203, 0, 0)
+		else:
+			view.position.y = -room.position.y
+			aside = Vector3(0, 0, size.z / 4.0 - 0.002)
+		var under := Shapes.shadow(view, Vector2(room.size.x, room.size.z) * 0.84, Vector3(0, room.position.y + 0.001, 0), 0.05, 0.6, aside.x > 0.0)
+		under.name = "Shadow"
+		both.append(view)
+	_made[what] = [all, both, aside]
 
 
 func cooks_or_serves() -> bool:

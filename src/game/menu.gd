@@ -8,10 +8,10 @@ const Config = preload("res://src/game/config.gd")
 ## `needs`: what to buy (fries can be made from either one).
 const FOODS := {
 	"steak": {"name": "le steak", "menu": "Steak haché", "ready": "steaks", "needs": ["raw_steak"]},
-	"fish": {"name": "le poisson", "menu": "Poisson pané", "ready": "cooked_fish", "needs": ["fillets", "eggs", "breadcrumbs", "lemons"]},
+	"fish": {"name": "le poisson", "menu": "Poisson pané", "ready": "cooked_fish", "needs": ["fillets", "eggs", "breadcrumbs"]},
 	"pizza": {"name": "la part de pizza", "menu": "Pizza jambon fromage", "ready": "slices", "needs": ["flour", "sauce", "ham", "cheese"]},
 	"chicken": {"name": "le poulet", "menu": "Poulet rôti", "ready": "roast_chicken", "needs": ["raw_chicken", "butter", "herbs"]},
-	"pasta": {"name": "les pâtes bolognaise", "menu": "Pâtes bolognaise", "ready": "bolognese", "needs": ["raw_pasta", "raw_steak", "onions", "sauce"]},
+	"pasta": {"name": "les spaghettis bolognaise", "menu": "Spaghettis bolognaise", "ready": "bolognese", "needs": ["raw_spaghetti", "raw_steak", "onions", "sauce"]},
 	"tomato_pasta": {"name": "les pâtes à la tomate", "menu": "Pâtes à la tomate", "ready": "napolitana", "needs": ["raw_pasta", "tomatoes", "onions"]},
 	"carbonara": {"name": "les pâtes carbonara", "menu": "Pâtes carbonara", "ready": "carbonara", "needs": ["raw_pasta", "eggs", "cream", "bacon"]},
 	"lasagna": {"name": "les lasagnes", "menu": "Lasagnes", "ready": "lasagna", "needs": ["flour", "milk", "butter", "sheets", "ragu", "cheese"]},
@@ -65,6 +65,7 @@ const GOODS := {
 	"fillets": {"name": "Poisson", "words": "filets de poisson"},
 	"raw_chicken": {"name": "Poulet", "words": "cuisses de poulet"},
 	"raw_pasta": {"name": "Pâtes", "unit": "paquet", "of": "de pâtes", "per": 8},
+	"raw_spaghetti": {"name": "Spaghettis", "unit": "paquet", "of": "de spaghettis", "per": 8},
 	"ragu": {"name": "Sauce bolognaise", "unit": "pot", "of": "de sauce bolognaise", "per": 8},
 	"sheets": {"name": "Feuilles de lasagne", "unit": "paquet", "of": "de feuilles de lasagne", "per": 8},
 	"flour": {"name": "Farine", "unit": "sac", "of": "de farine", "per": 8},
@@ -135,7 +136,7 @@ const WITH_DOUGH := ["pizza", "burger", "croque", "quiche"]  # no bread with tho
 
 ## Made for one dish only, on the days there is one.
 const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille", "tomato_pasta", "burger"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche", "pizza"], "boiled_potatoes": ["mash", "hachis"],
-	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"]}
+	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"], "raw_fries": ["fries"]}
 
 
 ## Is this worth making today?
@@ -148,9 +149,9 @@ static func foods(day: Dictionary) -> Array:
 	return day.mains + day.sides + (["bread"] if day.get("bread", false) else [])
 
 
-## The day's starter ("" = none) and its two desserts.
+## The day's starter and its two desserts ("" = none).
 static func cold(day: Dictionary) -> Array:
-	return [day.starter] + day.desserts
+	return [day.starter] + (day.desserts if not day.desserts.is_empty() else ["", ""])
 
 
 ## What can be put out for a food: any fruit will do.

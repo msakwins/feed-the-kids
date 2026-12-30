@@ -21,14 +21,14 @@ const HALL_LINE := Rect2(-6.9, -4.7, 13.8, 1.5)  # the rest of it, along the ser
 const HALL_REACH := 12.0  # tables can be placed from the kitchen
 const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -12.0, 1.9, 2.3), Rect2(-5.1, -11.6, 2.6, 1.85)]
 # In front of the toilets and of the painting (its middle is at z = 0 here): x is from the right wall.
-const BY_TOILETS := Rect2(-0.7, -10.1, 0.7, 1.5)
+const BY_TOILETS := Rect2(-1.4, -10.1, 1.4, 1.5)
 const BY_PAINTING := Rect2(-1.0, -0.7, 1.0, 1.4)
-const NEW_ONES := ["fryer", "cutter", "peeler", "oven", "dishwasher"]  # machines that come later: cooks choose where they go
+const NEW_ONES := ["fryer", "cutter", "peeler", "oven", "dishwasher"] + Config.MORE_MACHINES  # machines that come later: cooks choose where they go
 const HALL_THINGS := ["water", "cold_0", "cold_1"]  # besides its tables
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
 ## What each piece is called on screen.
 const NAMES := {
-	"fridge": "réfrigérateur", "grill": "plaque", "pot": "marmite", "oven": "four", "fryer": "friteuse",
+	"fridge": "réfrigérateur", "grill": "plaque", "grill_2": "plaque", "grill_3": "plaque", "pot": "marmite", "pot_2": "marmite", "oven": "four", "fryer": "friteuse",
 	"freezer": "congélateur", "bin": "poubelle", "dishwasher": "lave-vaisselle",
 	"pantry": "étagères", "pantry_2": "étagères", "pantry_3": "étagères",
 	"sink": "évier", "water": "fontaine à eau", "cold_0": "entrées", "cold_1": "desserts",
@@ -203,9 +203,7 @@ func restore() -> void:
 	if is_there:
 		var had: int = clampi(file.get_value("kitchen", "tables", 0), 0, Config.TABLES.size())
 		first_tables = file.get_value("kitchen", "first_tables", -1)
-		school = file.get_value("kitchen", "size", _size_before(file))
-		if had > Config.SCHOOLS[0].tables:  # saved when the small one could have as many
-			school = maxi(school, 1)
+		school = _size_before(file) if _was_emptied(file) else file.get_value("kitchen", "size", _size_before(file))
 		kitchen = school
 		tables = clampi(had, tables_owned(), tables_max())
 		if had > tables:  # bought when this school had room for more
@@ -231,6 +229,8 @@ func restore() -> void:
 		for piece: String in _pieces:
 			if _in_the_way(piece) or not _room_of(piece).grow(0.2).encloses(_footprint(piece)):  # saved before this way or this wall existed
 				_place(piece, _pieces[piece].home)
+				if owns(piece) and not piece in stored and not _is_table(piece):  # a table has its place in the hall
+					stored.append(piece)
 		_bring_counter(game.progress.owned)
 		_untangle_counters()
 		_untangle_tables()
@@ -268,10 +268,14 @@ func _untangle_counters() -> void:
 			_find_place(piece)
 
 
-## The kitchen used to grow by itself, each week: a school from then has at least the size of its kitchen.
+## The size of a school saved before it was written down: only what was paid for, or what its machines need. Days played never make it grow.
 func _size_before(file: ConfigFile) -> int:
-	var weeks := int(game.progress.next_day() / float(Config.DAYS.size()))
-	return clampi(maxi(file.get_value("kitchen", "school", 0), maxi(weeks, Config.school_for(game.service.owned.size()))), 0, Config.SCHOOLS.size() - 1)
+	return clampi(maxi(file.get_value("kitchen", "school", 0), Config.school_for(game.service.owned.size())), 0, Config.SCHOOLS.size() - 1)
+
+
+## Old versions could lose a kitchen, and wrote an empty one instead, in a bigger school that nobody had paid for.
+func _was_emptied(file: ConfigFile) -> bool:
+	return not file.has_section_key("kitchen", "worktop") and ["places", "wares", "decor", "robots"].all(func(key): return file.has_section_key("kitchen", key) and file.get_value("kitchen", key).is_empty())
 
 
 ## The hall was arranged another way when this was saved: tables that ended up in one another all go home, and decor makes room.
@@ -353,6 +357,8 @@ func keys(target: Node) -> bool:
 			_store()
 	elif Input.is_action_just_pressed("category"):
 		game.hud.inventory.next_kind()
+	elif Input.is_action_just_pressed("inventory") and _held == "":
+		game.hud.inventory.use_mouse(not game.hud.inventory.has_mouse)
 	elif Input.is_action_just_pressed("restart") and _held != "":
 		var place: Array = _pieces[_held].place
 		_place(_held, [place[0], place[1], (place[2] + 1) % 4])
@@ -582,10 +588,10 @@ func stars() -> int:
 	return game.progress.stars() if game.network.is_host() else _host_stars
 
 
-## Does the shop sell it yet?
+## Does the shop sell it yet? `kind`: see Config.SHOP_DAYS.
 func is_for_sale(kind: String) -> bool:
 	var today: int = game.progress.next_day() if game.network.is_host() else _host_day
-	return game.service.all_machines or today >= Config.SHOP_DAYS.get(kind, 0) or game.robots.has(kind)
+	return game.service.all_machines or today + 1 >= Config.SHOP_DAYS.get(kind, 0) or game.robots.has(kind)
 
 
 ## The machine that was unlocked, until the end of the day it comes on.
@@ -626,6 +632,11 @@ func next_of(list: Dictionary, bought: Dictionary, kind: String) -> Dictionary:
 ## How many plates, trays… the canteen owns.
 func how_many(ware: String) -> int:
 	return Config.WARES[ware].count + Config.WARES[ware].more * wares.get(ware, 0)
+
+
+## Is this one more of a machine, that was bought?
+func owns(kind: String) -> bool:
+	return Config.MORE.keys().any(func(ware): return Config.MORE[ware].find(kind) in range(wares.get(ware, 0)))
 
 
 ## Where plates are washed: by hand, until there is a machine.
@@ -708,10 +719,10 @@ func _make(change: Array) -> void:
 			if _pieces.has(piece) and piece != _held and _may_store(piece):
 				stored.append(piece)
 				_show_counters()
-				game.worktop.settle()
+				_show_machines()
 		["table", _, var place]:
 			var price := table_price()
-			if price > 0 and savings() >= price:
+			if price > 0 and savings() >= price and is_for_sale("table"):
 				if _buying:  # the host was carrying this one
 					_put_back()
 				var piece := "hall_%d" % tables
@@ -723,7 +734,7 @@ func _make(change: Array) -> void:
 					_place(piece, _pieces[piece].home)
 		["counter", _, var place]:
 			var price := counter_price()
-			if price > 0 and savings() >= price:
+			if price > 0 and savings() >= price and is_for_sale("counters"):
 				if _buying:
 					_put_back()
 				var piece := "counter_%d" % (how_many("counters") + 1)
@@ -737,7 +748,7 @@ func _make(change: Array) -> void:
 				stored.erase(kind)
 				_show_machines()
 		["school"]:
-			if school + 1 < Config.SCHOOLS.size() and game.progress.spend(Config.SCHOOLS[school + 1].price):
+			if school + 1 < Config.SCHOOLS.size() and is_for_sale("school_%d" % (school + 2)) and game.progress.spend(Config.SCHOOLS[school + 1].price):
 				var wall := hall_right()
 				school += 1
 				tables = maxi(tables, tables_owned())
@@ -749,16 +760,19 @@ func _make(change: Array) -> void:
 				if not game.service.all_machines:
 					kitchen = school
 		["robot", var kind]:
-			if Config.ROBOTS.has(kind) and not game.robots.has(kind) and is_for_sale(kind) and game.progress.spend(Config.ROBOTS[kind].price):
-				game.robots.owned = game.robots.owned + [kind]
+			var one: String = game.robots.next_of(kind)
+			if Config.ROBOTS.has(kind) and one != "" and is_for_sale(kind) and game.progress.spend(Config.ROBOTS[kind].price):
+				game.robots.owned = game.robots.owned + [one]
 		["upgrade", var kind]:
 			var next := next_of(Config.UPGRADES, upgrades, kind) if Config.UPGRADES.has(kind) and kind in Config.FIRST_MACHINES + game.service.owned else {}
-			if not next.is_empty() and game.progress.spend(next.price):
+			if not next.is_empty() and is_for_sale(kind) and game.progress.spend(next.price):
 				_equip(upgrades.merged({kind: upgrades.get(kind, 0) + 1}, true), wares)
 		["ware", var kind]:
 			var next := next_of(Config.WARES, wares, kind) if Config.WARES.has(kind) else {}
-			if not next.is_empty() and stars() >= next.stars and game.progress.spend(next.price):
+			if not next.is_empty() and is_for_sale(kind) and stars() >= next.stars and game.progress.spend(next.price):
 				_equip(upgrades, wares.merged({kind: wares.get(kind, 0) + 1}, true))
+				if Config.MORE.has(kind):
+					put_away(Config.MORE[kind][wares[kind] - 1])
 				if kind == "counters":
 					_untangle_counters()
 		["new_decor", var kind, var place]:
@@ -780,6 +794,10 @@ func _send_home() -> void:
 	var before := _places()
 	var on_top: Dictionary = game.worktop.saved()
 	_apply({})
+	for kind: String in Config.MORE_MACHINES.filter(owns):  # those have no first place but the inventory
+		if not kind in stored and game.stations[kind].state == "idle":
+			stored.append(kind)
+	_show_machines()
 	game.worktop.show_all({})
 	_untangle_counters()
 	if _counters_there().any(func(piece): return not _has_place(piece)):
@@ -799,7 +817,7 @@ func has_room(area: Rect2, piece := "") -> bool:
 
 ## A new table, in the hands of this cook.
 func bring_table() -> void:
-	if table_price() > 0 and savings() >= table_price():
+	if is_for_sale("table") and table_price() > 0 and savings() >= table_price():
 		_buying = true
 		_held = "hall_%d" % tables
 		_held_from = _pieces[_held].home
@@ -810,7 +828,7 @@ func bring_table() -> void:
 
 ## The same with a counter.
 func bring_counter() -> void:
-	if counter_price() > 0 and savings() >= counter_price():
+	if is_for_sale("counters") and counter_price() > 0 and savings() >= counter_price():
 		_buying = true
 		_held = "counter_%d" % (how_many("counters") + 1)
 		_held_from = _pieces[_held].home
@@ -878,7 +896,7 @@ func _bring_counter(owned: Array) -> void:
 
 ## The new machines that wait.
 func new_ones() -> Array:
-	return NEW_ONES.filter(func(kind): return is_away(kind) and (kind == "dishwasher" or kind in game.service.machines))
+	return NEW_ONES.filter(func(kind): return is_away(kind) and (kind == "dishwasher" or kind in game.service.machines or owns(kind)))
 
 func _counters_there() -> Array:
 	return range(how_many("counters")).map(func(i): return "counter_%d" % (i + 1)).filter(func(piece): return not piece in stored)
@@ -907,8 +925,10 @@ func can_store() -> bool:
 	return game.worktop.holds_new() or _held != "" and not _buying and (_held in stored or _may_store(_held))
 
 
-## One table stays, and a counter for each small machine. Nothing lies on what goes.
+## One table stays, and a counter for each small machine. Nothing lies on what goes, nor cooks on it.
 func _may_store(piece: String) -> bool:
+	if owns(piece):
+		return not piece in stored and game.stations[piece].state == "idle" and game.stations[piece].broken_turns() == 0
 	var there := _tables_there() if _is_table(piece) else _counters_there() if _is_counter(piece) else []
 	return piece in there and there.size() > (1 if _is_table(piece) else game.worktop.most(game.service.owned)) and not game.hands.drops.values().any(func(drop): return Hands.lies_on(drop.p, _floor_at(piece, _rests_at(piece))))
 

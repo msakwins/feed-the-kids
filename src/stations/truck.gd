@@ -139,6 +139,9 @@ func _process(delta: float) -> void:
 
 
 func _drive() -> void:
+	if state != "idle":
+		for cart: String in Items.CARTS:
+			_push_aside(cart)
 	match state:
 		"idle":
 			_set_off()
@@ -169,9 +172,6 @@ func _go(to: String) -> void:
 		carton = game.stations.big_box.state == "coming"
 		_with_carton = carton
 	refresh()
-	if to == "coming":
-		for cart: String in Items.CARTS:
-			_push_aside(cart)
 
 
 ## Where it is, and how open.
@@ -201,10 +201,45 @@ func _aside(z: float) -> float:
 	return Yard.LANE + ASIDE * (1.0 if z >= Yard.LANE - 0.4 else -1.0)
 
 
+## A trolley left where the truck goes: beside its lane, at the nearest place where nothing stands. By the door it is not
+## in the way.
 func _push_aside(cart: String) -> void:
 	var it: Node3D = game.stations[cart]
-	if Yard.holds(it.position) and absf(it.position.z - Yard.LANE) < ASIDE and it.pusher() == null:
-		it.move_to(Vector3(it.position.x, it.position.y, _aside(it.position.z)))
+	if not Yard.holds(it.position) or it.pusher() != null:
+		return
+	var half := _half(it)
+	if absf(it.position.z - Yard.LANE) >= SIZE.x / 2.0 + half.y or it.position.x - half.x >= PLACE.x + SIZE.z / 2.0 + Truck.LIFT:
+		return
+	var beside := SIZE.x / 2.0 + half.y + 0.06
+	var near := 1.0 if it.position.z >= Yard.LANE else -1.0
+	for step in 24:
+		for side: float in [near, -near]:
+			for way: float in [-1.0, 1.0]:
+				var at := Vector3(it.position.x + way * step * 0.25, it.position.y, Yard.LANE + side * beside)
+				if at.x + half.x < Yard.WALL - 0.3 and _is_free(it, at):
+					it.move_to(at)
+					return
+
+
+## Half of the room a trolley takes on the ground, along x and z, the way it is turned.
+static func _half(it: Node3D) -> Vector2:
+	var room: Vector3 = it.bulk() / 2.0
+	var along := Vector2(absf(cos(it.rotation.y)), absf(sin(it.rotation.y)))
+	return Vector2(room.x * along.x + room.z * along.y, room.x * along.y + room.z * along.x)
+
+
+## Nothing else stands there, besides cooks.
+func _is_free(it: Node3D, at: Vector3) -> bool:
+	var feeler := PhysicsShapeQueryParameters3D.new()
+	feeler.shape = BoxShape3D.new()
+	feeler.shape.size = Vector3(it.bulk().x, 0.8, it.bulk().z)
+	feeler.transform = Transform3D(Basis(Vector3.UP, it.rotation.y), Vector3(at.x, 0.55, at.z))
+	feeler.collision_mask = 1
+	var skip: Array[RID] = [get_rid(), it.get_rid()]
+	for cook: PhysicsBody3D in game.network.players.values():
+		skip.append(cook.get_rid())
+	feeler.exclude = skip
+	return get_world_3d().direct_space_state.intersect_shape(feeler, 1).is_empty()
 
 
 func snapshot() -> Array:

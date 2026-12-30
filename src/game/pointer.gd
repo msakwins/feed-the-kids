@@ -82,6 +82,11 @@ func _process(delta: float) -> void:
 			_draw_around(thing)
 
 
+## Where what this cook holds goes.
+func goals() -> Array:
+	return _goals
+
+
 ## What the crosshair is on, when E does something there.
 func _aimed(cook: Node3D) -> Array:
 	if not cook.prompt().begins_with("E : "):

@@ -34,16 +34,17 @@ const TABLES := ["Bancs en bois", "Chaises d'école"]  # the styles of woodwork.
 ## of its kind, one of the next kind. Empty when there is nothing at all.
 static func next(progress: RefCounted, level: int, owned: Array) -> Array:
 	for i in 3:
-		var some := _left(progress, (level + i) % 3, owned)
+		var some := _left(progress, (level + i) % 3, owned, level + 1)
 		if not some.is_empty():
 			return some[0]
 	return []
 
 
-static func _left(progress: RefCounted, turn: int, owned: Array) -> Array:
+## `tomorrow`: the day it is for. Desserts and starters are not served in the first weeks.
+static func _left(progress: RefCounted, turn: int, owned: Array, tomorrow: int) -> Array:
 	if turn > 0:
 		return [CLOTHES, FURNITURE][turn - 1].filter(func(gift): return not has(progress, gift))
-	var dishes := RECIPES.keys().filter(func(dish): return not dish in progress.recipes and can_make(dish, owned))
+	var dishes := RECIPES.keys().filter(func(dish): return not dish in progress.recipes and can_make(dish, owned) and not (dish in Menu.DESSERTS and tomorrow < Config.DESSERTS_FROM or dish in Menu.STARTERS and tomorrow < Config.STARTERS_FROM))
 	for kind: String in owned.slice(-1):  # for the last machine first
 		var its := dishes.filter(func(dish): return kind in RECIPES[dish])
 		if not its.is_empty():

@@ -611,7 +611,7 @@ func _line_up_again(kid: Node3D) -> void:
 	if not game.service.is_serving():  # too late
 		_bring_tray_back(kid, [], 0)
 		return
-	kid.ask_for_more()
+	kid.ask_for_more(game.service.rules().mains, game.service.strike)
 	queue.append(kid)
 	_line_up()
 

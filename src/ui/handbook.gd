@@ -8,6 +8,8 @@ const Kit = preload("res://src/ui/kit.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Mixer = preload("res://src/stations/mixer.gd")
 const Pages = preload("res://src/game/handbook_pages.gd")
+const StepCard = preload("res://src/ui/step_card.gd")
+const Steps = preload("res://src/game/steps.gd")
 
 const SIZE := Vector2(1234, 652)
 const COVER := Rect2(0, 0, 1064, 638)
@@ -25,6 +27,7 @@ const LINE := Vector2(320, 48)
 const RINGS := 5
 const RING := Rect2(380, 54, 58, 504)
 const CARD := Vector2(176, 194)
+const LOW_CARD := Vector2(176, 134)  # with more than six steps
 const PAIR := Vector2(272, 94)
 const KEPT := Vector2(176, 104)
 const COVER_BLUE := Color(0.25, 0.5, 0.77)
@@ -154,11 +157,11 @@ func _open_page(page: String) -> void:
 	_head(page, [] if is_machine else Pages.goods(page, game))
 	var below := Rect2(0, HEAD + 22, INSIDE.size.x, INSIDE.size.y - HEAD - 22)
 	if not is_machine:
-		var cards := _grid(_page, 3, 14)
-		cards.position = below.position
 		var steps := Pages.steps(page, game)
+		var cards := _grid(_page, 3, 14 if steps.size() < 7 else 9)
+		cards.position = below.position
 		for i in steps.size():
-			_step(cards, i + 1, steps[i])
+			StepCard.build(cards, i + 1, steps[i], CARD if steps.size() < 7 else LOW_CARD, CARD_COLOR)
 	else:
 		var kept := Pages.kept(page, game)
 		var things := _grid(_scroll(_page, Rect2(below.position, below.size + Vector2(14, 0))), 2 if kept.is_empty() else 3, 11)
@@ -195,18 +198,6 @@ func _head(page: String, goods: Array) -> void:
 		var one := Kit.row(list, 6)
 		one.add_child(Icon.new(good, 32))
 		Kit.label(one, Menu.GOODS[good].name, 17)
-
-
-## One step in a card: its number, where, and what to do.
-func _step(parent: Node, number: int, step: Array) -> void:
-	var card := _cell(parent, CARD)
-	_picture(card, step[2] if step[0] == "" else "at_" + step[0], Rect2(44, 16, 88, 88))
-	_panel(card, Rect2(10, 10, 30, 30), Kit.ORANGE, 15)
-	var words := Kit.title(card, str(number), 18, Color.WHITE)
-	words.position = Vector2(10, 10)
-	words.size = Vector2(30, 30)
-	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_words(card, step[1].replace("\n", " "), 18, Rect2(6, 106, CARD.x - 12, 80))
 
 
 func _pair(parent: Node, it: Array) -> void:

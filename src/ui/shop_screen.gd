@@ -25,6 +25,9 @@ const PIP := Vector2(34, 12)
 const BOUGHT := Color(0.26, 0.54, 0.31)
 const PAGES := {"school": ["École", "school"], "machines": ["Machines", "at_fryer"], "gear": ["Équipement", "plate"], "floor": ["Meubles", "shelf"], "walls": ["Déco", "frame"]}
 
+## Those that take stars: never sold.
+const STARS := {"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four", "dishwasher": "Lave-vaisselle"}
+
 var game: Node
 
 var _page := "school"
@@ -139,13 +142,14 @@ func _show_page(page: String) -> void:
 				_ware(ware)
 			var price: int = game.layout.table_price()
 			_thing("table", "Tables", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table), true)
-			for kind: String in Config.ROBOTS.keys().filter(game.layout.is_for_sale):
+			for kind: String in Config.ROBOTS.keys():
 				var robot: Dictionary = Config.ROBOTS[kind]
-				_thing(kind, robot.name, "", "Acheté" if game.robots.has(kind) else "price", robot.price, true,
+				var there: int = game.robots.sweepers().size() if kind == "sweeper" else 0
+				_thing(kind, robot.name, "%d / %d" % [there, Config.SWEEPERS.size()] if there > 0 else "", "price" if game.robots.next_of(kind) != "" else "" if there > 0 else "Acheté", robot.price, true,
 					func(): game.layout.buy_robot(kind), true)
 		"floor", "walls":
 			for kind: String in Config.DECOR:
-				if _page_of(kind) == page and not game.layout.is_locked(["decor", kind]):
+				if _page_of(kind) == page:
 					_decor(kind)
 
 
@@ -159,7 +163,25 @@ func _machines() -> void:
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	for kind: String in there:
 		_machine_card(list, kind)
+	for kind: String in STARS.keys().filter(func(one): return not one in game.service.owned):
+		_star_card(list, kind)
 	_details(both, _machine)
+
+
+## One to win with stars: never sold.
+func _star_card(parent: Node, kind: String) -> void:
+	var card := Kit.inset(parent, Kit.PALE, 18, Vector2(16, 6))
+	card.custom_minimum_size = Vector2(MACHINE.x, 60)
+	var row := Kit.row(card, 14)
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var icon := Icon.new("at_" + kind, 44)
+	icon.modulate = Color(1, 1, 1, 0.38)
+	row.add_child(icon)
+	var words := Kit.title(row, STARS[kind], 19, Kit.SOFT_INK)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(Icon.new("lock", 24))
+	row.add_child(Icon.new("star", 28))
 
 
 func _machine_card(parent: Node, kind: String) -> void:
@@ -208,14 +230,27 @@ func _details(parent: Node, kind: String) -> void:
 	var next: Dictionary = game.layout.next_of(Config.UPGRADES, game.layout.upgrades, kind)
 	Kit.title(column, Config.UPGRADES[kind].name, 28)
 	if next.is_empty():
-		Kit.title(column, Config.UPGRADES[kind].levels[-1].now, 22)
+		Kit.title(column, _change(kind, Config.UPGRADES[kind].levels[-1])[1], 22)
 		return
 	Kit.label(column, next.text, 18, Kit.SOFT_INK)
 	var change := Kit.row(column, 14)
-	Kit.title(change, next.was, 22, Kit.SOFT_INK.lightened(0.25))
+	var words := _change(kind, next)
+	Kit.title(change, words[0], 22, Kit.SOFT_INK.lightened(0.25))
 	Kit.title(change, "›", 26)
-	Kit.title(change, next.now, 22)
+	Kit.title(change, words[1], 22)
+	if not game.layout.is_for_sale(kind):
+		var lock := Kit.row(column, 10)
+		lock.add_child(Icon.new("lock", 30))
+		Kit.title(lock, "Jour %d" % Config.SHOP_DAYS[kind], 24, Kit.SOFT_INK)
+		return
 	_buy_button(Kit.row(column), next.price, func(): game.layout.buy_upgrade(kind))
+
+
+## [before, after]. How long food can wait depends on the difficulty.
+func _change(kind: String, level: Dictionary) -> Array:
+	if level.was != "":
+		return [level.was, level.now]
+	return [game.stations[kind].burn_time, level.burn].map(func(time): return "%d s" % roundi(time * game.service.pace().burn))
 
 
 ## More of what cooks serve with. Some of it takes stars first.
@@ -242,11 +277,26 @@ func _decor(kind: String) -> void:
 
 ## One thing to buy. `state`: "price", "stars" when `price` is how many it takes, or what is written instead.
 func _thing(picture: String, title: String, detail: String, state: String, price: int, is_open: bool, buy: Callable, is_small := false) -> void:
+	var sold_as := picture.trim_prefix("ware_")
+	var waits: bool = state in ["price", "stars"] and not game.layout.is_for_sale(sold_as)
 	var card := Kit.inset(_things, Kit.PALE, 22, Vector2(10, 6) if is_small else Vector2(16, 20))
 	card.custom_minimum_size = SMALL if is_small else THING
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var column := Kit.column(card, 3 if is_small else 12)
-	Kit.photo(column, picture, SMALL_PICTURE if is_small else PICTURE)
+	if Config.MORE.has(picture.trim_prefix("ware_")):
+		var icon := Icon.new("at_" + Config.model(picture.trim_prefix("ware_")), SMALL_PICTURE.y)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(icon)
+	else:
+		Kit.photo(column, picture, SMALL_PICTURE if is_small else PICTURE)
+	if waits:
+		column.get_child(0).modulate = Color(1, 1, 1, 0.38)
+		Kit.title(column, title, 15 if is_small else 22, Kit.SOFT_INK)
+		var lock := Kit.row(column, 8)
+		lock.custom_minimum_size.y = SMALL_BUTTON.y if is_small else 60.0
+		lock.add_child(Icon.new("lock", 22 if is_small else 30))
+		Kit.title(lock, "Jour %d" % Config.SHOP_DAYS[sold_as], 17 if is_small else 22, Kit.SOFT_INK)
+		return
 	Kit.title(column, title, 15 if is_small else 22)
 	if detail != "" and not is_small:
 		Kit.label(column, detail, 18, Kit.SOFT_INK)

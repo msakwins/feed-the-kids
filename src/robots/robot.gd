@@ -69,13 +69,15 @@ func _ways() -> Ways:
 
 func go(to: Vector3) -> void:
 	is_working = false
+	if not _ways().leads_near(position, to):
+		return  # it waits: route() would go straight there, through walls
 	_went = true
 	_path = _ways().route(position, to)
 
 
 ## Can it stop close enough to clean this, or to take it?
 func can_reach(at: Vector3) -> bool:
-	return _ways().route(position, at)[-1].distance_to(Vector3(at.x, 0, at.z)) < Config.ROBOT_REACH
+	return _ways().leads_near(position, at) and _ways().route(position, at)[-1].distance_to(Vector3(at.x, 0, at.z)) < Config.ROBOT_REACH
 
 
 func is_at(at: Vector3) -> bool:

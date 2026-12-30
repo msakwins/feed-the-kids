@@ -19,6 +19,7 @@ var _boxes: Node3D
 
 func _init() -> void:
 	bar = Vector3(0.36, 0.5, 0.33)
+	ahead = 0.69  # its bar as close to the cook as those of the others
 	takes = []
 
 

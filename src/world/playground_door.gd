@@ -16,6 +16,7 @@ const HIGH := 2.25
 const LEAF := WIDE / 2.0 - 0.07
 const OPENS_AT := 1.25  # how close a kid comes before the doors open…
 const OPENS_FOR_COOKS := 1.9  # …and a cook, who is quicker
+const END := 3.3  # x: hall_side.gd goes on from there
 const FRAME := Palette.HALL_BAND
 
 var game: Node
@@ -37,7 +38,7 @@ func _build_wall() -> void:
 	var to := MIDDLE + WIDE / 2.0
 	var z := WALL - THICK / 2.0
 	walls.wall(self, Vector3(from + 7.3, 3, THICK), Vector3((from - 7.3) / 2.0, 1.5, z))
-	walls.wall(self, Vector3(7.0 - to, 3, THICK), Vector3((7.0 + to) / 2.0, 1.5, z))
+	walls.wall(self, Vector3(END - to, 3, THICK), Vector3((END + to) / 2.0, 1.5, z))
 	walls.face(self, Vector3(WIDE, 3.0 - HIGH, THICK), Vector3(MIDDLE, (3.0 + HIGH) / 2.0, z))
 
 

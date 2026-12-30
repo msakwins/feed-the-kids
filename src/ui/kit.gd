@@ -283,19 +283,14 @@ static func on_color(l: Label) -> void:
 	l.add_theme_color_override("font_color", Color.WHITE)
 
 
-## A card framed in a colour, with a head: returns [the card, the column in its head, the column in its body].
+## A card with a coloured head: returns [the card, the column in its head, the column in its body].
 static func headed(parent: Node, color: Color, width: float) -> Array:
-	var panel := card(parent, CREAM, 28, Vector2(5, 5))
+	var panel := card(parent, CREAM, 28, Vector2.ZERO)
 	panel.custom_minimum_size.x = width
-	var frame: StyleBoxFlat = panel.get_theme_stylebox("panel")
-	frame.border_color = color
-	frame.set_border_width_all(5)
-	frame.shadow_size += 5
-	frame.border_width_bottom = 10
-	frame.content_margin_bottom = 10
+	panel.get_theme_stylebox("panel").shadow_size += 5
 	var whole := column(panel, 0)
 	whole.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var head := inset(whole, color, 20, Vector2(14, 8))
+	var head := inset(whole, color, 28, Vector2(14, 10))
 	head.size_flags_horizontal = Control.SIZE_FILL
 	var look: StyleBoxFlat = head.get_theme_stylebox("panel")
 	look.corner_radius_bottom_left = 0

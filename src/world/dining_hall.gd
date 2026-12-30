@@ -97,6 +97,7 @@ func grow(right: float) -> void:
 ## Behind the right wall: the starry room and the toilets.
 func place_rooms() -> void:
 	toilets.place(_side.right)
+	playground.toilets_at(_side.right)
 	var secret: SecretRoom = game.canteen.secret_room
 	var inside: Array = [game.network.local_player, game.stations.get("dolly")].filter(func(it): return it != null and SecretRoom.holds(it.position))
 	var before := secret.position

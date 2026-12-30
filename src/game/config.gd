@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-30.55"
+const VERSION := "2026-12-30.56"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -37,8 +37,8 @@ const STARS_FROM := [2, 4, 6, 8, 10]  # the first one can come on that day, the 
 ## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
-	{"machines": 0, "right": 1.8, "back": 3.6, "hall": 3.3, "tables": 2,
-		"homes": {"counter_1": [-2.55, 0.45, 0], "counter_2": [-1.85, 0.45, 0], "counter_3": [-1.15, 0.45, 0], "counter_4": [-0.45, 0.45, 0], "fridge": [-6.35], "dishwasher": [-5.2, 3.15, 0], "freezer": [-0.3], "fryer": [1.0]}},
+	{"machines": 0, "right": 1.0, "back": 2.8, "hall": 3.3, "tables": 2,
+		"homes": {"counter_1": [-2.8, 0.1, 0], "counter_2": [-2.1, 0.1, 0], "counter_3": [-1.4, 0.1, 0], "counter_4": [-0.7, 0.1, 0], "fridge": [-4.2], "dishwasher": [-5.55, 2.35, 0], "freezer": [-2.85], "grill": [-1.55], "pot": [-0.45], "fryer": [0.52, 0.95, 3]}},
 	{"machines": 3, "right": 2.8, "back": 4.4, "hall": 4.9, "tables": 4,
 		"homes": {"fridge": [-5.5], "grill": [-3.8], "pot": [-2.3], "oven": [-1.25], "fryer": [0.1], "freezer": [1.5], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
 	{"machines": 9, "right": 5.3, "back": 5.95, "hall": 4.9, "tables": 4, "homes": {}},
@@ -184,7 +184,7 @@ const DIFFICULTIES := [
 ]
 const NORMAL := 1
 ## The same for a cook who plays alone, on top of the difficulty: `trouble` is how often something is spilled, breaks down or happens.
-const ALONE := {"kids": 0.65, "every": 1.4, "trouble": 0.5, "to_cook": 120.0}
+const ALONE := {"kids": 0.65, "every": 1.4, "trouble": 0.5, "to_cook": 120.0, "patience": 1.2}
 const KIDS_LEAST := 0.45  # of the usual number, at least
 const TIDY_TIME := 20.0  # seconds to clean once the last kid is out, before the bell and the end of the day
 const TIDY_MAX := 60.0  # …at most, if one stays behind
@@ -196,7 +196,7 @@ const EAT_TIME := 15.0
 const SEAT_PATIENCE := 20.0  # a fed kid who finds no seat gives up after this, and is paid back
 
 const COIN := "¤"  # stands for money in a text; shown as the coin icon (rich_line.gd)
-const MEAL_PRICE := 3  # what kids pay goes to the savings
+const MEAL_PRICE := 2  # what kids pay goes to the savings
 const EXTRA_PRICE := 1  # for a starter or a dessert
 const STAR_PRIZE := 10  # for the savings, on top of what kids paid
 const TRAYS_MAX := 4  # of each food on its way at once: food is free, but comes one tray's worth at a time (menu.gd)
@@ -211,30 +211,36 @@ const DISH_MAX := 16
 const DISH_FAST := 4  # dishes start empty, except with the `fast` start-up option
 const ON_PLATE := 2  # foods on one plate, besides bread
 ## What the canteen owns at first, always less than there are kids, and what the shop adds each time (`more`): for how much, from how many stars on.
-const COUNTER := {"price": 15, "stars": 0}
+const COUNTER := {"price": 20, "stars": 0}
 const WARES := {
 	"counters": {"name": "Plan de travail", "count": 4, "more": 1, "levels": [COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER]},
+	"grill_2": {"name": "Plaque", "count": 1, "more": 1, "levels": [{"price": 120, "stars": 0}, {"price": 200, "stars": 0}]},
+	"pot_2": {"name": "Marmite", "count": 1, "more": 1, "levels": [{"price": 150, "stars": 0}]},
 	"pantry_2": {"name": "Étagères de réserve", "count": 1, "more": 1, "levels": [{"price": 50, "stars": 0}]},
 	"trolley_2": {"name": "Chariot à plateaux", "count": 1, "more": 1, "levels": [{"price": 60, "stars": 4}]},
 	"plates": {"name": "Assiettes", "count": 8, "more": 2, "levels": [{"price": 20, "stars": 0}, {"price": 30, "stars": 9}, {"price": 40, "stars": 22}, {"price": 50, "stars": 30}]},
-	"glasses": {"name": "Verres", "count": 10, "more": 5, "levels": [{"price": 25, "stars": 0}, {"price": 40, "stars": 15}]},
-	"trays": {"name": "Plateaux", "count": 12, "more": 4, "levels": [{"price": 25, "stars": 0}, {"price": 35, "stars": 9}, {"price": 45, "stars": 22}]},
+	"glasses": {"name": "Verres", "count": 10, "more": 5, "levels": [{"price": 20, "stars": 0}, {"price": 40, "stars": 15}]},
+	"trays": {"name": "Plateaux", "count": 12, "more": 4, "levels": [{"price": 20, "stars": 0}, {"price": 35, "stars": 9}, {"price": 45, "stars": 22}]},
 }
 const WARES_BEFORE := {"trolley_2": 1, "plates": 1, "glasses": 1, "trays": 1}  # for the canteens that opened when all this was there from the start
-## What the shop does to a machine, twice. `holds`: how much it takes at once, `time`: seconds it needs, `was` and `now`: the change, in words.
+## The machines that can be bought besides the first one of their kind, one after the other: what is bought -> which they are…
+const MORE := {"grill_2": ["grill_2", "grill_3"], "pot_2": ["pot_2"]}
+const MORE_MACHINES := ["grill_2", "grill_3", "pot_2"]  # …all of them…
+const MODELS := {"grill_2": "grill", "grill_3": "grill", "pot_2": "pot"}  # …and what each is one more of
+## What the shop does to a machine, twice: to all of that kind. `holds`: how much it takes at once, `time`: seconds it needs, `burn`: seconds before it burns, `was` and `now`: the change, in words.
 const UPGRADES := {
 	"grill": {"name": "Plaque", "levels": [
-		{"price": 80, "holds": 8, "text": "Plus de steaks à la fois", "was": "4 steaks", "now": "8 steaks"},
-		{"price": 160, "holds": 8, "time": 5.0, "text": "Cuisson plus rapide", "was": "8 s", "now": "5 s"}]},
+		{"price": 100, "time": 5.0, "text": "Cuisson plus rapide", "was": "10 s", "now": "5 s"},
+		{"price": 300, "time": 5.0, "burn": 30.0, "text": "Brûle deux fois moins vite", "was": "", "now": ""}]},
 	"pot": {"name": "Marmite", "levels": [
-		{"price": 80, "holds": 12, "text": "Plus de portions à la fois", "was": "8 portions", "now": "12 portions"},
-		{"price": 160, "holds": 16, "text": "Plus de portions à la fois", "was": "12 portions", "now": "16 portions"}]},
+		{"price": 100, "time": 5.0, "text": "Cuisson plus rapide", "was": "9 s", "now": "5 s"},
+		{"price": 300, "time": 5.0, "burn": 36.0, "text": "Brûle deux fois moins vite", "was": "", "now": ""}]},
 	"fryer": {"name": "Friteuse", "levels": [
-		{"price": 100, "holds": 16, "text": "Deux paniers en même temps", "was": "1 panier", "now": "2 paniers"},
-		{"price": 180, "holds": 16, "time": 4.0, "text": "Cuisson plus rapide", "was": "6 s", "now": "4 s"}]},
+		{"price": 150, "holds": 16, "text": "Deux paniers en même temps", "was": "1 panier", "now": "2 paniers"},
+		{"price": 300, "holds": 16, "time": 4.0, "burn": 30.0, "text": "Cuit plus vite, brûle moins vite", "was": "8 s", "now": "4 s"}]},
 	"oven": {"name": "Four", "levels": [
-		{"price": 120, "holds": 16, "text": "Deux plats en même temps", "was": "1 plat", "now": "2 plats"},
-		{"price": 200, "holds": 16, "time": 8.0, "text": "Cuisson plus rapide", "was": "12 s", "now": "8 s"}]},
+		{"price": 150, "holds": 16, "text": "Deux plats en même temps", "was": "1 plat", "now": "2 plats"},
+		{"price": 300, "holds": 16, "time": 8.0, "text": "Cuisson plus rapide", "was": "14 s", "now": "8 s"}]},
 }
 const SINK_MAX := 8  # plates in the sink, and as many that dry beside it
 const PLATE_WASH := 1.2  # seconds to wash one
@@ -264,7 +270,14 @@ const FROM_DAY := {
 	"fire": 0, "toilets": 1, "messes": 1, "spills": 1, "rubbish": 2, "inspector": 3, "traits": 4, "allergies": 5, "bread": 6,
 	"breaks": 7, "strike": 9, "cuts": 11, "picnic": 13, "power": 15, "fights": 17,
 }
-const SHOP_DAYS := {"sweeper": 5, "washer": 7, "water": 9, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18}  # what the shop only sells from that day on
+const DESSERTS_FROM := 5  # the second Monday
+const STARTERS_FROM := 10  # the third one
+## The day from which the shop sells each thing, 1 = the first Monday. What is not here is sold from the start: the decor.
+const SHOP_DAYS := {
+	"counters": 2, "plates": 2, "glasses": 2, "trays": 2, "grill_2": 3, "pantry_2": 3, "table": 3, "trolley_2": 5, "pot_2": 10,  # equipment
+	"school_2": 5, "school_3": 20, "grill": 10, "pot": 10, "fryer": 15, "oven": 15,  # a bigger school, and better machines
+	"sweeper": 5, "washer": 7, "water": 9, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18,  # robots
+}
 const TROUBLES := ["inspector", "allergies", "breaks", "strike", "cuts", "power", "fights"]  # sure to happen on their first day…
 const QUIETER := 0.4  # …when the others happen that much less
 const TWICE_AFTER := 10  # days after it is new, some of it comes twice as often
@@ -283,45 +296,46 @@ const DIRT_COST := 2  # …minus this for each thing left to clean
 const TIP := 2  # from a polite kid, or one who got a plaster
 ## Robots, in the order they are sold; `home`: where those of the dining hall wait. The others find a corner (robots.gd).
 const ROBOTS := {
-	"sweeper": {"name": "Robot ménage", "price": 120, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
-	"washer": {"name": "Robot vaisselle", "price": 150},
-	"water": {"name": "Robot eau", "price": 140, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(-1.97, 0.004, -11.35)},
-	"carrier": {"name": "Robot livraison", "price": 180},
-	"refiller": {"name": "Robot toilettes", "price": 100},
-	"saver": {"name": "Robot cuistot", "price": 200},
-	"firefighter": {"name": "Robot pompier", "price": 160},
-	"fry_arm": {"name": "Robot friteuse", "price": 200},
+	"sweeper": {"name": "Robot ménage", "price": 200, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
+	"washer": {"name": "Robot vaisselle", "price": 250},
+	"water": {"name": "Robot eau", "price": 250, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(-1.97, 0.004, -11.35)},
+	"carrier": {"name": "Robot livraison", "price": 250},
+	"refiller": {"name": "Robot toilettes", "price": 250},
+	"saver": {"name": "Robot cuistot", "price": 250},
+	"firefighter": {"name": "Robot pompier", "price": 250},
+	"fry_arm": {"name": "Robot friteuse", "price": 250},
 }
+const SWEEPERS := ["sweeper", "sweeper_2", "sweeper_3"]  # one for each room: the dining hall, the kitchen and the toilets
 const ROBOT_REACH := 0.95  # how far a robot can be from what it cleans or takes
 const ROBOT_CLEANS := 3.0  # seconds for each mess
 const ROBOT_CARRIES := 3  # crates at once
 ## What makes the school nicer, bought with the savings and placed anywhere (decor.gd): the front is along x.
 const DECOR := {
-	"ficus": {"name": "Ficus", "price": 30, "size": Vector3(0.7, 1.42, 0.7)},
-	"palm": {"name": "Plante verte", "price": 25, "size": Vector3(0.8, 1.0, 0.8)},
-	"cactus": {"name": "Cactus", "price": 15, "size": Vector3(0.52, 0.95, 0.36)},
-	"rug": {"name": "Tapis", "price": 40, "size": Vector3(2.0, 0.012, 2.0)},
-	"coats": {"name": "Porte-manteau", "price": 50, "size": Vector3(1.36, 1.2, 0.36)},
-	"books": {"name": "Bibliothèque", "price": 60, "size": Vector3(0.96, 1.1, 0.32)},
-	"hedge": {"name": "Jardinière", "price": 70, "size": Vector3(1.42, 1.1, 0.5)},
-	"games": {"name": "Étagère à jeux", "price": 60, "size": Vector3(1.1, 0.96, 0.36)},
-	"lamp": {"name": "Lampadaire", "price": 45, "size": Vector3(0.5, 1.63, 0.5)},
-	"lamps_enamel": {"name": "Lampes émaillées", "price": 60, "size": Vector3(1.5, 0.84, 0.4), "ceiling": true},
-	"lamps_woven": {"name": "Lampes en rotin", "price": 70, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
-	"lamps_glass": {"name": "Lampes en verre", "price": 80, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
-	"aquarium": {"name": "Aquarium", "price": 120, "size": Vector3(1.0, 1.12, 0.46)},
-	"hamsters": {"name": "Cage à hamsters", "price": 100, "size": Vector3(1.18, 1.25, 0.52)},
-	"drawings": {"name": "Dessins", "price": 15, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
-	"frame": {"name": "Tableau", "price": 30, "size": Vector3(0.8, 0.62, 0.03), "wall": true},
-	"map": {"name": "Carte de France", "price": 35, "size": Vector3(0.9, 0.9, 0.03), "wall": true},
-	"poster": {"name": "Affiche", "price": 20, "size": Vector3(0.62, 0.86, 0.03), "wall": true},
-	"pans": {"name": "Casseroles", "price": 45, "size": Vector3(1.4, 0.58, 0.12), "wall": true},
-	"tools": {"name": "Ustensiles", "price": 30, "size": Vector3(1.16, 0.54, 0.17), "wall": true},
-	"wooden_tools": {"name": "Ustensiles en bois", "price": 25, "size": Vector3(1.1, 0.56, 0.09), "wall": true},
-	"spices": {"name": "Épices", "price": 35, "size": Vector3(1.66, 0.36, 0.18), "wall": true},
-	"herbs": {"name": "Ail et herbes", "price": 30, "size": Vector3(1.68, 0.48, 0.1), "wall": true},
-	"planter": {"name": "Petites plantes", "price": 30, "size": Vector3(1.0, 0.44, 0.22), "wall": true},
-	"bunting": {"name": "Guirlande", "price": 25, "size": Vector3(1.96, 0.42, 0.13), "wall": true},
+	"ficus": {"name": "Ficus", "price": 15, "size": Vector3(0.7, 1.42, 0.7)},
+	"palm": {"name": "Plante verte", "price": 15, "size": Vector3(0.8, 1.0, 0.8)},
+	"cactus": {"name": "Cactus", "price": 10, "size": Vector3(0.52, 0.95, 0.36)},
+	"rug": {"name": "Tapis", "price": 20, "size": Vector3(2.0, 0.012, 2.0)},
+	"coats": {"name": "Porte-manteau", "price": 25, "size": Vector3(1.36, 1.2, 0.36)},
+	"books": {"name": "Bibliothèque", "price": 30, "size": Vector3(0.96, 1.1, 0.32)},
+	"hedge": {"name": "Jardinière", "price": 35, "size": Vector3(1.42, 1.1, 0.5)},
+	"games": {"name": "Étagère à jeux", "price": 30, "size": Vector3(1.1, 0.96, 0.36)},
+	"lamp": {"name": "Lampadaire", "price": 25, "size": Vector3(0.5, 1.63, 0.5)},
+	"lamps_enamel": {"name": "Lampes émaillées", "price": 30, "size": Vector3(1.5, 0.84, 0.4), "ceiling": true},
+	"lamps_woven": {"name": "Lampes en rotin", "price": 35, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
+	"lamps_glass": {"name": "Lampes en verre", "price": 40, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
+	"aquarium": {"name": "Aquarium", "price": 60, "size": Vector3(1.0, 1.12, 0.46)},
+	"hamsters": {"name": "Cage à hamsters", "price": 50, "size": Vector3(1.18, 1.25, 0.52)},
+	"drawings": {"name": "Dessins", "price": 10, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
+	"frame": {"name": "Tableau", "price": 15, "size": Vector3(0.8, 0.62, 0.03), "wall": true},
+	"map": {"name": "Carte de France", "price": 20, "size": Vector3(0.9, 0.9, 0.03), "wall": true},
+	"poster": {"name": "Affiche", "price": 10, "size": Vector3(0.62, 0.86, 0.03), "wall": true},
+	"pans": {"name": "Casseroles", "price": 25, "size": Vector3(1.4, 0.58, 0.12), "wall": true},
+	"tools": {"name": "Ustensiles", "price": 15, "size": Vector3(1.16, 0.54, 0.17), "wall": true},
+	"wooden_tools": {"name": "Ustensiles en bois", "price": 15, "size": Vector3(1.1, 0.56, 0.09), "wall": true},
+	"spices": {"name": "Épices", "price": 20, "size": Vector3(1.66, 0.36, 0.18), "wall": true},
+	"herbs": {"name": "Ail et herbes", "price": 15, "size": Vector3(1.68, 0.48, 0.1), "wall": true},
+	"planter": {"name": "Petites plantes", "price": 15, "size": Vector3(1.0, 0.44, 0.22), "wall": true},
+	"bunting": {"name": "Guirlande", "price": 15, "size": Vector3(1.96, 0.42, 0.13), "wall": true},
 }
 const DECOR_MAX := 40
 ## What hangs on the walls from the start, and can be moved like decor: it is not bought, and is only listed with it once it was moved.
@@ -333,6 +347,7 @@ const FIXTURES := {
 	"window_3": {"name": "Fenêtre", "price": 0, "size": Vector3(1.84, 1.36, 0.24), "wall": true, "sides": true},
 	"clock_hall": {"name": "Horloge", "price": 0, "size": Vector3(0.44, 0.44, 0.06), "wall": true},
 	"clock_kitchen": {"name": "Horloge", "price": 0, "size": Vector3(0.44, 0.44, 0.06), "wall": true},
+	"kitchen_menu": {"name": "Menu du jour", "price": 0, "size": Vector3(1.75, 1.2, 0.06), "wall": true},
 	"recipes": {"name": "Recettes", "price": 0, "size": Vector3(1.74, 1.2, 0.06), "wall": true},
 	"extinguisher": {"name": "Extincteur", "price": 0, "size": Vector3(0.4, 0.7, 0.26), "wall": true},
 	"shelf": {"name": "Étagère", "price": 0, "size": Vector3(1.76, 0.5, 0.28), "wall": true},
@@ -343,6 +358,7 @@ const INSPECTOR_COSTS := {"floor": 2, "empty": 1, "bin": 2, "burnt": 3, "fire": 
 const INSPECTOR_PAYS := 2  # coins for each point over 10
 const STRIKE_CHANCE := 0.35  # for each day
 const STRIKE_FOR := ["fries", "fries", "pizza", "pasta", "carbonara"]  # one of these, if it was on a menu before
+const NO_STRIKE_WITH := ["fries", "pizza", "pasta", "tomato_pasta", "carbonara", "lasagna", "burger", "croque", "cordon"]  # they are happy with these
 const STRIKE_READY := 8  # helpings in the dish, to end it
 const STRIKE_CLOCK := 0.35  # how fast the day goes on meanwhile
 const STRIKE_FANS := 0.75  # share of the kids who then ask for it
@@ -393,16 +409,16 @@ const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
 const TROLLEYS := [Vector3(-4.3, 0.0, -10.9), Vector3(-3.1, 0.0, -10.9)]
 const TROLLEY_AREA := Vector2(0.8, 0.6)
 ## Where tables stand at first. The first ones are there with the small school (KITCHENS), two more with the next; those after TABLES_OWNED have to be bought.
-const TABLES := [Vector3(-0.6, 0.0, -6.9), Vector3(-0.6, 0.0, -9.6), Vector3(2.4, 0.0, -6.8), Vector3(2.4, 0.0, -9.6),
-	Vector3(5.2, 0.0, -6.8), Vector3(5.2, 0.0, -9.6), Vector3(8.0, 0.0, -6.8),
-	Vector3(8.0, 0.0, -9.6), Vector3(10.8, 0.0, -6.8), Vector3(10.8, 0.0, -9.6)]
+const TABLES := [Vector3(-1.0, 0.0, -6.9), Vector3(-1.0, 0.0, -9.6), Vector3(1.75, 0.0, -6.8), Vector3(1.75, 0.0, -9.6),
+	Vector3(4.5, 0.0, -6.8), Vector3(4.5, 0.0, -9.6), Vector3(7.25, 0.0, -6.8),
+	Vector3(7.25, 0.0, -9.6), Vector3(10.0, 0.0, -6.8), Vector3(10.0, 0.0, -9.6)]
 const TABLES_OWNED := 4
 const TABLE_PRICES := [60, 80, 100, 120, 140, 160]  # each one costs more
 ## The school grows: a bigger kitchen (KITCHENS), a bigger dining hall and more kids. `right`: x of the hall's right wall.
 const SCHOOLS := [
 	{"name": "Petite école", "price": 0, "right": 4.9, "tables": 2, "kitchen": "Petite cuisine", "more_kids": 0, "max_kids": 28},
-	{"name": "École moyenne", "price": 200, "right": 4.9, "tables": 4, "kitchen": "Cuisine moyenne", "more_kids": 6, "max_kids": 48},
-	{"name": "Grande école", "price": 500, "right": 12.6, "tables": 10, "kitchen": "Grande cuisine", "more_kids": 12, "max_kids": 60},
+	{"name": "École moyenne", "price": 250, "right": 4.9, "tables": 4, "kitchen": "Cuisine moyenne", "more_kids": 6, "max_kids": 48},
+	{"name": "Grande école", "price": 800, "right": 12.6, "tables": 10, "kitchen": "Grande cuisine", "more_kids": 12, "max_kids": 60},
 ]
 const BENCH_Z := 0.75  # benches, on both sides of a table
 const TABLE_TOP := 0.75
@@ -427,6 +443,11 @@ static func buffet(school: int, right: float) -> Dictionary:
 ## How many foods there can be in a day: the counter of the first kitchen is short. `owned`: the MACHINES it has.
 static func dishes_max(owned: Array) -> int:
 	return 3 if owned.is_empty() else DISHES_MAX
+
+
+## Which of the machines it is: a second plaque is a plaque.
+static func model(kind: String) -> String:
+	return MODELS.get(kind, kind)
 
 
 static func machine_name(kind: String) -> String:

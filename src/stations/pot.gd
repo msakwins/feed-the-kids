@@ -8,6 +8,7 @@ const Liquid = preload("res://src/art/liquid.gd")
 
 const Dishes = preload("res://src/art/dishes.gd")
 const Stockpot = preload("res://src/art/stockpot.gd")
+const Spaghetti = preload("res://src/art/spaghetti.gd")
 const Classics = preload("res://src/art/classics.gd")
 
 const STIR := 0.7  # seconds of cooking won each time a cook stirs…
@@ -18,12 +19,13 @@ const SPOON_LONG := 0.58
 const STICK := 0.015  # how thick, from its middle
 const WATER := 0.27  # above the top of the stove
 const DRAINED := 0.2  # where pasta lies once the water is gone
-const STRAINED := "drained_pasta"
+const STRAINED := ["drained_pasta", "drained_spaghetti"]
+const TO_STRAIN := {"raw_pasta": "boiled_pasta", "raw_spaghetti": "boiled_spaghetti"}
 const SAUCES := {"ragu": Food.RAGU, "sauce": Food.TOMATO, "carbo": Food.PASTA_CREAM}  # what pasta lies in
 ## What goes in the pot for each dish made of several things: first what boils,
 ## then the rest, in any order, once it is cooked.
 const DISHES := {
-	"bolognese": [STRAINED, "ragu"], "napolitana": [STRAINED, "sauce"], "carbonara": [STRAINED, "carbo"],
+	"bolognese": ["drained_spaghetti", "ragu"], "napolitana": ["drained_pasta", "sauce"], "carbonara": ["drained_pasta", "carbo"],
 	"lentil_dish": ["raw_lentils", "sausages", "cut_onions"],
 	"couscous": ["semolina", "merguez", "cut_courgettes"], "chili": ["red_beans", "steaks", "cut_onions"],
 	"curry": ["raw_rice", "roast_chicken", "cut_onions", "curry_sauce"], "paella": ["raw_rice", "roast_chicken", "cut_peppers", "prawns"],
@@ -43,11 +45,13 @@ const WORDS := {"sausages": "ajouter les saucisses", "merguez": "ajouter les mer
 	"cut_onions": "ajouter les oignons", "cut_courgettes": "ajouter les courgettes", "cut_peppers": "ajouter les poivrons"}
 const ADDED_AT := {"prawns": 0.33, "cut_onions": 0.66, "cut_courgettes": 0.5, "cut_peppers": 0.66}
 ## What changes the colour of all that is in the pot.
-const TINTS := {"curry_sauce": Dishes.CURRY, "steaks": Dishes.CHILI, "ragu": Food.PASTA_SAUCED, "sauce": Food.PASTA_TOMATO, "carbo": Food.PASTA_CREAM}
+const TINTS := {"curry_sauce": Dishes.CURRY, "steaks": Dishes.CHILI, "sauce": Food.PASTA_TOMATO, "carbo": Food.PASTA_CREAM}
 ## what is in -> [colour raw, colour cooked]
 const COLORS := {
 	"raw_beans": [Food.BEANS_RAW, Food.BEANS_DONE], "peeled_carrots": [Food.CARROT_PEELED, Food.CARROT_DONE],
-	"raw_pasta": [Food.PASTA_RAW, Food.PASTA_DONE], STRAINED: [Food.PASTA_DONE, Food.PASTA_DONE], "raw_lentils": [Dishes.LENTILS_RAW, Dishes.LENTILS], "semolina": [Dishes.SEMOLINA_RAW, Dishes.SEMOLINA],
+	"raw_pasta": [Food.PASTA_RAW, Food.PASTA_DONE], "drained_pasta": [Food.PASTA_DONE, Food.PASTA_DONE],
+	"raw_spaghetti": [Color(0.97, 0.95, 0.88), Color.WHITE], "drained_spaghetti": [Color.WHITE, Color.WHITE],  # they are painted already
+	"raw_lentils": [Dishes.LENTILS_RAW, Dishes.LENTILS], "semolina": [Dishes.SEMOLINA_RAW, Dishes.SEMOLINA],
 	"red_beans": [Dishes.KIDNEY_RAW, Dishes.KIDNEY], "raw_rice": [Dishes.RICE_RAW, Dishes.RICE],
 	"cut_courgettes": [Classics.COURGETTE, Classics.COURGETTE], "cut_aubergines": [Classics.AUBERGINE, Classics.AUBERGINE], "cut_tomatoes": [Classics.CUT_TOMATO, Classics.CUT_TOMATO],
 	"beef": [Classics.BEEF_DONE, Classics.BEEF_DONE], "peeled_apples": [Classics.FLESH, Classics.COMPOTE],
@@ -73,8 +77,8 @@ var _flames: Array[Node3D] = []
 
 
 func _init() -> void:
-	recipes = {"raw_beans": "plain_beans", "peeled_carrots": "plain_carrots", "peeled": "boiled_potatoes", "raw_broccoli": "plain_broccoli", "raw_peas": "plain_peas", "raw_pasta": "boiled_pasta", STRAINED: "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": "", "eggs": "boiled_eggs", "chocolate": "melted_chocolate"}
-	cook_time = 7.0
+	recipes = {"raw_beans": "plain_beans", "peeled_carrots": "plain_carrots", "peeled": "boiled_potatoes", "raw_broccoli": "plain_broccoli", "raw_peas": "plain_peas", "raw_pasta": "boiled_pasta", "raw_spaghetti": "boiled_spaghetti", "drained_pasta": "", "drained_spaghetti": "", "raw_lentils": "", "semolina": "", "red_beans": "", "raw_rice": "", "eggs": "boiled_eggs", "chocolate": "melted_chocolate"}
+	cook_time = 9.0
 	burn_time = 18.0
 	sign_above = 0.4
 	fire_at = Vector3(0, 0.7, 0)
@@ -118,12 +122,12 @@ func _how_many(hand: Dictionary, most: int) -> String:
 
 ## What is finished with something else comes from cooks who carry eight helpings.
 func holds(put := what) -> int:
-	return super(put) if recipes.get(put, "") != "" and put != "raw_pasta" and _added.is_empty() else Config.BATCH
+	return super(put) if recipes.get(put, "") != "" and not TO_STRAIN.has(put) and _added.is_empty() else Config.BATCH
 
 
 ## Strained pasta only comes back in the pot itself.
 func _accepts(hand) -> bool:
-	return hand != null and hand.t != STRAINED and (super(hand) or _mixes([hand.t]).size() > 0)
+	return hand != null and not hand.t in STRAINED and (super(hand) or _mixes([hand.t]).size() > 0)
 
 
 ## Today's mixes that all of these go in.
@@ -183,11 +187,11 @@ func _is_away() -> bool:
 
 ## Off the fire, once it was at the sink.
 func can_burn() -> bool:
-	return what != STRAINED and super()
+	return not what in STRAINED and super()
 
 
 func is_on() -> bool:
-	return super() and not _is_away() and what != STRAINED
+	return super() and not _is_away() and not what in STRAINED
 
 
 func has_to_stay() -> bool:
@@ -195,7 +199,7 @@ func has_to_stay() -> bool:
 
 
 func _is_strainable() -> bool:
-	return state == "ready" and what == "raw_pasta"
+	return state == "ready" and TO_STRAIN.has(what)
 
 
 func reset() -> void:
@@ -205,7 +209,7 @@ func reset() -> void:
 
 func prompt(hand) -> String:
 	if _is_away():
-		return "E : reposer la marmite" if Items.is_type(hand, STRAINED) else "E : remettre sur le feu" if Items.is_type(hand, "boiled_pasta") else ""
+		return "" if hand == null or not hand.t in Items.POTS else "E : reposer la marmite" if hand.t in STRAINED else "E : remettre sur le feu"
 	if hand == null and _is_strainable():
 		return "E : prendre la marmite"
 	if hand == null and is_running():
@@ -225,7 +229,7 @@ func prompt(hand) -> String:
 func _use(peer: int, hand) -> void:
 	if _is_away():
 		if hand != null and hand.t in Items.POTS:
-			what = STRAINED if hand.t == STRAINED else "raw_pasta"
+			what = hand.t if hand.t in STRAINED else TO_STRAIN.find_key(hand.t)
 			count = hand.n
 			state = "ready"
 			timer = 0.0
@@ -233,7 +237,7 @@ func _use(peer: int, hand) -> void:
 			game.hands.empty(peer)
 		return
 	if hand == null and _is_strainable():
-		game.hands.give(peer, {"t": "boiled_pasta", "n": count})
+		game.hands.give(peer, {"t": TO_STRAIN[what], "n": count})
 		state = "away"
 		count = 0
 		return
@@ -247,8 +251,23 @@ func _use(peer: int, hand) -> void:
 		_add(hand, count)
 		game.hands.empty(peer)
 		timer = 0.0
+	elif hand == null and _is_short() and _dish() != "" and broken == 0:
+		_give_some(peer)
 	elif not _is_unfinished():
 		super(peer, hand)
+
+
+## What there is enough of everything for. The rest stays in, and waits for what is missing.
+func _give_some(peer: int) -> void:
+	var some := _output()
+	game.hands.give(peer, some)
+	count -= some.n
+	for thing: String in _got.keys():
+		_got[thing] -= some.n
+		if _got[thing] <= 0:
+			_got.erase(thing)
+	_added = _added.filter(func(thing): return _got.has(thing))
+	timer = 0.0
 
 
 func _on_used() -> void:
@@ -339,7 +358,7 @@ func _build() -> void:
 		var bar := Shapes.rbox(self, Vector3(0.24, 0.025, 0.028), Vector3(0, top + 0.05, 0), Palette.DARK.lightened(0.1), 0.008)
 		bar.rotation.y = i * PI / 2.0
 		bar.translate_object_local(Vector3(0.22, 0, 0))
-	Shapes.frame(self, Vector2(0.6, 0.6), top + 0.04, 0.022, 0.026, Palette.DARK.lightened(0.1))  # the cast iron grate
+	Shapes.frame(_when(Shapes.pivot(self), 0, 0), Vector2(0.6, 0.6), top + 0.04, 0.022, 0.026, Palette.DARK.lightened(0.1))  # the cast iron grate
 	# A steel upstand at the back.
 	Shapes.rbox(self, Vector3(size.x, 0.13, 0.035), Vector3(0, top + 0.08, -front - 0.018), Palette.STEEL.lightened(0.2), 0.015, "steel")
 	_dress_body(top)
@@ -370,7 +389,12 @@ func _build() -> void:
 	var strained: Array[Node3D] = []
 	for i in Config.BATCH:
 		strained.append(Food.pasta_pile(self, _floating(i) - Vector3(0, WATER - DRAINED, 0), Food.PASTA_DONE, 26, 0.085, i + 1))
-	batches = {"raw_beans": beans, "peeled_carrots": carrots, "raw_pasta": pasta, STRAINED: strained, "peeled": potatoes, "raw_broccoli": broccoli, "raw_peas": peas}
+	var long: Array[Node3D] = []
+	var drained: Array[Node3D] = []
+	for i in Config.BATCH:
+		long.append(Spaghetti.nest(self, _floating(i), 0.2, 26, 0.0048))
+		drained.append(Spaghetti.nest(self, _floating(i) - Vector3(0, WATER - DRAINED, 0), 0.27, 46, 0.0056))
+	batches = {"raw_beans": beans, "peeled_carrots": carrots, "raw_pasta": pasta, "drained_pasta": strained, "raw_spaghetti": long, "drained_spaghetti": drained, "peeled": potatoes, "raw_broccoli": broccoli, "raw_peas": peas}
 	for grain: String in ["raw_lentils", "semolina", "red_beans", "raw_rice"]:
 		var mounds: Array[Node3D] = []
 		for i in Config.BATCH:
@@ -404,6 +428,8 @@ func _build() -> void:
 		for i in 6:
 			var a: float = (i + ADDED_AT.get(thing, 0.0)) * TAU / 6.0  # they take turns
 			Dishes.bit(_additions[thing], Vector3(cos(a), 0, sin(a)) * 0.13, thing).rotation.y = a * 1.7
+	_additions["ragu"] = Shapes.pivot(self, Vector3(0, top + DRAINED + 0.026, 0))
+	Spaghetti.ragu(_additions["ragu"], "pot", Vector3.ZERO, Vector2(0.18, 0.17), 0.03, 110, 0.0145)
 
 
 func _build_pot() -> void:
@@ -448,9 +474,9 @@ func _update_look() -> void:
 	super()
 	_pot.visible = not _is_away()
 	_lid.visible = not _is_away()
-	_bed.visible = state == "ready" and what == STRAINED
-	_bed.material_override = Materials.of(Food.PASTA_DONE if _added.is_empty() else SAUCES.get(_added[0], Food.PASTA_DONE), "smooth")
-	_water.visible = not _is_away() and (what != STRAINED or state == "idle")
+	_bed.visible = state == "ready" and what in STRAINED
+	_bed.material_override = Materials.of((Spaghetti.NOODLE.darkened(0.2) if what == "drained_spaghetti" else Food.PASTA_DONE) if _added.is_empty() else SAUCES.get(_added[0], Food.PASTA_DONE), "smooth")
+	_water.visible = not _is_away() and (not what in STRAINED or state == "idle")
 	_share_water()
 	for each: Array in _afloat:
 		var thing: String = each[2]
@@ -490,6 +516,10 @@ func _share_water() -> void:
 			pieces[i].visible = i < count and i % things.size() == k
 			if pieces[i].visible:
 				_afloat.append([pieces[i], i, things[k]])
+
+
+func list_card() -> Node3D:
+	return _card if _card.visible else super()
 
 
 func _process(delta: float) -> void:
@@ -537,3 +567,11 @@ func _move_spoon(delta: float) -> void:
 	var far := -half + sqrt(maxf(0.0, half * half - (from.length_squared() - Stockpot.RIM.x * Stockpot.RIM.x) / flat.length_squared()))
 	if far < SPOON_LONG + 0.04:
 		_spoon.position.y = maxf(_spoon.position.y, top + 0.377 + (STICK + 0.025 * up.y) / flat.length() - up.y * far)  # the steeper, the higher
+
+
+## A wide burner around it, then a thick stand that keeps the heat even.
+func _dress_up() -> void:
+	Shapes.part(_when(Shapes.pivot(self), 1), Shapes.lathe(PackedVector2Array([Vector2(0.3, 0.0), Vector2(0.3, 0.018), Vector2(0.306, 0.024), Vector2(0.33, 0.024), Vector2(0.337, 0.017), Vector2(0.339, 0.0)])), Vector3(0, top + 0.029, 0), accent, "enamel")
+	var stand := _when(Shapes.pivot(self, Vector3(0, top + 0.06, 0)), 2)
+	Shapes.part(stand, Shapes.lathe(PackedVector2Array([Vector2(0.27, 0.004), Vector2(0.296, 0.03), Vector2(0.309, 0.062), Vector2(0.316, 0.068), Vector2(0.326, 0.064), Vector2(0.328, 0.054), Vector2(0.32, 0.026), Vector2(0.302, 0.0), Vector2(0.27, -0.004)])), Vector3.ZERO, PALE, "enamel")
+	Shapes.ring(stand, 0.31, 0.3295, Vector3(0, 0.05, 0), Palette.MUSTARD, "enamel")

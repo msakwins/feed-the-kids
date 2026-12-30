@@ -8,18 +8,28 @@ const Classics = preload("res://src/art/classics.gd")
 const Dishes = preload("res://src/art/dishes.gd")
 const Food = preload("res://src/art/food.gd")
 const Rice = preload("res://src/art/rice.gd")
+const Heap = preload("res://src/art/heap.gd")
 
-const KINDS := ["lentils", "couscous", "chili", "curry", "paella", "beef_carrots", "ratatouille", "mash"]
+const GratinTop = preload("res://src/art/gratin_top.gd")
+const Spaghetti = preload("res://src/art/spaghetti.gd")
+
+const KINDS := ["pasta", "tomato_pasta", "carbonara", "lentils", "couscous", "chili", "curry", "paella", "beef_carrots", "ratatouille", "mash",
+	"fries", "carrots", "beans", "broccoli", "peas", "lasagna", "hachis", "dauphinois", "tartiflette"]
 const SAUCE := Vector2(0.46, 0.33)  # half of the tray it goes over
 const USUAL := 0.149  # the side of a helping on the counter: what lies on it is made for that size
+## What is loose -> [its colour, the room for each piece, how much of it is made: only the top is seen].
+const LOOSE := {"tomato_pasta": [Food.PASTA_TOMATO, 0.00098, 0.03], "carbonara": [Food.PASTA_CREAM, 0.00098, 0.03],
+	"fries": [Food.FRIES_GOLD, 0.0013, 0.032], "carrots": [Food.CARROT_DONE, 0.00115, 0.026], "beans": [Food.BEANS_DONE, 0.0008, 0.026], "broccoli": [Color(0.22, 0.47, 0.16), 0.00185, 0.034]}
 ## [colour, size of a grain, how far apart they are] of what is made of grains
 const GRAINS := {"lentils": [Dishes.LENTILS, Vector3(0.0048, 0.003, 0.0048), 0.0105], "couscous": [Dishes.SEMOLINA, Vector3(0.0036, 0.0032, 0.0036), 0.0095],
-	"chili": [Dishes.CHILI, Vector3(0.0105, 0.0062, 0.0068), 0.019]}
+	"chili": [Dishes.CHILI, Vector3(0.0105, 0.0062, 0.0068), 0.019], "peas": [Food.PEAS_DONE, Vector3(0.0083, 0.0083, 0.0083), 0.0146]}
+
 
 var _high := 0.04
 var _kind := ""
 var _area: Vector2
 var _px := 1.0  # how big things are
+var _pile: Heap  # what is loose: how high it is everywhere
 
 
 ## `area`: the room in the tray, its floor at `pos`. `n`: how many helpings fill it, up to `high`.
@@ -51,6 +61,10 @@ func _make(parent: Node3D, n: int) -> void:
 func _make_bed(parent: Node3D) -> void:
 	var line := Sculpt.box(_area, 0.02, 72)
 	match _kind:
+		"pasta":
+			Sculpt.cut(parent, _name(), Vector3.ZERO, line, _high - 0.012 * _px, Spaghetti.NOODLE.darkened(0.25), 0.004)
+			Spaghetti.noodles(parent, _name(), Vector3(0, _high - 0.011 * _px, 0), _area, false, 230, 0.0043 * _px)
+			Spaghetti.ragu(parent, _name(), Vector3(0, _high - 0.001 * _px, 0), _area * Vector2(0.4, 0.29), 0.017 * _px, 150, 0.0105 * _px, 5.0)
 		"mash":
 			var wave := func(at: Vector2) -> float:  # the back of a spoon
 				return _high + 0.005 * _px * sin((at.x + 0.35 * sin(at.y * 14.0 / _px) * 0.06) * 95.0 / _px) + 0.002 * Sculpt.noise(at.x, at.y, 0.05, 2)
@@ -62,6 +76,10 @@ func _make_bed(parent: Node3D) -> void:
 			Sculpt.cut(parent, _name(), Vector3.ZERO, line, _high, Color(0.9, 0.3, 0.17), 0.004)
 		"curry", "paella":
 			Rice.bed(parent, "rice_" + _name(), _area, _high, Dishes.RICE if _kind == "curry" else Dishes.SAFFRON, _px, _is_under_sauce)
+		"lasagna", "hachis", "dauphinois", "tartiflette":
+			GratinTop.lay(parent, _kind, _area, Vector3(0, _high, 0), _px * USUAL / 0.118 * 0.92)
+		_ when _kind in LOOSE:
+			_loose(parent, line)
 		_:
 			_grains(parent, line)
 
@@ -99,8 +117,8 @@ func _grains(parent: Node, line: PackedVector2Array) -> void:
 		var ball := SphereMesh.new()
 		ball.radius = 1.0
 		ball.height = 2.0
-		ball.radial_segments = 8 if _kind == "chili" else 6
-		ball.rings = 3 if _kind == "chili" else 1
+		ball.radial_segments = {"chili": 8, "peas": 10}.get(_kind, 6)
+		ball.rings = {"chili": 3, "peas": 5}.get(_kind, 1)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(_kind)  # two that take up the very same room would pass for one, see settle.gd
 		var size: Vector3 = look[1] * _px
@@ -115,7 +133,7 @@ func _grains(parent: Node, line: PackedVector2Array) -> void:
 			for x in n.x:
 				var at := (Vector2(x, y) - Vector2(n - Vector2i.ONE) / 2.0) * step + Vector2(rng.randf_range(-0.42, 0.42), rng.randf_range(-0.42, 0.42)) * step
 				var turn := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, TAU), rng.randf_range(-0.3, 0.3)))
-				tools[rng.randi() % 3].append_from(ball, 0, Transform3D(turn.scaled_local(size), Vector3(at.x, _high + size.y * rng.randf_range(-0.3, 0.5), at.y)))
+				tools[rng.randi() % 3].append_from(ball, 0, Transform3D(turn.scaled_local(size), Vector3(at.x, _high + size.y * rng.randf_range(-0.5, 0.7), at.y)))
 		var all := SurfaceTool.new()
 		all.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for shade in 3:
@@ -128,6 +146,81 @@ func _grains(parent: Node, line: PackedVector2Array) -> void:
 			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			all.append_from(one, 0, Transform3D.IDENTITY)
 		return all.commit()), Vector3.ZERO, Color.WHITE, "clean")
+
+
+## Pasta, vegetables: dropped one by one on what is under them.
+func _loose(parent: Node, line: PackedVector2Array) -> void:
+	var color: Color = LOOSE[_kind][0]
+	var deep: float = LOOSE[_kind][2]
+	Sculpt.cut(parent, _name(), Vector3.ZERO, line, _high - deep * _px, color.darkened(0.3), 0.004)
+	Shapes.part(parent, Shapes.kept(_name() + "_loose", func() -> ArrayMesh:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var places := _pile_up()
+		var tools := []
+		for shade in SHADES.size():
+			tools.append(SurfaceTool.new())
+		var mesh := _coloured(Food.loose(_kind).mesh)
+		for place in places:
+			var light := smoothstep(0.1, 0.8, place.origin.y / _px / deep)
+			tools[clampi(roundi(light * 3.0 + rng.randf_range(-0.6, 0.6)), 0, SHADES.size() - 1)].append_from(mesh, 0, place.scaled_local(Vector3.ONE * _px))
+		var all := SurfaceTool.new()
+		all.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for shade in SHADES.size():
+			var arrays: Array = tools[shade].commit_to_arrays()
+			if arrays[Mesh.ARRAY_COLOR] == null:  # none is that dark
+				continue
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			for i in colors.size():
+				colors[i] = colors[i].linear_to_srgb() * color * SHADES[shade]
+				colors[i].a = 1.0
+			arrays[Mesh.ARRAY_COLOR] = colors
+			var one := ArrayMesh.new()
+			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			all.append_from(one, 0, Transform3D.IDENTITY)
+		return all.commit()), Vector3(0, _high - deep * _px, 0), Color.WHITE, "clean")
+
+
+## The same with a colour on each of its points.
+static func _coloured(mesh: Mesh) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_COLOR] == null:
+		var colors := PackedColorArray()
+		colors.resize(arrays[Mesh.ARRAY_VERTEX].size())
+		colors.fill(Color.WHITE)
+		arrays[Mesh.ARRAY_COLOR] = colors
+	var one := ArrayMesh.new()
+	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return one
+
+
+const SHADES := [0.8, 0.9, 0.97, 1.03]
+
+
+func _pile_up() -> Array[Transform3D]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_kind)
+	var piece := Food.loose(_kind)
+	for size: String in ["half", "thick"]:
+		piece[size] *= _px
+	if _pile == null:
+		_pile = Heap.new()
+	_pile.dome = 0.0
+	_pile._heights.clear()
+	return _pile.places_of(piece, roundi(_area.x * _area.y / (LOOSE[_kind][1] * _px * _px)), _area - Vector2.ONE * 0.004, false, rng)
+
+
+## How high they come at a place, over the top of the dish.
+func _pasta_height(at: Vector2) -> float:
+	if _pile == null:
+		_pile_up()
+	return _pile.height_at(at, 0.022 * _px) - LOOSE[_kind][2] * _px
+
+
+func _exit_tree() -> void:
+	if _pile != null:
+		_pile.free()
+		_pile = null
 
 
 func _is_under_sauce(at: Vector2) -> bool:
@@ -173,6 +266,21 @@ func _at(parent: Node3D, spot: Vector2, y := 0.0, turn := 0.0) -> Node3D:
 ## What comes with one helping.
 func _lay(parent: Node3D, i: int, n: int) -> void:
 	match _kind:
+		"tomato_pasta":
+			for k in 4:
+				var spot := _spot(i * 4 + k, n * 4)
+				_cube(parent, spot, Food.TOMATO, 0.021, i * 4 + k, _pasta_height(spot) / _px + 0.003)
+			for k in 3:
+				var spot := _spot(i * 3 + k, n * 3, Vector2.ONE * 0.94, 6)
+				Food.basil(_at(parent, spot, _pasta_height(spot) / _px + 0.01), Vector3.ZERO, 0.0165, i * 1.9 + k * 2.2)
+		"carbonara":
+			for k in 7:
+				var spot := _spot(i * 7 + k, n * 7)
+				var one := _at(parent, spot, _pasta_height(spot) / _px + 0.004, i * 1.7 + k)
+				Shapes.rbox(one, Vector3(0.024, 0.0095, 0.0115), Vector3.ZERO, Food.Materials.shaded(Food.BACON, 0.12 * sin(i * 1.7 + k)), 0.003).rotation = Vector3(0.2 * sin(k * 2.0), 0, 0.25 * cos(i + k * 3.0))
+			for k in 5:
+				var spot := _spot(i * 5 + k, n * 5, Vector2.ONE, 21)
+				Classics.petal(_at(parent, spot, _pasta_height(spot) / _px + 0.007), Vector3.ZERO, 0.011, i * 1.9 + k)
 		"lentils", "couscous":
 			_lay_sausages(parent, i, n)
 		"chili":

@@ -40,8 +40,8 @@ var _lid: Node3D  # over the second tank
 
 
 func _init() -> void:
-	recipes = {"raw_fries": "fries", "raw_fish": "fried_fish", "raw_donuts": "plain_donuts", "raw_cordon": "cordons"}
-	cook_time = 6.0
+	recipes = {"raw_fries": "fries", "raw_fish": "cooked_fish", "raw_donuts": "plain_donuts", "raw_cordon": "cordons"}
+	cook_time = 8.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.44, 0)
 	fire_size = 0.9
@@ -200,3 +200,11 @@ func _build_hooks() -> void:
 			Shapes.rbox(self, Vector3(0.025, 0.05, 0.05), Vector3(x + side, top + 0.33, -front - 0.115), Palette.STEEL, 0.008)
 	var at := Vector3(0, top + 0.2, -front - 0.06)
 	Fittings.gauge(self, at, 0.066, Palette.ORANGE, 0.5)
+
+
+## Wide burners around both tanks, once it is faster.
+func _dress_up() -> void:
+	for x: float in TANKS:
+		var around := _when(Shapes.pivot(self, Vector3(x, top, 0)), 2)
+		Shapes.frame(around, Vector2(TANK.x + 0.09, TANK.z + 0.09), 0.02, 0.046, 0.05, accent)
+		Shapes.frame(around, Vector2(TANK.x + 0.02, TANK.z + 0.02), 0.02, 0.014, 0.036, PALE)

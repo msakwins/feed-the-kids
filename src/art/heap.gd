@@ -11,6 +11,8 @@ const DOME := 0.03  # how much more willingly they pile up in the middle
 
 static var _made := {}  # what fills them -> its pieces, already piled up
 
+var dome := DOME
+
 var _area: Vector2
 var _round := false
 var _heights := PackedFloat32Array()
@@ -40,18 +42,12 @@ static func _same(all: MultiMesh) -> MultiMesh:
 
 
 func _pile_up(piece: Dictionary, n: int, area: Vector2, is_round: bool, seed: int) -> MultiMesh:
-	_area = area
-	_round = is_round
-	_columns = ceili(area.x / CELL) + 1
-	_rows = ceili(area.y / CELL) + 1
-	_heights.resize(_columns * _rows)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var places: Array[Transform3D] = []
+	var places := places_of(piece, n, area, is_round, rng)
 	var top := 0.0
-	for i in n:
-		places.append(_drop(piece, rng))
-		top = maxf(top, places[i].origin.y)
+	for place in places:
+		top = maxf(top, place.origin.y)
 	var all := MultiMesh.new()
 	all.transform_format = MultiMesh.TRANSFORM_3D
 	all.use_colors = true
@@ -63,6 +59,28 @@ func _pile_up(piece: Dictionary, n: int, area: Vector2, is_round: bool, seed: in
 		var light := lerpf(0.8, 1.0, places[i].origin.y / top) + rng.randf_range(-0.05, 0.05)
 		all.set_instance_color(i, Color(light, light * 0.985, light * 0.96))
 	return all
+
+
+## Where each of the `n` pieces ends up.
+func places_of(piece: Dictionary, n: int, area: Vector2, is_round: bool, rng: RandomNumberGenerator) -> Array[Transform3D]:
+	_area = area
+	_round = is_round
+	_columns = ceili(area.x / CELL) + 1
+	_rows = ceili(area.y / CELL) + 1
+	_heights.resize(_columns * _rows)
+	var places: Array[Transform3D] = []
+	for i in n:
+		places.append(_drop(piece, rng))
+	return places
+
+
+## How high the pieces are around `at`, once `places_of` has been called.
+func height_at(at: Vector2, around: float) -> float:
+	var all := 0.0
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			all += _heights[_cell(at + Vector2(x, y) * around / 2.0)]
+	return all / 25.0
 
 
 ## Shows only part of the heap: 0 = empty, 1 = full.
@@ -81,7 +99,7 @@ func _drop(piece: Dictionary, rng: RandomNumberGenerator) -> Transform3D:
 		if _round:
 			at = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * maxf(0.0, _area.x / 2.0 - piece.half)
 		var rest := _rest(at, along)
-		var score: float = rest.y + DOME * (at / (_area / 2.0)).length_squared()
+		var score: float = rest.y + dome * (at / (_area / 2.0)).length_squared()
 		if best.is_empty() or score < best.score:
 			best = {"score": score, "at": at, "along": along, "yaw": yaw, "y": rest.y, "slope": rest.slope}
 	_raise(best, piece.thick)

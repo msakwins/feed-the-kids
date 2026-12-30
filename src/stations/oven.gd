@@ -5,13 +5,17 @@ extends "res://src/stations/cooker.gd"
 const Dishes = preload("res://src/art/dishes.gd")
 const Classics = preload("res://src/art/classics.gd")
 const Market = preload("res://src/art/market.gd")
+const GratinDish = preload("res://src/art/gratin_dish.gd")
 
 const CHICKEN := ["raw_chicken", "herb_chicken"]
 const OPEN := -1.35  # radians
 const FLOOR := -0.1  # of the hot part, from the middle of the oven
 const CEILING := 0.42
 const HOME := -0.14  # how deep dishes stand
-const SHELVES := [FLOOR + 0.06, FLOOR + 0.31]  # the second one comes from the shop
+const UPPER := 0.64  # the floor of the second one, over the first: it comes from the shop
+const UPPER_HIGH := 0.46
+const HIGHER := UPPER + UPPER_HIGH + 0.05 - 0.62  # how much taller that makes it
+const SHELVES := [FLOOR + 0.06, UPPER + 0.06]
 
 var _hinge: Node3D
 var _glow: MeshInstance3D
@@ -20,13 +24,19 @@ var _croques: Array = []  # a tray on each shelf
 var _tins: Array[Node3D] = []
 var _gratins := {}  # what goes in -> its dish, on each shelf
 var _sponges: Array = []  # a sheet on each shelf
-var _shelf: Node3D  # the second one
+var _shelf: Node3D  # the second one…
+var _upper: Node3D  # …in its own oven…
+var _upper_hinge: Node3D  # …behind its own door
+var _upper_solid: CollisionShape3D
+var _on_top: Array[Node3D] = []  # its worktop and what waits there: they are higher then
+var _was_full := [false, false]
+var _is_tall := false
 var _clock := 0.0
 
 
 func _init() -> void:
-	recipes = {"raw_pizza": "baked_pizza", "raw_chicken": "roast_chicken", "herb_chicken": "roast_chicken", "log_batter": "sponge", "raw_lasagna": "lasagna", "raw_hachis": "hachis", "raw_dauphinois": "dauphinois", "raw_galette": "baked_galette", "raw_croque": "croques", "raw_quiche": "quiche", "raw_tart": "tart", "raw_tartiflette": "tartiflette"}
-	cook_time = 12.0
+	recipes = {"raw_pizza": "slices", "raw_chicken": "roast_chicken", "herb_chicken": "roast_chicken", "log_batter": "sponge", "raw_lasagna": "lasagna", "raw_hachis": "hachis", "raw_dauphinois": "dauphinois", "raw_galette": "baked_galette", "raw_croque": "croques", "raw_quiche": "quiche", "raw_tart": "tart", "raw_tartiflette": "tartiflette"}
+	cook_time = 14.0
 	sign_above = -0.1
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.63, -0.1)
@@ -48,7 +58,7 @@ func _build() -> void:
 	_rounds.raw_pizza = places.map(func(at): return Food.pizza(self, at, 0.31, 3, 0.0))
 	_rounds.raw_galette = places.map(func(at): return Dishes.galette(self, at, 0.31, 3, Dishes.GLAZED))
 	for kind: String in ["quiche", "tart"]:
-		_rounds["raw_" + kind] = places.map(func(at): return Classics.tart(self, at, 0.29, kind, 4, 0.0))
+		_rounds["raw_" + kind] = places.map(func(at): return _in_its_dish(at, kind))
 	_croques = places.map(func(at): return Classics.croques(self, at, 0.72, Config.BATCH, 3, 0.0))
 	_sponges = places.map(func(at): return _sheet_of_sponge(at))
 	_build_chicken(places)
@@ -65,11 +75,21 @@ func _build() -> void:
 			food.set_meta(Settle.APART, true)  # its pieces change colour
 
 
+func _in_its_dish(at: Vector3, kind: String) -> Node3D:
+	const SIZE := 1.36
+	var it: Node3D = Classics.tart(self, at + Vector3(0, GratinDish.ROUND_FLOOR * SIZE, 0), 0.188 * SIZE, kind, 4, 0.0)
+	var dish := GratinDish.round_one(it, Vector3(0, -GratinDish.ROUND_FLOOR * SIZE, 0))
+	dish.scale = Vector3.ONE * SIZE
+	dish.set_meta("dish", true)
+	return it
+
+
 ## Baking tins waiting on the top.
 func _build_top() -> void:
 	for i in 3:
 		var tin := Shapes.pivot(self, Vector3(-0.12, top + 0.04 + i * 0.022, 0.03))
 		tin.rotation.y = 0.05 * (i - 1)
+		_on_top.append(tin)
 		Shapes.rbox(tin, Vector3(0.6, 0.01, 0.44), Vector3.ZERO, Palette.STEEL_DARK, 0.004, "steel")
 		Shapes.frame(tin, Vector2(0.62, 0.46), 0.0, 0.014, 0.036, Palette.STEEL_DARK)
 
@@ -106,6 +126,7 @@ func _build_shell() -> void:
 		Shapes.rbox(self, Vector3(0.1, CEILING - FLOOR + 0.04, size.z), Vector3(side * (size.x / 2.0 - 0.05), (CEILING + FLOOR) / 2.0, 0), Palette.CREAM, 0.015)
 	Shapes.rbox(self, Vector3(size.x - 0.04, CEILING - FLOOR + 0.04, 0.1), Vector3(0, (CEILING + FLOOR) / 2.0, -front - 0.06), Palette.DARK, 0.01)
 	Fittings.worktop(self, Vector2(size.x, size.z), top)
+	_on_top.append(get_child(-1))
 	var drawer := Vector2(size.x - 0.14, below - 0.24)
 	_door(Vector2(0, -top + below / 2.0), drawer)
 	_door_handle(Vector2(0, -top + below / 2.0), drawer, 0.3)
@@ -113,29 +134,33 @@ func _build_shell() -> void:
 
 ## A frame around a dark window, hinged at the bottom.
 func _build_door() -> void:
-	_hinge = Shapes.pivot(self, Vector3(0, FLOOR, front - 0.02))
-	var height := CEILING - FLOOR
+	_hinge = _hang_door(FLOOR, CEILING - FLOOR, self)
+	Fittings.towel(_hinge, Vector3(-0.2, CEILING - FLOOR - 0.012, -0.068), 0.2, Palette.COTTON)
+
+
+func _hang_door(low: float, height: float, on: Node3D) -> Node3D:
+	var hung := Shapes.pivot(on, Vector3(0, low, front - 0.02))
 	for y: float in [0.03, height - 0.03]:
-		Shapes.rbox(_hinge, Vector3(size.x - 0.08, 0.07, 0.04), Vector3(0, y, 0), Palette.CREAM.lightened(0.25), 0.012, "enamel")
+		Shapes.rbox(hung, Vector3(size.x - 0.08, 0.07, 0.04), Vector3(0, y, 0), Palette.CREAM.lightened(0.25), 0.012, "enamel")
 	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(_hinge, Vector3(0.07, height, 0.04), Vector3(side * (size.x / 2.0 - 0.075), height / 2.0, 0), Palette.CREAM.lightened(0.25), 0.012, "enamel")
-	Shapes.rbox(_hinge, Vector3(size.x - 0.2, height - 0.08, 0.012), Vector3(0, height / 2.0, 0), Color(0.3, 0.22, 0.2, 0.28), 0.004)
+		Shapes.rbox(hung, Vector3(0.07, height, 0.04), Vector3(side * (size.x / 2.0 - 0.075), height / 2.0, 0), Palette.CREAM.lightened(0.25), 0.012, "enamel")
+	Shapes.rbox(hung, Vector3(size.x - 0.2, height - 0.08, 0.012), Vector3(0, height / 2.0, 0), Color(0.3, 0.22, 0.2, 0.28), 0.004)
 	# A dark lip around the glass, screws in the corners, and a long bar to pull.
 	var lip := Vector2(size.x - 0.215, height - 0.13)
 	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(_hinge, Vector3(lip.x, 0.014, 0.03), Vector3(0, height / 2.0 + side * lip.y / 2.0, -0.008), Palette.DARK, 0.005)
-		Shapes.rbox(_hinge, Vector3(0.014, lip.y, 0.03), Vector3(side * lip.x / 2.0, height / 2.0, -0.008), Palette.DARK, 0.005)
+		Shapes.rbox(hung, Vector3(lip.x, 0.014, 0.03), Vector3(0, height / 2.0 + side * lip.y / 2.0, -0.008), Palette.DARK, 0.005)
+		Shapes.rbox(hung, Vector3(0.014, lip.y, 0.03), Vector3(side * lip.x / 2.0, height / 2.0, -0.008), Palette.DARK, 0.005)
 		for y: float in [0.03, height - 0.03]:
-			Shapes.sphere(_hinge, 0.011, 0.01, Vector3(side * (size.x / 2.0 - 0.075), y, -0.02), Palette.STEEL_DARK).rotation.x = PI / 2.0
-	Fittings.handle(_hinge, Vector3(0, height - 0.03, -0.02), size.x - 0.34, false, accent, 0.018)
-	Fittings.towel(_hinge, Vector3(-0.2, height - 0.012, -0.068), 0.2, Palette.COTTON)
+			Shapes.sphere(hung, 0.011, 0.01, Vector3(side * (size.x / 2.0 - 0.075), y, -0.02), Palette.STEEL_DARK).rotation.x = PI / 2.0
+	Fittings.handle(hung, Vector3(0, height - 0.03, -0.02), size.x - 0.34, false, accent, 0.018)
+	return hung
 
 
 func _update_look() -> void:
 	super()
 	var hot: bool = is_on() and works()
 	_glow.material_override.emission = Color(1.0, 0.45, 0.15) if hot else Color(0.12, 0.07, 0.05)
-	_shelf.visible = holds() > Config.BATCH
+	_shelf.visible = _is_tall
 	for i in SHELVES.size():
 		var full := count > i * Config.BATCH
 		for put: String in _rounds:
@@ -162,7 +187,7 @@ func _update_look() -> void:
 		return
 	if _rounds.has(what):
 		for whole: Node3D in _rounds[what]:
-			for slice in whole.get_children():
+			for slice in whole.get_children().filter(func(it): return not it.has_meta("dish")):
 				Food.bake_pizza(slice, 2.0 if is_burnt() else progress())
 
 
@@ -175,17 +200,70 @@ func _process(delta: float) -> void:
 
 func _on_used() -> void:
 	if state != "cooking" or timer > 0.5:  # its door stays shut when it is only switched on
-		_swing_open(_hinge, "x", OPEN)
+		var full := [count > 0, count > Config.BATCH]
+		for i in 2:  # the door of what was filled or emptied
+			if full[i] != _was_full[i] or i == 0 and full == _was_full and not full[1]:
+				_swing_open([_hinge, _upper_hinge][i], "x", OPEN)
+		if full == _was_full and full[1]:
+			_swing_open(_upper_hinge, "x", OPEN)
+	_was_full = [count > 0, count > Config.BATCH]
 
 
 func sticks_out(_x: float) -> float:
-	return (CEILING - FLOOR + 0.07) * sin(-_hinge.rotation.x)
+	return (CEILING - FLOOR + 0.07) * sin(-minf(_hinge.rotation.x, _upper_hinge.rotation.x))
 
 
 ## Over the open door.
 func bends_most() -> float:
-	return 0.3 if _hinge.rotation.x < -0.5 else 0.0
+	return 0.3 if _hinge.rotation.x < -0.5 and not _is_tall else 0.0
 
 
 func lets_heads_in() -> float:
-	return sticks_out(0.0)
+	return 0.0 if _is_tall else sticks_out(0.0)
+
+
+## Twice as high, with two doors and the buttons in between; then a fan at the back of both.
+func _dress_up() -> void:
+	_upper = _when(Shapes.pivot(self), 1)
+	var low := top - 0.03
+	var high := top + HIGHER
+	Shapes.rbox(_upper, Vector3(size.x, UPPER - low + 0.01, size.z), Vector3(0, (UPPER + low) / 2.0, 0), Palette.CREAM, 0.02, "enamel")
+	Shapes.rbox(_upper, Vector3(size.x, 0.07, size.z), Vector3(0, high - 0.035, 0), Palette.CREAM, 0.02, "enamel")
+	for side: float in [-1.0, 1.0]:
+		Shapes.rbox(_upper, Vector3(0.1, UPPER_HIGH + 0.06, size.z), Vector3(side * (size.x / 2.0 - 0.05), UPPER + UPPER_HIGH / 2.0, 0), Palette.CREAM, 0.015, "enamel")
+	Shapes.rbox(_upper, Vector3(size.x - 0.04, UPPER_HIGH + 0.04, 0.1), Vector3(0, UPPER + UPPER_HIGH / 2.0, -front - 0.06), Palette.DARK, 0.01)
+	Shapes.rbox(_upper, Vector3(size.x - 0.2, UPPER_HIGH, 0.02), Vector3(0, UPPER + UPPER_HIGH / 2.0, 0.3), Color.WHITE, 0.005).material_override = _glow.material_override
+	Fittings.side_panels(_upper, size, low + 0.05, high - 0.03, Palette.CREAM)
+	_upper_hinge = _hang_door(UPPER, UPPER_HIGH, _upper)
+	for floor_at: float in [FLOOR + 0.22, UPPER + 0.24]:
+		_fan(_when(Shapes.pivot(self, Vector3(0, floor_at, 0.27)), 2))
+	_upper_solid = CollisionShape3D.new()
+	_upper_solid.shape = BoxShape3D.new()
+	_upper_solid.shape.size = Vector3(size.x, HIGHER, size.z)
+	_upper_solid.position.y = top + HIGHER / 2.0
+	_upper_solid.disabled = true
+	add_child(_upper_solid)
+
+
+## Hot air turns: a round grille with its blades.
+func _fan(it: Node3D) -> void:
+	it.rotation.x = PI / 2.0
+	Shapes.ring(it, 0.118, 0.142, Vector3.ZERO, Palette.STEEL.lightened(0.2), "steel")
+	for i in 6:
+		var blade := Shapes.pivot(it)
+		blade.rotation.y = i * TAU / 6.0
+		Shapes.rbox(blade, Vector3(0.078, 0.012, 0.046), Vector3(0.062, 0, 0), Palette.CREAM.lightened(0.2), 0.0055, "enamel").rotation.x = 0.5
+	Shapes.cylinder(it, 0.03, 0.03, Vector3.ZERO, accent, "enamel")
+
+
+## What is over it goes up with its top.
+func _dress() -> void:
+	super()
+	if _is_tall == (_level() > 0):
+		return
+	_is_tall = not _is_tall
+	var by := HIGHER if _is_tall else -HIGHER
+	for part: Node3D in _on_top + [_fire, _ring]:
+		part.position.y += by
+	_damage.raise(by)
+	_upper_solid.disabled = not _is_tall

@@ -2,6 +2,7 @@ extends Node3D
 ## What every cook holds, and the things put down around the kitchen.
 ## Cooks ask; the host decides; friends get the result in the snapshots.
 
+const Shapes = preload("res://src/art/shapes.gd")
 const Config = preload("res://src/game/config.gd")
 const Items = preload("res://src/game/items.gd")
 const Blocks = preload("res://src/world/blocks.gd")
@@ -540,6 +541,9 @@ func _lay_flat(node: StaticBody3D, hand: Dictionary) -> void:
 	view.show_hand(hand)
 	var room: AABB = view.bounds()
 	view.position.y = -room.position.y
+	if node.has_node("Shade"):
+		node.get_node("Shade").free()
+	Shapes.shadow(node, Vector2(room.size.x, room.size.z) * 0.86, Vector3(room.get_center().x, 0.0025, room.get_center().z), 0.045, 0.5).name = "Shade"
 	var shape: CollisionShape3D = node.get_meta("shape")
 	shape.shape.size = room.size.max(TRAY if hand.t == "dirty" else LEAST)
 	shape.position = Vector3(room.get_center().x, shape.shape.size.y / 2.0, room.get_center().z)
@@ -591,3 +595,8 @@ func _new_drop_node(id: int) -> StaticBody3D:
 	node.set_meta("view", view)
 	add_child(node)
 	return node
+
+
+## The list over a tray on a counter, while there is one.
+func list_card() -> FloatCard:
+	return _card if _card.visible else null

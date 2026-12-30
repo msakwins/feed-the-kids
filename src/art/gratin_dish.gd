@@ -96,3 +96,15 @@ static func _kept(key: String, make: Callable) -> ArrayMesh:
 	if not Shapes._has(key):
 		Shapes._meshes[key] = make.call()
 	return Shapes._meshes[key]
+
+
+const ROUND := 0.222  # how far its edge is from the middle
+const ROUND_FLOOR := 0.014
+
+
+## The same for a quiche or a tart.
+static func round_one(parent: Node, pos: Vector3) -> Node3D:
+	var it := Shapes.pivot(parent, pos)
+	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(0, ROUND_FLOOR), Vector2(0.193, ROUND_FLOOR), Vector2(0.199, 0.02), Vector2(0.208, 0.05), Vector2(0.213, 0.054)])), Vector3.ZERO, Palette.COTTON, "enamel")
+	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(0.213, 0.054), Vector2(0.22, 0.053), Vector2(ROUND, 0.047), Vector2(0.217, 0.04), Vector2(0.205, 0.008), Vector2(0.196, 0.0), Vector2(0, 0)])), Vector3.ZERO, Palette.COUNTER_BLUE, "enamel")
+	return it

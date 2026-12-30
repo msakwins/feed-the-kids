@@ -1,5 +1,5 @@
 extends "res://src/stations/cooker.gd"
-## The stove: a pan for each steak, sausage, omelette or crêpe, two in each once the shop improved it.
+## The stove: a pan for each steak, sausage, omelette or crêpe. More of them can be bought (Config.MORE).
 ## They come down from left to right, and the spatula flattens them.
 
 const Bits = preload("res://src/stations/bits.gd")
@@ -14,11 +14,9 @@ const COLORS := {
 	"raw_beef": [Classics.BEEF_RAW, Classics.BEEF_DONE],
 }
 const HOLDS := 4
-const MOST := 8
 const PANS := [Vector2(0.28, 0.19), Vector2(-0.19, 0.19), Vector2(0.28, -0.2), Vector2(-0.19, -0.2)]  # from the left of the cook
 const PAN := 0.168  # radius
-const PAIR := 0.066  # from the middle of a pan, when there are two in it…
-const PAIR_SIZE := 0.62  # …which are smaller
+const THICK := 1.75  # how much higher, once improved twice
 const LAYS := 0.7  # seconds to lay all of them…
 const FALLS := 0.14  # …and for each to come down
 const FOLLOWS := 0.2  # the spatula taps those that are down: it starts later
@@ -32,12 +30,11 @@ var _from := 0  # the first of those being laid now
 var _laid := -1.0  # seconds since then; less than 0 = none is
 var _sizzle := 0.0
 var _spatula: Node3D
-var _sizes := {}  # of each piece, when it has a pan of its own
 
 
 func _init() -> void:
 	recipes = {"raw_steak": "steaks", "beaten_eggs": "omelettes", "raw_sausage": "sausages", "raw_merguez": "merguez", "batter": "plain_crepes", "bacon": "grilled_bacon", "raw_beef": "beef"}
-	cook_time = 8.0
+	cook_time = 10.0
 	burn_time = 15.0
 	fire_at = Vector3(0, 0.48, 0)
 	sign_above = 0.38
@@ -60,8 +57,7 @@ func _build() -> void:
 			var way := Vector3(1, 0, 0).rotated(Vector3.UP, k * PI / 2.0 + PI / 4.0)
 			Shapes.rod(self, fire + way * 0.06 + Vector3(0, 0.072, 0), fire + way * 0.18 + Vector3(0, 0.072, 0), 0.011, SEAM)
 			Shapes.rod(self, fire + way * 0.18 + Vector3(0, 0.072, 0), fire + way * 0.18 + Vector3(0, 0.04, 0), 0.011, SEAM)
-	for i in PANS.size():
-		_pan(Vector3(PANS[i].x, top + 0.083, PANS[i].y), [Vector2(0.35, -0.94), Vector2(-0.35, -0.94)][i % 2] if i >= 2 else [Vector2(-0.5, -0.87), Vector2(0.5, -0.87)][i])
+	_put_pans(_when(Shapes.pivot(self), 0, 1), 1.0)
 	Shapes.rbox(self, Vector3(size.x, 0.26, 0.05), Vector3(0, top + 0.14, -front - 0.03), Palette.STEEL.lightened(0.15), 0.02)
 	Shapes.cylinder(self, 0.034, size.x, Vector3(0, top + 0.27, -front - 0.03), Palette.STEEL.lightened(0.25), "steel").rotation.z = PI / 2.0
 	_build_bottles()
@@ -79,26 +75,14 @@ func _build() -> void:
 	_spits.position.y = _grill_y()
 	add_child(_spits)
 	var steaks: Array[Node3D] = []
-	for i in MOST:
+	for i in HOLDS:
 		steaks.append(Food.patty(self, _place(i), Food.STEAK_RAW, 0.11))
 	batches = {"raw_steak": steaks}
 	for put: String in ["beaten_eggs", "raw_sausage", "raw_merguez", "batter", "raw_beef", "bacon"]:
 		var pieces: Array[Node3D] = []
-		for i in MOST:
+		for i in HOLDS:
 			pieces.append(Dishes.on_grill(self, _place(i), put))
 		batches[put] = pieces
-
-
-## Two in each pan are smaller.
-func equip() -> void:
-	super()
-	for put: String in batches:
-		for i in MOST:
-			var piece: Node3D = batches[put][i]
-			if not _sizes.has(piece):
-				_sizes[piece] = piece.scale
-			piece.scale = _sizes[piece] * (PAIR_SIZE if holds() > HOLDS else 1.0)
-			piece.position = _place(i)
 
 
 ## More than a cook takes from it in one go is needed for a dish: the next ones go with those in hand.
@@ -107,7 +91,7 @@ func _tops_up(hand) -> bool:
 
 
 func holds(_put := what) -> int:
-	return _improved().get("holds", HOLDS)
+	return HOLDS
 
 
 ## Oil, salt and pepper on the ledge at the back.
@@ -174,17 +158,33 @@ func _process(delta: float) -> void:
 
 
 func _place(i: int) -> Vector3:
-	var pan: Vector2 = PANS[i % PANS.size()]
-	var aside := 0.0 if holds() <= HOLDS else PAIR if i < PANS.size() else -PAIR
-	return Vector3(pan.x + aside, _grill_y(), pan.y)
+	return Vector3(PANS[i].x, _grill_y(), PANS[i].y)
 
 
-## A round pan with a thick rim, its handle toward `way`.
-func _pan(at: Vector3, way: Vector2, r := PAN) -> void:
-	var it := Shapes.pivot(self, at)
-	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(r + 0.002, 0.056), Vector2(r + 0.009, 0.051), Vector2(r + 0.006, 0.044), Vector2(r - 0.004, 0.03), Vector2(r - 0.018, 0.01), Vector2(r - 0.034, 0.0), Vector2(0, 0.0)])), Vector3.ZERO, Palette.CORAL, "enamel")
-	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(0, 0.009), Vector2(r - 0.036, 0.009), Vector2(r - 0.022, 0.018), Vector2(r - 0.01, 0.04), Vector2(r - 0.004, 0.054), Vector2(r + 0.002, 0.056)])), Vector3.ZERO, Palette.CHINA, "enamel")
+## Wide burners all around the pans, then thick pans.
+func _dress_up() -> void:
+	var burners := _when(Shapes.pivot(self), 1)
+	for pan: Vector2 in PANS:
+		Shapes.part(burners, Shapes.lathe(PackedVector2Array([Vector2(0.158, 0.0), Vector2(0.158, 0.016), Vector2(0.163, 0.021), Vector2(0.182, 0.021), Vector2(0.188, 0.015), Vector2(0.19, 0.0)])), Vector3(pan.x, top + 0.04, pan.y), accent, "enamel")
+	_put_pans(_when(Shapes.pivot(self), 2), THICK)
+
+
+func _put_pans(on: Node3D, tall: float) -> void:
+	for i in PANS.size():
+		_pan(on, Vector3(PANS[i].x, top + 0.083, PANS[i].y), [Vector2(0.35, -0.94), Vector2(-0.35, -0.94)][i % 2] if i >= 2 else [Vector2(-0.5, -0.87), Vector2(0.5, -0.87)][i], tall)
+
+
+## A round pan with a thick rim, its handle toward `way`. `tall`: how much higher than a plain one.
+func _pan(on: Node3D, at: Vector3, way: Vector2, tall := 1.0) -> void:
+	const r := PAN
+	var it := Shapes.pivot(on, at)
+	var more := 0.056 * (tall - 1.0)
+	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(r + 0.002, 0.056 + more), Vector2(r + 0.009, 0.051 + more), Vector2(r + 0.006, 0.044 + more), Vector2(r - 0.004 * minf(1.0, 2.0 - tall), 0.03 + more * 0.4), Vector2(r - 0.018, 0.01), Vector2(r - 0.034, 0.0), Vector2(0, 0.0)])), Vector3.ZERO, Palette.CORAL, "enamel")
+	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(0, 0.009), Vector2(r - 0.036, 0.009), Vector2(r - 0.022, 0.018), Vector2(r - 0.01, 0.04 + more * 0.8), Vector2(r - 0.004, 0.054 + more), Vector2(r + 0.002, 0.056 + more)])), Vector3.ZERO, Palette.CHINA, "enamel")
 	Shapes.ring(it, r - 0.05, r - 0.045, Vector3(0, 0.009, 0), Palette.CHINA.darkened(0.12), "enamel")  # drawn at the bottom
+	if tall > 1.0:
+		Shapes.ring(it, r - 0.004, r + 0.0095, Vector3(0, 0.04 + more * 0.75, 0), Palette.MUSTARD, "enamel")
+	it = Shapes.pivot(it, Vector3(0, more, 0))
 	var out := Vector3(way.x, 0, way.y)
 	Shapes.rod(it, out * (r - 0.004) + Vector3(0, 0.042, 0), out * (r + 0.035) + Vector3(0, 0.052, 0), 0.014, Palette.CORAL, "enamel")
 	Shapes.rod(it, out * (r + 0.03) + Vector3(0, 0.051, 0), out * (r + 0.045) + Vector3(0, 0.055, 0), 0.021, Palette.MUSTARD, "enamel")

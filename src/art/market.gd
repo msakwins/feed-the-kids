@@ -124,9 +124,6 @@ static func some(parent: Node, thing: String) -> void:
 		"fillets":
 			for i in 2:
 				fillet(parent, Vector3(0, 0.014, (i - 0.5) * 0.06), 0.115)
-		"fried_fish":
-			for i in 2:
-				fish(parent, Vector3(0, 0.014, (i - 0.5) * 0.06), FISH_DONE, 0.1)
 		"raw_chicken":
 			for i in 2:
 				drumstick(parent, Vector3(0.008, 0.022, (i - 0.5) * 0.066), CHICKEN_RAW, 0.105)

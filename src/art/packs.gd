@@ -4,6 +4,7 @@ extends RefCounted
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
+const Materials = preload("res://src/art/materials.gd")
 const Food = preload("res://src/art/food.gd")
 const Dishes = preload("res://src/art/dishes.gd")
 
@@ -13,15 +14,15 @@ const BUTTER := Color(1.0, 0.85, 0.42)
 const ALMOND := Color(0.72, 0.45, 0.24)
 ## What is inside -> [its pack, its colour, the colour of the food].
 const KINDS := {
-	"flour": ["paper", Palette.BLUE, Palette.MUSTARD],
-	"raw_pasta": ["film", Food.PASTA_RAW, Palette.BLUE], "raw_lentils": ["film", Food.LEAF, Palette.PAPER], "semolina": ["film", Palette.MUSTARD, Palette.PAPER],
-	"red_beans": ["film", Palette.RED, Palette.PAPER], "raw_rice": ["film", Palette.BLUE, Palette.PAPER],
-	"raw_fries": ["film", FILM, Palette.PAPER], "raw_beans": ["film", FILM, Palette.PAPER], "raw_broccoli": ["film", FILM, Palette.PAPER],
-	"raw_peas": ["film", FILM, Palette.PAPER], "prawns": ["film", FILM, Palette.PAPER],
+	"flour": ["paper", Palette.BLUE],
+	"raw_pasta": ["film", Food.PASTA_RAW], "raw_spaghetti": ["film", Palette.ORANGE], "raw_lentils": ["film", Food.LEAF], "semolina": ["film", Palette.MUSTARD],
+	"red_beans": ["film", Palette.RED], "raw_rice": ["film", Palette.BLUE],
+	"raw_fries": ["film", FILM], "raw_beans": ["film", FILM], "raw_broccoli": ["film", FILM],
+	"raw_peas": ["film", FILM], "prawns": ["film", FILM],
 	"sauce": ["tin", Food.TOMATO, Palette.STEEL], "ragu": ["jar", Palette.YELLOW, Food.RAGU], "curry_sauce": ["jar", Palette.RED, Dishes.CURRY],
 	"milk": ["carton", COW, Palette.BLUE], "cream": ["carton", Color(0.56, 0.74, 0.9), Palette.BLUE], "butter": ["block", Palette.BLUE, BUTTER],
-	"mayo": ["jar", Palette.BLUE, Color(1.0, 0.92, 0.62)], "sugar": ["paper", Color(0.95, 0.6, 0.6), Palette.CHINA],
-	"almonds": ["film", Palette.MUSTARD, Palette.PAPER], "breadcrumbs": ["paper", Palette.ORANGE, Palette.MUSTARD],
+	"mayo": ["jar", Palette.BLUE, Color(1.0, 0.92, 0.62)], "sugar": ["paper", Color(0.95, 0.6, 0.6)],
+	"almonds": ["film", Palette.MUSTARD], "breadcrumbs": ["paper", Palette.ORANGE],
 	"bacon": ["punnet", Food.BACON, Palette.PAPER],
 }
 ## How small each pack is on the shelves, and whether it lies on its back there.
@@ -29,6 +30,10 @@ const STORED := {"paper": 0.62, "film": 0.62, "tin": 0.55, "jar": 0.57, "carton"
 const HELD := 0.7  # …and in the hands of a cook: hardly bigger, or it would seem to grow
 const LYING := ["paper", "film"]
 const FROZEN := ["raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns"]  # in packets that fill their box
+
+## Half its size at each height: [height, wide, deep].
+const FILM_BAG := [[-0.15, 0.094, 0.05], [-0.143, 0.101, 0.058], [-0.1, 0.106, 0.067], [-0.04, 0.107, 0.063], [0.02, 0.107, 0.048], [0.07, 0.108, 0.025], [0.103, 0.109, 0.007], [0.115, 0.11, 0.0045], [0.15, 0.11, 0.004]]
+const SQUARE := 3.4  # how square it is, seen from above
 
 
 static func has(good: String) -> bool:
@@ -45,9 +50,9 @@ static func _build(parent: Node, good: String) -> void:
 	var look: Array = KINDS[good]
 	match look[0]:
 		"paper":
-			_paper_bag(parent, look[1], look[2], good)
+			_paper_bag(parent, good, look[1])
 		"film":
-			_film_bag(parent, good, look[1], look[2])
+			_film_bag(parent, good, look[1])
 		"tin":
 			_tin(parent, look[1], look[2])
 		"jar":
@@ -77,64 +82,67 @@ static func stored(parent: Node, good: String) -> void:
 		it.rotation.x = -PI / 2.0
 
 
-## Flat at the bottom, its top folded over twice. Ears of wheat on it, or sugar cubes.
-static func _paper_bag(parent: Node, band: Color, wheat: Color, good := "flour") -> void:
+## Flat at the bottom, its top folded over twice, a coloured band around it.
+static func _paper_bag(parent: Node, good: String, band: Color) -> void:
 	var levels := [[-0.16, 0.0, 0.0], [-0.16, 0.108, 0.058], [-0.156, 0.114, 0.063], [-0.08, 0.119, 0.069], [0.02, 0.12, 0.07], [0.075, 0.117, 0.062], [0.115, 0.115, 0.04], [0.135, 0.114, 0.022], [0.15, 0.114, 0.018], [0.15, 0.0, 0.0]]
 	Shapes.part(parent, Shapes.sack("paper_bag", levels, 6.0), Vector3.ZERO, Palette.PAPER, "fabric")
 	Shapes.rbox(parent, Vector3(0.232, 0.042, 0.046), Vector3(0, 0.142, 0.006), Palette.PAPER.darkened(0.05), 0.012, "fabric")
-	Shapes.part(parent, Shapes.sack("paper_band", [[-0.085, 0.1205, 0.0705], [-0.03, 0.1225, 0.0725], [0.03, 0.1225, 0.0722], [0.052, 0.1205, 0.068]], 6.0), Vector3.ZERO, band)
-	if good == "breadcrumbs":
-		for i in 11:
-			var crumb := Shapes.sphere(parent, 0.0062 + 0.0022 * (i % 3), 0.0124 + 0.0044 * (i % 3), Vector3(0.017 * sqrt(i) * cos(i * 2.4), -0.017 + 0.0145 * sqrt(i) * sin(i * 2.4), 0.0725), Palette.PAPER)
-			crumb.scale.z = 0.5
-		return
-	if good == "sugar":
-		for i in 3:
-			var cube := Shapes.rbox(parent, Vector3(0.036, 0.036, 0.012), Vector3([-0.024, 0.024, 0.001][i], -0.042 if i < 2 else -0.001, 0.073), wheat, 0.005)
-			cube.rotation.z = [0.08, -0.1, 0.2][i]
-		return
-	for side: float in [-1.0, 0.0, 1.0]:  # ears of wheat
-		var ear := Shapes.pivot(parent, Vector3(side * 0.012, -0.072, 0.076))
-		ear.rotation.z = -side * 0.42
-		Shapes.rbox(ear, Vector3(0.0045, 0.075, 0.004), Vector3(0, 0.035, 0), wheat, 0.002)
-		for i in 7:
-			var grain := Shapes.sphere(ear, 0.5, 1.0, Vector3((0.0 if i == 6 else 0.0085 * (-1 if i % 2 else 1)), 0.052 + int(i / 2.0) * 0.0135, 0.001), wheat)
-			grain.scale = Vector3(0.0125, 0.021, 0.008)
-			grain.rotation.z = 0.0 if i == 6 else 0.45 * (1 if i % 2 else -1)
+	var around := [[-0.095, 0.1205, 0.0705], [-0.03, 0.1225, 0.0725], [0.03, 0.1225, 0.0722], [0.055, 0.1205, 0.068]]
+	Shapes.part(parent, Shapes.sack("printed_band", around, 6.0), Vector3.ZERO, band)
+	_print(parent, good, around, 6.0, -0.02, Vector2(0.056, 0.0506))
 
 
-## Puffy, welded at both ends, with a picture of what is inside.
-static func _film_bag(parent: Node, good: String, film: Color, label: Color) -> void:
-	var levels := [[-0.152, 0.0, 0.0], [-0.152, 0.113, 0.003], [-0.132, 0.113, 0.004], [-0.124, 0.111, 0.012], [-0.1, 0.108, 0.036], [-0.05, 0.106, 0.056], [0.0, 0.106, 0.06], [0.05, 0.106, 0.055], [0.1, 0.108, 0.034], [0.124, 0.111, 0.012], [0.132, 0.113, 0.004], [0.152, 0.113, 0.003], [0.152, 0.0, 0.0]]
-	Shapes.part(parent, Shapes.sack("film_bag", levels, 3.2, 0.13), Vector3.ZERO, film, "enamel")
-	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(parent, Vector3(0.224, 0.017, 0.01), Vector3(0, side * 0.143, 0), film.darkened(0.12), 0.004)
-	Shapes.part(parent, Shapes.sack("film_label", [[-0.057, 0.0, 0.0], [-0.057, 0.066, 0.004], [-0.05, 0.072, 0.007], [0.05, 0.072, 0.007], [0.057, 0.066, 0.004], [0.057, 0.0, 0.0]], 5.0), Vector3(0, 0, 0.057), label)
-	var food := Shapes.pivot(parent, Vector3(0, 0, 0.0635))
-	food.rotation.x = PI / 2.0
-	food.scale = Vector3(1, 0.5, 1)
-	match good:
-		"raw_pasta":
-			Food.pasta_pile(food, Vector3.ZERO, Food.PASTA_RAW).scale *= 0.95
-		"raw_fries":
-			Food.fries_pile(food, Vector3.ZERO, Food.FRIES_DONE).scale *= 0.85
-		"raw_beans":
-			Food.bean_pile(food, Vector3.ZERO, Food.BEANS_DONE).scale *= 0.85
-		"raw_broccoli":
-			Food.broccoli_pile(food, Vector3.ZERO, Food.BROCCOLI_DONE).scale *= 0.95
-		"raw_peas":
-			Food.pea_pile(food, Vector3.ZERO, Food.PEAS_DONE).scale *= 0.95
-		"prawns":
-			for i in 2:
-				Dishes.prawn(food, Vector3((i - 0.5) * 0.056, 0.004, 0.012 * (i - 0.5)), 0.062)
-		"almonds":
-			for i in 9:
-				var nut := Shapes.sphere(food, 0.5, 1.0, Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * 0.0145 * sqrt(i) + Vector3(0, 0.01, 0), ALMOND, "smooth")
-				nut.scale = Vector3(0.02, 0.016, 0.034)
-				nut.rotation.y = i * 1.9
-		_:
-			var served: Color = {"raw_lentils": Dishes.LENTILS, "semolina": Dishes.SEMOLINA, "red_beans": Dishes.KIDNEY, "raw_rice": Dishes.RICE}[good]
-			Dishes.mound(food, Vector3.ZERO, good, 0.05, served)
+## Stands on its flat bottom, welded at the top.
+static func _film_bag(parent: Node, good: String, film: Color) -> void:
+	var levels := _soft(FILM_BAG)
+	Shapes.part(parent, Shapes.sack("standing_bag", [[levels[0][0], 0.0, 0.0]] + levels + [[levels[-1][0], 0.0, 0.0]], SQUARE), Vector3.ZERO, film, "smooth")
+	for y: float in [0.12, 0.132, 0.144]:  # where it is welded
+		Shapes.rbox(parent, Vector3(0.219, 0.005, 0.0125), Vector3(0, y, 0), film.darkened(0.1), 0.002)
+	_print(parent, good, levels, SQUARE, -0.038, Vector2(0.076, 0.0686))
+
+
+## The same outline with soft curves between its levels.
+static func _soft(levels: Array) -> Array:
+	var out := []
+	for i in levels.size() - 1:
+		var a: Array = levels[maxi(i - 1, 0)]
+		var b: Array = levels[i]
+		var c: Array = levels[i + 1]
+		var d: Array = levels[mini(i + 2, levels.size() - 1)]
+		for s in 3:
+			var k := s / 3.0
+			out.append([lerpf(b[0], c[0], k), cubic_interpolate(b[1], c[1], a[1], d[1], k), maxf(0.003, cubic_interpolate(b[2], c[2], a[2], d[2], k))])
+	out.append(levels[-1])
+	return out
+
+
+## The front of a bag (Shapes.sack), that far from its middle.
+static func _front(levels: Array, square: float, x: float, y: float) -> Vector3:
+	var i := 0
+	while i < levels.size() - 2 and y > levels[i + 1][0]:
+		i += 1
+	var k := clampf(inverse_lerp(levels[i][0], levels[i + 1][0], y), 0.0, 1.0)
+	var wide := lerpf(levels[i][1], levels[i + 1][1], k)
+	return Vector3(x, y, lerpf(levels[i][2], levels[i + 1][2], k) * pow(1.0 - pow(minf(1.0, absf(x) / wide), square), 1.0 / square))
+
+
+## The picture of what is inside, printed flat on the front: an oval, `half` its size.
+static func _print(parent: Node, good: String, levels: Array, square: float, y: float, half: Vector2) -> void:
+	const AROUND := 48
+	const RINGS := 6
+	const INK := 0.0009  # above the bag, not to flicker
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for ring in RINGS:
+		for s in AROUND:
+			for p: Vector2 in [Vector2(ring, s), Vector2(ring + 1, s + 1), Vector2(ring + 1, s), Vector2(ring, s), Vector2(ring, s + 1), Vector2(ring + 1, s + 1)]:
+				var at := Vector2.from_angle(TAU * p.y / AROUND) * p.x / RINGS
+				st.set_uv(Vector2(0.5 + at.x / 2.0, 0.5 - at.y / 2.0))
+				st.set_color(Color.WHITE * lerpf(0.88, 1.0, inverse_lerp(-0.15, 0.15, y + at.y * half.y)))
+				st.add_vertex(_front(levels, square, at.x * half.x, y + at.y * half.y) + Vector3(0, 0, INK))
+	st.generate_normals()
+	Shapes.part(parent, Shapes.shared(st), Vector3.ZERO, Color.WHITE).material_override = Materials.printed("print_" + good)
 
 
 ## With a rim at both ends, ribs, and a tomato on its label.
@@ -143,7 +151,7 @@ static func _tin(parent: Node, label: Color, metal: Color) -> void:
 	Shapes.part(parent, Shapes.lathe(side, 64), Vector3.ZERO, metal, "enamel")
 	Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0.127, 0.072), Vector2(0.1295, 0.07), Vector2(0.1295, -0.07), Vector2(0.127, -0.072)]), 64), Vector3.ZERO, label)
 	for y: float in [-0.057, 0.057]:
-		Shapes.ring(parent, 0.1275, 0.1308, Vector3(0, y, 0), Palette.PAPER)
+		_stripe(parent, 0.1299, y, Palette.PAPER)
 	_spot(parent, 0.1302, Vector2(0.052, 0.045), 0.0, Palette.PAPER)
 	_spot(parent, 0.1308, Vector2(0.032, 0.028), -0.006, label)
 	for i in 3:
@@ -156,7 +164,7 @@ static func _jar(parent: Node, lid: Color, inside: Color) -> void:
 	Shapes.part(parent, Shapes.lathe(glass, 64), Vector3.ZERO, inside, "enamel")
 	Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0.119, 0.032), Vector2(0.1225, 0.029), Vector2(0.1225, -0.065), Vector2(0.119, -0.068)]), 64), Vector3.ZERO, Palette.PAPER)
 	for y: float in [-0.055, 0.019]:
-		Shapes.ring(parent, 0.1205, 0.1238, Vector3(0, y, 0), lid)
+		_stripe(parent, 0.1229, y, lid)
 	var cap := PackedVector2Array([Vector2(0, 0.133), Vector2(0.078, 0.133), Vector2(0.084, 0.136), Vector2(0.094, 0.135), Vector2(0.102, 0.128), Vector2(0.104, 0.12), Vector2(0.104, 0.092), Vector2(0.1, 0.087), Vector2(0, 0.087)])
 	Shapes.part(parent, Shapes.lathe(cap, 144, 36, 0.007), Vector3.ZERO, lid)
 	_spot(parent, 0.1231, Vector2(0.036, 0.026), -0.018, inside)
@@ -170,8 +178,11 @@ static func _carton(parent: Node, band: Color, stopper: Color) -> void:
 		_cow(parent)
 	else:
 		Shapes.part(parent, Shapes.sack("carton_band", [[-0.075, 0.0925, 0.0925], [-0.072, 0.0936, 0.0936], [0.012, 0.0936, 0.0936], [0.015, 0.0925, 0.0925]], 14.0), Vector3.ZERO, band)
-		var drop := Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, 0.03), Vector2(0.004, 0.022), Vector2(0.012, 0.006), Vector2(0.0165, -0.006), Vector2(0.0145, -0.017), Vector2(0.008, -0.023), Vector2(0, -0.025)]), 28), Vector3(0, -0.03, 0.0925), Palette.CHINA)
-		drop.scale.z = 0.35
+		var drop := PackedVector2Array()
+		for k in 40:
+			var a := TAU * k / 40.0
+			drop.append(Vector2(sin(a) * 0.0185 * pow(sin(a / 2.0), 1.6), cos(a) * 0.0275 - 0.0005))
+		_ink(parent, drop, Vector3(0, -0.03, 0.0945), Palette.CHINA)
 	var on_slope := Shapes.pivot(parent, Vector3(0, 0.094, 0.052))
 	on_slope.rotation.x = 0.85
 	Shapes.part(on_slope, Shapes.lathe(PackedVector2Array([Vector2(0, 0.026), Vector2(0.021, 0.026), Vector2(0.026, 0.022), Vector2(0.027, 0.004), Vector2(0.033, 0.003), Vector2(0.034, -0.006), Vector2(0, -0.006)]), 96, 24, 0.012), Vector3.ZERO, stopper)
@@ -193,8 +204,32 @@ static func _cow(parent: Node) -> void:
 
 ## A flat oval of colour there, over those of a lower `layer`.
 static func _dab(parent: Node, at: Vector2, size: Vector2, layer: int, color: Color, turn := 0.0) -> void:
-	var it := Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, 0.0), Vector2(0.5, 0.0), Vector2(0.5, -1.0)]), 40), Vector3(at.x, at.y, 0.0922 + layer * 0.0004), color)
-	it.basis = Basis(Vector3.BACK, turn) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(size.x, 0.0004, size.y))
+	var oval := PackedVector2Array()
+	for k in 40:
+		oval.append((Vector2.from_angle(TAU * k / 40.0) * size / 2.0).rotated(turn))
+	_ink(parent, oval, Vector3(at.x, at.y, 0.0922 + layer * 0.0002), color)
+
+
+## A shape printed on something flat that faces +z. No thickness at all.
+static func _ink(parent: Node, outline: PackedVector2Array, at: Vector3, color: Color) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.BACK)
+	for k in outline.size():
+		var a := outline[k]
+		var b := outline[(k + 1) % outline.size()]
+		if a.cross(b) < 0.0:
+			var c := a
+			a = b
+			b = c
+		for p: Vector2 in [Vector2.ZERO, b, a]:
+			st.add_vertex(Vector3(p.x, p.y, 0))
+	Shapes.part(parent, Shapes.shared(st), at, color).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## A thin line printed around something round.
+static func _stripe(parent: Node, around: float, y: float, color: Color) -> void:
+	Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(around, 0.0016), Vector2(around, -0.0016)]), 64), Vector3(0, y, 0), color)
 
 
 ## An oval printed on something round, `half` its size, turned by `turn`.

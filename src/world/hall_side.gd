@@ -10,6 +10,7 @@ const FloorLook = preload("res://src/world/floor_look.gd")
 const WallLook = preload("res://src/world/wall_look.gd")
 const Props = preload("res://src/world/props.gd")
 const Toilets = preload("res://src/world/toilets.gd")
+const PlaygroundDoor = preload("res://src/world/playground_door.gd")
 const SecretRoom = preload("res://src/world/secret_room.gd")
 const Painting = preload("res://src/world/painting.gd")
 
@@ -57,6 +58,8 @@ func build(to: float) -> void:
 		walls.face(self, Vector3(0.03, SKIRT, until - from), Vector3(right - 0.01, SKIRT / 2.0, (from + until) / 2.0))
 		Shapes.shadow(self, Vector2(0.1, until - from), Vector3(right - 0.05, Blocks.HALL_FLOOR, (from + until) / 2.0), 0.5, 0.3)
 	Shapes.shadow(self, Vector2(0.1, 9.0), Vector3(right - 0.01, 2.98, -7.5), 0.45, 0.22).rotation.z = PI / 2.0
+	var far := right + 0.3 - PlaygroundDoor.END  # the toilets begin after it
+	walls.wall(self, Vector3(far, 3, 0.3), Vector3(PlaygroundDoor.END + far / 2.0, 1.5, BACK - 0.15))
 	if right >= FIRST:
 		Props.plant(self, Vector3(right - 0.5, 0, CORNER))
 	if right <= FIRST:
@@ -70,7 +73,6 @@ func build(to: float) -> void:
 	Shapes.part(under, flat, Vector3.ZERO, Color.WHITE).material_override = ground.material
 	var ceiling := Blocks.slab(self, Vector3(more, 0.2, deep + 0.3), Vector3(x + 0.3, 3.1, middle - 0.15), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	walls.wall(self, Vector3(more + 0.3, 3, 0.3), Vector3(x + 0.15, 1.5, BACK - 0.15))
 	walls.wall(self, Vector3(more + 0.3, 3, 0.3), Vector3(x + 0.15, 1.5, FRONT + 0.15))
 	Shapes.shadow(self, Vector2(more, 0.1), Vector3(x, Blocks.HALL_FLOOR, BACK + 0.05), 0.5, 0.3)
 	Shapes.wall_shadow(self, Vector2(more, 0.1), Vector3(x, 2.98, BACK + 0.01), 0.45, 0.22)

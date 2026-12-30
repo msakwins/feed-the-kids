@@ -14,7 +14,7 @@ const PLATE := 0.12
 const SPONGE_AT := Vector3(-0.38, -0.068, -0.08)  # on the edge, on the right of the cook
 const AIMED := Vector3(0.74, 1.12, 0.6)  # who brings plates can look anywhere at the sink, down to the floor and just over it
 const STAND := 0.76  # where a cook strains, in front of its middle…
-const OVER := Vector3(0, 0.27, -0.13)  # …and where they hold the pot
+const OVER := Vector3(0, 0.12, -0.31)  # …and where they hold the pot
 
 var plates := 0  # dirty ones in it
 var _by_robot := false
@@ -76,8 +76,12 @@ func prompt(hand) -> String:
 	if hand == null and state == "idle" and plates > 0:
 		return "E : laver une assiette" if game.stations.drainer.has_room() else ""
 	if state == "idle":
-		return "E : égoutter les pâtes" if Items.is_type(hand, "boiled_pasta") else "E : laver les carafes" if Items.is_type(hand, "used_carafe") else ""
+		return "E : égoutter les %s" % ("pâtes" if hand.t == "boiled_pasta" else "spaghettis") if _strains(hand) else "E : laver les carafes" if Items.is_type(hand, "used_carafe") else ""
 	return "E : prendre les carafes" if state == "washed" and hand == null else ""
+
+
+func _strains(hand) -> bool:
+	return hand != null and Items.STRAINS.has(hand.t)
 
 
 func _use(peer: int, hand) -> void:
@@ -95,10 +99,10 @@ func _use(peer: int, hand) -> void:
 			state = "scrubbing"
 			timer = 0.0
 			_by_robot = false
-	elif state == "idle" and Items.is_type(hand, "boiled_pasta"):
+	elif state == "idle" and _strains(hand):
 		state = "straining"
 		timer = 0.0
-		game.hands.give(peer, {"t": "drained_pasta", "n": hand.n})  # still in the pot
+		game.hands.give(peer, {"t": Items.STRAINS[hand.t], "n": hand.n})  # still in the pot
 	elif state == "idle" and Items.is_type(hand, "used_carafe") and plates == 0:
 		count = hand.n
 		state = "washing"

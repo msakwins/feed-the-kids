@@ -75,6 +75,11 @@ func hang(machine: Node3D, parts: Array) -> void:
 	set_process(false)
 
 
+## The machine is taller now.
+func raise(by: float) -> void:
+	_sign.position.y += by
+
+
 ## The wrench turned once.
 func hit() -> void:
 	_hit = 1.0

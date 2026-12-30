@@ -7,6 +7,7 @@ const Palette = preload("res://src/art/palette.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Trees = preload("res://src/art/trees.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const Snowfall = preload("res://src/art/snowfall.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
 const Settle = preload("res://src/art/settle.gd")
 
@@ -34,6 +35,7 @@ func _ready() -> void:
 	for side: float in [-1.0, 1.0]:
 		Blocks.barrier(self, Vector3(AREA.size.x + 1.0, 4, 0.3), Vector3(AREA.get_center().x, 2, AREA.get_center().y + side * (AREA.size.y + 0.3) / 2.0))
 	Blocks.barrier(self, Vector3(0.3, 4, AREA.size.y + 1.0), Vector3(AREA.position.x - 0.15, 2, AREA.get_center().y))  # the gate is for the truck
+	Blocks.barrier(self, Vector3(0.3, 4, 2.2), Vector3(WALL + 0.15, 2, 5.5))  # the building goes farther than the delivery bay behind it, where there is no floor
 	_lamp = OmniLight3D.new()
 	_lamp.position = MIDDLE + Vector3(0, 5.5, 1.0)
 	_lamp.omni_range = 16.0
@@ -91,6 +93,7 @@ func _ground(season: int) -> void:
 	_slab(Vector3(40, 0.1, 44), Vector3(4.05 - 20.0, -0.06, 0), Seasons.GRASS[season])
 	_slab(Vector3(30, 0.02, 2.7), Vector3(4.0 - 15.0, 0.012, LANE - MIDDLE.z), ROAD.lightened(0.12) if snowy else ROAD)
 	if snowy:
+		_around.add_child(Snowfall.new(Rect2(AREA.position - Vector2(MIDDLE.x, MIDDLE.z), AREA.size)))
 		for x: float in [-0.95, 0.95]:  # what the wheels leave
 			_slab(Vector3(30, 0.012, 0.3), Vector3(-11.0, 0.018, LANE - MIDDLE.z + x), ROAD)
 	_slab(Vector3(8.2, 0.03, 2.35), Vector3(-0.1, 0.004, 2.0), PAVING.darkened(0.14))

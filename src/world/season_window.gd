@@ -1,6 +1,6 @@
 extends Node3D
-## A window of the dining hall, that cooks hang on one of its sides (decor.gd). On the left they see the village, on the right the
-## countryside, in this season. It looks at +z, with its back on the wall.
+## A window of the dining hall, that cooks hang on one of its sides (decor.gd). On the left they see what is around the truck, on the right what
+## is around the playground, in this season. It looks at +z, with its back on the wall.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
@@ -10,7 +10,7 @@ const Lighting = preload("res://src/world/lighting.gd")
 const VIEW := preload("res://src/art/view.gdshader")
 
 const SIZE := Vector2(1.6, 1.1)
-const VIEWS := ["village", "country"]  # assets/views
+const VIEWS := ["yard", "play"]  # assets/views
 const WOOD := Color(0.84, 0.65, 0.44)
 const IVORY := Color(0.98, 0.95, 0.89)
 const CLOTH := Color(0.75, 0.88, 0.95)

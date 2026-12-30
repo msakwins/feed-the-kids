@@ -42,8 +42,11 @@ static func is_christmas(date := Time.get_date_dict_from_system()) -> bool:
 	return date.month == 12 or date.month == 1 and date.day <= 6
 
 
-## What kids can go on strike for: they had it before, and it fits on the counter and on the order screen.
+## What kids can go on strike for: only on a day with vegetables and nothing they love; they had it before, and it fits on the counter and on the order screen.
 static func strike_options(level: int, owned: Array = Config.MACHINES.keys(), recipes: Variant = null) -> Array:
+	var today := Menu.foods(day(level, 0, owned, recipes))
+	if not today.any(func(food): return food in Config.VEGETABLES) or today.any(func(food): return food in Config.NO_STRIKE_WITH):
+		return []
 	var had := []
 	for before in level + 1:
 		had.append_array(Menu.foods(day(before, 0, owned, recipes)))
@@ -65,13 +68,19 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 	if not has_all:
 		menu = menu.duplicate()
 		menu.without = _not_sold(menu, owned)
+	if fresh in Menu.DESSERTS and level < Config.DESSERTS_FROM or fresh in Menu.STARTERS and level < Config.STARTERS_FROM:
+		fresh = ""
+	menu = _first_weeks(menu, level)
 	out.merge(menu if recipes == null else _with(recipes, menu, level, owned))
-	out.desserts = _two_desserts(out.dessert, level, owned, recipes)
+	out.desserts = _two_desserts(out.dessert, level, owned, recipes) if level >= Config.DESSERTS_FROM else []
 	_fry_less(out, fresh, level, owned, recipes)
 	_fit(out, fresh)
 	if level == Config.FROM_DAY.allergies and not has_all:
 		_give_choice(out, owned, fresh)
 	_with_vegetable(out, fresh, level, owned)
+	if level < Config.DESSERTS_FROM:
+		out.dessert = ""
+		out.desserts = []
 	out.bread = "cutter" in owned and level >= Config.FROM_DAY.bread and Menu.foods(out).size() < Config.DISHES_MAX and not Menu.is_too_much(_and_bread(out))
 	out.week = week + 1
 	out.picnic = level % Config.PICNIC_EVERY == Config.FROM_DAY.picnic % Config.PICNIC_EVERY and level >= Config.FROM_DAY.picnic
@@ -83,9 +92,22 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 	out.kids = mini(roundi(mini(usual + size.more_kids, size.max_kids) * (maxf(Config.KIDS_LEAST, pace.kids * Config.ALONE.kids) if alone else pace.kids)), size.max_kids)
 	var every: float = pace.every * (Config.ALONE.every if alone else 1.0)
 	out.every = maxf(4.5, out.every * pow(0.92, week)) * every
-	out.patience = maxf(45.0, out.patience * pow(0.95, week)) * pace.patience
+	out.patience = maxf(45.0, out.patience * pow(0.95, week)) * pace.patience * (Config.ALONE.patience if alone else 1.0)
 	out.time = (Config.BASE_TIME + out.kids * Config.TIME_PER_KID) * maxf(1.0, every)
 	out.stars = pace.stars.map(func(share): return ceili(out.kids * share))
+	return out
+
+
+## Only main dishes and vegetables in the first week, desserts in the second one, then starters.
+static func _first_weeks(menu: Dictionary, level: int) -> Dictionary:
+	if level >= maxi(Config.DESSERTS_FROM, Config.STARTERS_FROM):
+		return menu
+	var out := menu.duplicate()
+	out.starter = ""
+	if level < Config.DESSERTS_FROM and out.dessert in Menu.DESSERTS:
+		out.dessert = Menu.EASY_DESSERTS[0]
+		out.title = Menu.FOODS[out.mains[0]].menu
+		out.erase("flags")
 	return out
 
 
@@ -102,7 +124,7 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Arra
 	var is_abroad := level % Config.DAYS.size() == WEDNESDAY  # the day of the dishes from elsewhere: burgers wait for it
 	var is_known := func(dish): return not dish in Gifts.RECIPES or dish in recipes and Gifts.can_make(dish, owned) and (dish != "burger" or is_abroad)
 	var fresh: String = "" if recipes.find_key(level - 1) == null else recipes.find_key(level - 1)
-	if not is_known.call(fresh):
+	if not is_known.call(fresh) or fresh in Menu.DESSERTS and level < Config.DESSERTS_FROM or fresh in Menu.STARTERS and level < Config.STARTERS_FROM:
 		fresh = ""
 	var out := menu.duplicate()
 	if not is_known.call(menu.dessert):
@@ -143,6 +165,8 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Arra
 
 ## The one of the menu, or one they know. Eggs with mayonnaise wait for a day without burgers: salad goes in both.
 static func _starter(recipes: Dictionary, menu: Dictionary, level: int, owned: Array, fresh: String) -> String:
+	if level < Config.STARTERS_FROM:
+		return ""
 	if fresh in Menu.STARTERS:
 		return fresh
 	var known := Menu.STARTERS.filter(func(dish): return dish in recipes and Gifts.can_make(dish, owned) and not (dish == "egg_mayo" and "burger" in menu.mains + [fresh]))
@@ -197,9 +221,10 @@ static func _vegetable(level: int) -> String:
 
 ## Every main dish that is not a full plate has something beside it, and every day has a vegetable: as a starter, beside a main dish, or in it.
 static func _with_vegetable(day: Dictionary, fresh: String, level: int, owned: Array) -> void:
+	var green: String = fresh if fresh in Menu.VEGETABLES else _vegetable(level)
 	day.sides = day.sides.filter(func(side): return day.mains.any(func(main): return side in Menu.sides_with(main, day)))
 	var is_there: bool = (day.mains + day.sides + [day.starter]).any(func(food): return food in Config.VEGETABLES + ["beef_carrots", "burger"])
-	if is_there and day.mains.all(func(main): return main in Menu.ALONE or not Menu.sides_with(main, day).is_empty()):
+	if is_there and (green != fresh or fresh in day.sides) and day.mains.all(func(main): return main in Menu.ALONE or not Menu.sides_with(main, day).is_empty()):
 		return
 	if day.mains.all(func(main): return main in Menu.ALONE):  # one that takes a vegetable
 		if day.mains[-1] != fresh:
@@ -210,10 +235,10 @@ static func _with_vegetable(day: Dictionary, fresh: String, level: int, owned: A
 			day.title = feast.title if not feast.is_empty() else Menu.FOODS.steak.menu
 			if feast.is_empty():
 				day.erase("flags")
-	var sides: Array = day.sides.filter(func(side): return side != _vegetable(level))
-	day.sides = [_vegetable(level)] + sides
+	var sides: Array = day.sides.filter(func(side): return side != green)
+	day.sides = [green] + sides
 	if Menu.foods(day).size() > Config.dishes_max(owned) or Menu.is_too_much(day):
-		day.sides = [_vegetable(level)] + sides.slice(0, -1)
+		day.sides = [green] + sides.slice(0, -1)
 	_easy_desserts(day, fresh)
 	if Menu.is_too_much(day) and day.starter != fresh:
 		day.starter = ""

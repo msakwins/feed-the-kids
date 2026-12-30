@@ -69,6 +69,15 @@ static func glowing(color: Color, glow: Color, energy := 1.0) -> StandardMateria
 	return m
 
 
+## A picture from the icons, in ink.
+static func printed(icon: String) -> StandardMaterial3D:
+	if not _made.has(icon):
+		var m := _make(Color.WHITE, "smooth")
+		m.albedo_texture = load("res://assets/icons/%s.svg" % icon)
+		_made[icon] = m
+	return _made[icon]
+
+
 ## A soft cartoon edge light on everything under `node`, for people.
 static func add_rim(node: Node) -> void:
 	for child in node.get_children():

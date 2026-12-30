@@ -15,6 +15,7 @@ const MIXES := {
 	"frangipane": [["galette"], ["almonds", "sugar", "butter"]],
 	"log_batter": [["log"], ["flour", "eggs", "sugar"]],
 }
+const PICTURES := {"omelette": "omelettes", "log": "log_slices"}  # of the dishes that have another name there
 ## The colour of each thing in the bowl…
 const COLORS := {"flour": Color(0.98, 0.95, 0.88), "sugar": Color(0.99, 0.98, 0.95), "eggs": Dishes.EGG_RAW, "milk": Color(0.98, 0.96, 0.91), "butter": Color(0.99, 0.87, 0.5),
 	"boiled_potatoes": Food.MASH, "almonds": Dishes.FRANGIPANE}
@@ -27,7 +28,8 @@ const BOWL := Vector3(0, 0.062, 0.13)
 const BOWL_WIDE := 0.172
 const LEVELS := [0.06, 0.145]  # in the bowl, with one thing in it, then with four
 const WIDE := [0.115, 0.147]  # …and how far it reaches
-const CARD_ABOVE := 0.2
+const CARD_ABOVE := 0.14
+const CARD_ROW := 0.1  # half of a dish on it
 
 var _added: Array = []  # what went in after the first thing
 var _whisk: Node3D
@@ -133,12 +135,16 @@ func _output() -> Dictionary:
 	return {"t": _mix(), "n": count}
 
 
-## [ingredient, is it in?] once only one dish can come out, for what is in or in the hands.
-func needs() -> Array:
+## Every dish that can still come out, for what is in or in the hands: [its picture, what it needs: [ingredient, is it in?]].
+func dishes() -> Array:
 	var hand = game.hands.of(game.network.my_id())
 	var there: Array = [what] + _added if state == "loaded" else [hand.t] if state == "idle" and hand != null and hand.has("n") else []
-	var mixes := _mixes(there) if not there.is_empty() else []
-	return MIXES[mixes[0]][1].map(func(thing): return [thing, state == "loaded" and thing in there]) if mixes.size() == 1 else []
+	if there.is_empty():
+		return []
+	var foods: Array = game.service.all_foods()
+	return _mixes(there).map(func(mix):
+		var dish: String = MIXES[mix][0].filter(func(food): return food in foods)[0]
+		return [PICTURES.get(dish, dish), MIXES[mix][1].map(func(thing): return [thing, state == "loaded" and thing in there])])
 
 
 func snapshot() -> Array:
@@ -320,8 +326,14 @@ static func _color_of(mix: String) -> Color:
 	return Classics.MIXED[mix]
 
 
+func list_card() -> Node3D:
+	return _card if _card.visible else super()
+
+
 func _process(delta: float) -> void:
 	super(delta)
-	_card.show_needs(needs() if visible and works() and game.service.started and is_cook_near() else [], count if state == "loaded" else Config.BATCH)
+	var rows := dishes() if visible and works() and game.service.started and is_cook_near() else []
+	_card.position.y = top + CARD_ABOVE + CARD_ROW * rows.size()
+	_card.show_dishes(rows)
 	if is_running():
 		_whisk.rotation.y += delta * 14.0

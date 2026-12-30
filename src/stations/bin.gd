@@ -8,9 +8,16 @@ const KEEP := ["plate", "bag", "dirty", "clean", "rubbish"] + Items.CARAFES + It
 const RIM := 0.24  # height of the top of the body, from the middle
 
 const AJAR := 0.75  # how far its lid stays open over a full bag
+const BAG_SIZE := Vector3(0.46, 0.34, 0.42)
+const LOWEST := 0.42  # how far under the rim the middle of the bag is when it is almost empty
+const HINGE := 0.3  # z
+const OPEN := 1.2  # when something is thrown in
+const UNDER_LID := 0.045  # its thickness under the hinge, and a little air
 
 var _lid: Node3D
 var _bag: Node3D
+var _lid_was := 0.0
+var _pressed := []  # [how far the lid is open, how full] when the bag was last put in its place
 
 
 func _init() -> void:
@@ -76,8 +83,8 @@ func _build() -> void:
 	Shapes.rbox(self, Vector3(0.52, 0.012, 0.48), Vector3(0, RIM, 0), Palette.DARK.darkened(0.3), 0.005)  # the dark inside
 	_build_wheels()
 	_bag = Shapes.pivot(self, Vector3(0, RIM, 0))
-	Shapes.sphere(_bag, 0.5, 1.0, Vector3.ZERO, Rubbish.BAG, "smooth").scale = Vector3(0.46, 0.34, 0.42)
-	_lid = Shapes.pivot(self, Vector3(0, RIM, 0.3))
+	Shapes.sphere(_bag, 0.5, 1.0, Vector3.ZERO, Rubbish.BAG, "smooth").scale = BAG_SIZE
+	_lid = Shapes.pivot(self, Vector3(0, RIM, HINGE))
 	_crate(_lid, Vector3(0.64, 0.05, 0.62), 0.07, 0.0, 0.0, 0.2)
 	_crate(_lid, Vector3(0.52, 0.03, 0.48), 0.07, -0.03, 0.045, 0.2)
 	var bar := CapsuleMesh.new()  # to pull it
@@ -107,10 +114,29 @@ func _look() -> Array:
 
 func _update_look() -> void:
 	_bag.visible = count > 0 and game.service.happens("rubbish")
-	_bag.position.y = lerpf(RIM - 0.42, RIM, minf(1.0, count / float(Config.BIN_HOLDS)))
 	if not _swings.has(_lid) or not _swings[_lid].is_running():
 		_lid.rotation.x = AJAR if is_full() else 0.0
 
 
+func _process(_delta: float) -> void:
+	var lid := _lid.rotation.x
+	var rest := AJAR if is_full() else 0.0
+	var now := [rest if lid < _lid_was and lid < OPEN - 0.02 else lid, count]  # as it falls, the bag is down at once
+	_lid_was = lid
+	if _bag.visible and now != _pressed:
+		_pressed = now
+		_bag.position.y = RIM - maxf(_pushed_down(now[0]), LOWEST * (1.0 - minf(1.0, count / float(Config.BIN_HOLDS))))
+
+
+## How far under the rim the lid keeps the middle of the bag, so that the bag never goes through it.
+static func _pushed_down(open: float) -> float:
+	var down := 0.0
+	for i in 21:
+		var z := (i / 10.0 - 1.0) * BAG_SIZE.z / 2.0
+		var over := BAG_SIZE.y / 2.0 * sqrt(1.0 - pow(z / (BAG_SIZE.z / 2.0), 2.0))
+		down = maxf(down, over - (HINGE - z) * tan(minf(open, 1.4)) + UNDER_LID / cos(minf(open, 1.4)))
+	return down
+
+
 func _on_used() -> void:
-	_swing_open(_lid, "x", 1.2, AJAR if is_full() else 0.0, 0.7)
+	_swing_open(_lid, "x", OPEN, AJAR if is_full() else 0.0, 0.7)
