@@ -15,6 +15,7 @@ const SHED := Rect2(-11.8, -4.75, 0.83, 3.6)  # the electrical room, which goes 
 const MIDDLE := Vector3(-14.95, 0, 3.15)
 const AREA := Rect2(-19.2, 0.55, 8.3, 5.7)  # where cooks can go: x and z
 const LANE := 2.65  # z of the truck
+const DOOR := Vector2(2.6, 2.7)  # the one of the delivery bay, in front of it: how wide, how high
 const ROAD := Color(0.55, 0.55, 0.57)
 const STONE := Color(0.8, 0.74, 0.66)
 const PAVING := Color(0.7, 0.65, 0.58)
@@ -107,9 +108,9 @@ func _ground(season: int) -> void:
 ## The canteen from outside, and what covers the rooms behind.
 func _building(season: int) -> void:
 	var x := WALL - MIDDLE.x - 0.12  # clear of the rooms behind
-	var door := [LANE - MIDDLE.z - 0.9, LANE - MIDDLE.z + 0.9]
+	var door := [LANE - MIDDLE.z - DOOR.x / 2.0, LANE - MIDDLE.z + DOOR.x / 2.0]
 	var shed := Rect2(SHED.position - Vector2(MIDDLE.x, MIDDLE.z), SHED.size)
-	for part: Array in [[-34.0, shed.position.y, 0.0], [shed.end.y, door[0], 0.0], [door[1], 20.0, 0.0], [door[0], door[1], 2.24]]:  # along z, and from which height
+	for part: Array in [[-34.0, shed.position.y, 0.0], [shed.end.y, door[0], 0.0], [door[1], 20.0, 0.0], [door[0], door[1], DOOR.y]]:  # along z, and from which height
 		_slab(Vector3(0.1, 3.3 - part[2], part[1] - part[0]), Vector3(x, (3.3 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL, "plaster")
 	var middle := shed.get_center()
 	_slab(Vector3(0.1, 3.3, shed.size.y), Vector3(shed.position.x + 0.05, 1.65, middle.y), Palette.HALL_WALL, "plaster")
@@ -129,9 +130,9 @@ func _walls(season: int) -> void:
 
 ## A roof over the bins.
 func _shelter(season: int) -> void:
-	for z: float in [0.95, 2.9]:
+	for z: float in [1.07, 3.02]:
 		_box(Vector3(0.08, 1.8, 0.08), Vector3(2.55, 0.9, z), Palette.WOOD.darkened(0.15), 0.014, "wood")
-	var roof := Shapes.pivot(_around, Vector3(3.2, 1.95, 1.92))
+	var roof := Shapes.pivot(_around, Vector3(3.2, 1.95, 2.04))
 	roof.rotation.z = 0.16
 	for i in 7:
 		Shapes.rbox(roof, Vector3(1.65, 0.045, 0.31), Vector3(0, 0.006 * (i % 2), -0.97 + i * 0.323), Palette.WOOD.darkened(0.04 * (i % 2)), 0.014, "wood")

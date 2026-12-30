@@ -22,6 +22,8 @@ const Job = preload("res://src/actors/job.gd")
 const SPEED := 3.8
 const SPRINT := 5.5
 const JUMP := 6.1  # just under a metre: enough for tables and countertops, not for an oven
+const FELL := -1.0  # lower than this, they went through the floor
+const SAFE := Vector3(-1.5, 0.1, 1.0)  # in the kitchen, with nothing around
 const LOW := 0.3  # lower than this, they are on the floor
 const FIRM := 0.15  # seconds on their feet before a place counts as safe
 const FREE := 0.2  # the room above them that this takes
@@ -237,6 +239,9 @@ func _physics_process(delta: float) -> void:
 		# The crosshair goes through a friend who has nothing to give or take.
 		collision_layer = COOK if game.hands.can_exchange(multiplayer.get_unique_id(), peer_id) else 0
 		return
+	if position.y < FELL:
+		position = SAFE
+		velocity = Vector3.ZERO
 	_was = position
 	var pushed: Node3D = game.hands.pushed_by(peer_id)
 	var pushing := pushed != null
@@ -824,7 +829,7 @@ func step_out() -> void:
 			continue
 		var at: Vector3 = station.to_local(global_position)
 		if station.visible and absf(at.x) < station.size.x / 2.0 + 0.3 and absf(at.z) < station.size.z / 2.0 + 0.3:
-			position = Vector3(-1.5, 0.1, 1.0)
+			position = SAFE
 			return
 
 
@@ -1118,7 +1123,7 @@ func prompt() -> String:
 		if not both.is_empty():
 			return BurgerTray.words(Together.unpacked(hand), thing) if both.t == "burger_tray" else Together.words(hand)
 		if hand == null and BurgerTray.is_full(thing):
-			return "E : fermer les burgers"
+			return BurgerTray.words_to_close(thing)
 		if Items.is_type(hand, "cheese") and Items.is_type(thing, "burger_tray") and not "grated_cheese" in thing.in:
 			return "Fromage à couper"
 		if hand == null and thing.t == "dirty" and game.hands.trays_around(l.drop).size() > 1:

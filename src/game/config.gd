@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-30.54"
+const VERSION := "2026-12-30.55"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -27,12 +27,12 @@ const CHRISTMAS := [Color(0.82, 0.3, 0.3), Color(0.3, 0.56, 0.38), Color(0.97, 0
 
 ## What every kitchen has from the first day.
 const FIRST_MACHINES := ["grill", "fridge", "pantry", "pot", "freezer"]
-## The first of the others are never sold: they are unlocked with stars (unlock_screen.gd). Once a kitchen has these, the shop sells the rest, one at a time (EARLY_MENUS has the menus for these). The next day, the truck brings it in a big box (big_box.gd).
+## The others are never sold: they are unlocked with stars (unlock_screen.gd). The next day, the truck brings it in a big box (big_box.gd).
 const MACHINES := {"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four"}
-const WITH_STARS := ["fryer", "cutter"]
+## What the stars are for: once a kitchen has all of the first ones, it can choose among the next ones. The dishwasher does not change what is cooked.
+const UNLOCKS := [["fryer", "cutter"], ["peeler", "oven", "dishwasher"]]
 const STARS_FOR_ONE := 2
-const STARS_FROM := [2, 4]  # the first one can come on that day, the next one…
-const MACHINE_PRICES := {"peeler": 80, "oven": 180}
+const STARS_FROM := [2, 4, 6, 8, 10]  # the first one can come on that day, the next one…
 ## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `machines`: from that many of the MACHINES on, a smaller kitchen has no room;
 ## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
@@ -223,8 +223,6 @@ const WARES := {
 const WARES_BEFORE := {"trolley_2": 1, "plates": 1, "glasses": 1, "trays": 1}  # for the canteens that opened when all this was there from the start
 ## What the shop does to a machine, twice. `holds`: how much it takes at once, `time`: seconds it needs, `was` and `now`: the change, in words.
 const UPGRADES := {
-	"dishwasher": {"name": "Lave-vaisselle", "to_buy": true, "levels": [
-		{"price": 100, "text": "8 assiettes d'un coup", "was": "Évier", "now": "Lave-vaisselle"}]},
 	"grill": {"name": "Plaque", "levels": [
 		{"price": 80, "holds": 8, "text": "Plus de steaks à la fois", "was": "4 steaks", "now": "8 steaks"},
 		{"price": 160, "holds": 8, "time": 5.0, "text": "Cuisson plus rapide", "was": "8 s", "now": "5 s"}]},
@@ -266,7 +264,7 @@ const FROM_DAY := {
 	"fire": 0, "toilets": 1, "messes": 1, "spills": 1, "rubbish": 2, "inspector": 3, "traits": 4, "allergies": 5, "bread": 6,
 	"breaks": 7, "strike": 9, "cuts": 11, "picnic": 13, "power": 15, "fights": 17,
 }
-const SHOP_DAYS := {"sweeper": 5, "washer": 7, "water": 9, "dishwasher": 10, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18}  # what the shop only sells from that day on
+const SHOP_DAYS := {"sweeper": 5, "washer": 7, "water": 9, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18}  # what the shop only sells from that day on
 const TROUBLES := ["inspector", "allergies", "breaks", "strike", "cuts", "power", "fights"]  # sure to happen on their first day…
 const QUIETER := 0.4  # …when the others happen that much less
 const TWICE_AFTER := 10  # days after it is new, some of it comes twice as often
@@ -429,6 +427,10 @@ static func buffet(school: int, right: float) -> Dictionary:
 ## How many foods there can be in a day: the counter of the first kitchen is short. `owned`: the MACHINES it has.
 static func dishes_max(owned: Array) -> int:
 	return 3 if owned.is_empty() else DISHES_MAX
+
+
+static func machine_name(kind: String) -> String:
+	return MACHINES.get(kind, "Lave-vaisselle")
 
 
 ## The smallest school whose kitchen has room for that many of the MACHINES.

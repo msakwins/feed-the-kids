@@ -30,7 +30,7 @@ const ASIDE := 1.35  # from the middle of its lane: where there is room for who 
 
 var crates := []  # each one [good, how many]
 var waiting := []  # for the next time it comes
-var carton := false  # the big box of the new machine is in it: it waits until a trolley takes it (big_box.gd)
+var carton := false  # the big box of the new machine is in it: it is unloaded first (big_box.gd)
 var _with_carton := false  # it came with one: the crates are behind
 var _carton: Node3D
 var _rows := 2  # of crates, one behind the other
@@ -93,18 +93,10 @@ func prompt(hand) -> String:
 		return ""
 	if hand == null and not crates.is_empty():
 		return "E : prendre la caisse · %s" % Menu.GOODS[crates.back()[0]].name
-	if carton and _takes_carton(hand):
-		return "E : charger · " + Config.MACHINES[game.service.new_machine()]
-	if carton and hand == null:
-		return Config.MACHINES[game.service.new_machine()] + " · apporter chariot vide"
 	if Items.is_type(hand, "crate") and crates.size() < _most():
 		return "E : poser"
 	var n := mini(crates.size(), game.stations[hand.t].room()) if hand != null and hand.t in Items.CARTS else 0
 	return "E : charger %d caisse%s" % [n, "s" if n > 1 else ""] if n > 0 else ""
-
-
-func _takes_carton(hand) -> bool:
-	return Items.is_type(hand, "dolly") and game.stations.dolly.crates.is_empty()
 
 
 func _most() -> int:
@@ -114,9 +106,7 @@ func _most() -> int:
 func _use(peer: int, hand) -> void:
 	if not is_here():
 		return
-	if carton and _takes_carton(hand):
-		game.stations.big_box.load_up()
-	elif hand == null and not crates.is_empty():
+	if hand == null and not crates.is_empty():
 		var one: Array = crates.pop_back()
 		game.hands.give(peer, {"t": "crate", "good": one[0], "n": one[1]})
 	elif Items.is_type(hand, "crate") and crates.size() < _most():

@@ -103,8 +103,8 @@ func _card(thing: Array) -> void:
 
 
 static func name_of(what: String) -> String:
-	if Config.MACHINES.has(what):
-		return Config.MACHINES[what]
+	if Config.MACHINES.has(what) or what == "dishwasher":
+		return Config.machine_name(what)
 	return Config.UPGRADES[what].name if Config.UPGRADES.has(what) else "Table" if what == "table" else Config.WARES[what].name if Config.WARES.has(what) else Config.DECOR[what].name
 
 

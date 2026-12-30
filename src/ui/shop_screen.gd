@@ -8,7 +8,6 @@ const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
 const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
-const Steps = preload("res://src/game/steps.gd")
 
 const CARD := Vector2(1140, 500)
 const EDGE := 34
@@ -23,8 +22,6 @@ const PICKED := Color(0.84, 0.91, 0.97)
 const MACHINE := Vector2(400, 98)
 const DETAILS := Vector2(384, 430)
 const PIP := Vector2(34, 12)
-const DISH := Vector2(108, 100)  # one that a new machine brings…
-const DISHES := 3  # …and how many of them are shown
 const BOUGHT := Color(0.26, 0.54, 0.31)
 const PAGES := {"school": ["École", "school"], "machines": ["Machines", "at_fryer"], "gear": ["Équipement", "plate"], "floor": ["Meubles", "shelf"], "walls": ["Déco", "frame"]}
 
@@ -152,10 +149,9 @@ func _show_page(page: String) -> void:
 					_decor(kind)
 
 
-## Those to buy first, then those that are there, which can be improved.
+## Those that are there and can be improved. The others take stars, never coins (unlock_screen.gd).
 func _machines() -> void:
-	var there := Config.MACHINES.keys().filter(_is_new)
-	there += Config.UPGRADES.keys().filter(func(kind): return game.layout.is_for_sale(kind) if Config.UPGRADES[kind].has("to_buy") else kind in Config.FIRST_MACHINES + game.service.owned)
+	var there := Config.UPGRADES.keys().filter(func(kind): return kind in Config.FIRST_MACHINES + game.service.owned)
 	if not _machine in there:
 		_machine = there[0]
 	var both := Kit.row(_things, 22)
@@ -166,11 +162,6 @@ func _machines() -> void:
 	_details(both, _machine)
 
 
-## One of the MACHINES that is not in the kitchen, nor in today's truck.
-func _is_new(kind: String) -> bool:
-	return kind in game.layout.new_machines() or Config.MACHINE_PRICES.has(kind) and kind == game.layout.coming() and not kind in game.service.owned
-
-
 func _machine_card(parent: Node, kind: String) -> void:
 	var card := Kit.inset(parent, PICKED if kind == _machine else Kit.PALE, 18, Vector2(16, 8))
 	card.custom_minimum_size = MACHINE
@@ -179,15 +170,7 @@ func _machine_card(parent: Node, kind: String) -> void:
 	row.add_child(Icon.new("at_" + kind, 60))
 	var words := Kit.column(row, 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if _is_new(kind):
-		Kit.title(words, Config.MACHINES[kind], 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var is_coming: bool = kind == game.layout.coming()
-		var foot := Kit.row(row, 6)
-		foot.add_child(Icon.new("truck" if is_coming else "coin", 26))
-		if not is_coming:
-			Kit.title(foot, str(Config.MACHINE_PRICES[kind]), 19)
-	else:
-		_levels(row, words, kind)
+	_levels(row, words, kind)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.gui_input.connect(func(event: InputEvent):
@@ -204,41 +187,13 @@ func _levels(row: Node, words: Node, kind: String) -> void:
 	var text := Kit.label(words, next.get("text", machine.levels[-1].text), 15, Kit.SOFT_INK, true)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var pips := Kit.row(row, 5)
-	var had := 0 if machine.has("to_buy") else 1  # it is there from the start
-	for i in machine.levels.size() + had:
+	for i in machine.levels.size() + 1:
 		var pip := Panel.new()
 		pip.custom_minimum_size = PIP
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip.add_theme_stylebox_override("panel", Kit.flat(Kit.MAIN if i < game.layout.upgrades.get(kind, 0) + had else Kit.TRACK, 6))
+		pip.add_theme_stylebox_override("panel", Kit.flat(Kit.MAIN if i < game.layout.upgrades.get(kind, 0) + 1 else Kit.TRACK, 6))
 		pips.add_child(pip)
-
-
-## A new machine: some of the dishes it brings, and its price.
-func _new_machine(column: Node, kind: String) -> void:
-	Kit.title(column, Config.MACHINES[kind], 28)
-	var dishes := Kit.row(column, 6)
-	for dish: String in Steps.brings(kind, game.service.owned, DISHES):
-		var name_of := Steps.name_of(dish)
-		var one := Kit.column(dishes, 2)
-		one.alignment = BoxContainer.ALIGNMENT_BEGIN
-		one.custom_minimum_size = DISH
-		var icon := Icon.new(name_of[1], DISH.x * 0.55)
-		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		one.add_child(icon)
-		Kit.label(one, name_of[0], 15, Kit.INK, true).add_theme_constant_override("line_spacing", -3)
-	var foot := Kit.row(column, 8)
-	var school: int = game.layout.school_for_next()
-	if kind == game.layout.coming():
-		foot.add_child(Icon.new("truck", 34))
-		Kit.title(foot, "Demain", 22, BOUGHT)
-	elif game.layout.school < school:  # no room for it yet
-		foot.add_child(Icon.new("lock", 24))
-		foot.add_child(Icon.new("school", 28))
-		Kit.title(foot, Config.SCHOOLS[school].name, 19)
-	else:
-		var button := _buy_button(foot, Config.MACHINE_PRICES[kind], func(): game.layout.buy_machine(kind))
-		button.disabled = button.disabled or game.layout.coming() != ""
 
 
 ## What the next improvement changes, and its price.
@@ -247,12 +202,9 @@ func _details(parent: Node, kind: String) -> void:
 	card.custom_minimum_size = DETAILS
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var column := Kit.column(card, 14)
-	var icon := Icon.new("at_" + kind, 135 if _is_new(kind) else 170)
+	var icon := Icon.new("at_" + kind, 170)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(icon)
-	if _is_new(kind):
-		_new_machine(column, kind)
-		return
 	var next: Dictionary = game.layout.next_of(Config.UPGRADES, game.layout.upgrades, kind)
 	Kit.title(column, Config.UPGRADES[kind].name, 28)
 	if next.is_empty():

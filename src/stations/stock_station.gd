@@ -215,6 +215,8 @@ func put_away(good: String, n: int) -> void:
 func _prompt_to_store(hand) -> String:
 	if hand.t == "crate":
 		return "E : ranger la caisse" if hand.good in holds else ""
+	if not hand.t in Items.CARTS:
+		return ""
 	var n: int = game.stations[hand.t].all_crates().filter(func(crate): return crate[0] in holds).size()
 	return "E : ranger %d caisse%s" % [n, "s" if n > 1 else ""] if n > 0 else ""
 

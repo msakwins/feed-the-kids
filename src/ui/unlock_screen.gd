@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Between two days, when there are enough stars for one of Config.WITH_STARS: those to choose from, each with the dishes it brings.
+## Between two days, when there are enough stars for one of Config.UNLOCKS: those to choose from, each with the dishes it brings.
 ## The stars can also be kept: the page opens again after the next stars, or from the days (level_screen.gd). Any cook can choose; every cook sees it.
 
 signal closed
@@ -15,11 +15,12 @@ const PICTURE := 150.0
 const DISH := 62.0
 const DISH_WIDE := 112.0
 const DISHES := 3  # on a card
+const GAPS := {1: 34, 2: 34, 3: 18}  # between as many cards
 const FADE := 0.25  # what was not chosen
 const ENJOY := 1.6  # how long the chosen one stays
 
 var game: Node
-var _kept := []  # the save and its stars, when cooks kept them
+var _kept := []  # the save, its stars and its school, when cooks kept them
 var _cards := {}  # machine -> its card
 var _buttons: Array[Button] = []
 var _stars: Label
@@ -59,11 +60,11 @@ func close() -> void:
 
 
 func can_open() -> bool:
-	return game.network.is_host() and not game.service.all_machines and game.level_screen.visible and game.progress.can_unlock()
+	return game.network.is_host() and not game.service.all_machines and game.level_screen.visible and game.progress.can_unlock() and game.progress.choices().any(game.layout.has_room_for.bind(game.progress.owned))
 
 
 func _savings() -> Array:
-	return [game.progress.slot, game.progress.stars()]
+	return [game.progress.slot, game.progress.stars(), game.layout.school]
 
 
 @rpc("authority", "reliable")
@@ -80,24 +81,23 @@ func _show(choices: Array, owned: Array, stars: int) -> void:
 	var total := Kit.row(Kit.inset(column, Kit.CREAM.lightened(0.5), 24, Vector2(20, 6)), 8)
 	total.add_child(Icon.new("star", 38))
 	_stars = Kit.title(total, str(stars), 28)
-	var row := Kit.row(column, 34)
+	var row := Kit.row(column, GAPS[choices.size()])
 	for machine: String in choices:
 		_cards[machine] = _card(row, machine, owned)
 	_buttons.append(Kit.button(Kit.row(column), "Garder mes étoiles", Kit.PLAIN, _keep, 290.0))
-	_buttons[0].grab_focus.call_deferred()
+	_buttons[_buttons.find_custom(func(button): return not button.disabled)].grab_focus.call_deferred()
 
 
 func _card(parent: Node, machine: String, owned: Array) -> PanelContainer:
 	var card := Kit.card(parent, Kit.CREAM.lightened(0.5), 24, Vector2(20, 18))
 	card.custom_minimum_size = CARD
 	var inside := Kit.column(card, 14)
-	Kit.title(inside, Config.MACHINES[machine], 34)
+	Kit.title(inside, Config.machine_name(machine), 34)
 	var picture := Icon.new("at_" + machine, PICTURE)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	inside.add_child(picture)
 	var dishes := Kit.row(inside, 6)
-	for dish: String in Steps.brings(machine, owned, DISHES):
-		var name_of := Steps.name_of(dish)
+	for name_of: Array in [["8 assiettes d'un coup", "clean"]] if machine == "dishwasher" else Steps.brings(machine, owned, DISHES).map(Steps.name_of):
 		var one := Kit.column(dishes, 2)
 		one.alignment = BoxContainer.ALIGNMENT_BEGIN
 		one.custom_minimum_size = Vector2(DISH_WIDE, DISH + 42.0)
@@ -107,12 +107,19 @@ func _card(parent: Node, machine: String, owned: Array) -> PanelContainer:
 		Kit.label(one, name_of[0], 15, Kit.INK, true).add_theme_constant_override("line_spacing", -3)
 	var button := Kit.button(inside, "", Kit.MAIN, _press.bind(machine), 170.0)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))  # it keeps its blue while it fades
+	var has_room: bool = game.layout.has_room_for(machine, owned)
+	button.disabled = not has_room
+	if has_room:
+		button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))  # it keeps its blue while it fades
 	var words := Kit.row(button, 9)
 	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	words.offset_bottom = -5  # the button is thicker below
-	words.add_child(Icon.new("star", 32))
-	Kit.title(words, str(Config.STARS_FOR_ONE), 24, Color.WHITE)
+	if has_room:
+		words.add_child(Icon.new("star", 32))
+		Kit.title(words, str(Config.STARS_FOR_ONE), 24, Color.WHITE)
+	else:  # a bigger one first
+		words.add_child(Icon.new("lock", 24))
+		words.add_child(Icon.new("school", 34))
 	_buttons.append(button)
 	return card
 
@@ -148,7 +155,7 @@ func _ask(machine: String) -> void:
 
 ## Host: two cooks may choose together, the first one is heard.
 func _unlock(machine: String) -> void:
-	if not visible or not game.progress.unlock(machine):
+	if not visible or not game.layout.unlock(machine):
 		return
 	_celebrate(machine, game.progress.stars_left())
 	if game.network.online:

@@ -134,11 +134,11 @@ func refresh() -> void:
 		show_levels(_progress)
 
 
-## The machines: those that are there, then the others in shadow with the stars or the coins they take.
+## The machines: those that are there, then the others in shadow with the stars or the school they take.
 func _path(parent: Node) -> void:
-	var there: Array = ["grill"] + _progress.next_owned()
+	var there: Array = ["grill"] + _progress.next_owned() + (["dishwasher"] if _progress.has_dishwasher else [])
 	var row := Kit.row(parent, 16)
-	for kind: String in there + Config.MACHINES.keys().filter(func(one): return not one in there):
+	for kind: String in there + (Config.MACHINES.keys() + ["dishwasher"]).filter(func(one): return not one in there):
 		var step := Kit.column(row, 5)
 		var card := Kit.card(step, Kit.CREAM.lightened(0.5), 16, Vector2(10, 5))
 		card.custom_minimum_size = PATH_CARD
@@ -147,14 +147,14 @@ func _path(parent: Node) -> void:
 		card.add_child(Icon.new(("at_" if kind in there else "next_") + kind, 50))
 		if kind in there:
 			foot.add_child(Icon.new("truck" if kind == _progress.coming else "tick", 20))
-		elif kind in Config.WITH_STARS:
+		elif game.layout.has_room_for(kind, _progress.next_owned()):
 			foot.add_child(Icon.new("star", 20))
 			Kit.title(foot, "%d / %d" % [mini(_progress.stars_left(), Config.STARS_FOR_ONE), Config.STARS_FOR_ONE], 15)
 			if game.unlock_screen.can_open():
 				_on_click(card, game.unlock_screen.open)
 		else:
-			foot.add_child(Icon.new("coin", 20))
-			Kit.title(foot, str(Config.MACHINE_PRICES[kind]), 15)
+			foot.add_child(Icon.new("lock", 18))
+			foot.add_child(Icon.new("school", 22))
 
 
 func _on_click(it: Control, action: Callable) -> void:

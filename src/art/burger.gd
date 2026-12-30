@@ -17,7 +17,7 @@ const FLAG := 1.0  # how wide
 const HIGH := 1.02  # where the top bun sits
 const FROM := 3.0  # it comes down from this much higher
 const SEEDS := 8
-const PARTS := ["buns", "steaks", "grated_cheese", "salad", "tomatoes"]  # from the plate up
+const PARTS := ["buns", "steaks", "grated_cheese", "salad", "cut_tomatoes"]  # from the plate up
 
 
 static var with_cheese := true  # those served today (burger_tray.gd)
@@ -48,7 +48,7 @@ static func open(parent: Node, pos: Vector3, r: float, parts: Array) -> Node3D:
 	if "salad" in parts:
 		Shapes.part(still, Shapes.lathe(_scaled([[0, 0.1], [0.8, 0.12], [1.12, 0.05], [1.16, 0.02], [1.1, 0.0], [0.8, 0.05], [0, 0.03]], r), 72, 11, 0.07), Vector3(0, r * high, 0), SALAD, "smooth")
 		high += 0.17
-	if "tomatoes" in parts:
+	if "cut_tomatoes" in parts:
 		for i in 3:
 			var a := i * TAU / 3.0 + 0.4
 			Shapes.cylinder(still, r * 0.5, r * 0.13, Vector3(cos(a) * r * 0.46, r * (high + 0.02 * i), sin(a) * r * 0.46), TOMATO, "smooth")

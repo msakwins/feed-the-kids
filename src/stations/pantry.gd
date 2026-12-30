@@ -192,7 +192,10 @@ func _use(peer: int, hand) -> void:
 			var some := today().filter(func(each): return stock(each) > 0)
 			good = "" if some.is_empty() else some[0]
 		var takes_some: bool = good != "" and stock(good) > 0 and (hand == null or _swaps(hand, good))
-		if hand != null:
+		if hand != null and place >= 0 and store.boxes[place].is_empty():
+			store._put_crate(hand.t, hand.n, place)
+			game.hands.empty(peer)
+		elif hand != null:
 			game.service.stock[hand.t] += hand.n
 			game.hands.empty(peer)
 		if takes_some:
@@ -246,16 +249,17 @@ func _good_at(what: String) -> String:
 	return "" if place < 0 or _store_of().boxes[place].is_empty() else _store_of().boxes[place][0]
 
 
-## Returns the place the crosshair is on: a crate to take from, or a free place for the one that is brought.
+## Returns the place the crosshair is on: a crate to take from, or a free place for the one that is brought. Food in the hands goes to any of them.
 func look_in(eye: Vector3, way: Vector3, hand) -> String:
 	aimed = ""
 	var brings := not _incoming(hand).is_empty()
+	var puts_back: bool = not brings and hand != null and can_browse(hand)
 	if not brings and not can_browse(hand) and not Items.is_type(hand, "cart"):
 		return ""
 	_looked = true
 	var near := INF
 	for i in PLACES:
-		if _box(i).is_empty() != brings:
+		if _box(i).is_empty() != brings and not puts_back:
 			continue
 		var away := (to_global(_at(i) + Vector3(0, Crate.SIZE.y / 2.0, 0)) - eye).cross(way.normalized()).length()
 		if away < near:

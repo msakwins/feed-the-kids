@@ -109,6 +109,7 @@ func _ready() -> void:
 		loading = LoadingScreen.new()
 		add_child(loading)
 	get_viewport().disable_3d = true  # no need to draw a half-built canteen
+	get_viewport().gui_disable_input = true  # Enter would press a button of a page behind the loading screen
 	await get_tree().process_frame  # so that it shows before the work starts
 	await get_tree().process_frame
 	sounds = _part(Sounds, "Sounds")
@@ -167,6 +168,7 @@ func _ready() -> void:
 	loading.stamp.landed.connect(sounds.play.bind("stamp"))
 	await loading.finish()
 	Controls.free_mouse()
+	get_viewport().gui_disable_input = false
 	is_loaded = true
 	loaded.emit()
 	_apply_options()

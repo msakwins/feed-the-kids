@@ -59,7 +59,7 @@ func holds(_put := what) -> int:
 ## What the shop did last to it, see Config.UPGRADES.
 func _improved() -> Dictionary:
 	var times: int = game.layout.upgrades.get(kind, 0)
-	return Config.UPGRADES[kind].levels[times - 1] if times > 0 else {}
+	return Config.UPGRADES[kind].levels[times - 1] if times > 0 and Config.UPGRADES.has(kind) else {}
 
 
 func equip() -> void:

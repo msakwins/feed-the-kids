@@ -295,7 +295,7 @@ func _start_over() -> void:
 	tables = tables_owned()
 	stored = []
 	game.robots.owned = []
-	_equip({}, {})
+	_equip({"dishwasher": 0}, {})
 	game.decor.show_all([])
 	Materials.repaint(0)
 	_paint_all({})
@@ -585,28 +585,28 @@ func stars() -> int:
 ## Does the shop sell it yet?
 func is_for_sale(kind: String) -> bool:
 	var today: int = game.progress.next_day() if game.network.is_host() else _host_day
-	return game.service.all_machines or today >= Config.SHOP_DAYS.get(kind, 0) or upgrades.get(kind, 0) > 0 or game.robots.has(kind)
+	return game.service.all_machines or today >= Config.SHOP_DAYS.get(kind, 0) or game.robots.has(kind)
 
 
-func buy_machine(kind: String) -> void:
-	ask(["machine", kind])
-
-
-## The machine that was bought, until the end of the day it comes on.
+## The machine that was unlocked, until the end of the day it comes on.
 func coming() -> String:
 	return game.progress.coming if game.network.is_host() else _host_coming
 
 
-## The machines that can be bought next.
-func new_machines() -> Array:
-	if Config.WITH_STARS.any(func(kind): return not kind in game.service.owned):
-		return []
-	return Config.MACHINE_PRICES.keys().filter(func(kind): return not kind in game.service.owned and kind != coming())
+## Does the school have room for it, with the machines that are there?
+func has_room_for(kind: String, owned: Array) -> bool:
+	return kind == "dishwasher" or school >= Config.school_for(owned.size() + 1)
 
 
-## Which of the SCHOOLS has room for one more machine.
-func school_for_next() -> int:
-	return Config.school_for(game.service.owned.size() + (0 if coming() in game.service.owned + [""] else 1) + 1)
+## Host: a machine for some of the stars. The dishwasher is there at once.
+func unlock(kind: String) -> bool:
+	if not has_room_for(kind, game.progress.next_owned()) or not game.progress.unlock(kind):
+		return false
+	if kind == "dishwasher":
+		_equip(upgrades.merged({kind: 1}, true), wares)
+		put_away(kind)
+		save()
+	return true
 
 
 func buy_upgrade(kind: String) -> void:
@@ -628,7 +628,7 @@ func how_many(ware: String) -> int:
 	return Config.WARES[ware].count + Config.WARES[ware].more * wares.get(ware, 0)
 
 
-## Where plates are washed: by hand, until the shop brings the machine.
+## Where plates are washed: by hand, until there is a machine.
 func washer() -> String:
 	return "dishwasher" if (game.service.all_machines or upgrades.get("dishwasher", 0) > 0) and not is_away("dishwasher") else "sink"
 
@@ -641,6 +641,8 @@ func _with_washer(saved: Dictionary) -> Dictionary:
 func _equip(with_upgrades: Dictionary, with_wares: Dictionary) -> void:
 	upgrades = with_upgrades.duplicate()
 	wares = with_wares.duplicate()
+	if game.network.is_host():
+		game.progress.has_dishwasher = upgrades.get("dishwasher", 0) > 0
 	for station in game.stations.values():
 		station.equip()
 	_show_counters()
@@ -749,15 +751,10 @@ func _make(change: Array) -> void:
 		["robot", var kind]:
 			if Config.ROBOTS.has(kind) and not game.robots.has(kind) and is_for_sale(kind) and game.progress.spend(Config.ROBOTS[kind].price):
 				game.robots.owned = game.robots.owned + [kind]
-		["machine", var kind]:
-			if kind in new_machines() and not game.service.all_machines and school >= school_for_next():
-				game.progress.buy_machine(kind)
 		["upgrade", var kind]:
-			var next := next_of(Config.UPGRADES, upgrades, kind) if Config.UPGRADES.has(kind) else {}
-			if not next.is_empty() and is_for_sale(kind) and game.progress.spend(next.price):
+			var next := next_of(Config.UPGRADES, upgrades, kind) if Config.UPGRADES.has(kind) and kind in Config.FIRST_MACHINES + game.service.owned else {}
+			if not next.is_empty() and game.progress.spend(next.price):
 				_equip(upgrades.merged({kind: upgrades.get(kind, 0) + 1}, true), wares)
-				if Config.UPGRADES[kind].has("to_buy"):
-					put_away(kind)
 		["ware", var kind]:
 			var next := next_of(Config.WARES, wares, kind) if Config.WARES.has(kind) else {}
 			if not next.is_empty() and stars() >= next.stars and game.progress.spend(next.price):

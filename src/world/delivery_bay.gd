@@ -19,8 +19,8 @@ const BACK := 4.4
 const DOORWAY := Vector2(1.75, 1.6)  # middle and width, along z
 const DOOR_HEIGHT := 2.5
 const OUT_Z := 2.65  # middle of the door to the yard, along z
-const OUT := Vector2(1.8, 2.42)  # the back door: how wide, how high
-const LEAF := 0.8
+const OUT := Yard.DOOR  # the back door: how wide, how high
+const LEAF := 1.2  # one of its two sides
 const OPENS_AT := 2.0  # how close someone comes before it opens
 const CHANGING := Vector2(-8.05, 1.3)  # the way to the changing room: middle and width, along x
 
@@ -96,7 +96,7 @@ func _leaf(side: float) -> Node3D:
 	var hinge := Shapes.pivot(self, Vector3(LEFT - 0.24, 0, OUT_Z + side * (LEAF + 0.015)))
 	var still := Shapes.pivot(hinge)
 	var z := -side * LEAF / 2.0
-	Shapes.rbox(still, Vector3(0.06, 2.28, LEAF - 0.01), Vector3(0, 1.18, z), Palette.HALL_BAND, 0.015, "enamel")
+	Shapes.rbox(still, Vector3(0.06, OUT.y - 0.14, LEAF - 0.01), Vector3(0, OUT.y / 2.0 - 0.03, z), Palette.HALL_BAND, 0.015, "enamel")
 	for face: float in [-1.0, 1.0]:
 		Shapes.cylinder(still, 0.17, 0.02, Vector3(face * 0.03, 1.6, z), Palette.STEEL).rotation.z = PI / 2.0
 		var pane := Shapes.cylinder(still, 0.14, 0.022, Vector3(face * 0.032, 1.6, z), Color.WHITE)

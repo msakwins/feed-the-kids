@@ -25,6 +25,7 @@ const BigDish = preload("res://src/art/big_dish.gd")
 const Carafe = preload("res://src/world/carafe.gd")
 const Packs = preload("res://src/art/packs.gd")
 const Burger = preload("res://src/art/burger.gd")
+const BurgerTray = preload("res://src/game/burger_tray.gd")
 const LunchBag = preload("res://src/art/lunch_bag.gd")
 const Washroom = preload("res://src/art/washroom.gd")
 const Stockpot = preload("res://src/art/stockpot.gd")
@@ -444,7 +445,8 @@ func _build(hand: Dictionary) -> void:
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): _lids.append(Burger.lid(Burger.open(on, at + Vector3(0, -0.01, 0), 0.044, Burger.PARTS), 0.044)))
 			Burger.lower(_lids, 0.044, 0.0 if _closing > 0.0 else 1.0)
 		"burger_tray":
-			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Burger.open(on, at + Vector3(0, -0.01, 0), 0.044, hand.in))
+			var has: Array = range(BurgerTray.most(hand)).map(func(i): return hand.in.filter(func(part): return BurgerTray.amounts(hand)[part] > i))
+			_on_sheet(has.size(), func(on: Node3D, at: Vector3): Burger.open(on, at + Vector3(0, -0.01, 0), 0.044, has.pop_front()))
 		"buns":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Burger.bun(on, at + Vector3(0, -0.02, 0), 0.05))
 		"tomatoes":

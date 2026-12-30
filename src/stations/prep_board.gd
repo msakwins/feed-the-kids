@@ -117,7 +117,7 @@ func prompt(hand) -> String:
 		"raw":
 			return "E : prendre le plat" if hand == null else ""
 		"open":
-			return "E : fermer les burgers" if hand == null else ""
+			return BurgerTray.words_to_close(_tray()) if hand == null else BurgerTray.words(hand, _tray()) if _completes(hand) else ""
 		"closing":
 			return ""
 		"sliced":
@@ -126,7 +126,7 @@ func prompt(hand) -> String:
 		return "E : " + CUT_WORDS[hand.t] if state == "idle" else "Planche occupée"
 	var dish := _dish_for(hand)
 	if dish == "burger":
-		return BurgerTray.words(hand, {"n": Config.BATCH if _in.is_empty() else count})
+		return BurgerTray.words(hand, {"n": Config.BATCH} if _in.is_empty() else _tray())
 	if _missing(hand) >= 0:
 		return "E : " + RECIPES[_dish][_missing(hand)][1] + _how_much(_amounts[_missing(hand)] + hand.n)
 	if dish != "":
@@ -160,6 +160,8 @@ func _use(peer: int, hand) -> void:
 			if hand == null:
 				state = "closing"
 				timer = 0.0
+			elif _completes(hand):
+				_add_to_burgers(peer, hand)
 		"raw", "sliced":
 			if hand == null:
 				game.hands.give(peer, {"t": "raw_" + _dish if state == "raw" else _slices(), "n": count})
@@ -172,13 +174,7 @@ func _use(peer: int, hand) -> void:
 				count = hand.n
 				game.hands.empty(peer)
 			elif _dish_for(hand) == "burger":
-				var tray: Dictionary = hand if _in.is_empty() else BurgerTray.join(_tray(), hand)
-				_dish = "burger"
-				_in = BurgerTray.parts(tray).duplicate()
-				_step = _in.size()
-				count = tray.n
-				state = "open" if _step == BurgerTray.all().size() else "making"
-				game.hands.empty(peer)
+				_add_to_burgers(peer, hand)
 			elif hand == null and state == "making" and _dish == "burger":
 				game.hands.give(peer, _tray())
 				_clear()
@@ -196,6 +192,22 @@ func _use(peer: int, hand) -> void:
 				game.hands.empty(peer)
 
 
+func _add_to_burgers(peer: int, hand: Dictionary) -> void:
+	var tray: Dictionary = hand if _in.is_empty() else BurgerTray.join(_tray(), hand)
+	_dish = "burger"
+	_in = BurgerTray.parts(tray).duplicate()
+	_amounts = _in.map(func(part): return BurgerTray.amounts(tray)[part])
+	_step = _in.size()
+	count = tray.n
+	state = "open" if _step == BurgerTray.all().size() else "making"
+	game.hands.empty(peer)
+
+
+## The rest of something, when there is less of it than of the others.
+func _completes(hand) -> bool:
+	return _dish == "burger" and not BurgerTray.join(_tray(), hand).is_empty()
+
+
 func _clear() -> void:
 	_dish = ""
 	_step = 0
@@ -207,7 +219,10 @@ func _clear() -> void:
 
 ## The burgers on the board, as they are carried.
 func _tray() -> Dictionary:
-	return {"t": "burger_tray", "n": count, "in": _in.duplicate()}
+	var got := {}
+	for i in _in.size():
+		got[_in[i]] = _amounts[i]
+	return {"t": "burger_tray", "n": count, "in": _in.duplicate(), "got": got}
 
 
 func _is_cut(hand) -> bool:
@@ -297,7 +312,7 @@ func _build_knife() -> void:
 
 
 func _look() -> Array:
-	return [state, _dish, _step, _in.duplicate(), count if _dish in ["burger", "croque"] else 0]
+	return [state, _dish, _step, _in.duplicate(), count if _dish in ["burger", "croque"] else 0, _amounts.duplicate() if _dish == "burger" else []]
 
 
 func _update_look() -> void:
@@ -427,9 +442,9 @@ func _lay_bowls() -> void:
 
 
 func _lay_burgers() -> void:
-	for i in count:
+	for i in count if state in ["closing", "sliced"] else BurgerTray.most(_tray()):
 		var at := Vector3((i % 4 - 1.5) * 0.15, 0, -0.12 + int(i / 4.0) * 0.24)
-		var under := Burger.open(_made, at, BURGER, _in)
+		var under := Burger.open(_made, at, BURGER, _in.filter(func(part): return _amounts[_in.find(part)] > i))
 		if state in ["closing", "sliced"]:
 			_tops.append(Burger.lid(under, BURGER))
 

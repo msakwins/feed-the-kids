@@ -290,9 +290,9 @@ func _lay(point: Vector3) -> void:
 	_lay_down(peer, Vector3(point.x, _floor_at(point.z), point.z))
 
 
-## Food and dishes go on counters: only tools and rubbish lie on the floor.
+## Food and dishes go on counters: only tools and rubbish lie on the floor. But nobody is left with their hands full once all the counters are taken.
 func can_lay(hand) -> bool:
-	return hand != null and (hand.t in Items.TOOLS or hand.t == "rubbish")
+	return hand != null and (hand.t in Items.TOOLS or hand.t == "rubbish" or not hand.t in Items.CARTS and free_spots().is_empty())
 
 
 @rpc("any_peer", "call_local", "reliable")

@@ -15,7 +15,8 @@ var slot := 1  # which of the saves
 var best := {}  # level -> stars
 var savings := 0  # what the days earned, for the shop
 var owned := []  # those of Config.MACHINES that came, in that order
-var coming := ""  # the one that was bought, which is on its way
+var coming := ""  # the one that was unlocked, which is on its way
+var has_dishwasher := false  # it is kept with the kitchen (layout.gd)
 var known := []  # the dishes made so far
 var won := []  # the clothes and the furniture the days brought, see gifts.gd
 var recipes := {}  # dish -> the day that brought it
@@ -128,18 +129,25 @@ func stars() -> int:
 	return best.values().reduce(func(sum, got): return sum + got, 0)
 
 
-## Those not spent yet on Config.WITH_STARS. A kitchen from before can have more of them than its stars would pay.
+## Those not spent yet on Config.UNLOCKS. A kitchen from before can have more of them than its stars would pay.
 func stars_left() -> int:
 	return maxi(0, stars() - Config.STARS_FOR_ONE * _unlocked())
 
 
 func _unlocked() -> int:
-	return Config.WITH_STARS.size() - choices().size()
+	return Config.UNLOCKS.reduce(func(sum, some): return sum + some.size() - _left(some).size(), 0)
 
 
-## The machines cooks can still unlock.
+func _left(some: Array) -> Array:
+	return some.filter(func(kind): return not kind in next_owned() and (kind != "dishwasher" or not has_dishwasher))
+
+
+## The machines cooks can unlock next.
 func choices() -> Array:
-	return Config.WITH_STARS.filter(func(kind): return not kind in next_owned())
+	for some: Array in Config.UNLOCKS:
+		if not _left(some).is_empty():
+			return _left(some)
+	return []
 
 
 func can_unlock() -> bool:
@@ -149,7 +157,10 @@ func can_unlock() -> bool:
 func unlock(kind: String) -> bool:
 	if not can_unlock() or not kind in choices():
 		return false
-	coming = kind
+	if kind == "dishwasher":
+		has_dishwasher = true
+	else:
+		coming = kind
 	_save()
 	return true
 
@@ -157,15 +168,6 @@ func unlock(kind: String) -> bool:
 ## The machines of the next day.
 func next_owned() -> Array:
 	return owned + ([coming] if coming != "" else [])
-
-
-## One at a time: the next one waits for the last to be in the kitchen.
-func buy_machine(kind: String) -> bool:
-	if coming != "" or kind in owned or not Config.MACHINE_PRICES.has(kind) or not spend(Config.MACHINE_PRICES[kind]):
-		return false
-	coming = kind
-	_save()
-	return true
 
 
 ## False when there is not enough.

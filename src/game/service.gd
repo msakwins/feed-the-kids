@@ -292,10 +292,8 @@ func stop() -> void:
 	game.hands.reset()
 
 
-## The day starts: time to cook, then the kids come.
+## The day starts: time to cook, then the kids come. A new machine nobody unpacked still waits in its box.
 func open_doors() -> void:
-	if boxed:
-		open_box()
 	preparing = false
 	first_kid_in = _spawn_in
 	if is_picnic():
@@ -450,6 +448,8 @@ func _tick_tidying(delta: float) -> void:
 
 
 func finish() -> void:
+	if boxed:
+		open_box()
 	game.inspector.conclude()
 	game.inspector.is_here = false
 	if served > 0:
