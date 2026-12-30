@@ -163,7 +163,7 @@ func _machines() -> void:
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	for kind: String in there:
 		_machine_card(list, kind)
-	for kind: String in STARS.keys().filter(func(one): return not one in game.service.owned):
+	for kind: String in STARS.keys().filter(func(one): return not one in game.service.owned and game.layout.upgrades.get(one, 0) == 0):
 		_star_card(list, kind)
 	_details(both, _machine)
 

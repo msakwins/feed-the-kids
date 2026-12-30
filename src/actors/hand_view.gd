@@ -32,6 +32,7 @@ const Spaghetti = preload("res://src/art/spaghetti.gd")
 const Stockpot = preload("res://src/art/stockpot.gd")
 const Liquid = preload("res://src/art/liquid.gd")
 const Steam = preload("res://src/stations/steam.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 
 const REACH_TIME := 0.16  # seconds for what is taken to come up in the hands
 const FROM_BELOW := Vector3(0, -0.13, 0.04)  # …from there, in one's own eyes
@@ -109,16 +110,20 @@ func show_hand(hand) -> void:
 	_handles = Vector3.ZERO
 	if hand != null and not now.t in Items.CARTS:
 		_build(hand)
+		if _is_two(hand):
+			_make_two()
 		if animated:
 			_grips = _find_grips(now.t)
 			deep = Shapes.bounds(_items).end.z if with_both() and now.t != "broom" else NOT_NEAR
 		if is_near and animated:
 			Materials.hold_near(_items)
+		Lighting.light_evenly(_items)
 	if _straining > 0.0:
 		_time_left = 0.0
 		_cover = Shapes.pivot(_items, POT_AT)
 		_cover.scale = Vector3.ONE * POT_SIZE
 		Stockpot.cover(_cover)
+		Lighting.light_evenly(_cover)
 	if _stream != null:
 		_stream.visible = false
 
@@ -160,6 +165,22 @@ func what() -> String:
 ## The room it takes.
 func bounds() -> AABB:
 	return Shapes.bounds(_items)
+
+
+## What of it touches the counter or the floor: [box, is it round] for each part.
+func feet() -> Array:
+	var all := bounds()
+	if what() == "fries" and not is_served:  # not under the handle of the basket
+		return [[AABB(-BASKET / 2.0, BASKET), false]]
+	if what() in Items.POTS:  # nor under its handles
+		return [[AABB(Vector3(all.get_center().x - all.size.z / 2.0, all.position.y, all.position.z), Vector3(all.size.z, all.size.y, all.size.z)), true]]
+	if what() == "broom":  # a thin stick, then the wide brush
+		var brush := 0.21
+		var at_end: Vector3 = _items.get_child(-1).transform * Vector3(0, -0.6, 0)
+		var from := all.end.x - brush if at_end.x > all.get_center().x else all.position.x
+		return [[AABB(Vector3(from, all.position.y, all.position.z), Vector3(brush, all.size.y, all.size.z)), false],
+			[AABB(Vector3(all.position.x + (0.0 if from > all.position.x else brush), all.position.y, all.get_center().z - 0.025), Vector3(all.size.x - brush, all.size.y, 0.05)), false]]
+	return [[all, absf(all.size.x - all.size.z) < 0.03]]
 
 
 # --- Where it is held ---
@@ -228,7 +249,7 @@ func _find_grips(what: String) -> Array:
 		var tall := box.size.y > 0.14 and not what in ON_A_TRAY
 		var half := clampf(box.size.x / 2.0, 0.05, 0.27) if not what in ["clean", "dirty"] else 0.216
 		var back := maxf(minf(0.12, box.size.z * 0.32), box.end.z - 0.1)
-		if what in ROUND_ONES:  # not as wide there as in the middle
+		if what in ROUND_ONES and not _is_two(_shown):  # not as wide there as in the middle
 			half = ROUND_ONES[what]
 			back = half - 0.1 if half > 0.13 else 0.03
 			half = sqrt(half * half - back * back)
@@ -587,6 +608,25 @@ static func medikit(parent: Node3D) -> void:
 	for x: float in [-0.05, 0.05]:
 		Shapes.rbox(parent, Vector3(0.016, 0.045, 0.022), Vector3(x, 0.12, 0), Palette.GREEN.darkened(0.15), 0.007)
 	Shapes.rbox(parent, Vector3(0.116, 0.018, 0.026), Vector3(0, 0.145, 0), Palette.GREEN.darkened(0.15), 0.008)
+
+
+## Two packs of the same, one beside the other.
+func _is_two(hand: Dictionary) -> bool:
+	return Menu.GOODS.get(hand.t, {}).has("per") and hand.t != "baguettes" and not hand.get("fresh", false) and Menu.units(hand.t, hand.get("n", 0)) == 2
+
+
+func _make_two() -> void:
+	var box := Shapes.bounds(_items)
+	var aside := Vector3(box.size.x / 2.0 + 0.003, 0, 0)
+	var one := Shapes.pivot(_items, -box.get_center() * Vector3(1, 0, 0) - aside)
+	for part in _items.get_children():
+		if part != one and not part.is_queued_for_deletion():
+			part.reparent(one, false)
+	var other := one.duplicate()
+	other.position += aside * 2.0
+	_items.add_child(other)
+	if _handles != Vector3.ZERO:
+		_handles.x += aside.x
 
 
 ## The same dish, burnt. `what`: what it was to be.

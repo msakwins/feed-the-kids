@@ -53,7 +53,7 @@ func _fill() -> void:
 	for old in _grid.get_children():
 		_grid.remove_child(old)
 		old.queue_free()
-	_grid.columns = maxi(2, ceili(dishes.size() / 2.0)) if dishes.size() > 3 else maxi(1, dishes.size())
+	_grid.columns = maxi(2, ceili(dishes.size() / 2.0))
 	_stage.visible = _grid.columns <= WITH_PICTURE
 	for i in dishes.size():
 		_card(dishes[i], TINTS[i % TINTS.size()])

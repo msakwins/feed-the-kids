@@ -9,6 +9,7 @@ const Trees = preload("res://src/art/trees.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Snowfall = preload("res://src/art/snowfall.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const Settle = preload("res://src/art/settle.gd")
 
 const WALL := -10.9  # x of the building, seen from outside
@@ -48,7 +49,7 @@ func _ready() -> void:
 	near.omni_range = 9.0
 	near.omni_attenuation = 0.5
 	near.light_energy = 0.34
-	near.light_cull_mask = 1
+	near.light_cull_mask = Lighting.KITCHEN + Lighting.EVEN
 	add_child(near)
 	add_to_group(Seasons.SHOWS_SEASONS)
 	show_season(Seasons.now)

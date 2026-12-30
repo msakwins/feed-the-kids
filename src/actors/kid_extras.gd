@@ -21,11 +21,11 @@ const NO_SCARF := ["hoodie", "raincoat"]
 
 
 ## What this kid has, "" when it does not go with the rest.
-static func pick(kid_id: int, style: String, outfit: String, character: String) -> String:
+static func pick(kid_id: int, style: String, outfit: String) -> String:
 	var extra: String = ALL[kid_id % ALL.size()]
 	if extra in HAIR and not style in HAIR[extra]:
 		return ""
-	if extra == "scarf" and (outfit in NO_SCARF or character != ""):
+	if extra == "scarf" and outfit in NO_SCARF:
 		return ""
 	return extra
 

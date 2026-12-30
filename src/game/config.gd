@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-30.56"
+const VERSION := "2026-12-29.52"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -37,8 +37,8 @@ const STARS_FROM := [2, 4, 6, 8, 10]  # the first one can come on that day, the 
 ## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
-	{"machines": 0, "right": 1.0, "back": 2.8, "hall": 3.3, "tables": 2,
-		"homes": {"counter_1": [-2.8, 0.1, 0], "counter_2": [-2.1, 0.1, 0], "counter_3": [-1.4, 0.1, 0], "counter_4": [-0.7, 0.1, 0], "fridge": [-4.2], "dishwasher": [-5.55, 2.35, 0], "freezer": [-2.85], "grill": [-1.55], "pot": [-0.45], "fryer": [0.52, 0.95, 3]}},
+	{"machines": 0, "right": 1.0, "back": 3.6, "hall": 3.3, "tables": 2,
+		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.4], "freezer": [-5.1], "dishwasher": [-3.95, 3.15, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
 	{"machines": 3, "right": 2.8, "back": 4.4, "hall": 4.9, "tables": 4,
 		"homes": {"fridge": [-5.5], "grill": [-3.8], "pot": [-2.3], "oven": [-1.25], "fryer": [0.1], "freezer": [1.5], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
 	{"machines": 9, "right": 5.3, "back": 5.95, "hall": 4.9, "tables": 4, "homes": {}},
@@ -199,8 +199,9 @@ const COIN := "¤"  # stands for money in a text; shown as the coin icon (rich_l
 const MEAL_PRICE := 2  # what kids pay goes to the savings
 const EXTRA_PRICE := 1  # for a starter or a dessert
 const STAR_PRIZE := 10  # for the savings, on top of what kids paid
-const TRAYS_MAX := 4  # of each food on its way at once: food is free, but comes one tray's worth at a time (menu.gd)
-const STOCK_MAX := 8  # trays' worth of each food the kitchen keeps, from one day to the next, with what is on its way
+const LOT := 4  # helpings that one order of any food makes (menu.gd)
+const TRAYS_MAX := 8  # orders of each food on their way at once: food is free
+const STOCK_MAX := 16  # orders of each food the kitchen keeps, from one day to the next, with what is on its way
 const CRATE := 8  # how many fit in one, for what is counted one by one…
 const BAGS_IN_A_CRATE := 6  # …and for what comes in bags
 const DELIVERY_TIME := 9.0  # and the truck needs a few seconds to park
@@ -267,7 +268,7 @@ const CARAFE_WASH := 1.2  # seconds for each one
 ## What comes later in the year: from which day on (0 = the first Monday).
 ## Bread is a dish, and picnics are always on a Thursday.
 const FROM_DAY := {
-	"fire": 0, "toilets": 1, "messes": 1, "spills": 1, "rubbish": 2, "inspector": 3, "traits": 4, "allergies": 5, "bread": 6,
+	"fire": 0, "toilets": 1, "messes": 1, "spills": 1, "rubbish": 2, "inspector": 3, "seconds": 4, "allergies": 5, "bread": 6,
 	"breaks": 7, "strike": 9, "cuts": 11, "picnic": 13, "power": 15, "fights": 17,
 }
 const DESSERTS_FROM := 5  # the second Monday
@@ -281,7 +282,7 @@ const SHOP_DAYS := {
 const TROUBLES := ["inspector", "allergies", "breaks", "strike", "cuts", "power", "fights"]  # sure to happen on their first day…
 const QUIETER := 0.4  # …when the others happen that much less
 const TWICE_AFTER := 10  # days after it is new, some of it comes twice as often
-const TRAIT_CHANCE := 0.4  # a kid has a character of their own (characters.gd)
+const SECONDS_CHANCE := 0.1  # a kid comes back for a second plate
 const ALLERGY_CHANCE := 0.18
 const PICNIC_EVERY := 10  # days from one picnic to the next…
 const PICNIC_CHANCE := 0.5  # …when a kid wants a bag to leave with
@@ -293,7 +294,7 @@ const SECONDS_PATIENCE := 0.7  # in line again for a second plate, compared with
 const CLEAN_TABLE := 1  # from a kid who ate at a table without dirty trays or food around it
 const CLEAN_HALL := 12  # at the end of the day…
 const DIRT_COST := 2  # …minus this for each thing left to clean
-const TIP := 2  # from a polite kid, or one who got a plaster
+const TIP := 2  # from a kid who got a plaster
 ## Robots, in the order they are sold; `home`: where those of the dining hall wait. The others find a corner (robots.gd).
 const ROBOTS := {
 	"sweeper": {"name": "Robot ménage", "price": 200, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
@@ -375,7 +376,6 @@ const DRIP_CHANCE := 0.12  # each time a wet machine is filled or emptied, or so
 const DRIPS := {"fryer": "oil", "pot": "water", "dishwasher": "water", "sink": "water"}
 const MESS_CHANCE := 0.06  # for a kid who is not clumsy
 const SLIP_CHANCE := 0.5  # a kid who carries a meal through food or water on the floor falls and loses it, once at most
-const SLIP_CLUMSY := 0.9  # the same, for those who are clumsy or in a hurry
 const FALL_TIME := 1.8
 const HURT_CHANCE := 0.12  # a kid cuts a finger at the table
 const HURT_PATIENCE := 40.0  # seconds before a hurt kid goes to the nurse
@@ -440,7 +440,7 @@ static func buffet(school: int, right: float) -> Dictionary:
 	return out
 
 
-## How many foods there can be in a day: the counter of the first kitchen is short. `owned`: the MACHINES it has.
+## How many foods the menu has in a day: fewer in the first kitchen. `owned`: the MACHINES it has.
 static func dishes_max(owned: Array) -> int:
 	return 3 if owned.is_empty() else DISHES_MAX
 

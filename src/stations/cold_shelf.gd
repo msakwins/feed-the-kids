@@ -19,6 +19,11 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 	from_crates = Config.CRATE
 
 
+## They come with the first starter, and with the first dessert.
+func used_today() -> bool:
+	return game.service.level >= [Config.STARTERS_FROM, Config.DESSERTS_FROM][_index] or game.is_loaded and food() != ""
+
+
 ## "" on a day without a starter: the shelves stay empty.
 func food() -> String:
 	return Menu.cold(game.service.rules())[_index]

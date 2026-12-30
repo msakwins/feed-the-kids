@@ -16,6 +16,7 @@ const DARK := [Color(0.5, 0.6, 0.95), 0.36]  # …and without
 const SUN := [0.4, 0.28]  # the same
 const TWIN := 1.3  # how much stronger: light without shadows is drawn a little weaker
 const KITCHEN := 1  # layers, for the lamps: everything is in the kitchen's…
+const EVEN := 16  # what cooks carry and put down: the same light everywhere, no shadow of theirs or on them
 const HALL := 2  # …until `belongs_to_hall`
 const HALL_LINE := -2.4  # z: what is beyond is in the hall
 const LAMPS := "lamps"  # groups: what gives light, and what glows
@@ -44,7 +45,7 @@ func _ready() -> void:
 		var twin := lamp(self, center.position, center.light_energy * TWIN, center.omni_range, WARM)
 		twin.omni_attenuation = center.omni_attenuation
 		twin.light_size = center.light_size
-		twin.light_cull_mask = HALL + KITCHEN - own
+		twin.light_cull_mask = HALL + KITCHEN + EVEN - own
 		for x: float in [-4.6, 4.6]:
 			lamp(self, Vector3(x, 2.5, z), 0.2, 6.0, WARM)
 	_add_ceiling_lamps()
@@ -91,6 +92,18 @@ static func put_in(node: Node, room: int) -> void:
 		node.layers = room
 	for child in node.get_children():
 		put_in(child, room)
+
+
+## For what is carried: a tray keeps its colour in hands, on a counter and in every room.
+static func light_evenly(node: Node) -> void:
+	if node is GeometryInstance3D:
+		if node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:  # a twin made for the lamps: none here
+			node.layers = 0
+		else:
+			node.layers = EVEN
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		light_evenly(child)
 
 
 ## A mesh that glows as long as there is power.

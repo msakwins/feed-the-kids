@@ -75,7 +75,7 @@ const Scooter = preload("res://src/playground/scooter.gd")
 const Ball = preload("res://src/playground/ball.gd")
 const YardBins = preload("res://src/stations/yard_bins.gd")
 
-const DISH_SIZE := Vector3(0.78, 0.1, 0.65)
+const DISH_SIZE := Vector3(0.65, 0.1, 0.65)
 const TROLLEY_SIZE := Vector3(0.8, 1.3, 0.6)
 ## Every station: name, script, size, place, colour, and which way it faces
 ## (nothing = away from the back wall).
@@ -296,6 +296,9 @@ func resize_kitchen() -> void:
 	var back: float = game.layout.kitchen_back()
 	_build_side(right, back)
 	_add_line(right)
+	var places := ServingLine.dishes(right)
+	for i in places.size():
+		game.stations["dish_%d" % i].position.x = places[i]
 	for part: Node3D in [_side, _line]:
 		Settle.still(part)
 		Lighting.sort_rooms(part)

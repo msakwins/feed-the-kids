@@ -123,7 +123,7 @@ var _rules := Calendar.day(0, 0, [], {})
 # Host only.
 var all_machines := false  # whatever the stars, and with nothing left from the day before (for the tests)
 var fast := false  # the first kid comes at once
-var surprises := true  # false: no characters, allergies, power cuts… (for the tests)
+var surprises := true  # false: no allergies, power cuts… (for the tests)
 var spawned := 0
 var kids_left := 0  # those who still have to eat, in line or on their way
 var _spawn_in := 0.0
@@ -372,8 +372,6 @@ func meal_served(kid: Node3D, share := 1.0) -> int:
 	else:
 		served += 1
 	var paid := floori(Config.MEAL_PRICE * share)
-	if is_right and kid.character == Characters.POLITE:
-		paid += Config.TIP
 	takings += paid
 	kid.paid = paid
 	kid.was_right = is_right
@@ -636,7 +634,7 @@ func _tick_strike() -> void:
 
 
 func _dishes() -> Array:
-	return range(Config.dishes_max(owned)).map(func(i): return game.stations["dish_%d" % i])
+	return range(Config.DISHES_MAX).map(func(i): return game.stations["dish_%d" % i])
 
 
 ## How many helpings of a food are on the counter, in one dish or several.
@@ -735,7 +733,7 @@ func trouble() -> float:
 	return Config.ALONE.trouble if alone else 1.0
 
 
-## How many trays' worth of `good` can still be ordered: the truck takes only so many at once, and the kitchen keeps only so many.
+## How many times `good` can still be ordered: the truck takes only so many at once, and the kitchen keeps only so many.
 func room_in_truck(good: String) -> int:
 	var n := 0
 	for d in deliveries:
@@ -750,7 +748,7 @@ func money() -> int:
 	return game.layout.savings() + maxi(0, takings)
 
 
-## `boxes`: good -> how many trays' worth.
+## `boxes`: good -> how many times.
 func request_order(boxes: Dictionary) -> void:
 	_order.rpc_id(1, boxes)
 

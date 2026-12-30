@@ -331,7 +331,7 @@ static func _give_choice(day: Dictionary, owned: Array, fresh: String) -> void:
 	if mains.all(func(main): return main in Menu.ALONE):
 		mains = [mains[0] if mains[-1] != fresh else fresh, "omelette"]
 		day.mains = mains
-	if mains.size() + 2 > Config.dishes_max(owned):
+	if mains.size() + 2 > Config.DISHES_MAX:
 		var some := mains.filter(func(main): return not main in Menu.ALONE)
 		day.mains = [fresh] if fresh in some else [some[0]]
 		day.title = Menu.FOODS[day.mains[0]].menu

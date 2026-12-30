@@ -1,7 +1,7 @@
 extends PanelContainer
 ## What was bought and stands nowhere, while the kitchen is being arranged: a strip at the bottom of the screen.
 ## The wheel goes from one thing to the next, Tab from one kind to the next (hud.gd shows the keys, layout.gd reads them).
-## One more key frees the mouse: a click takes a thing, or opens a kind.
+## A right click, or one more key, frees the mouse: a click takes a thing, or opens a kind.
 
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
@@ -72,6 +72,10 @@ func use_mouse(on: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and is_visible_in_tree() and not game.layout.is_carrying():
+		use_mouse(not has_mouse)
+		get_viewport().set_input_as_handled()
+		return
 	if has_mouse and event.is_action_pressed("ui_cancel"):
 		use_mouse(false)
 		get_viewport().set_input_as_handled()

@@ -126,7 +126,7 @@ func _needs() -> Dictionary:
 		goods = [goods[0] if there.is_empty() else there[0]]
 	var out := {}
 	for good: String in goods:
-		out[good] = Menu.lot(good, [dish])
+		out[good] = Menu.lot(good, [dish]) * int(Config.BATCH / float(Config.LOT))
 	return out
 
 

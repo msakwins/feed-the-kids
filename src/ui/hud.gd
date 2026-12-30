@@ -37,7 +37,7 @@ var _message_left := 0.0
 var _play: Control  # everything that only makes sense during a service
 var _aim: Control  # the dot in the middle and the action under it
 var _clock: Control  # hidden while time is stopped
-var _kids_card: Control  # under the clock, once the doors are open…
+var _kids_card: Control  # beside the time, once the doors are open…
 var _kids_left: Label  # …how many kids still have to eat
 var _time: Label
 var _dial: Dial
@@ -155,7 +155,7 @@ func _center_text(service: Node) -> String:
 
 func _show_service(service: Node) -> void:
 	_clock.visible = not service.preparing and service.first_kid_in <= 0.0 and not service.closing
-	_kids_card.visible = _clock.visible and service.kids_left > 0
+	_kids_card.visible = service.kids_left > 0
 	_change(_kids_left, str(service.kids_left))
 	var left := int(service.time_left())
 	_time.text = "%d:%02d" % [int(left / 60.0), left % 60]
@@ -273,13 +273,18 @@ func _build_clock() -> void:
 	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_time = Kit.title(card, "", 32)
 	_time.custom_minimum_size.x = 86
-	var under := _badge(_play, "kid", Kit.CREAM)
-	_kids_card = under[0]
-	_kids_left = under[1]
-	_kids_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_kids_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_kids_card.offset_top = 98
-	_kids_card.offset_bottom = 98
+	card.remove_child(_time)
+	var line := Kit.row(card, 14)
+	line.add_child(_time)
+	_kids_card = Kit.row(line, 10)
+	var between := ColorRect.new()
+	between.color = Color(0.86, 0.76, 0.62)
+	between.custom_minimum_size = Vector2(3, 34)
+	between.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_kids_card.add_child(between)
+	_kids_card.add_child(Icon.new("kid", 44))
+	_kids_left = Kit.title(_kids_card, "", 32)
+	_kids_left.custom_minimum_size.x = 40
 
 
 ## Money, and kids who left hungry (only once there is one).
@@ -415,7 +420,7 @@ func _keys_to_show() -> Array:
 	var store := [[Controls.name_of("throw"), "Ranger"]] if _keys_for.ends_with(" store") else []
 	if _keys_for.begins_with("new "):
 		return [[act, "Agir"], [Controls.name_of("arrange"), "Placer · " + game.hud.inventory.name_of(_keys_for.trim_prefix("new "))], ["Échap", "Pause"]]
-	var choose := [["Molette", "Choisir"], [Controls.name_of("category"), "Catégorie"], [Controls.name_of("inventory"), "Souris"], [Controls.name_of("throw"), "Prendre"], ["Retour arrière", "Tout remettre"], [ENTER, "Terminer"]]
+	var choose := [["Clic droit", "Souris"], ["Molette", "Choisir"], [Controls.name_of("category"), "Catégorie"], [Controls.name_of("throw"), "Prendre"], ["Retour arrière", "Tout remettre"], [ENTER, "Terminer"]]
 	match _keys_for.trim_suffix(" store"):
 		"decor":
 			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"]] + store + [[ENTER, "Terminer"]]
@@ -426,7 +431,7 @@ func _keys_to_show() -> Array:
 		"kitchen", "style":
 			return [[act, "Déplacer"], [Controls.name_of("colors"), "Style" if _keys_for == "style" else "Couleur"]] + choose
 		"inventory":
-			return [["Clic", "Prendre"], ["Molette", "Choisir"], [Controls.name_of("inventory"), "Fermer"]]
+			return [["Clic", "Prendre"], ["Molette", "Choisir"], ["Clic droit", "Fermer"]]
 		"floor":
 			return [[Controls.name_of("colors"), "Style"]] + choose
 		"push":

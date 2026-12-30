@@ -1,34 +1,19 @@
 extends RefCounted
-## What makes each kid different: what they ask for, their character, and
-## what they must not eat. The host picks it when a kid comes in.
+## What makes each kid different: what they ask for, if they come back
+## for a second plate, and what they must not eat. The host picks it when a kid comes in.
 
 const Config = preload("res://src/game/config.gd")
 const Menu = preload("res://src/game/menu.gd")
 
-const HURRIED := "hurried"  # runs, and gives up sooner
-const HUNGRY := "hungry"  # comes back for a second plate
-const UNDECIDED := "undecided"  # asks for something else while in line
-const CLUMSY := "clumsy"  # drops food by the table
-const POLITE := "polite"  # patient, and leaves a tip
-const PATIENCE := {HURRIED: 0.72, POLITE: 1.35}  # compared with the others
-const PACE := {HURRIED: 1.45}
 const ALLERGIC_TO := ["beans", "carrots", "mash", "broccoli", "peas", "carbonara", "dauphinois"]
 
 
-## {"wants", "trait", "allergy", "choice", "bag"}: see kid.gd. `level` = which day, `allergic`: how likely they are to be.
+## {"wants", "hungry", "allergy", "choice", "bag"}: see kid.gd. `level` = which day, `allergic`: how likely they are to be.
 static func pick(day: Dictionary, level: int, allergic := Config.ALLERGY_CHANCE) -> Dictionary:
-	var kid := {"wants": Menu.pick(day), "trait": "", "allergy": "", "choice": [], "bag": day.picnic and randf() < Config.PICNIC_CHANCE}
+	var kid := {"wants": Menu.pick(day), "hungry": false, "allergy": "", "choice": [], "bag": day.picnic and randf() < Config.PICNIC_CHANCE}
 	if level >= Config.FROM_DAY.allergies and randf() < allergic and _make_allergic(kid, day):
 		return kid
-	if level >= Config.FROM_DAY.traits and randf() < Config.TRAIT_CHANCE:
-		var some := [HURRIED, POLITE]
-		if not kid.bag:  # those are gone with it
-			some.append(HUNGRY)
-		if options(day, kid.wants[0]).size() > 1:
-			some.append(UNDECIDED)
-		if level >= Config.FROM_DAY.messes:
-			some.append(CLUMSY)
-		kid["trait"] = some.pick_random()
+	kid.hungry = level >= Config.FROM_DAY.seconds and not kid.bag and randf() < Config.SECONDS_CHANCE  # with a bag, they are gone
 	return kid
 
 

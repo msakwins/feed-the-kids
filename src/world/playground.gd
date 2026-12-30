@@ -10,6 +10,7 @@ const Trees = preload("res://src/art/trees.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Snowfall = preload("res://src/art/snowfall.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const Settle = preload("res://src/art/settle.gd")
 const Config = preload("res://src/game/config.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
@@ -88,7 +89,7 @@ func _ready() -> void:
 	_build_games()
 	for x: float in [-3.2, 10.2]:
 		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
-	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, 1))  # for the cooks and the kids
+	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, Lighting.KITCHEN + Lighting.EVEN))  # for the cooks, what they hold and the kids
 	_door = SchoolDoor.new()
 	_door.game = game
 	_door.position = Vector3(AREA.position.x, 0, (SCHOOL_DOOR.x + SCHOOL_DOOR.y) / 2.0)

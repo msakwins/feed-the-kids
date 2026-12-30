@@ -15,7 +15,6 @@ const Seasons = preload("res://src/art/seasons.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Items = preload("res://src/game/items.gd")
 
-const Characters = preload("res://src/game/characters.gd")
 const Tableware = preload("res://src/art/tableware.gd")
 const Lighter = preload("res://tools/lighter.gd")
 const WaitBubble = preload("res://src/actors/wait_bubble.gd")
@@ -41,12 +40,11 @@ func _bake() -> void:
 		main.service.start(day)
 		await process_frame
 		await process_frame
-	for trait_name: String in ["", Characters.CLUMSY, Characters.HURRIED, Characters.HUNGRY, Characters.POLITE]:
-		for i in KIDS if trait_name in ["", Characters.CLUMSY] else OUTFITS:
-			main.kids.spawn(100.0, ["steak"], {"trait": trait_name})
-		for kid: Node in main.kids.get_children():
-			main.kids.queue.erase(kid)
-			kid.free()
+	for i in KIDS:
+		main.kids.spawn(100.0, ["steak"])
+	for kid: Node in main.kids.get_children():
+		main.kids.queue.erase(kid)
+		kid.free()
 	for food: String in Menu.FOODS:  # on a plate, alone or beside another, and in the bubbles
 		var plate := Node3D.new()
 		root.add_child(plate)

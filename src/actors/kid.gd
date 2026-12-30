@@ -8,14 +8,11 @@ signal step_done(kid: Node3D)
 const KidBody = preload("res://src/actors/kid_body.gd")
 const WaitBubble = preload("res://src/actors/wait_bubble.gd")
 const Steam = preload("res://src/stations/steam.gd")
-const Characters = preload("res://src/game/characters.gd")
 const Config = preload("res://src/game/config.gd")
 
 const SPEED := 2.2
 const IN_MESS := 0.4  # how much slower through food on the floor
-const MIND_CHANGES := 0.8  # patience left when an undecided kid asks for something else
 const SULKS_FOR := 1.5  # seconds with a sad bubble after a wrong plate
-const MIND_TAKES := 0.1  # and how much of it goes by first, once they have ordered
 const DUST := Color(0.86, 0.76, 0.62)
 const NOWHERE := Vector3.INF
 # Moods.
@@ -35,7 +32,7 @@ var wants: Array = []:  # the foods they ask for
 			wants = value
 			_ask()
 var wants_bag := false  # it is a picnic day: no tray, and they leave with their meal
-var character := ""  # see characters.gd
+var is_hungry := false  # host: comes back for a second plate
 var allergy := ""  # the food they must not eat…
 var choice: Array = []  # …when they take any other one of these
 var meal: Array = []  # what they were served
@@ -61,7 +58,6 @@ var extras: Array = []  # the starter and the dessert they took
 var patience := 70.0  # seconds, for the first in line
 var in_line := false  # host: they reached the line, and their wait began
 var has_ordered := false  # they know what they want, and show it
-var mind_changes_at := MIND_CHANGES  # host: patience left when an undecided one does
 var _wait_time := 70.0  # the same with the kids who were ahead of them
 var patience_left := 1.0  # 1 = just arrived, 0 = gives up
 var slot := 0  # host: their place in the line
@@ -92,7 +88,7 @@ var _before := []
 func _ready() -> void:
 	_net_pos = position
 	body = KidBody.new()
-	body.build(kid_id, position, character)
+	body.build(kid_id, position)
 	add_child(body)
 	_bubble = WaitBubble.new()
 	_bubble.position.y = 1.98
@@ -139,7 +135,6 @@ func receive_meal(foods: Array) -> void:
 
 func order() -> void:
 	has_ordered = true
-	mind_changes_at = minf(MIND_CHANGES, patience_left - MIND_TAKES)
 
 
 ## Everything is on the floor.
@@ -175,7 +170,7 @@ func ask_for_more(mains: Array, strike := "") -> void:
 
 func _ask() -> void:
 	if _bubble != null:
-		_bubble.ask(wants, allergy, character, keeps_plate, wants_bag)
+		_bubble.ask(wants, allergy, keeps_plate, wants_bag)
 
 
 ## For the sounds, in every game.
@@ -255,7 +250,7 @@ func _live(delta: float) -> void:
 
 func _pace() -> float:
 	var slowed: bool = get_parent().game.messes.is_near(position)
-	return SPEED * Characters.PACE.get(character, 1.0) * (IN_MESS if slowed else 1.0)
+	return SPEED * (IN_MESS if slowed else 1.0)
 
 
 func _faces() -> float:
@@ -302,7 +297,7 @@ func _add_glass_reader() -> void:
 
 func snapshot() -> Array:
 	return [kid_id, position, state, mood, patience_left, _faces(), has_tray, has_food, has_eaten, glass_no, wants, extras,
-		character, allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes, has_ordered, wants_bag]
+		allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes, has_ordered, wants_bag]
 
 
 func apply_snapshot(data: Array) -> void:
@@ -316,15 +311,14 @@ func apply_snapshot(data: Array) -> void:
 	has_eaten = data[8]
 	glass_no = data[9]
 	extras = data[11]
-	character = data[12]
-	allergy = data[13]
-	meal = data[14]
-	keeps_plate = data[15]
-	carafe = data[16]
-	tray_at = data[17]
-	has_plaster = data[18]
-	is_king = data[19]
-	has_cutlery = data[20]
-	takes = data[21]
-	has_ordered = data[22]
+	allergy = data[12]
+	meal = data[13]
+	keeps_plate = data[14]
+	carafe = data[15]
+	tray_at = data[16]
+	has_plaster = data[17]
+	is_king = data[18]
+	has_cutlery = data[19]
+	takes = data[20]
+	has_ordered = data[21]
 	wants = data[10]

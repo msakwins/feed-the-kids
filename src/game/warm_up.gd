@@ -59,7 +59,7 @@ func run() -> void:
 		await _breathe()
 	for i in KIDS:
 		var kid := KidBody.new()
-		kid.build(i, AT, "")
+		kid.build(i, AT)
 		add_child(kid)
 		kid.position = AT
 		await _breathe()

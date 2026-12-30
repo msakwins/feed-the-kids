@@ -6,6 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
 const Materials = preload("res://src/art/materials.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const CookArm = preload("res://src/actors/cook_arm.gd")
 const CookClothes = preload("res://src/actors/cook_clothes.gd")
 
@@ -45,6 +46,7 @@ func _ready() -> void:
 		_arms.append(arm)
 	if from_eyes:
 		Materials.hold_near(self)
+	Lighting.light_evenly(self)
 	visible = false
 
 

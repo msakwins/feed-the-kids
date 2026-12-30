@@ -21,9 +21,8 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 	_index = int(kind.trim_prefix("dish_"))
 
 
-## The counter of the first kitchen has room for fewer.
 func used_today() -> bool:
-	return _index < Config.dishes_max(game.service.owned)
+	return _index < Config.DISHES_MAX
 
 
 ## "" = empty.
@@ -153,14 +152,14 @@ func _make(what: String) -> void:
 		all.add_child(view)
 		view.show_hand({"t": Menu.FOODS[what].ready, "n": Config.BATCH})
 		var room: AABB = view.bounds()
-		if room.size.z > 0.36:  # round ones, side by side
+		if room.size.z > 0.36:  # round ones, slantwise: they fit in a short place
 			view.scale = Vector3.ONE * ROUND
 			view.position.y = -room.position.y * ROUND
-			aside = Vector3(0.203, 0, 0)
+			aside = Vector3(0.157, 0, 0.128)
 		else:
 			view.position.y = -room.position.y
 			aside = Vector3(0, 0, size.z / 4.0 - 0.002)
-		var under := Shapes.shadow(view, Vector2(room.size.x, room.size.z) * 0.84, Vector3(0, room.position.y + 0.001, 0), 0.05, 0.6, aside.x > 0.0)
+		var under := Shapes.shadow(view, Vector2(room.size.x, room.size.z) * 0.93, Vector3(0, room.position.y + 0.001, 0), 0.045, 0.55, aside.x > 0.0)
 		under.name = "Shadow"
 		both.append(view)
 	_made[what] = [all, both, aside]

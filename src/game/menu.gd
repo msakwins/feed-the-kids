@@ -55,7 +55,7 @@ const FOODS := {
 	"compote": {"name": "la compote", "menu": "Compote de pommes", "ready": "compote", "needs": ["apples", "sugar"]},
 }
 
-## What is ordered, for free. One of anything is always enough for one tray of the recipe (`Config.BATCH` helpings).
+## What is ordered, for free. One of anything always makes `Config.LOT` helpings of the recipe.
 ## Meat, fruit and vegetables are counted one by one. The rest comes in bags, jars… (`unit`), each one
 ## enough for `per` helpings: they are counted in bags everywhere on screen, and in helpings in the stock.
 ## `times`: the dishes that take it more than once, and how many times (a galette has pastry under and over).
@@ -64,19 +64,19 @@ const GOODS := {
 	"raw_steak": {"name": "Steaks", "words": "steaks crus"},
 	"fillets": {"name": "Poisson", "words": "filets de poisson"},
 	"raw_chicken": {"name": "Poulet", "words": "cuisses de poulet"},
-	"raw_pasta": {"name": "Pâtes", "unit": "paquet", "of": "de pâtes", "per": 8},
-	"raw_spaghetti": {"name": "Spaghettis", "unit": "paquet", "of": "de spaghettis", "per": 8},
-	"ragu": {"name": "Sauce bolognaise", "unit": "pot", "of": "de sauce bolognaise", "per": 8},
-	"sheets": {"name": "Feuilles de lasagne", "unit": "paquet", "of": "de feuilles de lasagne", "per": 8},
-	"flour": {"name": "Farine", "unit": "sac", "of": "de farine", "per": 8},
-	"sauce": {"name": "Sauce tomate", "unit": "boîte", "of": "de sauce tomate", "per": 8},
-	"cheese": {"name": "Fromage", "unit": "bloc", "of": "de fromage", "per": 8},
-	"raw_fries": {"name": "Frites surgelées", "unit": "sac", "of": "de frites surgelées", "per": 8},
+	"raw_pasta": {"name": "Pâtes", "unit": "paquet", "of": "de pâtes", "per": 4},
+	"raw_spaghetti": {"name": "Spaghettis", "unit": "paquet", "of": "de spaghettis", "per": 4},
+	"ragu": {"name": "Sauce bolognaise", "unit": "pot", "of": "de sauce bolognaise", "per": 4},
+	"sheets": {"name": "Feuilles de lasagne", "unit": "paquet", "of": "de feuilles de lasagne", "per": 4},
+	"flour": {"name": "Farine", "unit": "sac", "of": "de farine", "per": 4},
+	"sauce": {"name": "Sauce tomate", "unit": "boîte", "of": "de sauce tomate", "per": 4},
+	"cheese": {"name": "Fromage", "unit": "bloc", "of": "de fromage", "per": 4},
+	"raw_fries": {"name": "Frites surgelées", "unit": "sac", "of": "de frites surgelées", "per": 4},
 	"raw_potatoes": {"name": "Pommes de terre", "words": "pommes de terre"},
 	"raw_carrots": {"name": "Carottes", "words": "carottes"},
-	"raw_beans": {"name": "Haricots verts", "unit": "sac", "of": "de haricots surgelés", "per": 8},
-	"raw_broccoli": {"name": "Brocolis", "unit": "sac", "of": "de brocolis surgelés", "per": 8},
-	"raw_peas": {"name": "Petits pois", "unit": "sac", "of": "de petits pois surgelés", "per": 8},
+	"raw_beans": {"name": "Haricots verts", "unit": "sac", "of": "de haricots surgelés", "per": 4},
+	"raw_broccoli": {"name": "Brocolis", "unit": "sac", "of": "de brocolis surgelés", "per": 4},
+	"raw_peas": {"name": "Petits pois", "unit": "sac", "of": "de petits pois surgelés", "per": 4},
 	"raw_cucumbers": {"name": "Concombres", "words": "concombres"},
 	"yogurt": {"name": "Yaourts", "words": "yaourts"},
 	"apples": {"name": "Pommes", "words": "pommes"},
@@ -84,38 +84,38 @@ const GOODS := {
 	"pears": {"name": "Poires", "words": "poires"},
 	"eggs": {"name": "Œufs", "words": "œufs"},
 	"buns": {"name": "Pains à burger", "words": "pains à burger"},
-	"salad": {"name": "Salade", "unit": "salade", "of": "", "per": 8},
+	"salad": {"name": "Salade", "unit": "salade", "of": "", "per": 4},
 	"tomatoes": {"name": "Tomates", "words": "tomates"},
-	"cream": {"name": "Crème", "unit": "brique", "of": "de crème", "per": 8},
+	"cream": {"name": "Crème", "unit": "brique", "of": "de crème", "per": 4},
 	"raw_sausage": {"name": "Saucisses", "words": "saucisses"},
 	"raw_merguez": {"name": "Merguez", "words": "merguez"},
-	"raw_lentils": {"name": "Lentilles", "unit": "sac", "of": "de lentilles", "per": 8},
-	"semolina": {"name": "Semoule", "unit": "sac", "of": "de semoule", "per": 8},
-	"red_beans": {"name": "Haricots rouges", "unit": "boîte", "of": "de haricots rouges", "per": 8},
-	"raw_rice": {"name": "Riz", "unit": "sac", "of": "de riz", "per": 8},
-	"curry_sauce": {"name": "Sauce curry", "unit": "pot", "of": "de sauce curry", "per": 8},
-	"prawns": {"name": "Crevettes", "unit": "sac", "of": "de crevettes", "per": 8},
+	"raw_lentils": {"name": "Lentilles", "unit": "sac", "of": "de lentilles", "per": 4},
+	"semolina": {"name": "Semoule", "unit": "sac", "of": "de semoule", "per": 4},
+	"red_beans": {"name": "Haricots rouges", "unit": "boîte", "of": "de haricots rouges", "per": 4},
+	"raw_rice": {"name": "Riz", "unit": "sac", "of": "de riz", "per": 4},
+	"curry_sauce": {"name": "Sauce curry", "unit": "pot", "of": "de sauce curry", "per": 4},
+	"prawns": {"name": "Crevettes", "unit": "sac", "of": "de crevettes", "per": 4},
 	"baguettes": {"name": "Baguettes", "unit": "baguette", "of": "", "per": 4},
-	"pastry": {"name": "Pâte feuilletée", "unit": "paquet", "of": "de pâte feuilletée", "per": 8, "times": {"galette": 2}},
-	"milk": {"name": "Lait", "unit": "brique", "of": "de lait", "per": 8},
-	"butter": {"name": "Beurre", "unit": "plaquette", "of": "de beurre", "per": 8},
-	"almonds": {"name": "Amandes", "unit": "sachet", "of": "d'amandes", "per": 8},
+	"pastry": {"name": "Pâte feuilletée", "unit": "paquet", "of": "de pâte feuilletée", "per": 4, "times": {"galette": 2}},
+	"milk": {"name": "Lait", "unit": "brique", "of": "de lait", "per": 4},
+	"butter": {"name": "Beurre", "unit": "plaquette", "of": "de beurre", "per": 4},
+	"almonds": {"name": "Amandes", "unit": "sachet", "of": "d'amandes", "per": 4},
 	"raw_cordon": {"name": "Cordons bleus", "words": "cordons bleus"},
 	"raw_beef": {"name": "Bœuf", "words": "pièces de bœuf"},
 	"raw_courgettes": {"name": "Courgettes", "words": "courgettes"},
 	"raw_aubergines": {"name": "Aubergines", "words": "aubergines"},
-	"ham": {"name": "Jambon", "unit": "paquet", "of": "de jambon", "per": 8},
-	"toast": {"name": "Pain de mie", "unit": "paquet", "of": "de pain de mie", "per": 8},
-	"mayo": {"name": "Mayonnaise", "unit": "pot", "of": "de mayonnaise", "per": 8},
-	"sugar": {"name": "Sucre", "unit": "paquet", "of": "de sucre", "per": 8},
-	"chocolate": {"name": "Chocolat", "unit": "tablette", "of": "de chocolat", "per": 8},
+	"ham": {"name": "Jambon", "unit": "paquet", "of": "de jambon", "per": 4},
+	"toast": {"name": "Pain de mie", "unit": "paquet", "of": "de pain de mie", "per": 4},
+	"mayo": {"name": "Mayonnaise", "unit": "pot", "of": "de mayonnaise", "per": 4},
+	"sugar": {"name": "Sucre", "unit": "paquet", "of": "de sucre", "per": 4},
+	"chocolate": {"name": "Chocolat", "unit": "tablette", "of": "de chocolat", "per": 4},
 	"onions": {"name": "Oignons", "words": "oignons"},
 	"peppers": {"name": "Poivrons", "words": "poivrons"},
 	"lemons": {"name": "Citrons", "words": "citrons"},
-	"garlic": {"name": "Ail", "unit": "tête", "of": "d'ail", "per": 8},
-	"herbs": {"name": "Herbes", "unit": "bouquet", "of": "d'herbes", "per": 8},
-	"breadcrumbs": {"name": "Chapelure", "unit": "paquet", "of": "de chapelure", "per": 8},
-	"bacon": {"name": "Lardons", "unit": "barquette", "of": "de lardons", "per": 8},
+	"garlic": {"name": "Ail", "unit": "tête", "of": "d'ail", "per": 4},
+	"herbs": {"name": "Herbes", "unit": "bouquet", "of": "d'herbes", "per": 4},
+	"breadcrumbs": {"name": "Chapelure", "unit": "paquet", "of": "de chapelure", "per": 4},
+	"bacon": {"name": "Lardons", "unit": "barquette", "of": "de lardons", "per": 4},
 }
 
 
@@ -204,10 +204,10 @@ static func _choose(some: Array, day: Dictionary) -> String:
 	return favourite if favourite in some and randf() < Config.STRIKE_FANS else some.pick_random()
 
 
-## How much comes at once: enough for one tray of the recipe, eight helpings. `foods`: all that is served.
+## How much comes at once: enough for four helpings of the recipe. `foods`: all that is served.
 static func lot(good: String, foods: Array) -> int:
 	var times: Dictionary = GOODS[good].get("times", {})
-	return Config.BATCH * foods.map(func(food): return times.get(food, 1)).reduce(func(most, n): return maxi(most, n), 1)
+	return Config.LOT * foods.map(func(food): return times.get(food, 1)).reduce(func(most, n): return maxi(most, n), 1)
 
 
 ## How many helpings fit in one crate.

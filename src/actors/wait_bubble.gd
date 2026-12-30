@@ -1,6 +1,6 @@
 extends Node3D
 ## Above a kid's head: how long they will still wait, the food they ask for,
-## crossed out if they must not eat it, and a badge for their character. A kid back
+## crossed out if they must not eat it. A kid back
 ## for more shows their empty plate first, and one who wants a bag shows it.
 
 const Food = preload("res://src/art/food.gd")
@@ -29,7 +29,6 @@ var _smile := 1.0
 var _room := 0.0  # how many foods it has room for
 var _shader := ShaderMaterial.new()
 var _foods: Array[Node3D] = []
-var _badge: Sprite3D
 var _plaster: Sprite3D
 var _hop := 0.0
 
@@ -48,7 +47,7 @@ func _init() -> void:
 
 
 ## `never`: what they are allergic to ("" = nothing), after what they want.
-func ask(foods: Array, never := "", character := "", has_plate := false, wants_bag := false) -> void:
+func ask(foods: Array, never := "", has_plate := false, wants_bag := false) -> void:
 	for old in _foods:
 		old.queue_free()
 	_foods.clear()
@@ -83,11 +82,6 @@ func ask(foods: Array, never := "", character := "", has_plate := false, wants_b
 		var over := _foods.back() as Node3D
 		var cross := _sticker("no", over.position / UNIT + Vector3(0, 0.04, 0.3), 1.02)
 		_foods.append(cross)
-	if _badge != null:
-		_badge.queue_free()
-		_badge = null
-	if character != "":
-		_badge = _sticker("trait_" + character, Vector3(-0.5 * _room - 0.62, 0.72, 0.2), 0.72)
 	_no_shadows(self)
 
 
@@ -149,8 +143,6 @@ func show_wait(left: float, smile: float, delta: float) -> void:
 	global_basis = camera.global_basis * Basis(Vector3.BACK, sin(_time * 13.0) * 0.12 * hurry) * Basis.from_scale(Vector3.ONE * (1.0 + 0.35 * sin(_hop * PI)))
 	for food in _foods:
 		food.visible = asking and not thinking
-	if _badge != null:
-		_badge.visible = asking and not thinking
 	_plaster.visible = hurt
 	_shader.set_shader_parameter("left", left)
 	_shader.set_shader_parameter("smile", _smile)

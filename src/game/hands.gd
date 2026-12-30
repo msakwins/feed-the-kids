@@ -543,7 +543,11 @@ func _lay_flat(node: StaticBody3D, hand: Dictionary) -> void:
 	view.position.y = -room.position.y
 	if node.has_node("Shade"):
 		node.get_node("Shade").free()
-	Shapes.shadow(node, Vector2(room.size.x, room.size.z) * 0.86, Vector3(room.get_center().x, 0.0025, room.get_center().z), 0.045, 0.5).name = "Shade"
+	var shade := Shapes.pivot(node)
+	shade.name = "Shade"
+	for foot: Array in view.feet():
+		var under: AABB = foot[0]
+		Shapes.shadow(shade, Vector2(under.size.x, under.size.z) * 0.92, Vector3(under.get_center().x, 0.0025, under.get_center().z), 0.045, 0.5, foot[1])
 	var shape: CollisionShape3D = node.get_meta("shape")
 	shape.shape.size = room.size.max(TRAY if hand.t == "dirty" else LEAST)
 	shape.position = Vector3(room.get_center().x, shape.shape.size.y / 2.0, room.get_center().z)

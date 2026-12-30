@@ -1,6 +1,20 @@
 # Feed the French Kids: list of requests
 
-Updated 30 December 2026. "Done" means it is in version .56 (build/v56).
+Updated 30 December 2026. The newest version is .57 (build/v57).
+
+## Done, in version .57
+- [x] Colours of trays and dishes in hands are the same as on the counter and in the eating room
+- [x] Shadows: dishes on the counter, counter knobs, broom
+- [x] Kids remaining: on the same line as the clock (394 A)
+- [x] Robot cuistot panel: big cards beside the robot (405)
+- [x] Dessert fridge arrives with the first desserts, entrées with the first entrées
+- [x] Serving counter: always 4 dishes
+- [x] 1 buy = 4 portions, for every dish
+- [x] Inventory: right click frees the mouse
+- [x] Small kitchen deeper, fridge by the delivery door (411)
+- [x] "Caractères" removed for good (second helpings stay)
+- [x] Always two main dishes, also on the first allergy day without a machine
+- [x] Shop: lave-vaisselle no longer shown locked once it is there (stars only, never coins)
 
 ## Done, in version .56
 - [x] Arms when straining and when pushing the tray trolley

@@ -9,6 +9,7 @@ const Themes = preload("res://src/art/themes.gd")
 ## around the shape (spheres and lathes) instead of projected from the sides.
 const SURFACES := {
 	"smooth": [0.0, 0.8],  # clean paint, no texture
+	"knob": [0.0, 0.8],  # small and round: a shadow would cut it in two
 	"clean": [0.0, 0.75],  # the same on food, which keeps its colours
 	"steel": [2.0, 0.75], "wood": [1.2, 0.85], "plaster": [0.7, 0.92], "ceiling": [1.0, 0.95],
 	"lino": [0.6, 0.88], "enamel": [1.6, 0.8], "grain": [3.0, 0.85], "cardboard": [3.0, 0.95],
@@ -25,7 +26,7 @@ const SMOOTH := ["enamel", "steel", "grain"]
 const NEARER := 0.4  # how far what is held is drawn, as a share of how far it is
 
 ## These follow the kitchen's set of colours; wood, fabric and food keep their own.
-const THEMED := ["smooth", "enamel", "grain", "plaster", "lino"]
+const THEMED := ["smooth", "knob", "enamel", "grain", "plaster", "lino"]
 
 static var _tiles := []  # [material, "wall"]
 static var _made := {}
@@ -204,7 +205,9 @@ static func _make(color: Color, surface: String) -> StandardMaterial3D:
 		m.roughness = 0.7
 		return m
 	var look: Array = SURFACES[surface]
-	if surface == "smooth":
+	if surface == "knob":
+		m.disable_receive_shadows = true
+	if surface in ["smooth", "knob"]:
 		return m
 	m.roughness = look[1]
 	if surface in SMOOTH or surface == "clean":

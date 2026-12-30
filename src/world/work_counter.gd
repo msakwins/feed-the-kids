@@ -50,7 +50,7 @@ func _build_cupboard() -> void:
 	var deep := SIZE.z / 2.0 - 0.03
 	for side: float in [-1.0, 1.0]:
 		Shapes.rbox(_body, Vector3(SIZE.x - 0.08, SIZE.y - 0.32, 0.04), Vector3(0, -0.02, side * deep), Palette.CUPBOARD.lightened(0.14), 0.019, "enamel")
-		Shapes.sphere(_body, 0.03, 0.06, Vector3(side * 0.23, 0.17, side * (deep + 0.04)), Palette.KNOB, "enamel")
+		Shapes.sphere(_body, 0.03, 0.06, Vector3(side * 0.23, 0.17, side * (deep + 0.04)), Palette.KNOB, "knob")
 
 
 ## A wooden top on four legs, a drawer on both sides, and below a shelf with bowls and a box.
@@ -64,7 +64,7 @@ func _build_table() -> void:
 	Shapes.rbox(_body, Vector3(0.64, 0.045, 0.66), Vector3(0, SHELF - 0.0225, 0), Palette.OAK.lightened(0.05), 0.018, "wood")
 	for side: float in [-1.0, 1.0]:
 		Shapes.rbox(_body, Vector3(0.47, 0.12, 0.035), Vector3(0, 0.215, side * 0.32), Palette.COUNTER_BLUE.lightened(0.33), 0.017, "enamel")
-		Shapes.sphere(_body, 0.03, 0.05, Vector3(0, 0.215, side * 0.355), Palette.OAK, "wood")
+		Shapes.sphere(_body, 0.03, 0.05, Vector3(0, 0.215, side * 0.355), Palette.OAK, "knob")
 	for i in 3:
 		Shapes.part(_body, Shapes.lathe(PackedVector2Array(BOWL)), Vector3(-0.15, SHELF + i * 0.028, 0), [Palette.CHINA, YOLK, Palette.CHINA][i], "enamel")
 	Shapes.rbox(_body, Vector3(0.24, 0.17, 0.4), Vector3(0.15, SHELF + 0.085, 0), Palette.OAK.darkened(0.06), 0.02, "wood")

@@ -5,7 +5,7 @@ extends RefCounted
 ##   autostart             start a service without the level screen, with all the machines
 ##   level=N               which day to start (0 = the first Monday)
 ##   fast                  the first kid comes at once, and there is a little food ready
-##   calm                  no characters, allergies, messes, cuts nor power cuts
+##   calm                  no allergies, messes, cuts nor power cuts
 ##   demo, summary         sample food, or the end-of-day card
 ##   at=x,z  yaw=degrees   where the local cook stands and looks
 

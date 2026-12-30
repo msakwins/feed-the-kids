@@ -341,7 +341,7 @@ func _hachis_day(me: int, st: Dictionary) -> void:
 func _surprises(me: int, st: Dictionary) -> void:
 	main.service.start(STEAK_DAY)
 	main.service._spawn_in = 9999.0
-	main.kids.spawn(200.0, ["steak"], {"trait": "", "allergy": "beans", "choice": ["fries", "beans"]})
+	main.kids.spawn(200.0, ["steak"], {"allergy": "beans", "choice": ["fries", "beans"]})
 	var kid = main.kids.queue[0]
 	await _wait_until(func(): return main.kids.front() == kid and kid.glass_no > 0)
 	main.hands.request_interact("pass")
@@ -369,7 +369,7 @@ func _surprises(me: int, st: Dictionary) -> void:
 	main.hands.request_interact("medikit")
 	_check(main.hands.of(me) == null and st.medikit.count == 1, "medikit back on its hook")
 
-	kid.character = "hungry"
+	kid.is_hungry = true
 	kid._wait = 0.0
 	await _until(kid, "queue")
 	_check(kid.keeps_plate and kid.wants == ["steak"] and main.kids.queue.has(kid), "a hungry kid comes back with the same plate")

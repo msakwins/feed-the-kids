@@ -18,7 +18,6 @@ const KidClothes = preload("res://src/actors/kid_clothes.gd")
 const KidExtras = preload("res://src/actors/kid_extras.gd")
 const WalkCycle = preload("res://src/actors/walk_cycle.gd")
 const Lighting = preload("res://src/world/lighting.gd")
-const Characters = preload("res://src/game/characters.gd")
 const Carafe = preload("res://src/world/carafe.gd")
 
 const HIP := 0.48  # also the height of the benches
@@ -64,7 +63,6 @@ var _plasters: Array[Node3D] = []
 var _crown: Node3D
 var _bag: Node3D
 var _in_bag: Variant = null
-var _character := ""
 var _extras := []  # what is shown of the starter and the dessert
 var _outfit := ""
 var _clothes: KidClothes
@@ -91,14 +89,13 @@ var _fallen_for := 0.0
 var _on_rails := 0.0
 
 
-func build(kid_id: int, start: Vector3, character: String) -> void:
-	_character = character
+func build(kid_id: int, start: Vector3) -> void:
 	_walk = WalkCycle.new(start, 4.5)
 	_time = kid_id * 1.7  # so they don't all move together
 	var outfits := KidClothes.WEAR.keys()
 	_outfit = outfits[kid_id % outfits.size()]
 	_style = STYLES[(kid_id * 7 + int(kid_id / 12.0)) % STYLES.size()]  # so the same clothes come with other hair
-	_extra = KidExtras.pick(kid_id, _style, _outfit, character)
+	_extra = KidExtras.pick(kid_id, _style, _outfit)
 	if _extra == "cap" and not _style.begins_with("under_hat"):
 		_style = "under_hat_short"
 	_skin = Palette.SKINS[kid_id % Palette.SKINS.size()]
@@ -111,7 +108,7 @@ func build(kid_id: int, start: Vector3, character: String) -> void:
 		_build_leg(x)
 	_upper = Shapes.pivot(self)
 	_torso = Shapes.pivot(_upper, Vector3(0, WAIST, 0))
-	_once(_torso, "torso|%s|%s|%s" % [_outfit, _character, _extra == "scarf"], _build_torso)
+	_once(_torso, "torso|%s|%s" % [_outfit, _extra == "scarf"], _build_torso)
 	for x: float in [-0.185, 0.185]:
 		_build_arm(x)
 	_head = Shapes.pivot(_torso, Vector3(0, 0.62, 0))
@@ -144,29 +141,6 @@ func _once(part: Node3D, key: String, make: Callable) -> void:
 
 func _build_torso() -> void:
 	_clothes.dress_torso(_torso, _extra == "scarf")
-	_dress_character()
-
-
-## Something to tell each character by, whatever they wear.
-func _dress_character() -> void:
-	match _character:
-		Characters.HUNGRY:  # a napkin round the neck
-			var bib := Shapes.rbox(_torso, Vector3(0.21, 0.2, 0.014), Vector3(0, 0.52, 0.163), Palette.COTTON, 0.007, "fabric")
-			bib.rotation.x = -0.1
-			for x: float in [-0.06, 0.0, 0.06]:
-				Shapes.rbox(bib, Vector3(0.012, 0.18, 0.004), Vector3(x, 0, 0.007), Palette.RED, 0.002, "fabric")
-			_clothes.band(0.625, 0.105, 0.03, Palette.COTTON, "fabric")
-		Characters.POLITE:  # a bow tie
-			for side: float in [-1.0, 1.0]:
-				var wing := Shapes.sphere(_torso, 0.036, 0.062, Vector3(side * 0.04, 0.598, 0.152), Palette.RED, "fabric")
-				wing.scale = Vector3(1.15, 1.0, 0.45)
-			Shapes.sphere(_torso, 0.018, 0.034, Vector3(0, 0.598, 0.166), Palette.RED.darkened(0.2), "fabric")
-		Characters.HURRIED:  # a school bag, never taken off
-			var bag := Shapes.rbox(_torso, Vector3(0.26, 0.27, 0.12), Vector3(0, 0.44, -0.2), Palette.BLUE, 0.035, "fabric")
-			Shapes.rbox(bag, Vector3(0.27, 0.13, 0.13), Vector3(0, 0.075, -0.004), Palette.BLUE.darkened(0.16), 0.03, "fabric")
-			Shapes.rbox(bag, Vector3(0.05, 0.045, 0.02), Vector3(0, 0.005, -0.068), Palette.YELLOW, 0.008)
-			for x: float in [-0.1, 0.1]:
-				Shapes.rbox(_torso, Vector3(0.034, 0.2, 0.016), Vector3(x, 0.52, 0.148), Palette.BLUE.darkened(0.16), 0.007, "fabric")
 
 
 func _plaster(parent: Node3D, at: Vector3, turn: Vector3, scale_by := 1.0) -> Node3D:
@@ -199,7 +173,7 @@ func _build_head(kid_id: int) -> void:
 	var hair := Shapes.part(skull, KidHair.mesh(_style), Vector3.ZERO, _hair, "hair")
 	hair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cast_round_shadow(skull, hair.mesh.get_aabb())
-	_once(still, "head|%s|%s|%s|%s|%s" % [_worn_with_hair(kid_id), _style in HIDE_EARS, _skin, _extra, _character == Characters.CLUMSY], _dress_head.bind(still, kid_id))
+	_once(still, "head|%s|%s|%s|%s" % [_worn_with_hair(kid_id), _style in HIDE_EARS, _skin, _extra], _dress_head.bind(still, kid_id))
 	for x: float in [-1.0, 1.0]:
 		_eyes.append(Shapes.sphere(skull, 0.028, 0.05, Vector3(x * 0.11, 0, 0.306), Palette.INK))
 		var brow := Shapes.rbox(skull, Vector3(0.06, 0.013, 0.012), Vector3(x * 0.112, 0.072, 0.305), _hair.darkened(0.25), 0.006)
@@ -230,8 +204,6 @@ func _dress_head(skull: Node3D, kid_id: int) -> void:
 			ear.scale = Vector3(0.6, 1, 0.8)
 			Shapes.sphere(skull, 0.03, 0.06, Vector3(x * 0.345, -0.02, 0.025), _skin.darkened(0.12)).scale.x = 0.5
 	Shapes.sphere(skull, 0.024, 0.034, Vector3(0, -0.05, 0.328), _skin.darkened(0.07))
-	if _character == Characters.CLUMSY:  # already a plaster on the cheek
-		_plaster(skull, Vector3(-0.15, -0.105, 0.281), Vector3(0.2, -0.48, 0.5), 1.15)
 	_dress_hair(skull, kid_id)
 	KidExtras.add(skull, _extra, MOUTH)
 
@@ -287,12 +259,12 @@ func animate(delta: float, at: Vector3, state: String, mood: int, left: float) -
 	var swing := _walk.swing()
 	_legs[0].rotation.x = lerpf(swing, -1.45, _sitting)
 	_legs[1].rotation.x = lerpf(-swing, -1.45, _sitting)
-	if state == "queue" and (left < 0.35 or _character == Characters.HURRIED):
+	if state == "queue" and left < 0.35:
 		_legs[1].rotation.x -= absf(sin(_time * 7.0)) * 0.25 * idle  # an impatient foot
 
 	_upper.position.y = _walk.bob()
 	_upper.rotation.z = _walk.sway()
-	_bend(0.16 * _walk.amount if _character == Characters.HURRIED else 0.0)
+	_bend(0.0)
 	var at_counter := state in ["queue", "choosing"] and at.z > COUNTER_LINE and not _walk.is_walking()
 	_on_rails = move_toward(_on_rails, 1.0 if at_counter else 0.0, delta * 4.0)
 	var there := TRAY_IN_HANDS.lerp(TRAY_ON_RAILS / scale.y, smoothstep(0.0, 1.0, _on_rails))

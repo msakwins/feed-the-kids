@@ -23,6 +23,7 @@ const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -12.0, 1.9, 2.3), R
 # In front of the toilets and of the painting (its middle is at z = 0 here): x is from the right wall.
 const BY_TOILETS := Rect2(-1.4, -10.1, 1.4, 1.5)
 const BY_PAINTING := Rect2(-1.0, -0.7, 1.0, 1.4)
+const SMALL_BACK_BEFORE := 2.8  # where the back wall of the small kitchen was, up to version .56
 const NEW_ONES := ["fryer", "cutter", "peeler", "oven", "dishwasher"] + Config.MORE_MACHINES  # machines that come later: cooks choose where they go
 const HALL_THINGS := ["water", "cold_0", "cold_1"]  # besides its tables
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
@@ -217,6 +218,8 @@ func restore() -> void:
 		_equip(_with_washer(file.get_value("kitchen", "upgrades", {})), file.get_value("kitchen", "wares", {} if game.progress.is_empty() else Config.WARES_BEFORE))
 		game.decor.show_all(file.get_value("kitchen", "decor", []))
 		game.decor.fit(kitchen_right(), false)
+		var back_was: float = file.get_value("kitchen", "back", SMALL_BACK_BEFORE if kitchen == 0 else kitchen_back())
+		game.decor.move_back(back_was, kitchen_back())
 		game.decor.fit_back(kitchen_back())
 		game.decor.fit(hall_right(), true)
 		game.decor.lie_flat()
@@ -224,7 +227,7 @@ func restore() -> void:
 		var is_old := not file.has_section_key("kitchen", "worktop")
 		if is_old:
 			places = _with_small_counters(places)
-		_apply(places)
+		_apply(_along_the_back(places, back_was))
 		game.worktop.show_all(OLD_WORKTOP if is_old else file.get_value("kitchen", "worktop"))
 		for piece: String in _pieces:
 			if _in_the_way(piece) or not _room_of(piece).grow(0.2).encloses(_footprint(piece)):  # saved before this way or this wall existed
@@ -239,6 +242,16 @@ func restore() -> void:
 			save()
 	else:
 		_start_over()
+
+
+## What stood against the back wall when it was at `before` still does.
+func _along_the_back(places: Dictionary, before: float) -> Dictionary:
+	var out := places.duplicate(true)
+	var moved := kitchen_back() - before
+	for piece: String in out:
+		if not is_zero_approx(moved) and _pieces.has(piece) and _in_kitchen(piece) and out[piece][2] == 0 and absf(out[piece][1] + _pieces[piece].size.z / 2.0 - before) < 0.15:
+			out[piece][1] += moved
+	return out
 
 
 ## Counters used to be long, and of several kinds: today's stand in their place. Returns where everything is.
@@ -1455,6 +1468,7 @@ func save() -> void:
 	file.set_value("kitchen", "first_tables", first_tables)
 	file.set_value("kitchen", "robots", game.robots.owned)
 	file.set_value("kitchen", "size", school)
+	file.set_value("kitchen", "back", kitchen_back())
 	file.set_value("kitchen", "decor", game.decor.saved())
 	file.set_value("kitchen", "upgrades", upgrades)
 	file.set_value("kitchen", "wares", wares)

@@ -11,7 +11,6 @@ const Messes = preload("res://src/game/messes.gd")
 const Items = preload("res://src/game/items.gd")
 const Seats = preload("res://src/game/seats.gd")
 const Kid = preload("res://src/actors/kid.gd")
-const Characters = preload("res://src/game/characters.gd")
 const Ways = preload("res://src/game/ways.gd")
 
 const OUT := Config.PLAYGROUND  # where those who leave go
@@ -81,10 +80,10 @@ func spawn(patience: float, wants: Array, who := {}) -> void:
 	var kid := Kid.new()
 	kid.kid_id = _next_id
 	_next_id += 1
-	kid.character = who.get("trait", "")
+	kid.is_hungry = who.get("hungry", false)
 	kid.allergy = who.get("allergy", "")
 	kid.choice = who.get("choice", [])
-	kid.patience = patience * Characters.PATIENCE.get(kid.character, 1.0)
+	kid.patience = patience
 	kid.wants = wants
 	kid.wants_bag = who.get("bag", false)
 	kid.position = Config.PLAYGROUND
@@ -170,18 +169,6 @@ func _take_orders() -> void:
 			kid.order()
 
 
-## An undecided kid asks for something else, once.
-func _change_minds() -> void:
-	for kid in queue:
-		if kid.has_ordered and kid.character == Characters.UNDECIDED and kid.patience_left < kid.mind_changes_at:
-			var options := Characters.options(game.service.rules(), kid.wants[0])
-			var others := options.filter(func(food): return not food in kid.wants)
-			kid.character = ""  # this time they are sure
-			if not others.is_empty():
-				var new_choice: String = others.pick_random()
-				kid.wants = kid.wants.map(func(food): return new_choice if food in options else food)
-
-
 ## Everyone who has no meal yet.
 func waiting() -> Array:
 	return queue + fallen
@@ -257,7 +244,7 @@ func _pick_fights(delta: float) -> void:
 
 
 func _can_fight(kid: Node3D) -> bool:
-	return kid.state == "queue" and kid.has_arrived() and kid.character != Characters.POLITE
+	return kid.state == "queue" and kid.has_arrived()
 
 
 ## A cook came between them.
@@ -328,8 +315,7 @@ func _watch_steps() -> void:
 			continue
 		var slippery: bool = game.messes.is_near(kid.position) or game.stations.fountain.is_wet(kid.position)
 		if slippery and not kid.on_mess:
-			var chance := Config.SLIP_CLUMSY if kid.character in [Characters.CLUMSY, Characters.HURRIED] else Config.SLIP_CHANCE
-			if randf() < chance:
+			if randf() < Config.SLIP_CHANCE:
 				fall(kid)
 		kid.on_mess = slippery
 
@@ -504,7 +490,6 @@ func _process(delta: float) -> void:
 		_join_strike()
 		_help_themselves(delta)
 		_take_orders()
-		_change_minds()
 		_pick_fights(delta)
 		_watch_steps()
 	for i in mini(_tables.size(), carafes.size()):
@@ -593,9 +578,9 @@ func _finish_meal(kid: Node3D) -> void:
 	seat.kid = 0
 	if seats.is_clean(seat.table, game.hands.drops, game.messes.all):
 		game.service.ate_at_clean_table()
-	if _surprises("messes") and (kid.character == Characters.CLUMSY or randf() < Config.MESS_CHANCE * game.service.trouble()):
+	if _surprises("messes") and randf() < Config.MESS_CHANCE * game.service.trouble():
 		seat.mess = game.messes.add(Seats.floor_spot(seat))
-	if kid.character == Characters.HUNGRY and not kid.had_seconds and game.service.is_serving():
+	if kid.is_hungry and not kid.had_seconds and game.service.is_serving():
 		_walk(kid, "back_in_line", way_out)
 		return
 	var near := range(Config.TROLLEYS.size()).filter(func(i): return _trolley(i).has_room())
@@ -775,9 +760,8 @@ func apply_snapshot(list: Array) -> void:
 			kid.kid_id = id
 			kid.position = data[1]
 			kid.wants = data[10]
-			kid.character = data[12]
-			kid.allergy = data[13]
-			kid.wants_bag = data[23]
+			kid.allergy = data[12]
+			kid.wants_bag = data[22]
 			add_child(kid)
 			mirrors[id] = kid
 		mirrors[id].apply_snapshot(data)
