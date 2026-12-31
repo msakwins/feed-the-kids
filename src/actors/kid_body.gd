@@ -45,7 +45,8 @@ const BEANIES := [Color(0.96, 0.57, 0.34), Color(0.91, 0.38, 0.4), Color(0.37, 0
 const MOUTH_COLOR := Color(0.55, 0.2, 0.22)
 
 ## Where things are on the counter (serving_line.gd, canteen.gd).
-const ON_THE_COUNTER := {"tray": Vector3(-3.6, 0.81, -3.2), "cutlery": Vector3(-2.8, 0.93, -3.26), "glass": Vector3(-3.25, 0.88, -2.9)}
+const ON_THE_COUNTER := {"tray": Vector3(-3.75, 0.81, -3.2), "cutlery": Vector3(-3.26, 0.93, -3.3), "glass": Vector3(-3.55, 0.88, -2.9), "starter": Vector3(-2.44, 1.07, -3.3)}
+const ON_THE_TRAY := {"starter": "extras"}  # which piece of the tray it is, when it has another name
 const FARTHEST := 0.6  # from their chest
 const LEANS := 0.32
 
@@ -118,7 +119,7 @@ func build(kid_id: int, start: Vector3) -> void:
 	meal.tray.scale = Vector3.ONE * TRAY
 	for piece in ["plate", "food"]:
 		_served[piece] = meal[piece].position
-	for piece: String in ["cutlery", "glass"]:
+	for piece: String in ["cutlery", "glass", "extras"]:
 		_rests[piece] = meal[piece].position
 	_carafe = Carafe.new()
 	_carafe.position = CARAFE_IN_HANDS
@@ -352,7 +353,7 @@ func _hug_bag() -> void:
 		_reach(i, _bag.position + Vector3((i * 2 - 1) * LunchBag.HALF.x, -0.15, 0))
 
 
-## What they reach for on the counter: "tray", "cutlery", "glass" or nothing.
+## What they reach for on the counter: "tray", "cutlery", "glass", "starter" or nothing.
 func take(what: String) -> void:
 	if what != _taking:
 		_taking = what
@@ -369,7 +370,7 @@ func _animate_taking(delta: float) -> void:
 	_taking_for += delta
 	var t := minf(1.0, _taking_for / Config.TAKE_TIME)
 	var out := sin(t * PI)
-	_bend((LEANS if _taking == "tray" else 0.14) * out)
+	_bend((LEANS if _taking == "tray" else 0.16 if _taking == "starter" else 0.14) * out)
 	meal.tray.rotation.x = -_upper.rotation.x  # flat, whatever they do
 	var chest := Vector3(0, 0.6, 0)
 	var there := chest + (_upper.to_local(ON_THE_COUNTER[_taking]) - chest).limit_length(FARTHEST)
@@ -384,11 +385,12 @@ func _animate_taking(delta: float) -> void:
 				var side := i * 2.0 - 1.0
 				_reach(i, Vector3(side * 0.22, 0.34, 0.05).lerp(there + Vector3(side * 0.18, 0, -0.07), out))
 		return
-	var it: Node3D = meal[_taking]
+	var it: Node3D = meal[ON_THE_TRAY.get(_taking, _taking)]
 	if t > 0.5:
 		it.global_position = _upper.to_global(there).lerp(it.global_position, home)
+	var by := Vector3(0.062, 0.012, -0.02) if _taking == "starter" else Vector3.ZERO  # a bowl is held by its side
 	var held: Vector3 = meal.tray.position + Vector3(Tableware.TRAY.x * TRAY / 2.0, 0, -0.07)
-	_reach(1, held.lerp(there, sin(minf(1.0, t * 1.25) * PI / 2.0) if t < 0.8 else (1.0 - t) * 5.0) if t < 0.5 else _upper.to_local(it.global_position).lerp(held, smoothstep(0.85, 1.0, t)))
+	_reach(1, held.lerp(there + by, sin(minf(1.0, t * 1.25) * PI / 2.0) if t < 0.8 else (1.0 - t) * 5.0) if t < 0.5 else (_upper.to_local(it.global_position) + by).lerp(held, smoothstep(0.85, 1.0, t)))
 
 
 ## The plate a cook holds out over the counter: a hand pulls it on the tray.

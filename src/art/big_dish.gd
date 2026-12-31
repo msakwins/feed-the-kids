@@ -1,5 +1,5 @@
 extends Node3D
-## A dish cooked in the pot, filling its tray from side to side. It looks full until nothing is left.
+## A dish cooked in the pot, filling its tray from side to side. What is left of it once kids are served: served.gd.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Settle = preload("res://src/art/settle.gd")
@@ -42,11 +42,6 @@ func fill(parent: Node, pos: Vector3, kind: String, area: Vector2, n: int, high:
 	_px = sqrt(area.x * area.y / n) / USUAL
 	Settle.copy(self, Vector3.ZERO, "big|%s|%d" % [kind, n], _make.bind(n))
 	return self
-
-
-## 0 = empty, 1 = full.
-func show_part(part: float) -> void:
-	visible = part > 0.0
 
 
 func _make(parent: Node3D, n: int) -> void:
@@ -246,6 +241,8 @@ func _pour(parent: Node3D) -> void:
 func _spot(i: int, n: int, part := Vector2.ONE, seed := 0) -> Vector2:
 	i = (i * 37 + 11) % n if n % 37 != 0 else i  # so that neighbours are not turned nearly the same way
 	var room := _area * part - Vector2.ONE * 0.03 * _px
+	if _area.x < _area.y and _kind in ["paella", "beef_carrots"]:  # half a tray: nothing sticks out where it is cut
+		room.x -= 0.05 * _px
 	var columns := maxi(1, roundi(sqrt(n * room.x / room.y)))
 	var rows := ceili(n / float(columns))
 	var row := i / columns
@@ -324,7 +321,7 @@ func _lay(parent: Node3D, i: int, n: int) -> void:
 
 ## Two for each helping, in rows across the tray, with their vegetables in between.
 func _lay_sausages(parent: Node3D, i: int, n: int) -> void:
-	var columns := 4
+	var columns := 4 if _area.x > _area.y else 2  # half a tray
 	var rows := ceili(n * 2.0 / columns)
 	var long := minf(0.142, _area.x / columns * 0.93 / _px)
 	for k in 2:

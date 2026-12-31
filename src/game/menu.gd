@@ -131,6 +131,7 @@ const FRIED := ["fish", "cordon", "fries", "donuts"]  # one of these a day, at m
 const MEATLESS := ["omelette", "tomato_pasta", "dauphinois"]
 const CLASSICS := ["cordon", "croque", "quiche", "beef_carrots", "tartiflette"]  # main dishes that take turns with those of the menus, once known…
 const STARTERS := ["egg_mayo", "tomato_salad", "soup"]  # …the same for the starters…
+const EASY_STARTERS := {"grated_carrots": ["peeler", "cutter"], "cucumbers": ["cutter"]}  # those they always know -> the machines they take
 const VEGETABLES := ["ratatouille"]  # …and for the vegetables
 const DESSERTS := ["galette", "crepes", "donuts", "log", "tart", "mousse", "compote"]  # those that are cooked
 const EASY_DESSERTS := ["yogurt", "fruit"]
@@ -158,9 +159,14 @@ static func foods(day: Dictionary) -> Array:
 	return day.mains + day.sides + (["bread"] if day.get("bread", false) else [])
 
 
-## The day's starter and its two desserts ("" = none).
+## The day's starters: none, one, or two.
+static func starters(day: Dictionary) -> Array:
+	return day.starters if day.has("starters") else [day.starter] if day.starter != "" else []
+
+
+## What kids take themselves: the starters, then the desserts.
 static func cold(day: Dictionary) -> Array:
-	return [day.starter] + (day.desserts if not day.desserts.is_empty() else ["", ""])
+	return starters(day) + day.desserts
 
 
 ## What can be put out for a food: any fruit will do.
@@ -259,10 +265,10 @@ static func start_stock() -> Dictionary:
 	return out
 
 
-## The menu in lines: starter, main dishes, sides, desserts.
+## The menu in lines: starters, main dishes, sides, desserts.
 static func lines(day: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = []
-	for group: Array in [[day.starter], day.mains, day.sides, ["bread" if day.get("bread", false) else ""], day.desserts]:
+	for group: Array in [starters(day), day.mains, day.sides, ["bread" if day.get("bread", false) else ""], day.desserts]:
 		group = group.filter(func(food): return food != "")
 		if not group.is_empty():
 			var text: String = " ou ".join(group.map(func(food): return FOODS[food].menu.to_lower()))

@@ -26,14 +26,14 @@ const BY_TOILETS := Rect2(-1.4, -10.1, 1.4, 1.5)
 const BY_PAINTING := Rect2(-1.0, -0.7, 1.0, 1.4)
 const SMALL_BACK_BEFORE := 2.8  # where the back wall of the small kitchen was, up to version .56
 const NEW_ONES := ["fryer", "cutter", "peeler", "oven", "dishwasher"] + Config.MORE_MACHINES  # machines that come later: cooks choose where they go
-const HALL_THINGS := ["water", "cold_0", "cold_1"]  # besides its tables
+const HALL_THINGS := ["water", "cold_1"]  # besides its tables
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
 ## What each piece is called on screen.
 const NAMES := {
 	"fridge": "réfrigérateur", "grill": "plaque", "grill_2": "plaque", "grill_3": "plaque", "pot": "marmite", "pot_2": "marmite", "oven": "four", "fryer": "friteuse",
 	"freezer": "congélateur", "bin": "poubelle", "dishwasher": "lave-vaisselle",
 	"pantry": "étagères", "pantry_2": "étagères", "pantry_3": "étagères",
-	"sink": "évier", "water": "fontaine à eau", "cold_0": "entrées", "cold_1": "desserts",
+	"sink": "évier", "water": "fontaine à eau", "cold_1": "desserts",
 	"hopscotch": "marelle", "tree": "arbre", "swings": "balançoires", "slide": "toboggan", "spider_net": "araignée", "roundabout": "tourniquet", "goal": "but", "bench": "banc",
 }
 ## Places that must stay free, in the full kitchen: the ways to the hall, the electrical room and the delivery bay.
@@ -174,9 +174,9 @@ func in_place(piece: String, at: Vector2) -> Vector3:
 	return _transform_at(_pieces[piece].place) * Vector3(at.x, 0, -at.y)
 
 
-## Where kids choose a starter, or a dessert.
-func buffet_stop(shelf: int, aside := 0.0) -> Vector3:
-	return in_front("cold_%d" % shelf, Vector2(aside, Config.BUFFET_STOPS[shelf]))
+## Where kids choose a dessert.
+func buffet_stop(aside := 0.0) -> Vector3:
+	return in_front("cold_1", Vector2(aside, Config.BUFFET_STOP))
 
 
 ## The tables of the dining hall: "hall_0", "hall_1"… Those not bought yet are hidden.
@@ -591,7 +591,7 @@ func _room_of(piece: String) -> Rect2:
 	return _yard() if _in_yard(piece) else _stock_room() if _in_stock(piece) else room(true).merge(_line()) if piece in HALL_THINGS else room(_in_hall(piece))
 
 
-## Along the serving counter. No table there, but the starters and the desserts can stand beside where kids wait.
+## Along the serving counter. No table there, but the desserts can stand beside where kids wait.
 func _line() -> Rect2:
 	return HALL_LINE.grow_side(SIDE_RIGHT, hall_right() - HALL_RIGHT)
 
@@ -1031,7 +1031,7 @@ func kids_can_walk(place: Array) -> bool:
 		ways.furnish(_hall_floor())
 		var seats := Seats.new()
 		seats.furnish(_hall_tables.filter(func(table): return table.visible).map(func(table): return table.global_transform))
-		var stops: Array = seats.all().map(Seats.floor_spot) + [in_place("water", Config.TAP), in_place("water", Config.CARAFE_RACK)] + range(2).map(func(shelf): return in_place("cold_%d" % shelf, Vector2(0, Config.BUFFET_STOPS[shelf])))
+		var stops: Array = seats.all().map(Seats.floor_spot) + [in_place("water", Config.TAP), in_place("water", Config.CARAFE_RACK), in_place("cold_1", Vector2(0, Config.BUFFET_STOP))]
 		_tried = [place, stops.all(func(stop): return ways.can_reach(Config.ENTRANCE, stop))]
 	return _tried[1]
 

@@ -21,16 +21,17 @@ var _charm_in := randi() % Config.CROWN_EVERY
 signal changed(kid: Node3D, what: String)  # "hurt", "healed", "undecided", "fight" or "fall", in every game
 
 ## The places in the line where they help themselves, like what is on the counter there (serving_line.gd).
-const BY_TRAYS := 2
-const BY_CUTLERY := 1  # and the glasses
+const BY_TRAYS := 3
+const BY_CUTLERY := 2  # and the glasses
+const BY_STARTERS := 1
 const ROW := 7  # kids in each row of the line
-const APART := 0.75  # metres between them
+const APART := 0.75  # metres between them, behind those who help themselves (Config.LINE_X)
 const ORDERS := 3  # how many at the front of the line show what they want; the others still think
 const REACH := 0.75  # from the middle of a trolley to the kid who uses it
 const AWAY := -1  # a kid went to get a carafe
 const NONE := -2  # no carafe
 const FILL_TIME := 1.6
-const CHOOSE_TIME := 0.5  # at the starters, and at the desserts
+const CHOOSE_TIME := 0.5  # at the desserts
 const AT_COUNTER := -3.9  # their belly close to the rails
 const FAR := 1.5  # a shorter walk is a step in the line, straight
 const IN_CABIN := ["to_toilets", "in_toilets"]
@@ -93,7 +94,7 @@ func spawn(patience: float, wants: Array, who := {}) -> void:
 	_line_up()
 
 
-## A tray first, then cutlery and a glass on their way to the counter. Without any glass left they go on.
+## A tray first, then cutlery, a glass and a starter on their way to the counter. Without any glass left they go on.
 func _help_themselves(delta: float) -> void:
 	for kid in queue:
 		if kid.takes != "":
@@ -110,7 +111,14 @@ func _what_next(kid: Node3D) -> String:
 		return "tray" if kid.slot == BY_TRAYS and trays_left() > 0 else ""
 	if not kid.has_cutlery:
 		return "cutlery" if kid.slot == BY_CUTLERY else ""
-	return "glass" if kid.glass_no == 0 and kid.slot <= BY_CUTLERY and game.stations.glasses.count > 0 else ""
+	if kid.glass_no == 0 and kid.slot <= BY_CUTLERY and game.stations.glasses.count > 0:
+		return "glass"
+	return "starter" if kid.slot == BY_STARTERS and _wants_starter(kid) else ""
+
+
+## Not a kid who is back for more.
+func _wants_starter(kid: Node3D) -> bool:
+	return not kid.had_starter and not kid.had_seconds and not game.service.striking and game.stations.cold_0.count > 0
 
 
 ## Halfway, it is in their hands.
@@ -129,6 +137,9 @@ func _go_on_taking(kid: Node3D, delta: float) -> void:
 			"glass":
 				if game.stations.glasses.take_one():
 					kid.glass_no = randi_range(1, 40)  # the number moulded under every glass
+			"starter":
+				_take_extra(kid, game.stations.cold_0)
+				kid.had_starter = true
 	elif kid.take_left <= 0.0:
 		kid.takes = ""
 		_line_up()
@@ -150,7 +161,7 @@ func trays_left() -> int:
 func _stop_of(kid: Node3D) -> int:
 	if kid.state != "queue" or game.service.striking or kid.wants_bag:
 		return 0
-	return BY_TRAYS if not kid.has_been_by_trays else BY_CUTLERY if not kid.has_cutlery or kid.takes == "glass" or _what_next(kid) == "glass" else 0
+	return BY_TRAYS if not kid.has_been_by_trays else BY_CUTLERY if not kid.has_cutlery or kid.takes == "glass" or _what_next(kid) == "glass" else BY_STARTERS if kid.takes == "starter" or _wants_starter(kid) else 0
 
 
 ## The kid at the counter, or null. Friends' games go by where kids stand.
@@ -274,7 +285,7 @@ func _line_up() -> void:
 		queue[i].slot = last
 		var row := int(last / float(ROW))
 		var col := last % ROW if row % 2 == 0 else ROW - 1 - last % ROW
-		var place := Vector3(Config.PASS_X - col * APART, 0, AT_COUNTER - row * 1.3)
+		var place := Vector3(Config.LINE_X[col] if col < BY_TRAYS else Config.LINE_X[BY_TRAYS] - (col - BY_TRAYS) * APART, 0, AT_COUNTER - row * 1.3)
 		if queue[i].state == "strike" and queue[i].position.distance_to(place) < 0.35:
 			continue
 		if queue[i].position.distance_to(place) < FAR:
@@ -372,7 +383,7 @@ func leave_hungry(kid: Node3D) -> void:
 	_line_up()
 
 
-## A served kid: a starter and a dessert if there are any, then a seat. Sad when the plate is wrong. With a bag, they are off to their picnic.
+## A served kid: a dessert if there is any, then a seat. Sad when the plate is wrong. With a bag, they are off to their picnic.
 func go_eat(kid: Node3D, happy := true) -> void:
 	queue.erase(kid)
 	kid.mood = Kid.HAPPY if happy else Kid.HUNGRY
@@ -381,7 +392,7 @@ func go_eat(kid: Node3D, happy := true) -> void:
 	elif kid.had_seconds:
 		_find_seat(kid)
 	else:
-		_go_and_choose(kid, 0)
+		_go_and_choose(kid)
 	_line_up()
 	kid.stays = Config.GET_TIME + 0.1
 	for i in queue.size():  # one after the other
@@ -389,19 +400,16 @@ func go_eat(kid: Node3D, happy := true) -> void:
 			queue[i].stays = kid.stays + 0.25 * (i + 1)
 
 
-## To the starters, then to the desserts, when there are any left.
-func _go_and_choose(kid: Node3D, first: int) -> void:
-	for shelf in range(first, 2):
-		if game.stations["cold_%d" % shelf].count > 0:
-			kid.shelf = shelf
-			_walk(kid, "choosing", [game.layout.buffet_stop(shelf, randf_range(-0.2, 0.2))], CHOOSE_TIME)
-			kid.facing = game.stations["cold_%d" % shelf].rotation.y
-			return
-	_find_seat(kid)
+## To the desserts, when there are any left.
+func _go_and_choose(kid: Node3D) -> void:
+	if game.stations.cold_1.count == 0:
+		_find_seat(kid)
+		return
+	_walk(kid, "choosing", [game.layout.buffet_stop(randf_range(-0.2, 0.2))], CHOOSE_TIME)
+	kid.facing = game.stations.cold_1.rotation.y
 
 
-func _take_extra(kid: Node3D) -> void:
-	var shelf: Node3D = game.stations["cold_%d" % kid.shelf]
+func _take_extra(kid: Node3D, shelf: Node3D) -> void:
 	var taken: String = shelf.help_yourself()
 	if taken != "":
 		kid.extras = kid.extras + [taken]
@@ -504,8 +512,8 @@ func _process(delta: float) -> void:
 func _next_step(kid: Node3D) -> void:
 	match kid.state:
 		"choosing":
-			_take_extra(kid)
-			_go_and_choose(kid, kid.shelf + 1)
+			_take_extra(kid, game.stations.cold_1)
+			_find_seat(kid)
 		"to_seat":
 			_sit_down(kid)
 		"fetching":

@@ -47,10 +47,10 @@ const Dolly = preload("res://src/stations/dolly.gd")
 const DropOff = preload("res://src/stations/drop_off.gd")
 const Peeler = preload("res://src/stations/peeler.gd")
 const Cutter = preload("res://src/stations/cutter.gd")
-const TRAYS := Vector3(-3.6, 0.773, -3.15)
+const TRAYS := Vector3(-3.75, 0.773, -3.15)
 const ServingPass = preload("res://src/stations/serving_pass.gd")
 const ServingDish = preload("res://src/stations/serving_dish.gd")
-const StarterShelves = preload("res://src/stations/starter_shelves.gd")
+const StarterFridge = preload("res://src/stations/starter_fridge.gd")
 const TablewareRack = preload("res://src/stations/tableware_rack.gd")
 const Trolley = preload("res://src/stations/trolley.gd")
 const Fountain = preload("res://src/stations/fountain.gd")
@@ -106,10 +106,11 @@ const STATIONS := [
 	["cutter", Cutter, Vector3(0.56, 0.16, 0.62), Vector3.UP, Color.TRANSPARENT],
 	["peeler", Peeler, Vector3(0.6, 0.18, 0.62), Vector3.UP, Color.TRANSPARENT],
 	# On the counter.
-	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-3.42, 0.79, -2.72), Color.TRANSPARENT],
-	["plates", TablewareRack, Vector3(0.36, 0.4, 0.36), Vector3(-2.93, 0.96, -2.72), Color.TRANSPARENT],
-	["bags", BagPile, Vector3(0.24, 0.07, 0.3), Vector3(-3.8, 0.795, -2.72), Color.TRANSPARENT],
-	["pass", ServingPass, Vector3(0.8, 0.02, 0.6), Vector3(Config.PASS_X, 0.77, -3), Palette.STEEL],
+	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-3.72, 0.79, -2.72), Color.TRANSPARENT],
+	["plates", TablewareRack, Vector3(0.36, 0.4, 0.36), Vector3(-3.3, 0.96, -2.7), Color.TRANSPARENT],
+	["bags", BagPile, Vector3(0.24, 0.07, 0.3), Vector3(-2.95, 0.795, -2.68), Color.TRANSPARENT],
+	["pass", ServingPass, Vector3(0.4, 0.02, 0.6), Vector3(Config.PASS_X, 0.75, -3), Color.TRANSPARENT],
+	["cold_0", StarterFridge, Vector3(0.94, 0.533, 0.54), Vector3(-2.65, 1.0265, -3.1), Color.TRANSPARENT],
 	["dish_0", ServingDish, DISH_SIZE, Vector3(-1.25, 0.81, -3), Color.TRANSPARENT],
 	["dish_1", ServingDish, DISH_SIZE, Vector3(-0.38, 0.81, -3), Color.TRANSPARENT],
 	["dish_2", ServingDish, DISH_SIZE, Vector3(0.49, 0.81, -3), Color.TRANSPARENT],
@@ -137,8 +138,7 @@ const STATIONS := [
 	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(-8.1, 1.25, -4.23), Color.TRANSPARENT, PI],
 	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(-9.55, 1.27, -4.23), Color.TRANSPARENT, PI],
 	["handbook", Handbook, Vector3(0.46, 0.46, 0.18), Vector3(-10.25, 1.42, -4.26), Color.TRANSPARENT, PI],
-	# In the dining hall. The first two are where Config.BUFFET says.
-	["cold_0", StarterShelves, Vector3(1.0, 1.1, 0.6), Vector3(0, 0.55, 0), Color.TRANSPARENT],
+	# In the dining hall. The first one is where Config.buffet says.
 	["cold_1", DessertFridge, Vector3(1.5, 1.75, 0.75), Vector3(0, 0.875, 0), Color.TRANSPARENT],
 	["trolley_1", Trolley, TROLLEY_SIZE, Config.TROLLEYS[0] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
 	["trolley_2", Trolley, TROLLEY_SIZE, Config.TROLLEYS[1] + Vector3(0, 0.65, 0), Color.TRANSPARENT],
@@ -311,18 +311,15 @@ func resize_kitchen() -> void:
 	_lighting.fit(back)
 
 
-## Starters and desserts, where there is room for them in a school of this size.
+## The desserts, where there is room for them in a school of this size.
 func place_buffet() -> void:
 	var it := Config.buffet(game.layout.school, game.layout.hall_right())
-	for i in 2:
-		var kind := "cold_%d" % i
-		var shelves: Node3D = game.stations[kind]
-		if game.layout.has(kind):
-			game.layout.set_home(kind, [it.at[i].x, it.at[i].y, roundi(it.yaw / (PI / 2.0))])
-		else:
-			shelves.position = Vector3(it.at[i].x, shelves.position.y, it.at[i].y)
-			shelves.rotation.y = it.yaw
-			game.layout.add(kind, shelves.size, shelves.position, it.yaw, [shelves])
+	var shelves: Node3D = game.stations.cold_1
+	if game.layout.has("cold_1"):
+		game.layout.set_home("cold_1", [it.at.x, it.at.y, 0])
+	else:
+		shelves.position = Vector3(it.at.x, shelves.position.y, it.at.y)
+		game.layout.add("cold_1", shelves.size, shelves.position, 0.0, [shelves])
 
 
 ## The fountain with its carafes, and the sink with where plates dry.
@@ -361,7 +358,7 @@ func _build_kitchen() -> void:
 	for it: Array in [["recipes", _recipes, false], ["kitchen_menu", menu, false], ["clock_kitchen", _kitchen.clock, false], ["shelf", _kitchen.over_sink, true]]:
 		game.decor.add_fixture(it[0], it[1], it[2])
 	var write := func():
-		_recipes.show_day(game.service.level, game.service.owned, game.service.recipes, game.service.strike)
+		_recipes.show_day(game.service.level, game.service.owned, game.service.recipes, game.service.strike, game.service.alone)
 		game.decor.light("recipes")
 		menu.show_day(game.service.foods())
 		game.decor.light("kitchen_menu")

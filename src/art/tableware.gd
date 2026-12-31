@@ -79,18 +79,19 @@ static func utensil(parent: Node, kind: String, pos: Vector3) -> Node3D:
 ## Four round bins full of forks, knives and spoons, on a wooden stand.
 static func cutlery_bins(parent: Node, pos: Vector3) -> void:
 	var stand := Shapes.pivot(parent, pos)
-	Shapes.rbox(stand, Vector3(0.6, 0.03, 0.17), Vector3(0, 0.015, 0), Palette.WOOD, 0.014, "wood")
+	Shapes.rbox(stand, Vector3(0.31, 0.03, 0.31), Vector3(0, 0.015, 0), Palette.WOOD, 0.014, "wood")
 	for i in 4:
-		var x := -0.21 + i * 0.14
+		var x := -0.071 + (i % 2) * 0.142
+		var z := -0.071 + int(i / 2.0) * 0.142
 		var color: Color = [Palette.CORAL, Palette.MUSTARD, Palette.SAGE, Palette.COUNTER_BLUE][i]
 		var bin := Shapes.lathe(PackedVector2Array([Vector2(0, 0.012), Vector2(0.051, 0.012), Vector2(0.056, 0.14), Vector2(0.06, 0.148),
 			Vector2(0.065, 0.143), Vector2(0.063, 0.13), Vector2(0.057, 0.008), Vector2(0.05, 0.0), Vector2(0, 0.0)]))
-		Shapes.part(stand, bin, Vector3(x, 0.03, 0), color, "enamel")
-		Shapes.ring(stand, 0.058, 0.067, Vector3(x, 0.174, 0), Palette.CHINA, "enamel")
+		Shapes.part(stand, bin, Vector3(x, 0.03, z), color, "enamel")
+		Shapes.ring(stand, 0.058, 0.067, Vector3(x, 0.174, z), Palette.CHINA, "enamel")
 		for j in 9:
 			var a := j * 2.4
 			var out := 0.034 * sqrt(j / 8.0)
-			var one := utensil(stand, ["fork", "knife", "spoon", "fork"][i], Vector3(x + cos(a) * out * 0.7, 0.045 + (j % 3) * 0.008, sin(a) * out * 0.7))
+			var one := utensil(stand, ["fork", "knife", "spoon", "fork"][i], Vector3(x + cos(a) * out * 0.7, 0.045 + (j % 3) * 0.008, z + sin(a) * out * 0.7))
 			one.rotation = Vector3(sin(a) * out * 4.0, a * 0.35, -cos(a) * out * 4.0)
 			one.scale = Vector3(1.25, 1.12, 1.25)
 	Shapes.merge(stand)

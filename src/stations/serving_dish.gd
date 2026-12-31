@@ -159,6 +159,8 @@ func _make(what: String) -> void:
 		else:
 			view.position.y = -room.position.y
 			aside = Vector3(0, 0, size.z / 4.0 - 0.002)
+		for left in [Config.TRAY / 2, 1, Config.TRAY]:  # made now: the game must not wait once kids are served
+			view.leave(left)
 		var under := Shapes.shadow(view, Vector2(room.size.x, room.size.z) * 0.93, Vector3(0, room.position.y + 0.001, 0), 0.045, 0.55, aside.x > 0.0)
 		under.name = "Shadow"
 		both.append(view)

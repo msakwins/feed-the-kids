@@ -175,9 +175,11 @@ func _use(peer: int, hand) -> void:
 			game.hands.empty(peer)
 
 
-## What can go on each shelf today, ready to eat.
+## What can go on each shelf today, ready to eat: the starters together, then each dessert.
 func _today() -> Array:
-	return Menu.cold(game.service.rules()).map(Menu.fills)
+	var day: Dictionary = game.service.rules()
+	var starters: Array = Menu.starters(day).reduce(func(all, food): return all + Menu.fills(food), [])
+	return [starters] + range(2).map(func(i): return Menu.fills(day.desserts[i]) if i < day.desserts.size() else [])
 
 
 ## One by one, what there is of these.

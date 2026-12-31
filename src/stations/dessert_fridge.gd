@@ -10,109 +10,10 @@ const APART := 0.285
 const DOOR := Vector2(0.675, 1.14)
 
 var _doors: Array[Node3D] = []
-var _places := []  # what is on each one (see _spots), "" = nothing: a food of menu.gd
-var _laid := []  # the same, as it looks
-var _pieces := []
-
 
 func _init() -> void:
 	holds = ROWS * IN_A_ROW
 	fills = "E : remplir les desserts"
-	for list: Array in [_places, _laid, _pieces]:
-		list.resize(holds)
-	_places.fill("")
-	_laid.fill("")
-
-
-func reset() -> void:
-	_places.fill("")
-	super()
-
-
-func prompt(hand) -> String:
-	return fills if not _fitting(hand).is_empty() else ""
-
-
-func _use(peer: int, hand) -> void:
-	var fitting := _fitting(hand)
-	for ready: String in fitting:
-		for place: int in fitting[ready]:
-			_places[place] = Menu.served_as(ready)
-		if hand.t == "cart":
-			game.stations.cart.take(ready, fitting[ready].size())
-			continue
-		hand.n -= fitting[ready].size()
-		if hand.n <= 0:
-			game.hands.empty(peer)
-	count = _filled(_places).size()
-
-
-## Either dessert, while there is some of both.
-func help_yourself() -> String:
-	var shelves := range(2).map(func(dessert): return _filled(_places_of(dessert).map(func(place): return _places[place]))).filter(func(some): return not some.is_empty())
-	if shelves.is_empty():
-		return ""
-	var taken: String = shelves.pick_random().pick_random()
-	_places[_places.rfind(taken)] = ""
-	count -= 1
-	refresh()
-	return taken
-
-
-## What a cook brings, in their hands or on the trolley, that goes here: ready -> the places for it.
-func _fitting(hand) -> Dictionary:
-	var out := {}
-	if hand == null:
-		return out
-	var brought: Dictionary = game.stations.cart.carried if hand.t == "cart" else {hand.t: hand.n} if hand.has("n") else {}
-	var desserts: Array = game.service.rules().desserts
-	for i in desserts.size():
-		var free := _places_of(i).filter(func(place): return _places[place] == "")
-		for ready: String in Menu.fills(desserts[i]):
-			var some := free.slice(0, brought.get(ready, 0))
-			if not some.is_empty():
-				out[ready] = some
-				free = free.slice(some.size())
-	return out
-
-
-## The first of the day's desserts below, the other one above.
-func _places_of(dessert: int) -> Array:
-	var half := int(holds / 2.0)
-	return range(half, holds) if dessert == 0 else range(half)
-
-
-func _filled(some: Array) -> Array:
-	return some.filter(func(food): return food != "")
-
-
-func snapshot() -> Array:
-	return super() + [_places]
-
-
-func apply_snapshot(data: Array) -> void:
-	super(data)
-	_places = data[4]
-
-
-func _look() -> Array:
-	return _places.duplicate()
-
-
-func _update_look() -> void:
-	var spots := _spots()
-	for i in holds:
-		if _laid[i] == _places[i]:
-			continue
-		_laid[i] = _places[i]
-		if _pieces[i] != null:
-			_pieces[i].queue_free()
-			_pieces[i] = null
-		if _places[i] != "":
-			_pieces[i] = Settle.copy(_contents, spots[i], "helping|" + _places[i], Food.helping.bind(Vector3.ZERO, _places[i]))
-			_pieces[i].scale *= _helping_scale() * (1.45 if _places[i] == "galette" else 1.0)  # as big as a slice of tart
-			if _places[i] == "tart":  # its point toward the kids
-				_pieces[i].rotation.y = PI + 0.45
 
 
 func _build() -> void:

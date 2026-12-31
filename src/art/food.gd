@@ -564,8 +564,25 @@ static func _bowl(parent: Node, pos: Vector3) -> Node3D:
 	return bowl
 
 
-## Copies of a small mesh piled up in layers, turned and shaded at random.
-static func _heap(parent: Node, pos: Vector3, color: Color, n: int, spread: float, seed: int, mesh: Mesh, lean: float) -> Node3D:
+## Moves a piece toward the middle of the bowl (_bowl), and up, until both ends are inside it. `up`: how high the heap starts.
+static func _keep_in_bowl(piece: Node3D, long: float, up: float) -> void:
+	for tries in 40:
+		var is_out := false
+		for side: float in [-1.0, 1.0]:
+			var end := piece.transform * Vector3(side * long, 0, 0)
+			var high := end.y + up
+			var room := 0.05 if high > 0.039 else remap(clampf(high, 0.016, 0.034), 0.016, 0.034, 0.026, 0.04)
+			if Vector2(end.x, end.z).length() > room or high < 0.018:
+				is_out = true
+		if not is_out:
+			return
+		piece.position = Vector3(piece.position.x * 0.9, piece.position.y + 0.0006, piece.position.z * 0.9)
+		piece.rotation = Vector3(piece.rotation.x * 0.95, piece.rotation.y, piece.rotation.z * 0.95)
+
+
+## Copies of a small mesh piled up in layers, turned and shaded at random. `long`: from the middle to the ends of one that
+## lies along x, in a bowl: they stay inside.
+static func _heap(parent: Node, pos: Vector3, color: Color, n: int, spread: float, seed: int, mesh: Mesh, lean: float, long := 0.0) -> Node3D:
 	var heap := Shapes.pivot(parent, pos)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -575,6 +592,8 @@ static func _heap(parent: Node, pos: Vector3, color: Color, n: int, spread: floa
 		var a := i * 2.4 + rng.randf()
 		var piece := Shapes.part(heap, mesh, Vector3(cos(a) * away, 0.008 + t * 0.028, sin(a) * away), color)
 		piece.rotation = Vector3(rng.randf_range(-lean, lean), rng.randf_range(0, TAU), rng.randf_range(-lean, lean))
+		if long > 0.0:
+			_keep_in_bowl(piece, long, pos.y)
 		_plain(piece, rng.randf_range(-0.1, 0.12))
 	paint(heap, color)
 	return heap
@@ -729,7 +748,7 @@ static func helping(parent: Node, pos: Vector3, food: String) -> Node3D:
 			return pea_pile(parent, pos, PEAS_DONE)
 		"grated_carrots":
 			var bowl := _bowl(parent, pos)
-			_heap(bowl, Vector3(0, 0.014, 0), CARROT_PEELED, 34, 0.036, 3, _shred(), 0.3)
+			_heap(bowl, Vector3(0, 0.014, 0), CARROT_PEELED, 34, 0.036, 3, _shred(), 0.3, 0.025)
 			return bowl
 		"cucumbers":
 			var bowl := _bowl(parent, pos)

@@ -401,13 +401,13 @@ const WATER := Vector3(-6.7, 0.0, -6.625)
 const WATER_SIZE := Vector3(1.3, 1.1, 0.5)
 const TAP := Vector2(0.425, 0.6)
 const CARAFE_RACK := Vector2(-0.295, 0.6)
-const BUFFET_STOPS := [0.77, 0.85]  # how far in front of the starters, and of the desserts
-const PASS_X := -2.2  # where the front kid stands and gets their plate
-## Where the starters and the desserts stand (cold_0 and cold_1), and where kids stop in front of them: along the right
-## wall of the small school, then beside the counter. `yaw`: how both are turned. `robots`: their own places. No furniture in `room`.
+const BUFFET_STOP := 0.85  # how far in front of the desserts
+const PASS_X := -1.95  # where the front kid stands and gets their plate
+const LINE_X := [PASS_X, -2.65, -3.35, -4.0]  # the first places of the line: the pass, the starters, the cutlery with the glasses, the trays
+## Where the desserts stand (cold_1), beside the serving counter: x is from the right wall in the smaller schools. `robots`: their own places.
 const BUFFET := [
-	{"at": [Vector2(4.54, -4.0), Vector2(4.47, -5.4)], "stops": [Vector3(3.8, 0, -4.05), Vector3(3.65, 0, -5.4)], "yaw": PI / 2.0, "room": Rect2(3.52, -6.2, 1.43, 3.05), "robots": Rect2(-2.4, -11.85, 1.7, 0.95)},
-	{"at": [Vector2(4.75, -3.53), Vector2(6.2, -3.6)], "stops": [Vector3(4.75, 0, -4.3), Vector3(6.2, 0, -4.45)], "yaw": 0.0, "room": Rect2(4.0, -4.9, 3.0, 1.75), "robots": Rect2(7.05, -4.35, 1.8, 0.95)},
+	{"at": Vector2(-0.85, -3.86), "robots": Rect2(-2.4, -11.85, 1.7, 0.95)},
+	{"at": Vector2(4.75, -3.86), "robots": Rect2(7.05, -4.35, 1.8, 0.95)},
 ]
 const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
 const TROLLEYS := [Vector3(-4.3, 0.0, -10.9), Vector3(-3.1, 0.0, -10.9)]
@@ -434,14 +434,11 @@ static func is_big(school: int) -> bool:
 	return school == SCHOOLS.size() - 1
 
 
-## `right`: x of the hall's right wall, which those of the smaller schools follow.
+## `right`: x of the hall's right wall, which the desserts of the smaller schools follow.
 static func buffet(school: int, right: float) -> Dictionary:
 	var out: Dictionary = BUFFET[1 if is_big(school) else 0].duplicate()
 	if not is_big(school):
-		var by := right - SCHOOLS[0].right
-		out.at = out.at.map(func(at): return at + Vector2(by, 0))
-		out.stops = out.stops.map(func(at): return at + Vector3(by, 0, 0))
-		out.room = Rect2(out.room.position + Vector2(by, 0), out.room.size)
+		out.at += Vector2(right, 0)
 	return out
 
 

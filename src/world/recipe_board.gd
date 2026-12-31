@@ -28,11 +28,11 @@ func _ready() -> void:
 
 
 ## `level`, `owned`, `recipes`: the day whose dishes are written, its machines and what is known. `strike`: what kids ask for instead of vegetables, first.
-func show_day(level: int, owned: Array, recipes: Variant, strike := "") -> void:
+func show_day(level: int, owned: Array, recipes: Variant, strike := "", alone := false) -> void:
 	if _lines != null:
 		_lines.queue_free()
 	_lines = Shapes.pivot(self, Vector3(0, 0, -0.03))
-	var dishes := Steps.dishes(level, owned, recipes).filter(func(dish): return Steps.IN_SHORT.has(dish))
+	var dishes := Steps.dishes(level, owned, recipes, alone).filter(func(dish): return Steps.IN_SHORT.has(dish))
 	if strike != "":
 		dishes = [strike] + dishes.filter(func(dish): return dish != strike and not dish in Config.VEGETABLES)
 	var longest := 0

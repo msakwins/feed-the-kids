@@ -53,7 +53,6 @@ var is_king := false  # found the charm in the galette
 var cabin := 0  # host: which of the toilets
 var lacked := false  # host: there was no paper or no soap left
 var hurts_in := 0.0  # host: seconds of eating left after they cut a finger (0 = they won't)
-var shelf := 0  # host: the starters or the desserts, while choosing
 var extras: Array = []  # the starter and the dessert they took
 var patience := 70.0  # seconds, for the first in line
 var in_line := false  # they reached the line, and their wait began
@@ -64,8 +63,9 @@ var slot := 0  # host: their place in the line
 var facing := 0.0  # where to look when standing still (0 = the counter)
 var has_tray := false  # they take one by the line, and give it back
 var has_cutlery := false
-var takes := ""  # "tray", "cutlery" or "glass", while they reach for it
+var takes := ""  # "tray", "cutlery", "glass" or "starter", while they reach for it
 var take_left := 0.0  # host: seconds until they are done with it
+var had_starter := false  # host: or there was none left when they went by
 var has_been_by_trays := false  # host: the tray they took waits for them, whatever they do meanwhile
 var has_food := false
 var stays := 0.0  # seconds before they walk: their plate is on its way
@@ -141,6 +141,7 @@ func order() -> void:
 func drop_meal() -> void:
 	has_tray = false
 	has_been_by_trays = false
+	had_starter = false
 	has_cutlery = false
 	has_food = false
 	meal = []

@@ -6,7 +6,7 @@ extends "res://src/stations/station.gd"
 const Menu = preload("res://src/game/menu.gd")
 
 const EMPTY := "Assiette vide"
-const AROUND := Vector3(1.16, 0.3, 0.76)  # where it can be aimed at, more than what is seen
+const AROUND := Vector3(0.76, 0.3, 0.76)  # where it can be aimed at, more than what is seen
 const FAR := 3.0
 const NOT_THAT := {"plate": "Dans un sac", "bag": "Dans une assiette"}
 

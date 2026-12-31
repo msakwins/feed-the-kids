@@ -172,7 +172,7 @@ func foods() -> Array:
 	return Menu.foods(_rules)
 
 
-## Those, the starter ("" = none) and the desserts.
+## Those, the starters and the desserts.
 func all_foods() -> Array:
 	return Menu.foods(_rules) + Menu.cold(_rules)
 
@@ -467,7 +467,7 @@ func finish() -> void:
 	earned = maxi(0, takings) + stars * Config.STAR_PRIZE
 	var is_first: bool = stars > 0 and game.progress.best.get(level, 0) == 0
 	game.progress.shelves = game.stations.pantry.layout_of()
-	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes) + (["toilets"] if level >= Config.FROM_DAY.toilets else []) + (["inspector"] if game.inspector.grade >= 0 else []) + (["strike"] if strike != "" else []), _left())
+	game.progress.record(level, stars, earned, owned, Steps.dishes(level, owned, recipes, alone) + (["toilets"] if level >= Config.FROM_DAY.toilets else []) + (["inspector"] if game.inspector.grade >= 0 else []) + (["strike"] if strike != "" else []), _left())
 	if is_first:
 		gift = Gifts.next(game.progress, level, next_owned())
 	if not gift.is_empty():
@@ -655,8 +655,7 @@ func start_strike(food: String) -> void:
 		twice.sort_custom(func(a, b): return a.count < b.count)
 		if not twice.is_empty():
 			twice[0].count = 0
-	if rules().starter == "":
-		game.stations.cold_0.count = 0
+	game.stations.cold_0.keep_todays()
 	striking = true
 	game.kids.go_on_strike()
 	game.network.announce("Grève · " + Menu.FOODS[food].menu)

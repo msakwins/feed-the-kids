@@ -66,7 +66,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Host: here and in friends' games.
 func open(level: int) -> void:
 	var owned: Array = game.service.next_owned()
-	var dishes := Steps.dishes(level, owned, game.service.next_recipes())
+	var dishes := Steps.dishes(level, owned, game.service.next_recipes(), game.service.alone)
 	var fresh: Array = dishes.filter(func(dish): return not dish in game.progress.known) + Steps.topics(level)
 	fresh.append_array(Steps.firsts(level, game.progress.known, not Calendar.strike_options(level, owned, game.service.next_recipes()).is_empty()))
 	var machine := ""

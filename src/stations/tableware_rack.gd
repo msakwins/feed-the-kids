@@ -67,14 +67,9 @@ func _build() -> void:
 		_build_glasses()
 
 
-## Plates pile up in a wooden tray with round corners.
+## Plates pile up on the counter.
 func _build_plates() -> void:
-	const SIDE := 0.34
-	Shapes.shadow(self, Vector2.ONE * SIDE, Vector3(0, -top + 0.002, 0), 0.05, 0.4)
-	var stand := Shapes.shell(Vector2.ONE * SIDE, 0.06, PackedVector2Array([Vector2(9, 0.02), Vector2(0.03, 0.02), Vector2(0.024, 0.03), Vector2(0.02, 0.075), Vector2(0.012, 0.082),
-		Vector2(0.004, 0.078), Vector2(0.0, 0.066), Vector2(0.006, 0.012), Vector2(0.016, 0.0), Vector2(9, 0.0)]))
-	Shapes.part(self, stand, Vector3(0, -top, 0), Palette.WOOD, "smooth")
-	units.append_array(Tableware.plate_stack(self, Vector3(0, -top + 0.028, 0), 0.13, _most()))
+	units.append_array(Tableware.plate_stack(self, Vector3(0, -top + 0.007, 0), 0.13, _most()))
 
 
 ## A basket with a place for each glass, upside down, 5 by 4.

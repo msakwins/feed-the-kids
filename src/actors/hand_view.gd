@@ -22,6 +22,7 @@ const Classics = preload("res://src/art/classics.gd")
 const Market = preload("res://src/art/market.gd")
 const Together = preload("res://src/game/together.gd")
 const BigDish = preload("res://src/art/big_dish.gd")
+const Served = preload("res://src/art/served.gd")
 const Carafe = preload("res://src/world/carafe.gd")
 const Packs = preload("res://src/art/packs.gd")
 const Burger = preload("res://src/art/burger.gd")
@@ -71,6 +72,9 @@ var reach := 0.0  # 0 at rest, 1 stretched out
 var _shown := {}
 var _items: Node3D
 var _on_a_sheet := false  # side by side, one node for each
+var _full: Node3D  # what fills a big dish…
+var _full_of := ""
+var _left := {}  # …and what takes its place, see leave(): is it the last helping -> it
 var _dish_parts := 0  # how many of them are the sheet or the tray, before the food
 var is_near := true  # in one's own eyes: drawn over what is behind
 var _horn: Node3D
@@ -104,6 +108,8 @@ func show_hand(hand) -> void:
 	_lids.clear()
 	_dish_parts = 0
 	_on_a_sheet = false
+	_full = null
+	_left.clear()
 	for item in _items.get_children():
 		item.queue_free()
 	_grips = []
@@ -129,8 +135,11 @@ func show_hand(hand) -> void:
 		_stream.visible = false
 
 
-## Served from it: `n` pieces are left. A big dish looks full until the last helping.
+## Served from it: `n` pieces are left, those on the left side, where they were. A big dish is full, then half empty, then has one helping.
 func leave(n: int) -> void:
+	if _full != null:
+		_leave_big(n)
+		return
 	var pieces := []
 	match what():
 		"croques", "quiche", "slices", "galette_slices":  # one node holds them all
@@ -138,10 +147,26 @@ func leave(n: int) -> void:
 			if what() == "croques":
 				pieces = pieces.filter(func(it): return it.has_meta("croque"))  # not its tray
 		_:
-			if _on_a_sheet:
+			if _on_a_sheet or what() == "bread":
 				pieces = _items.get_children().slice(_dish_parts)
+	if not what() in ["quiche", "slices", "galette_slices"]:
+		pieces.sort_custom(func(a, b): return a.position.x < b.position.x if absf(a.position.x - b.position.x) > 0.01 else a.position.z < b.position.z)
 	for i in pieces.size():
 		pieces[i].visible = i < n
+
+
+func _leave_big(n: int) -> void:
+	var is_full := n > Config.TRAY / 2
+	var is_last := n == 1
+	_full.visible = is_full
+	if not is_full and not _left.has(is_last):
+		if _full_of in Food.GRATINS:
+			_left[is_last] = Served.gratin(_items, _full.position, _full_of, GRATIN, 1 if is_last else Config.TRAY / 2)
+		else:
+			_left[is_last] = Served.in_tray(_items, _full.position, _full_of, PAN - Vector2.ONE * 0.026, 0.046, Config.BATCH / 2, is_last)
+		Lighting.light_evenly(_left[is_last])
+	for last: bool in _left:
+		_left[last].visible = not is_full and last == is_last
 
 
 ## The hands do something of their own (job.gd): no gesture on top.
@@ -377,7 +402,11 @@ func _build(hand: Dictionary) -> void:
 		"cooked_peas":
 			_big_dish("peas", hand.n)
 		"raw_lasagna", "lasagna", "raw_hachis", "hachis", "raw_dauphinois", "dauphinois", "raw_tartiflette", "tartiflette":
-			Food.gratin(_items, Vector3(0, -0.03, 0), hand.t.trim_prefix("raw_"), GRATIN, 3, 0.0 if hand.t.begins_with("raw_") else 1.0)
+			var baked := Food.gratin(_items, Vector3(0, -0.03, 0), hand.t.trim_prefix("raw_"), GRATIN, 3, 0.0 if hand.t.begins_with("raw_") else 1.0)
+			if not hand.t.begins_with("raw_"):
+				_full = baked
+				_full_of = hand.t
+				leave(hand.n)
 			_handles = GRATIN_HANDLES
 		"sheets":
 			Food.sample(_items, Vector3.ZERO, "sheets").scale *= 1.25
@@ -482,7 +511,7 @@ func _build(hand: Dictionary) -> void:
 		"bread":
 			_pan()
 			for i in mini(hand.n, 8):
-				Dishes.in_dish(Shapes.pivot(_items, Vector3(0, PAN_FLOOR, 0)), Vector3(Shapes.in_rows(i, hand.n).x * 0.096, -0.012, Shapes.in_rows(i, hand.n).y * 0.12), "bread", i)
+				Dishes.in_dish(Shapes.pivot(_items, Vector3(Shapes.in_rows(i, hand.n).x * 0.096, PAN_FLOOR, Shapes.in_rows(i, hand.n).y * 0.12)), Vector3(0, -0.012, 0), "bread", i)
 		"baguettes":
 			_in_crate(Menu.units("baguettes", hand.n), func(on: Node3D, at: Vector3): Dishes.baguette(on, at + Vector3(0, 0.01, 0), 0.2).rotation.y = PI / 2.0)
 		"burgers":
@@ -739,7 +768,9 @@ func _in_pan(kind: String, color: Color, n: int, portions: int) -> void:
 ## The same with a dish from the pot, see big_dish.gd.
 func _big_dish(kind: String, portions: int) -> void:
 	_pan()
-	BigDish.new().fill(_items, Vector3(0, PAN_FLOOR, 0), kind, PAN - Vector2.ONE * 0.026, Config.BATCH, 0.046).show_part(minf(portions / float(Config.BATCH), 1.0))
+	_full = BigDish.new().fill(_items, Vector3(0, PAN_FLOOR, 0), kind, PAN - Vector2.ONE * 0.026, Config.BATCH, 0.046)
+	_full_of = kind
+	leave(portions)
 
 
 ## The pot from the stove, with its water until it is strained.

@@ -67,14 +67,14 @@ func _sneeze_guard() -> void:
 	Lighting.lamp(self, Vector3(x, 1.08, Z), 0.4, 2.0, Color(1.0, 0.75, 0.5))
 
 
-## The place of the trays (tray_stack.gd), cutlery bins and napkins: on the side of the kids. Behind them, plates and glasses are for the cooks.
+## The place of the trays (tray_stack.gd), cutlery bins and napkins: on the side of the kids, before the starters (starter_fridge.gd). Behind them, plates and glasses are for the cooks.
 func _start_of_line() -> void:
-	_stands_at(-3.6, -3.15, Vector2(0.46, 0.32))
-	_stands_at(-2.95, -3.28, Vector2(0.62, 0.19))
-	Tableware.cutlery_bins(self, Vector3(-2.95, Blocks.COUNTER, -3.28))
-	_stands_at(-2.95, -3.05, Vector2.ONE * 0.18)
-	Shapes.rbox(self, Vector3(0.21, 0.06, 0.21), Vector3(-2.95, 0.79, -3.05), Palette.WOOD, 0.015)
-	Shapes.rbox(self, Vector3(0.17, 0.05, 0.17), Vector3(-2.95, 0.825, -3.05), Palette.PAPER, 0.01)
+	_stands_at(-3.75, -3.15, Vector2(0.46, 0.32))
+	_stands_at(-3.33, -3.27, Vector2(0.33, 0.33))
+	Tableware.cutlery_bins(self, Vector3(-3.33, Blocks.COUNTER, -3.27))
+	_stands_at(-3.33, -3.0, Vector2.ONE * 0.18)
+	Shapes.rbox(self, Vector3(0.21, 0.06, 0.21), Vector3(-3.33, 0.79, -3.0), Palette.WOOD, 0.015)
+	Shapes.rbox(self, Vector3(0.17, 0.05, 0.17), Vector3(-3.33, 0.825, -3.0), Palette.PAPER, 0.01)
 
 
 func _stands_at(x: float, z: float, footprint: Vector2, round_base := false) -> void:

@@ -157,8 +157,8 @@ static func is_of_dish(step: Array) -> bool:
 
 
 ## What a day asks cooks to make, main dishes first.
-static func dishes(level: int, owned: Array = Config.MACHINES.keys(), recipes: Variant = null) -> Array:
-	var day := Calendar.day(level, 0, owned, recipes)
+static func dishes(level: int, owned: Array = Config.MACHINES.keys(), recipes: Variant = null, alone := false) -> Array:
+	var day := Calendar.day(level, 0, owned, recipes, Config.NORMAL, alone)
 	var out: Array = []
 	for food: String in Menu.foods(day) + Menu.cold(day):
 		if food != "":

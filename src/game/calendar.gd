@@ -24,8 +24,8 @@ static func on_strike(day: Dictionary, food: String) -> Dictionary:
 		out.sides.push_front(food)
 	else:
 		out.mains.push_front(food)
-	if day.starter in Config.VEGETABLES:
-		out.starter = ""
+	out.starters = Menu.starters(day).filter(func(starter): return not starter in Config.VEGETABLES)
+	out.starter = "" if out.starters.is_empty() else out.starters[0]
 	out.favourite = food
 	if is_side and not "raw_potatoes" in Menu.goods(day):  # frozen ones, it is quicker
 		out.without = day.get("without", []) + ["raw_potatoes"]
@@ -82,6 +82,7 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 		out.dessert = ""
 		out.desserts = []
 	out.bread = "cutter" in owned and level >= Config.FROM_DAY.bread and Menu.foods(out).size() < Config.DISHES_MAX and not Menu.is_too_much(_and_bread(out))
+	out.starters = _two_starters(out, level, owned, recipes) if not alone else [out.starter] if out.starter != "" else []
 	out.week = week + 1
 	out.picnic = level % Config.PICNIC_EVERY == Config.FROM_DAY.picnic % Config.PICNIC_EVERY and level >= Config.FROM_DAY.picnic
 	if out.picnic:
@@ -177,6 +178,19 @@ static func _starter(recipes: Dictionary, menu: Dictionary, level: int, owned: A
 	if menu.starter != "":
 		known.push_front(menu.starter)
 	return "" if known.is_empty() else known[level % known.size()]
+
+
+## Another one for kids to choose from, when it is not too much to buy.
+static func _two_starters(day: Dictionary, level: int, owned: Array, recipes: Variant) -> Array:
+	if day.starter == "":
+		return []
+	var known := Menu.EASY_STARTERS.keys().filter(func(dish): return Menu.EASY_STARTERS[dish].all(func(machine): return machine in owned))
+	known.append_array(Menu.STARTERS.filter(func(dish): return Gifts.can_make(dish, owned) and (recipes == null or dish in recipes)))
+	known = known.filter(func(dish):
+		var then := day.duplicate()
+		then.starters = [day.starter, dish]
+		return dish != day.starter and not Menu.is_too_much(then))
+	return [day.starter] + ([] if known.is_empty() else [known[level % known.size()]])
 
 
 ## `known`: those that take turns with the vegetables of the menus.
