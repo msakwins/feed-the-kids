@@ -185,6 +185,9 @@ const DIFFICULTIES := [
 const NORMAL := 1
 ## The same for a cook who plays alone, on top of the difficulty: `trouble` is how often something is spilled, breaks down or happens.
 const ALONE := {"kids": 0.65, "every": 1.4, "trouble": 0.5, "to_cook": 120.0, "patience": 1.2}
+## …never more kids than that in each of the SCHOOLS, nor less time between two of them: starters and desserts take a cook longer and longer.
+const ALONE_KIDS := [15, 22, 28]
+const ALONE_EVERY := 9.0
 const KIDS_LEAST := 0.45  # of the usual number, at least
 const TIDY_TIME := 20.0  # seconds to clean once the last kid is out, before the bell and the end of the day
 const TIDY_MAX := 60.0  # …at most, if one stays behind
@@ -421,7 +424,8 @@ const SCHOOLS := [
 	{"name": "École moyenne", "price": 250, "right": 4.9, "tables": 4, "kitchen": "Cuisine moyenne", "more_kids": 6, "max_kids": 48},
 	{"name": "Grande école", "price": 800, "right": 12.6, "tables": 10, "kitchen": "Grande cuisine", "more_kids": 12, "max_kids": 60},
 ]
-const BENCH_Z := 0.75  # benches, on both sides of a table
+const BENCH_Z := 0.72  # benches, on both sides of a table
+const SEAT_X := 0.42  # two kids on each, that far from its middle
 const TABLE_TOP := 0.75
 
 

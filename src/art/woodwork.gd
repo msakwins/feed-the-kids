@@ -2,6 +2,7 @@ extends RefCounted
 ## Furniture of a French school in the styles players choose from: tables with their seats, and shelves.
 
 const Shapes = preload("res://src/art/shapes.gd")
+const Config = preload("res://src/game/config.gd")
 
 ## `color`: the wood; `second`: legs and frames; `top`: the laminate. `tones`: how much darker or lighter each
 ## board is, in turn. `split`: tops are made of boards, this far apart.
@@ -158,14 +159,15 @@ func _table_boards(size: Vector2, height: float, bench_height: float, bench_z: f
 ## A laminate canteen table and four plywood chairs on metal tubes.
 func _table_chairs(size: Vector2, height: float, seat: float, away: float) -> void:
 	_laminate(Vector3(size.x, 0.05, size.y), Vector3(0, height - 0.031, 0), 0.09)
+	var foot := size / 2.0 - Vector2(0.22, 0.16)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
-			_spread_leg(Vector3(x * 0.88, height - 0.05, z * 0.34), Vector3(x * 0.98, 0, z * 0.42), 0.03)
-	for z: float in [-0.34, 0.34]:
-		_tube([Vector3(-0.88, height - 0.075, z), Vector3(0.88, height - 0.075, z)])
-	for x: float in [-0.88, 0.88]:
-		_tube([Vector3(x, height - 0.075, -0.34), Vector3(x, height - 0.075, 0.34)])
-	for x: float in [-0.5, 0.5]:
+			_spread_leg(Vector3(x * foot.x, height - 0.05, z * foot.y), Vector3(x * (foot.x + 0.1), 0, z * (foot.y + 0.08)), 0.03)
+	for z: float in [-foot.y, foot.y]:
+		_tube([Vector3(-foot.x, height - 0.075, z), Vector3(foot.x, height - 0.075, z)])
+	for x: float in [-foot.x, foot.x]:
+		_tube([Vector3(x, height - 0.075, -foot.y), Vector3(x, height - 0.075, foot.y)])
+	for x: float in [-Config.SEAT_X, Config.SEAT_X]:
 		for side: float in [-1.0, 1.0]:
 			_chair(Vector3(x, 0, side * away), side, seat)
 

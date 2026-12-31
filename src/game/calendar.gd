@@ -90,8 +90,12 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 	var usual: int = out.kids + week * Config.MORE_KIDS
 	var pace: Dictionary = Config.DIFFICULTIES[difficulty]
 	out.kids = mini(roundi(mini(usual + size.more_kids, size.max_kids) * (maxf(Config.KIDS_LEAST, pace.kids * Config.ALONE.kids) if alone else pace.kids)), size.max_kids)
+	if alone:
+		out.kids = mini(out.kids, roundi(Config.ALONE_KIDS[school] * pace.kids))
 	var every: float = pace.every * (Config.ALONE.every if alone else 1.0)
 	out.every = maxf(4.5, out.every * pow(0.92, week)) * every
+	if alone:
+		out.every = maxf(out.every, Config.ALONE_EVERY * pace.every)
 	out.patience = maxf(45.0, out.patience * pow(0.95, week)) * pace.patience * (Config.ALONE.patience if alone else 1.0)
 	out.time = (Config.BASE_TIME + out.kids * Config.TIME_PER_KID) * maxf(1.0, every)
 	out.stars = pace.stars.map(func(share): return ceili(out.kids * share))

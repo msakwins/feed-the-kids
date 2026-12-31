@@ -12,7 +12,7 @@ var _seats: Array[Dictionary] = []  # {"at", "out": away from the table, "table"
 func furnish(tables: Array) -> void:
 	_seats.clear()
 	# The nearest seats of each table first, one table after the other.
-	for x: float in [-0.5, 0.5]:
+	for x: float in [-Config.SEAT_X, Config.SEAT_X]:
 		for side: float in [1.0, -1.0]:
 			for i in tables.size():
 				var table: Transform3D = tables[i]
@@ -66,4 +66,4 @@ static func floor_spot(seat: Dictionary) -> Vector3:
 
 ## Where the tray lies on the table.
 static func tray_spot(seat: Dictionary) -> Vector3:
-	return seat.at - seat.out * 0.46 + Vector3(0, Config.TABLE_TOP, 0)
+	return seat.at - seat.out * 0.44 + Vector3(0, Config.TABLE_TOP, 0)
