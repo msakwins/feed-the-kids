@@ -9,7 +9,11 @@ const Settle = preload("res://src/art/settle.gd")
 const TRAY := Vector3(0.48, 0.03, 0.32)
 # From one to the next in a stack.
 const PLATE_STEP := 0.0155
-const FISH_TURN := 1.8  # lengthwise beside the other food, its tail clear of it
+## Helpings that would leave much of a plate empty are bigger there.
+const FULLER := {"chicken": 1.14, "fish": 1.08, "omelette": 1.08, "croque": 0.92, "pasta": 1.3, "tomato_pasta": 1.3, "carbonara": 1.3, "beans": 1.2, "peas": 1.2, "mash": 1.25, "carrots": 1.2, "broccoli": 1.0}
+## How far what lies beside another food is turned, and moved: along the edge of the plate, clear of the other.
+const BESIDE := {"fish": [1.8, Vector3.ZERO], "omelette": [1.3, Vector3(-0.001, 0, 0)], "quiche": [0.95, Vector3(0.008, 0, 0.004)], "croque": [-0.12, Vector3(-0.003, 0, 0)], "cordon": [0.45, Vector3(-0.006, 0, 0)]}
+const ALONE := {"pizza": PI + 0.2}  # its tip toward who eats
 const TRAY_STEP := 0.012
 const TRAY_FLOOR := 0.004  # above its foot: trays are thin
 const GLASS_STEP := 0.034
@@ -48,14 +52,18 @@ static func put_food(food: Node3D, foods: Array) -> void:
 		Food.helping(food, Vector3(0.02, 0.004, 0.088), "bread")
 		foods = foods.filter(func(one): return one != "bread")
 	for i in foods.size():
-		var x := 0.0 if foods.size() == 1 else (-0.05 if i == 0 else 0.055)
+		var x := 0.0 if foods.size() == 1 else (-0.044 if i == 0 else 0.047)
 		var one := Shapes.pivot(food, Vector3(x, 0, 0))
 		var key := "plate|%s|%.3f" % [foods[i], x]
 		if not Settle.again(one, key):
 			Food.helping(one, Vector3.ZERO, foods[i])
 			Settle.whole(one, key)
-		if foods[i] == "fish" and foods.size() > 1:
-			one.rotation.y = FISH_TURN
+		one.scale = Vector3.ONE * FULLER.get(foods[i], 1.0)
+		if foods.size() == 1:
+			one.rotation.y = ALONE.get(foods[i], 0.0)
+		elif BESIDE.has(foods[i]):
+			one.rotation.y = BESIDE[foods[i]][0]
+			one.position += BESIDE[foods[i]][1]
 
 
 ## "fork", "knife" or "spoon", standing: the handle is at the bottom.
@@ -162,6 +170,32 @@ static func tray(parent: Node, size: Vector3, pos: Vector3) -> MeshInstance3D:
 	var sheet := Shapes.shell(Vector2(size.x, size.z), 0.055, PackedVector2Array([Vector2(9, foot + TRAY_FLOOR), Vector2(0.03, foot + TRAY_FLOOR), Vector2(0.022, foot + 0.005), Vector2(0.012, foot + LIP - 0.002),
 		Vector2(0.007, foot + LIP), Vector2(0.002, foot + LIP), Vector2(0.0, foot + LIP - 0.003), Vector2(0.004, foot + LIP - 0.006), Vector2(0.02, foot), Vector2(0.03, foot), Vector2(9, foot)]))
 	return Shapes.part(parent, sheet, pos, Palette.TRAY, "smooth")
+
+
+## An oven tray: thin dark metal, low sides that open a little, a rolled rim. What lies on it stands at `on_tray` above `pos`.
+const OVEN_TRAY := Color(0.4, 0.33, 0.33)
+const ON_TRAY := 0.007
+
+
+static func oven_tray(parent: Node, size: Vector2, pos := Vector3.ZERO) -> void:
+	_open_dish(parent, size, pos, 0.024, 0.0, ON_TRAY, 0.03, OVEN_TRAY, OVEN_TRAY.lightened(0.22))
+
+
+## The deep dish food is served from: cream, with a blue rim. `size`: of its rim; `inside`: how high its floor is.
+static func deep_dish(parent: Node, size: Vector2, pos: Vector3, high: float, inside: float) -> void:
+	_open_dish(parent, size, pos, high, 0.0, inside, 0.04, DISH_CREAM, DISH_BLUE)
+
+
+const DISH_CREAM := Color(0.97, 0.93, 0.84)
+const DISH_BLUE := Color(0.33, 0.58, 0.82)
+
+
+static func _open_dish(parent: Node, size: Vector2, pos: Vector3, high: float, foot: float, inside: float, corner: float, color: Color, rim: Color) -> void:
+	var lean := high * 0.22
+	Shapes.part(parent, Shapes.shell(size, corner, PackedVector2Array([Vector2(9, inside), Vector2(lean + 0.014, inside), Vector2(lean + 0.007, inside + 0.004), Vector2(0.01, high - 0.002),
+		Vector2(0.004, high - 0.002), Vector2(0.004, high - 0.004), Vector2(lean + 0.002, foot + 0.003), Vector2(lean + 0.01, foot), Vector2(9, foot)])), pos, color, "smooth")
+	Shapes.part(parent, Shapes.shell(size, corner, PackedVector2Array([Vector2(0.012, high - 0.001), Vector2(0.009, high + 0.003), Vector2(0.003, high + 0.003), Vector2(0.0, high),
+		Vector2(0.001, high - 0.005), Vector2(0.007, high - 0.006), Vector2(0.012, high - 0.004)])), pos, rim, "smooth")
 
 
 ## `n` plates nested in each other, all straight: only their thick rims show.

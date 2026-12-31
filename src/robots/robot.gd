@@ -20,7 +20,10 @@ const ROOM := 0.65  # how close to a cook it stops…
 const BY_TABLE := 1.45  # from its middle: past the benches
 const PATIENCE := 1.5  # …for this many seconds at most
 
+const LAST_STEP := 0.95  # its place can be closer to furniture than where it drives, or between two pieces
+
 var game: Node
+var is_held := false  # by a cook who arranges the kitchen
 var home := Vector3.ZERO
 var home_yaw := 0.0
 var speed := SPEED
@@ -119,12 +122,14 @@ func is_turned() -> bool:
 func go_home() -> void:
 	if Vector2(position.x - home.x, position.z - home.z).length() > 0.3:
 		go(home)
+		if not _path.is_empty() and _path[-1].distance_to(home) < LAST_STEP:
+			_path.append(home)
 	else:
 		_yaw = home_yaw
 
 
 func _process(delta: float) -> void:
-	if not visible or not game.is_loaded:
+	if not visible or not game.is_loaded or is_held:
 		return
 	if not game.network.is_host():
 		position = position.lerp(_net_pos, minf(1.0, 10.0 * delta))

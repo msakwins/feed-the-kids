@@ -227,12 +227,6 @@ func _screens_open() -> Array:
 	return [main_menu, level_screen, unlock_screen, hall_choice, day_intro, shop_screen, pause_menu, options_screen, friends_screen, join_screen, cook_screen, order_screen, handbook, robot_screen].filter(func(screen): return screen.visible)
 
 
-## The wheel goes through the inventory.
-func _input(event: InputEvent) -> void:
-	if is_loaded and layout.editing and hud.inventory.visible and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		hud.inventory.step(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-
-
 ## Enter opens the canteen and ends the day, once every cook pressed it. Between services, the host has Enter (choose) and R (replay).
 func _keys() -> void:
 	if layout.editing:

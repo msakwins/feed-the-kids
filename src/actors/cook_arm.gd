@@ -8,9 +8,13 @@ const LEFT = preload("res://assets/hand_left.res")
 const RIGHT = preload("res://assets/hand_right.res")
 const LEFT_FIST = preload("res://assets/fist_left.res")
 const RIGHT_FIST = preload("res://assets/fist_right.res")
+const LEFT_UNDER = preload("res://assets/under_left.res")
+const RIGHT_UNDER = preload("res://assets/under_right.res")
 
 const WRIST := LOWER - 0.05  # elbow to wrist, where the hand turns
 const ROUND := Vector3(0.039, -0.052, 0)  # from the wrist, what a closed hand goes round
+const RIM := Vector3(0.018, -0.052, 0)  # from the wrist, the edge of a plate between the thumb and the fingers…
+const FLAT := Vector2(0.95, 0.3)  # …and how the forearm goes to it: along the fingers, and up
 const ACROSS := Vector3(0.2, -0.25, -1.0)  # how that lies in it, toward the thumb: under it, not through it
 const BENDS := 0.3  # how far a wrist turns, at most
 const TURNED := 0.6  # its back a little to the front, like an arm that hangs
@@ -60,10 +64,10 @@ static func _rings(parent: Node3D, wears: Dictionary, places: Array) -> void:
 			Vector2(at[1], at[0]), Vector2(at[1] - 0.0005, at[0] - 0.01), Vector2(at[1] - 0.012, at[0] - 0.01)]), 32), Vector3.ZERO, wears.rings, "fabric")
 
 
-## Open, and closed around something: only one of them shows. It turns at the wrist. Made by tools/make_hands.mjs.
+## Open, closed around something, and under a plate with the thumb over it: only one of them shows. It turns at the wrist. Made by tools/make_hands.mjs.
 static func hand(parent: Node3D, side: float, skin: Color) -> Node3D:
 	var wrist := Shapes.pivot(parent, Vector3(0, -WRIST, 0))
-	for mesh: Mesh in [LEFT, LEFT_FIST] if side < 0.0 else [RIGHT, RIGHT_FIST]:
+	for mesh: Mesh in [LEFT, LEFT_FIST, LEFT_UNDER] if side < 0.0 else [RIGHT, RIGHT_FIST, RIGHT_UNDER]:
 		Shapes.part(wrist, mesh, Vector3(0, WRIST - LOWER, 0), skin).set_meta("hand", true)
 	rest(wrist, side)
 	return wrist
@@ -78,6 +82,18 @@ static func rest(wrist: Node3D, side: float) -> void:
 static func close(wrist: Node3D, closed: bool) -> void:
 	wrist.get_child(0).visible = not closed
 	wrist.get_child(1).visible = closed
+	wrist.get_child(2).visible = false
+
+
+static func pinch(wrist: Node3D) -> void:
+	for i in 3:
+		wrist.get_child(i).visible = i == 2
+
+
+## How a wrist turns under a plate. `forearm`: how it is turned, `fingers`: where they point, `up`: over the plate.
+static func palm_up(forearm: Basis, fingers: Vector3, up: Vector3, side: float) -> Quaternion:
+	var thumb := fingers.cross(up) * side
+	return (forearm.inverse() * Basis(-up * side, -fingers, -thumb)).orthonormalized().get_rotation_quaternion()
 
 
 ## How a wrist turns to hold something that lies along `thumb`, the side where the thumb is.
@@ -97,5 +113,5 @@ static func grasp(forearm: Basis, thumb: Vector3, inward: Vector3, side: float) 
 
 
 ## What the closed hand goes round, from the elbow.
-static func inside(turned: Quaternion, side: float) -> Vector3:
-	return Vector3(0, -WRIST, 0) + turned * (ROUND * Vector3(-side, 1, 1))
+static func inside(turned: Quaternion, side: float, held := ROUND) -> Vector3:
+	return Vector3(0, -WRIST, 0) + turned * (held * Vector3(-side, 1, 1))

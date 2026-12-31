@@ -49,6 +49,7 @@ const ONE_HAND := {"wrench": [Vector3(0, -0.12, 0), Vector3.UP]}
 const GratinDish = preload("res://src/art/gratin_dish.gd")
 const PAN := Vector2(0.42, 0.29)  # the tray cooked food is carried in
 const PAN_FLOOR := -0.02
+const FRIES_LIT := Color(1.0, 0.66, 0.1)  # in the basket, whose wires take light from them
 const GRATIN_HANDLES := Vector3(0.256, 0.049, 0.035)
 const BASKET := Vector3(0.28, 0.11, 0.22)  # fries come in it
 const BAG_TOP := 0.13
@@ -452,7 +453,7 @@ func _build(hand: Dictionary) -> void:
 			Shapes.rbox(_items, Vector3(0.02, 0.016, 0.1), Vector3(0, 0.055, 0.15), Palette.STEEL, 0.006)
 			Shapes.rbox(_items, Vector3(0.036, 0.036, 0.13), Vector3(0, 0.057, 0.25), Palette.TERRACOTTA, 0.016)
 			_dish_parts = _items.get_child_count()
-			Food.heap(_items, Vector3(0, -0.052, 0), "fries", Food.FRIES_DONE, 60, Vector2(0.26, 0.2))
+			Food.heap(_items, Vector3(0, -0.052, 0), "fries", FRIES_LIT, 60, Vector2(0.26, 0.2))
 		"raw_potatoes":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.potato(on, 0.043, at, Food.POTATO_SKIN).rotation.y = 1.25)
 		"peeled":
@@ -722,8 +723,7 @@ func _in_bowl(kind: String, color: Color, n: int) -> void:
 
 ## Up to eight pieces on a steel sheet. `put` makes one at a place.
 func _on_sheet(n: int, put: Callable) -> void:
-	Shapes.rbox(_items, Vector3(0.44, 0.03, 0.32), Vector3.ZERO, Palette.STEEL, 0.012)
-	Shapes.frame(_items, Vector2(0.44, 0.32), 0.013, 0.012, 0.016, Palette.STEEL.lightened(0.2))
+	Tableware.oven_tray(_items, Vector2(0.45, 0.33), Vector3(0, 0.0155 - Tableware.ON_TRAY, 0))
 	_dish_parts = _items.get_child_count()
 	_handles = Vector3(0.226, 0.0, 0.1)  # its edge, whatever sticks out of it
 	_on_a_sheet = true
@@ -800,15 +800,13 @@ func _in_pot(is_wet: bool, is_long: bool) -> void:
 	_dish_parts = _items.get_child_count()
 
 
-## A low steel tray like those of the counter, with a rolled edge and two handles.
+## A deep dish like those of the counter, with a rolled edge and two handles.
 func _pan() -> void:
-	Shapes.rbox(_items, Vector3(PAN.x - 0.006, 0.008, PAN.y - 0.006), Vector3(0, PAN_FLOOR - 0.004, 0), Palette.STEEL, 0.002)
-	Shapes.frame(_items, PAN, PAN_FLOOR - 0.012, 0.012, 0.07, Palette.STEEL)
-	Shapes.frame(_items, PAN + Vector2.ONE * 0.022, PAN_FLOOR + 0.052, 0.024, 0.01, Palette.STEEL.lightened(0.25))
+	Tableware.deep_dish(_items, PAN + Vector2.ONE * 0.034, Vector3(0, PAN_FLOOR - 0.008, 0), 0.066, 0.008)
 	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(_items, Vector3(0.045, 0.014, 0.12), Vector3(side * (PAN.x / 2.0 + 0.026), PAN_FLOOR + 0.05, 0), Palette.STEEL_DARK, 0.006)
+		Shapes.rbox(_items, Vector3(0.05, 0.012, 0.13), Vector3(side * (PAN.x / 2.0 + 0.03), PAN_FLOOR + 0.05, 0), Tableware.DISH_BLUE, 0.006)
 	_dish_parts = _items.get_child_count()
-	_handles = Vector3(PAN.x / 2.0 + 0.036, PAN_FLOOR + 0.05, 0.035)
+	_handles = Vector3(PAN.x / 2.0 + 0.045, PAN_FLOOR + 0.05, 0.035)
 
 
 ## Trays, plates and glasses, each in its own straight stack. Clean dishes

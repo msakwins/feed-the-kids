@@ -13,8 +13,10 @@ const Z := -3.0
 const FROM := -4.0  # its ends, along x…
 const TO := 2.1  # …once the kitchen has grown
 const DISHES := [-1.25, -0.38, 0.49, 1.36]
-const DISHES_CLOSE := [-1.41, -0.75, -0.09, 0.57]  # the same four up to the wall of a small kitchen
-const GLASS_FROM := -1.74
+const DISHES_CLOSE := [-1.45, -0.785, -0.12, 0.545]  # the same four up to the wall of a small kitchen
+const BIG := 1.28  # how much bigger dishes are than in hands: they are seen from far
+const BIG_CLOSE := 1.15
+const GLASS_FROM := -1.8
 
 var _end := TO
 
@@ -22,6 +24,10 @@ var _end := TO
 ## Where the dishes are, along x.
 static func dishes(right: float) -> Array:
 	return DISHES if right > DISHES[-1] + 0.4 else DISHES_CLOSE
+
+
+static func big(right: float) -> float:
+	return BIG if dishes(right) == DISHES else BIG_CLOSE
 
 
 ## Up to the right wall of a small kitchen.
@@ -53,7 +59,7 @@ func _counter() -> void:
 ## Glass over the dishes on steel posts, with warm lamps that keep the food hot.
 func _sneeze_guard() -> void:
 	const GLASS := Color(0.85, 0.95, 1.0, 0.25)
-	var to := minf(1.86, _end - 0.06)
+	var to := minf(1.86, _end)
 	var wide := to - GLASS_FROM
 	var x := (to + GLASS_FROM) / 2.0
 	Shapes.rbox(self, Vector3(wide, 0.02, 0.45), Vector3(x, 1.25, -3.15), GLASS, 0.008)

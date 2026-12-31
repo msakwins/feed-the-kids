@@ -30,6 +30,11 @@ const SETTLE := 3  # frames before what moved can be found
 const WAITS_BY := {"sweeper_2": "freezer", "washer": "sink", "saver": "grill", "firefighter": "oven", "carrier": "drop_off"}
 const BETWEEN := 0.75  # two robots that wait
 const BESIDE_CRATES := 0.35  # where the driver leaves them
+const IN_TOILETS_ONLY := ["refiller", "sweeper_3"]  # nothing else is placed there: they stay
+const FLOOR_TAKEN := 0.6  # what one covers when a cook places it
+const TO_WALL := 0.3  # closer than that to a wall, it stands against it
+const TOUCH := Vector3(0.5, 0.95, 0.5)  # what the crosshair finds of one while the kitchen is arranged
+const HALL_FLOOR_FROM := -3.2  # z: the dining hall, seen from the kitchen
 const IN_FRONT := Vector2(0.85, 0.6)  # where a cook stands for a station, and the room they need
 
 var game: Node
@@ -39,6 +44,10 @@ var owned: Array = []:
 		for kind: String in _moving:
 			_moving[kind].visible = has(kind)
 		look_again()
+var places := {}  # kind -> where a cook wants it to wait: x, z and quarter turns. The others find their place.
+var _held := ""  # the one in the hands of this cook…
+var _place := []  # …and where it would go
+var _touches := {}  # kind -> what the crosshair finds
 var _moving := {}  # kind -> the robot, those on wheels
 var _ways := Ways.new(AREA)
 var _washroom: Ways  # in the kids' toilets
@@ -57,14 +66,16 @@ func _ready() -> void:
 		robot.visible = false
 		add_child(robot)
 		_moving[kind] = robot
+		if not kind in IN_TOILETS_ONLY:
+			_touches[kind] = _touch(robot)
 	reset()
 
 
 ## Where they wait: along the wall while the school is small.
-func settle_in(school: int) -> void:
+func settle_in(_school: int) -> void:
 	for kind: String in _moving:
 		if Config.ROBOTS.get(kind, {}).has("home"):
-			_moving[kind].home = Config.ROBOTS[kind].home if Config.is_big(school) else Config.ROBOTS[kind].small
+			_moving[kind].home = _first_home(kind)
 	look_again()
 	if not game.service.started:
 		reset()
@@ -130,6 +141,8 @@ func in_crates(good: String) -> int:
 
 
 func _physics_process(_delta: float) -> void:
+	for kind: String in _touches:
+		_touches[kind].collision_layer = 4 if game.layout.editing and _moving[kind].visible and kind != _held else 0
 	if _settles == 0 or not game.is_loaded:
 		return
 	_settles -= 1
@@ -211,12 +224,16 @@ func _look_at_trolleys() -> void:
 
 ## The place of each in a corner or along a wall, close to its work, and out of the way.
 func _find_homes() -> void:
-	var taken := []
+	var chosen := places.keys().filter(func(kind): return _moving[kind].visible and can_wait(kind, places[kind]) and _has_way(places[kind]))
+	var taken := chosen.map(func(kind): return _point(places[kind]))
 	for kind: String in _moving:
 		var robot: Robot = _moving[kind]
 		if not robot.visible:
 			continue
-		if kind == "refiller":
+		if kind in chosen:
+			robot.home = _point(places[kind])
+			robot.home_yaw = places[kind][2] * PI / 2.0
+		elif kind == "refiller":
 			var there: Transform3D = game.canteen.hall.toilets.robot_place()
 			robot.home = there.origin
 			robot.home_yaw = there.basis.get_euler().y
@@ -234,8 +251,17 @@ func _find_homes() -> void:
 				continue
 			robot.home = place[0]
 			robot.home_yaw = place[1]
+		else:  # in the dining hall: at its first place, or close to it when something stands there now
+			var first := _first_home(kind)
+			robot.home = first
+			robot.home_yaw = 0.0
+			if _is_near(first, taken) or not can_wait(kind, [first.x, first.z, 0]):
+				var place: Array = ways().corner(first, func(at): return not _is_near(at, taken) and can_wait(kind, [at.x, at.z, 0]) and at.z < HALL_FLOOR_FROM)
+				if not place.is_empty():
+					robot.home = place[0]
+					robot.home_yaw = place[1]
 		taken.append(robot.home)
-		if not game.service.started or robot.is_resting():
+		if kind != _held and (not game.service.started or robot.is_resting()):
 			robot.stand_home()
 
 
@@ -254,6 +280,142 @@ func _is_free_home(at: Vector3, taken: Array) -> bool:
 	return not game.stations.values().any(func(it):
 		var ahead: Vector3 = it.global_position - it.global_basis.z.normalized() * (IN_FRONT.x if it.kind != "sink" else 0.7)
 		return it.visible and Vector2(ahead.x - at.x, ahead.z - at.z).length() < IN_FRONT.y)
+
+
+func _first_home(kind: String) -> Vector3:
+	return Config.ROBOTS[kind].home if Config.is_big(game.layout.school) else Config.ROBOTS[kind].small
+
+
+func _point(place: Array) -> Vector3:
+	return Vector3(place[0], 0.004, place[1])
+
+
+func _floor_at(place: Array) -> Rect2:
+	return Rect2(Vector2(place[0], place[1]) - Vector2.ONE * FLOOR_TAKEN / 2.0, Vector2.ONE * FLOOR_TAKEN)
+
+
+# --- When a cook places one ---
+
+func _touch(robot: Node3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = TOUCH
+	shape.position.y = TOUCH.y / 2.0
+	body.add_child(shape)
+	robot.add_child(body)
+	return body
+
+
+## The one the crosshair is on, at its place: not those at work.
+func at(target: Node) -> String:
+	for kind: String in _touches:
+		var robot: Robot = _moving[kind]
+		if target != null and robot.visible and robot.is_ancestor_of(target) and Vector2(robot.position.x - robot.home.x, robot.position.z - robot.home.z).length() < TO_WALL:
+			return kind
+	return ""
+
+
+func is_holding() -> bool:
+	return _held != ""
+
+
+func pick_up(target: Node) -> void:
+	_held = at(target)
+	var robot: Robot = _moving[_held]
+	robot.is_held = true
+	_is_known = false  # furniture may have moved since
+	_place = [robot.position.x, robot.position.z, posmod(roundi(robot.home_yaw / (PI / 2.0)), 4)]
+
+
+func turn() -> void:
+	_place = [_place[0], _place[1], (_place[2] + 1) % 4]
+
+
+## In front of the cook, in the kitchen or in the dining hall, and flat against a wall close to it.
+func hold_at(spot: Vector2) -> void:
+	var inside: Rect2 = game.layout.waiting_room(spot.y < HALL_FLOOR_FROM).grow(-FLOOR_TAKEN / 2.0)
+	spot = spot.clamp(inside.position, inside.end)
+	for i in 2:
+		if spot[i] - inside.position[i] < TO_WALL:
+			spot[i] = inside.position[i]
+		elif inside.end[i] - spot[i] < TO_WALL:
+			spot[i] = inside.end[i]
+	_place = [spot.x, spot.y, _place[2]]
+	_moving[_held].position = _point(_place)
+	_moving[_held].rotation.y = _place[2] * PI / 2.0
+
+
+func held_floor() -> Rect2:
+	return _floor_at(_place)
+
+
+## Can what is held stay there?
+func fits() -> bool:
+	return can_wait(_held, _place) and not _is_near(_point(_place), _others(_held)) and not game.layout.has_cook(held_floor()) and _has_way(_place)
+
+
+func put_down() -> void:
+	if not fits():
+		return
+	var change := ["robot_place", _held, _place]
+	var robot: Robot = _moving[_held]
+	robot.home = _point(_place)
+	robot.home_yaw = _place[2] * PI / 2.0
+	_let_go()
+	game.layout.ask(change)
+
+
+## Back where it was.
+func put_back() -> void:
+	if _held != "":
+		_let_go()
+
+
+func _let_go() -> void:
+	var robot: Robot = _moving[_held]
+	robot.is_held = false
+	robot.stand_home()
+	_held = ""
+
+
+func prompt(target: Node) -> String:
+	if _held == "":
+		return "E : déplacer : " + _name(at(target))
+	return ("E : poser : " if fits() else "") + _name(_held)
+
+
+func _name(kind: String) -> String:
+	return Config.ROBOTS["sweeper" if kind in Config.SWEEPERS else kind].name.to_lower()
+
+
+## Host: this one waits there from now on.
+func place(kind: String, there: Array) -> void:
+	if not has(kind) or not _touches.has(kind) or there.size() != 3 or not can_wait(kind, there) or _is_near(_point(there), _others(kind)):
+		return
+	places[kind] = there
+	var robot: Robot = _moving[kind]
+	robot.home = _point(there)
+	robot.home_yaw = there[2] * PI / 2.0
+	if not game.service.started or not robot.is_working and robot._path.is_empty():
+		robot.stand_home()
+
+
+func _others(kind: String) -> Array:
+	return _moving.keys().filter(func(other): return other != kind and _moving[other].visible).map(func(other): return _moving[other].home)
+
+
+## Is there room for it: on the floor of the kitchen or of the dining hall, out of the ways, and not in furniture?
+func can_wait(_kind: String, there: Array) -> bool:
+	return game.layout.has_room_to_wait(_floor_at(there).grow(-0.02), there[1] < HALL_FLOOR_FROM)
+
+
+## Can it drive away from there? Close to a wall it starts from the free place beside it.
+func _has_way(there: Array) -> bool:
+	var from := _point(there)
+	return ways().route(from, from)[-1].distance_to(from) < Robot.LAST_STEP and ways().leads_near(from, Config.ENTRANCE)
 
 
 func snapshot() -> Array:

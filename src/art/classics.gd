@@ -899,8 +899,8 @@ static func on_plate(parent: Node, pos: Vector3, food: String) -> Node3D:
 			one.rotation.y = 0.3
 			return one
 		"quiche":
-			var slice := quiche(parent, pos + Vector3(-0.012, 0, 0.068), 0.128)
-			slice.rotation.y = PI - 0.3
+			var slice := quiche(parent, pos + Vector3(0, 0, 0.062), 0.128)  # its tip toward who eats
+			slice.rotation.y = PI
 			return slice
 		"tartiflette":
 			return tartiflette(parent, pos)

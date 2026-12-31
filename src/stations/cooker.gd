@@ -60,6 +60,11 @@ func holds(_put := what) -> int:
 	return _improved().get("holds", Config.BATCH)
 
 
+## How much of what is ready a cook takes.
+func taken_at_once() -> int:
+	return Config.BATCH
+
+
 ## What the shop did last to it, see Config.UPGRADES.
 func _improved() -> Dictionary:
 	var model := Config.model(kind)
@@ -369,7 +374,7 @@ func _use(peer: int, hand) -> void:
 				var all := count
 				var had: int = 0 if hand == null else hand.n
 				if state == "ready":  # a cook carries only so many: the rest waits
-					count = mini(count, Config.BATCH - had) + had
+					count = mini(count, taken_at_once() - had) + had
 				game.hands.give(peer, {"t": "burnt", "n": count, "of": _was_to_be()} if state == "burnt" else _output())
 				count = all - (count - had)
 				if count == 0:

@@ -37,8 +37,8 @@ const STARS_FROM := [2, 4, 6, 8, 10]  # the first one can come on that day, the 
 ## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
-	{"machines": 0, "right": 1.0, "back": 3.6, "hall": 3.3, "tables": 2,
-		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.4], "freezer": [-5.1], "dishwasher": [-3.95, 3.15, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
+	{"machines": 0, "right": 1.0, "back": 3.95, "hall": 3.3, "tables": 2,
+		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.4], "freezer": [-5.1], "dishwasher": [-3.95, 3.5, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
 	{"machines": 3, "right": 2.8, "back": 4.4, "hall": 4.9, "tables": 4,
 		"homes": {"fridge": [-5.5], "grill": [-3.8], "pot": [-2.3], "oven": [-1.25], "fryer": [0.1], "freezer": [1.5], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
 	{"machines": 9, "right": 5.3, "back": 5.95, "hall": 4.9, "tables": 4, "homes": {}},

@@ -92,6 +92,10 @@ func _build() -> void:
 	_contents = Shapes.pivot(self, Vector3(0, -top + 0.001, 0))
 
 
+func enlarge(times: float) -> void:
+	_contents.scale = Vector3.ONE * times
+
+
 ## Each food of the day is made ready before anyone brings it.
 func _process(_delta: float) -> void:
 	_wait -= 1

@@ -212,6 +212,7 @@ func restore() -> void:
 			game.progress.refund(range(maxi(tables, Config.TABLES_OWNED), had).reduce(func(sum, i): return sum + Config.TABLE_PRICES[i - Config.TABLES_OWNED], 0))
 			save.call_deferred()
 		stored = file.get_value("kitchen", "stored", []).filter(func(piece): return piece in NEW_ONES or _is_counter(piece) or _is_table(piece) and int(piece) < tables)
+		game.robots.places = file.get_value("kitchen", "robot_places", {})
 		game.robots.owned = file.get_value("kitchen", "robots", [])
 		Materials.repaint(file.get_value("kitchen", "colors", 0))
 		_paint_all(file.get_value("kitchen", "paints", {}))
@@ -313,6 +314,7 @@ func _start_over() -> void:
 	kitchen = school
 	tables = tables_owned()
 	stored = []
+	game.robots.places = {}
 	game.robots.owned = []
 	_equip({"dishwasher": 0}, {})
 	game.decor.show_all([])
@@ -338,6 +340,8 @@ func end() -> void:
 	_put_back()
 	game.worktop.put_back()
 	game.decor.put_back()
+	game.robots.put_back()
+	_mark.visible = false
 	editing = false
 	game.decor.refresh()
 	_arranged()
@@ -348,12 +352,12 @@ func end() -> void:
 
 ## Is there a piece in the hands of this cook?
 func is_carrying() -> bool:
-	return _held != "" or game.decor.is_holding() or game.worktop.is_holding()
+	return _held != "" or game.decor.is_holding() or game.worktop.is_holding() or game.robots.is_holding()
 
 
 ## Keys while editing. Returns true when done.
 func keys(target: Node) -> bool:
-	if Time.get_ticks_msec() - _began < 300:  # the Enter that opened this mode
+	if Time.get_ticks_msec() - _began < 300 or game.hud.inventory.is_open:  # the Enter that opened this mode; or its keys are for the inventory
 		return false
 	if game.decor.is_holding():
 		if Input.is_action_just_pressed("restart"):
@@ -365,15 +369,14 @@ func keys(target: Node) -> bool:
 			game.worktop.turn()
 		elif Input.is_action_just_pressed("throw") and can_store():
 			game.worktop.put_back()
+	elif game.robots.is_holding():
+		if Input.is_action_just_pressed("restart"):
+			game.robots.turn()
 	elif Input.is_action_just_pressed("throw"):
-		if _held == "":
-			game.hud.inventory.take()
-		elif can_store():
+		if _held != "" and can_store():
 			_store()
-	elif Input.is_action_just_pressed("category"):
-		game.hud.inventory.next_kind()
 	elif Input.is_action_just_pressed("inventory") and _held == "":
-		game.hud.inventory.use_mouse(not game.hud.inventory.has_mouse)
+		game.hud.inventory.open(true)
 	elif Input.is_action_just_pressed("restart") and _held != "":
 		var place: Array = _pieces[_held].place
 		_place(_held, [place[0], place[1], (place[2] + 1) % 4])
@@ -390,6 +393,11 @@ func act(target: Node) -> void:
 		game.decor.put_down()
 	elif game.worktop.is_holding():
 		game.worktop.put_down()
+	elif game.robots.is_holding():
+		game.robots.put_down()
+		_mark.visible = game.robots.is_holding()
+	elif _held == "" and game.robots.at(target) != "":
+		game.robots.pick_up(target)
 	elif _held == "" and game.worktop.at(target) != "":
 		game.worktop.pick_up(target)
 	elif _held == "" and game.decor.finds(target):
@@ -417,6 +425,8 @@ func prompt(target: Node) -> String:
 		return game.worktop.prompt(target)
 	if game.decor.is_holding() or _held == "" and game.decor.finds(target):
 		return game.decor.prompt(target)
+	if game.robots.is_holding() or _held == "" and game.robots.at(target) != "":
+		return game.robots.prompt(target)
 	if _held == "":
 		var piece := _piece_of(target)
 		return "E : déplacer : " + _name(piece) if piece != "" else ""
@@ -432,6 +442,9 @@ func follow(eye: Transform3D) -> void:
 	if game.decor.is_holding():
 		game.decor.follow(eye)
 	game.worktop.follow(eye)
+	if game.robots.is_holding():
+		game.robots.hold_at(floor_spot(eye, REACH.y))
+		_show_mark(game.robots.held_floor(), game.robots.fits())
 	if _held == "":
 		return
 	var spot := floor_spot(eye, REACH.y if _in_kitchen(_held) or _in_stock(_held) else HALL_REACH)
@@ -440,11 +453,14 @@ func follow(eye: Transform3D) -> void:
 	var inside := _room_of(_held)
 	spot = spot.clamp(inside.position + half, inside.end - half)
 	_place(_held, _snapped(_held, [spot.x, spot.y, turns]))
-	var area := _footprint(_held)
-	spot = area.get_center()
+	_show_mark(_footprint(_held), _fits(_held))
+
+
+func _show_mark(area: Rect2, is_free_there: bool) -> void:
+	var spot := area.get_center()
 	(_mark.mesh as BoxMesh).size = Vector3(area.size.x + 0.08, 0.02, area.size.y + 0.08)
 	_mark.position = Vector3(spot.x, 0.035, spot.y)
-	_mark.material_override = mark_look(_fits(_held))
+	_mark.material_override = mark_look(is_free_there)
 	_mark.visible = true
 
 
@@ -519,7 +535,7 @@ func kitchen_back() -> float:
 ## `piece`: what is put there. Kids need the place in front of the others.
 func _keep_free(in_hall: bool, piece := "") -> Array:
 	if in_hall:
-		return HALL_FREE + _by_right_wall() + [Config.buffet(school, hall_right()).robots] + HALL_THINGS.filter(func(it): return it != piece and it != _held).map(_front)
+		return HALL_FREE + _by_right_wall() + HALL_THINGS.filter(func(it): return it != piece and it != _held).map(_front)
 	return KEEP_FREE + [Rect2(PASSAGE.position + Vector2(kitchen_right(), 0), PASSAGE.size)]
 
 
@@ -817,6 +833,8 @@ func _make(change: Array) -> void:
 			var one: String = game.robots.next_of(kind)
 			if Config.ROBOTS.has(kind) and one != "" and is_for_sale(kind) and game.progress.spend(Config.ROBOTS[kind].price):
 				game.robots.owned = game.robots.owned + [one]
+		["robot_place", var kind, var place]:
+			game.robots.place(kind, place)
 		["upgrade", var kind]:
 			var next := next_of(Config.UPGRADES, upgrades, kind) if Config.UPGRADES.has(kind) and kind in Config.FIRST_MACHINES + game.service.owned else {}
 			if not next.is_empty() and is_for_sale(kind) and game.progress.spend(next.price):
@@ -838,6 +856,8 @@ func _make(change: Array) -> void:
 		["reset"]:
 			_paint_all({})
 			_style_all({})
+			game.robots.places = {}
+			game.robots.look_again()
 			_send_home()
 			game.decor.make_room(_furniture_floor())
 			game.decor.send_home()
@@ -867,6 +887,23 @@ func _has_place(piece: String) -> bool:
 ## No furniture there, besides `piece` and what this cook holds.
 func has_room(area: Rect2, piece := "") -> bool:
 	return not _pieces.keys().any(func(other): return other != piece and other != _held and _pieces[other].nodes[0][0].visible and area.intersects(_footprint(other)))
+
+
+## The floor where robots can wait.
+func waiting_room(in_hall: bool) -> Rect2:
+	return room(true).merge(_line()) if in_hall else room(false)
+
+
+## For a robot that waits: it leaves the ways free, and where kids queue. Beside the serving counter it has its first places.
+func has_room_to_wait(area: Rect2, in_hall: bool) -> bool:
+	var free := _keep_free(in_hall)
+	if in_hall and not Config.buffet(school, hall_right()).robots.grow(0.05).encloses(area):
+		free = free + [_line()]
+	return waiting_room(in_hall).grow(0.05).encloses(area) and not free.any(area.intersects) and has_room(area) and not game.decor.floor_taken().any(area.intersects)
+
+
+func has_cook(area: Rect2) -> bool:
+	return game.network.players.values().any(func(cook): return area.grow(0.2).has_point(Vector2(cook.position.x, cook.position.z)))
 
 
 ## A new table, in the hands of this cook.
@@ -1510,6 +1547,7 @@ func save() -> void:
 	file.set_value("kitchen", "styles", _styles)
 	file.set_value("kitchen", "first_tables", first_tables)
 	file.set_value("kitchen", "robots", game.robots.owned)
+	file.set_value("kitchen", "robot_places", game.robots.places)
 	file.set_value("kitchen", "size", school)
 	file.set_value("kitchen", "back", kitchen_back())
 	file.set_value("kitchen", "decor", game.decor.saved())
@@ -1527,7 +1565,7 @@ func share() -> void:
 
 
 func _all() -> Dictionary:
-	return {"places": _places(), "worktop": game.worktop.saved(), "colors": Themes.chosen, "paints": _paints, "tables": tables, "stored": stored, "styles": _styles, "robots": game.robots.owned,
+	return {"places": _places(), "worktop": game.worktop.saved(), "colors": Themes.chosen, "paints": _paints, "tables": tables, "stored": stored, "styles": _styles, "robots": game.robots.owned, "robot_places": game.robots.places,
 		"school": school, "kitchen": kitchen, "decor": game.decor.saved(), "savings": game.progress.savings,
 		"stars": game.progress.stars(), "coming": game.progress.coming, "day": game.progress.next_day(), "upgrades": upgrades, "wares": wares,
 		"locked": Gifts.locked(game.progress, first_tables)}
@@ -1549,6 +1587,7 @@ func _receive(it: Dictionary) -> void:
 	tables = it.tables
 	school = it.school
 	kitchen = it.kitchen
+	game.robots.places = it.robot_places
 	game.robots.owned = it.robots
 	Materials.repaint(it.colors)
 	_paint_all(it.paints)

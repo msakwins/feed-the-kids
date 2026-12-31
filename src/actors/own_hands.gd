@@ -28,6 +28,7 @@ var _uppers: Array[Node3D] = []
 var _bar := []  # held last, as seen from here: hands that let go come along with the cook
 var _thumbs := []  # which way the thumbs point there, the same
 var open := [false, false]  # hands that lie flat instead
+var under := Vector3.ZERO  # what is over the plate they hold; zero = no plate. Their thumbs are then where the fingers point
 var from_eyes := false  # they go with the view, and not with the feet
 var _grip := 0.0  # 0 = arms down, 1 = on the bar
 
@@ -78,16 +79,23 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		var thumb: Vector3 = inward if _thumbs.is_empty() else _thumbs[i].normalized()
 		var turned := Quaternion(Vector3.UP, side * CookArm.TURNED)
 		var forearm := Basis()
+		var plate: bool = under != Vector3.ZERO and not open[i]
+		var over := (there * under).normalized()
+		var place := CookArm.RIM if plate else CookArm.ROUND
+		if plate:
+			elbow = elbow.lerp(hand - (thumb * CookArm.FLAT.x + over * CookArm.FLAT.y).normalized() * CookArm.LOWER, share)
 		for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
-			var held := CookArm.inside(turned, side)
+			var held := CookArm.inside(turned, side, place)
 			forearm = Basis.looking_at(hand - elbow) * Basis(Vector3.RIGHT, PI / 2.0)
 			forearm = Basis(Quaternion((forearm * held).normalized(), (hand - elbow).normalized())) * forearm
 			if again < 7:
-				turned = turned.slerp(CookArm.grasp(forearm, thumb, inward, side), 0.8)
+				turned = turned.slerp(CookArm.palm_up(forearm, thumb, over, side) if plate else CookArm.grasp(forearm, thumb, inward, side), 0.8)
 		_wrists[i].quaternion = Quaternion(Vector3.UP, side * CookArm.TURNED).slerp(turned, share)
 		CookArm.close(_wrists[i], share > 0.6 and not open[i])
+		if plate and share > 0.6:
+			CookArm.pinch(_wrists[i])
 		_arms[i].basis = forearm * Basis(Vector3.RIGHT, -PI / 2.0)
-		_arms[i].position = hand - forearm * CookArm.inside(_wrists[i].quaternion, side)
+		_arms[i].position = hand - forearm * CookArm.inside(_wrists[i].quaternion, side, place)
 		var bend := _arms[i].position
 		var up := (shoulder - bend).normalized()
 		_uppers[i].transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), bend + up * CookArm.UPPER)

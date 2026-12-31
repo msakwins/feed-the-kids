@@ -716,7 +716,9 @@ static func helping(parent: Node, pos: Vector3, food: String) -> Node3D:
 		"pizza":
 			return pizza_slice(parent, pos + Vector3(0, 0, -0.085), 0.18)
 		"chicken":
-			return drumstick(parent, pos + Vector3(0, 0.026, 0), CHICKEN_DONE, 0.135)
+			var leg := drumstick(parent, pos + Vector3(0, 0.0215, 0), CHICKEN_DONE, 0.135)
+			leg.rotation = Vector3(0, -1.3, -0.2)  # its bone lies on the plate too, toward who eats, clear of their thumbs
+			return leg
 		"pasta":
 			return load("res://src/art/spaghetti.gd").helping(parent, pos)
 		"tomato_pasta":

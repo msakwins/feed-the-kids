@@ -36,6 +36,19 @@ func used_today() -> bool:
 	return game.layout.washer() == kind
 
 
+## A full rack.
+func holds(_put := what) -> int:
+	return Config.TRAY
+
+
+func taken_at_once() -> int:
+	return Config.TRAY
+
+
+func _how_full() -> String:
+	return " · %d / %d" % [count, holds()] if count < holds() else ""
+
+
 func _accepts(hand) -> bool:
 	if hand != null and hand.t in takes:
 		return game.stations[hand.t].count > 0 and game.stations[hand.t].to_scrape() == 0

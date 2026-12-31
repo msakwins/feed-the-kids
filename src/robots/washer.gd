@@ -5,7 +5,7 @@ extends "res://src/robots/robot.gd"
 
 const Tableware = preload("res://src/art/tableware.gd")
 
-const PAUSE := 0.35  # seconds between two plates
+const PAUSE := 2.0  # seconds between two plates: about half as fast as a cook
 const LETS_BY := 1.6  # how close a cook with something for the sink is
 const FOR_SINK := ["boiled_pasta", "boiled_spaghetti", "used_carafe"]
 

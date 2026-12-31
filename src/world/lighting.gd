@@ -14,6 +14,7 @@ const WARM := Color(1.0, 0.94, 0.82)
 const DAY := [Color(1.0, 0.96, 0.9), 0.66]  # what lights everything a little: with power…
 const DARK := [Color(0.5, 0.6, 0.95), 0.36]  # …and without
 const SUN := [0.4, 0.28]  # the same
+const TOWARD := 0.6  # the light from the eyes on what is carried: all lamps are above, its near side would stay dull
 const TWIN := 1.3  # how much stronger: light without shadows is drawn a little weaker
 const KITCHEN := 1  # layers, for the lamps: everything is in the kitchen's…
 const EVEN := 16  # what cooks carry and put down: the same light everywhere, no shadow of theirs or on them
@@ -26,6 +27,7 @@ var game: Node
 var _environment: Environment
 var _by_the_back: Node3D  # the last row of lamps of the kitchen
 var _sun: DirectionalLight3D
+var _from_eyes: DirectionalLight3D  # only on EVEN
 var _power := 1.0  # 0 = dark
 var _flicker := 0.0  # seconds left
 
@@ -33,6 +35,11 @@ var _flicker := 0.0  # seconds left
 func _ready() -> void:
 	_add_environment()
 	_add_sun()
+	_from_eyes = DirectionalLight3D.new()
+	_from_eyes.light_cull_mask = EVEN
+	_from_eyes.light_color = Color(1.0, 0.97, 0.92)
+	_from_eyes.light_energy = TOWARD
+	add_child(_from_eyes)
 	for z: float in ROOMS:
 		var center := lamp(self, Vector3(0, 2.75, z), 0.31, 9.5, WARM)
 		center.omni_attenuation = 0.4
@@ -54,6 +61,9 @@ func _ready() -> void:
 
 ## Lamps stutter when the power goes and when it comes back.
 func _process(delta: float) -> void:
+	var eyes := get_viewport().get_camera_3d()
+	if eyes != null:
+		_from_eyes.global_rotation = Vector3(-0.5, eyes.global_rotation.y, 0)
 	var goal := 1.0 if game.service.powered else 0.0
 	if _power == goal and _flicker <= 0.0:
 		return
@@ -68,6 +78,7 @@ func _process(delta: float) -> void:
 	_environment.ambient_light_color = (DARK[0] as Color).lerp(DAY[0], _power)
 	_environment.ambient_light_energy = lerpf(DARK[1], DAY[1], _power)
 	_sun.light_energy = lerpf(SUN[1], SUN[0], _power)
+	_from_eyes.light_energy = TOWARD * _power
 
 
 ## The hall's lamp casts the shadows there.

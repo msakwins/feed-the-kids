@@ -1,5 +1,5 @@
 // The cooks' hands, all of one skin. Writes a JSON that tools/make_hands.gd turns into assets/hand_left.res and hand_right.res, or fist_….
-//   node tools/make_hands.mjs OUT.json open|fist
+//   node tools/make_hands.mjs OUT.json open|fist|under
 import fs from 'fs';
 const[,,OUT,STYLE='open']=process.argv;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a);
@@ -9,7 +9,7 @@ const chain=(pts,rs)=>{const parts=pts.slice(1).map((q,i)=>cone(pts[i],q,rs[i],r
 // arms hang toward -y, the thumb is in front (-z), the palm looks at -x: a right hand
 const curve=(pts,rs,n=7)=>{const at=(l,u)=>{const x=l.map(p=>p.slice());for(let k=x.length-1;k>0;k--)for(let i=0;i<k;i++)for(let q=0;q<x[i].length;q++)x[i][q]+=(x[i+1][q]-x[i][q])*u;return x[0]};const us=[...Array(n+1)].map((_,i)=>i/n);return[us.map(u=>at(pts,u)),us.map(u=>at(rs.map(r=>[r]),u)[0])]};
 const long=l=>l.slice(1).reduce((s,p,i)=>s+len(sub(p,l[i])),0);
-const FISTED=STYLE=='fist',wrist=cone([0,.1,0],[0,.045,0],.045,.036),thick=chain(FISTED?[[.002,.06,-.002],[.004,.03,-.006]]:[[.002,.06,-.002],[.003,.022,-.01],[.003,-.012,-.004]],[.034,.0235,.0195]); // and the thick of the hand
+const FISTED=STYLE!='open',wrist=cone([0,.1,0],[0,.045,0],.045,.036),thick=chain(FISTED?[[.002,.06,-.002],[.004,.03,-.006]]:[[.002,.06,-.002],[.003,.022,-.01],[.003,-.012,-.004]],[.034,.0235,.0195]); // and the thick of the hand
 // open: every finger starts at the wrist and runs through the palm: [knuckle z, tip z, how far down, thickness]
 const OPEN=()=>({fingers:[[-.0275,-.041,.034,.0138],[-.009,-.0138,.043,.0144],[.01,.0155,.0415,.0141],[.0275,.0415,.031,.0129]].map(([k,e,l,r])=>curve([[0,.066,k*.3],[.005,.03,k*1.15],[.005,.0,k*1.1],[.004,-l*.5,e*.95],[-.008,-l*.88,e*1.04],[-.016,-l,e*.98]],[.026,.0255,.0215,r*1.08,r*1.03,r*.92],10)),
  thumb:curve([[0,.058,-.008],[-.002,.036,-.036],[-.006,.016,-.058],[-.014,-.001,-.06]],[.027,.024,.0178,.0152],8),melt:.007});
@@ -20,9 +20,12 @@ const eased=(pts,rs,most)=>{let l=pts.map((p,i)=>[...p,rs[i]]);for(let k=0;k<2;k
  console.log('closed',far.toFixed(4),'open',most.toFixed(4));return[o.map(p=>p.slice(0,3)),o.map(p=>p[3])]};
 const FIST=()=>{const open=OPEN();return{fingers:[[-.0355,.0127],[-.012,.0133],[.012,.013],[.0345,.0119]].map(([z,r],i)=>eased([[0,.066,z*.3],[.004,.034,z*.85],[.006,.01,z*.97],[.004,-.008,z],[-.007,-.024,z*1.03],[-.026,-.031,z*1.04],[-.05,-.03,z*1.03]],[.026,.0225,r*1.16,r*1.06,r*1.04,r,r*.95],long(open.fingers[i][0]))),
  thumb:eased([[0,.058,-.008],[-.004,.045,-.034],[-.02,.034,-.052],[-.038,.016,-.055],[-.05,-.004,-.05]],[.027,.0222,.018,.0166,.0152],long(open.thumb[0])),melt:.004}};
-const s=STYLE=='fist'?FIST():OPEN();
+// under a plate: the fingers flat, side by side, the thumb over its rim, which is at x -.018 and goes down to y .008
+const UNDER=()=>{const open=OPEN();return{fingers:[[-.031,.0127],[-.0105,.0133],[.0105,.013],[.0305,.0119]].map(([z,r],i)=>eased([[0,.066,z*.3],[.007,.034,z*.9],[.0105,.01,z],[.0175,-.018,z*1.02],[.0235,-.045,z*1.02],[.0245,-.09,z]],[.026,.0225,r*1.14,r*1.05,r,r*.94],long(open.fingers[i][0]))),
+ thumb:eased([[0,.058,-.008],[-.012,.046,-.03],[-.032,.034,-.042],[-.0405,.014,-.04],[-.0375,-.02,-.03]],[.027,.021,.0172,.0158,.0145],long(open.thumb[0])),melt:.006}};
+const s=STYLE=='fist'?FIST():STYLE=='under'?UNDER():OPEN();
 const fingers=s.fingers.map(l=>chain(...l)),thumb=chain(...s.thumb);
-const shape=p=>{let d=melt(wrist(p),thick(p),.025),f=1;for(const g of fingers)f=melt(f,g(p),s.melt);return melt(melt(d,f,.012),thumb(p),STYLE=='fist'?.009:.02)};
+const shape=p=>{let d=melt(wrist(p),thick(p),.025),f=1;for(const g of fingers)f=melt(f,g(p),s.melt);return melt(melt(d,f,.012),thumb(p),STYLE=='open'?.02:.009)};
 // surface nets
 const H=.0036,lo=[-.11,-.125,-.1],n=[50,65,53].map(x=>x+1),at=(i,j,k)=>i+n[0]*(j+n[1]*k),V=new Float32Array(n[0]*n[1]*n[2]);
 for(let k=0;k<n[2];k++)for(let j=0;j<n[1];j++)for(let i=0;i<n[0];i++)V[at(i,j,k)]=shape([lo[0]+i*H,lo[1]+j*H,lo[2]+k*H]);

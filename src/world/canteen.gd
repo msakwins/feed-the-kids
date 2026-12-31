@@ -299,6 +299,7 @@ func resize_kitchen() -> void:
 	var places := ServingLine.dishes(right)
 	for i in places.size():
 		game.stations["dish_%d" % i].position.x = places[i]
+		game.stations["dish_%d" % i].enlarge(ServingLine.big(right))
 	for part: Node3D in [_side, _line]:
 		Settle.still(part)
 		Lighting.sort_rooms(part)

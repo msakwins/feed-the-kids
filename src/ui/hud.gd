@@ -18,6 +18,7 @@ const HeldCard = preload("res://src/ui/held_card.gd")
 const Inventory = preload("res://src/ui/inventory.gd")
 
 const Config = preload("res://src/game/config.gd")
+const Items = preload("res://src/game/items.gd")
 const Menu = preload("res://src/game/menu.gd")
 
 const ENTER := "Entrée"  # the key drawn with its arrow
@@ -26,7 +27,7 @@ const FEW := 4  # left when a tile turns orange, or a single bag
 const PROMPT_BELOW := 290  # from the middle of the screen: clear of what the cook looks at
 const PER_ROW := 7  # ingredients, up to the clock
 const TILE := Vector2(54, 72)
-const OVER_INVENTORY := 236  # where the messages are then, from the bottom
+const OVER_INVENTORY := 86  # where the messages are then, from the bottom
 const BLUE_CARD := Color(0.87, 0.93, 0.96)  # what gets washed
 
 var game: Node
@@ -62,6 +63,9 @@ var _prompt: RichLine
 var _prompt_place: Control
 var _bottom: Control
 var _held: HeldCard  # what the cook holds
+var _seen: Control  # the dish they look at…
+var _seen_icon: Icon
+var _seen_left: Label  # …and how much is left in it
 var _next: Control  # opens the canteen, or ends the day
 var _next_text: Label
 var _center: Label
@@ -134,6 +138,7 @@ func update(delta: float) -> void:
 	_held.show_hand(null if menu_open else hand)
 	var cook: Node3D = game.network.local_player
 	_show_prompt(cook.prompt() if cook != null else "")
+	_show_seen({} if menu_open or cook == null or game.layout.editing else _dish_seen(cook.look()))
 	_mount_does.text = cook.second_prompt() if cook != null else ""
 	_mount.visible = _mount_does.text != ""
 	for line: Control in _cards:
@@ -187,6 +192,23 @@ func _warn(label: Label, on: bool) -> void:
 		return
 	label.set_meta("warns", on)
 	label.add_theme_color_override("font_color", Kit.RED if on else Kit.INK)
+
+
+## The food in the dish that is looked at, on the counter or anywhere else, as it would be in the hands.
+func _dish_seen(look: Dictionary) -> Dictionary:
+	if look.has("drop") and game.hands.drops.has(look.drop):
+		return game.hands.drops[look.drop].h
+	if look.has("station") and look.station.has_method("food") and look.station.food() != "":
+		return {"t": Menu.FOODS[look.station.food()].ready, "n": look.station.count}
+	return {}
+
+
+func _show_seen(hand: Dictionary) -> void:
+	var card: Array = [] if hand.is_empty() else Items.card(hand)
+	_seen.visible = not card.is_empty() and card[3] > 0
+	if _seen.visible:
+		_seen_icon.show_picture(card[0])
+		_change(_seen_left, "x%d" % card[3])
 
 
 ## The key cap shows only when there is something to press.
@@ -374,7 +396,7 @@ func _playing_with() -> String:
 
 
 func _arranging() -> String:
-	if inventory.has_mouse:
+	if inventory.is_open:
 		return "inventory"
 	if game.decor.is_holding():
 		return ("picture" if game.decor.holds_for_walls() else "decor") + (" store" if game.decor.is_paid() else "")
@@ -420,7 +442,7 @@ func _keys_to_show() -> Array:
 	var store := [[Controls.name_of("throw"), "Ranger"]] if _keys_for.ends_with(" store") else []
 	if _keys_for.begins_with("new "):
 		return [[act, "Agir"], [Controls.name_of("arrange"), "Placer · " + game.hud.inventory.name_of(_keys_for.trim_prefix("new "))], ["Échap", "Pause"]]
-	var choose := [["Clic droit", "Souris"], ["Molette", "Choisir"], [Controls.name_of("category"), "Catégorie"], [Controls.name_of("throw"), "Prendre"], ["Retour arrière", "Tout remettre"], [ENTER, "Terminer"]]
+	var choose := [[Controls.name_of("inventory"), "Inventaire"], ["Retour arrière", "Tout remettre"], [ENTER, "Terminer"]]
 	match _keys_for.trim_suffix(" store"):
 		"decor":
 			return [[act, "Poser"], [Controls.name_of("restart"), "Tourner"]] + store + [[ENTER, "Terminer"]]
@@ -431,7 +453,7 @@ func _keys_to_show() -> Array:
 		"kitchen", "style":
 			return [[act, "Déplacer"], [Controls.name_of("colors"), "Style" if _keys_for == "style" else "Couleur"]] + choose
 		"inventory":
-			return [["Clic", "Prendre"], ["Molette", "Choisir"], ["Clic droit", "Fermer"]]
+			return [["Clic", "Prendre"], [Controls.name_of("inventory"), "Fermer"]]
 		"floor":
 			return [[Controls.name_of("colors"), "Style"]] + choose
 		"push":
@@ -476,6 +498,12 @@ func _build_aim() -> void:
 	_aim.add_child(dot)
 
 	_prompt_place = _anchored(_aim, Control.PRESET_CENTER, PROMPT_BELOW)
+	_seen = Kit.inset(_prompt_place, Color(Kit.CREAM, 0.92), 14, Vector2(9, 2))
+	_seen.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var inside := Kit.row(_seen, 5)
+	_seen_icon = Icon.new("tray", 30)
+	inside.add_child(_seen_icon)
+	_seen_left = Kit.title(inside, "", 17)
 	var card := Kit.chunky(_prompt_place)
 	var row := Kit.row(card)
 	_key = _cap()
