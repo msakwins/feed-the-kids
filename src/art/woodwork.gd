@@ -5,12 +5,22 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Config = preload("res://src/game/config.gd")
 
 ## `color`: the wood; `second`: legs and frames; `top`: the laminate. `tones`: how much darker or lighter each
-## board is, in turn. `split`: tops are made of boards, this far apart.
+## board is, in turn. `with`: it comes along with that other style. Of stools, `seat`, `pad` (a cushion) and `leg` can have their own colours. `split`: tops are made of boards, this far apart.
 const STYLES := [
 	{"kind": "boards", "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},  # honey boards, with benches
 	{"kind": "chairs", "color": Color(0.76, 0.51, 0.31), "second": Color(0.24, 0.33, 0.3), "top": Color(0.84, 0.75, 0.6), "tones": [0.0], "split": 0.0, "edge": 0.016, "surface": "wood"},  # a canteen: laminate, plywood chairs, green metal
 	{"kind": "stools", "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0], "split": 0.0, "edge": 0.02, "surface": "smooth"},  # a rounded top, with round stools
 	{"kind": "painted", "color": Color(0.8, 0.58, 0.38), "second": Color(0.2, 0.5, 0.78), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},  # the benches, on blue legs
+	{"kind": "painted", "look": "yellow", "with": 3, "color": Color(0.8, 0.58, 0.38), "second": Color(0.95, 0.72, 0.2), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},
+	{"kind": "painted", "look": "red", "with": 3, "color": Color(0.8, 0.58, 0.38), "second": Color(0.86, 0.36, 0.26), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},
+	{"kind": "painted", "look": "cream", "with": 3, "color": Color(0.8, 0.58, 0.38), "second": Color(0.93, 0.88, 0.78), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},
+	{"kind": "painted", "look": "green", "with": 3, "color": Color(0.8, 0.58, 0.38), "second": Color(0.45, 0.68, 0.5), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},
+	{"kind": "painted", "look": "sky", "with": 3, "color": Color(0.8, 0.58, 0.38), "second": Color(0.55, 0.78, 0.86), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},
+	{"kind": "painted", "look": "brown", "with": 3, "color": Color(0.8, 0.58, 0.38), "second": Color(0.45, 0.28, 0.18), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},
+	{"kind": "stools", "look": "blue", "with": 2, "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0], "split": 0.0, "edge": 0.02, "surface": "smooth", "seat": Color(0.2, 0.5, 0.78), "dots": [Color(0.8, 0.58, 0.38), Color(0.2, 0.5, 0.78)]},
+	{"kind": "stools", "look": "pad", "with": 2, "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0], "split": 0.0, "edge": 0.02, "surface": "smooth", "pad": Color(0.95, 0.72, 0.2), "dots": [Color(0.8, 0.58, 0.38), Color(0.95, 0.72, 0.2)]},
+	{"kind": "stools", "look": "cream", "with": 2, "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0], "split": 0.0, "edge": 0.02, "surface": "smooth", "leg": Color(0.93, 0.88, 0.78), "dots": [Color(0.8, 0.58, 0.38), Color(0.93, 0.88, 0.78)]},
+	{"kind": "stools", "look": "square", "with": 2, "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0], "split": 0.0, "edge": 0.02, "surface": "smooth", "corner": 0.07, "dots": [Color(0.8, 0.58, 0.38), Color(0.736, 0.534, 0.35)]},
 ]
 const FOR_SHELVES := 2  # shelves only come in the first ones
 const TUBE := 0.019
@@ -21,6 +31,11 @@ var _style: Dictionary
 var _flat: Node3D  # boards that lie: the grain runs along x
 var _up: Node3D  # boards that stand: turned, so that it runs up
 var _count := 0
+
+
+## The style it comes with.
+static func family(style: int) -> int:
+	return STYLES[style].get("with", style)
 
 
 func _init(parent: Node3D, style: int) -> void:
@@ -129,7 +144,7 @@ func _spread_leg(from: Vector3, foot: Vector3, thick: float) -> void:
 
 ## `name`: the same for all that are made alike, put together only once.
 func _done(name: String) -> void:
-	name = "wood|%s|%s" % [_style.kind, name]
+	name = "wood|%s%s|%s" % [_style.kind, _style.get("look", ""), name]
 	Shapes.merge(_flat, name + "|flat")
 	Shapes.merge(_up, name + "|up")
 
@@ -164,14 +179,16 @@ func _table_boards(size: Vector2, height: float, bench_height: float, bench_z: f
 
 
 func _table_stools(size: Vector2, height: float, seat: float, away: float) -> void:
-	_plate(Vector3(size.x, 0.055, size.y), Vector3(0, height - 0.0275, 0), 0.26, _style.color, "smooth")
+	_plate(Vector3(size.x, 0.055, size.y), Vector3(0, height - 0.0275, 0), 0.1 if _style.has("corner") else 0.26, _style.color, "smooth")
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			_wooden_leg(Vector3(x * (size.x / 2.0 - 0.3), height - 0.05, z * (size.y / 2.0 - 0.24)), Vector3(x * (size.x / 2.0 - 0.2), 0, z * (size.y / 2.0 - 0.15)), 0.042)
 	for x: float in [-Config.SEAT_X, Config.SEAT_X]:
 		for z: float in [-away, away]:
 			var at := Vector3(x, 0, z)
-			_plate(Vector3(0.38, 0.05, 0.38), at + Vector3(0, seat - 0.025, 0), 0.188, _style.color, "smooth")
+			_plate(Vector3(0.38, 0.05, 0.38), at + Vector3(0, seat - 0.025, 0), _style.get("corner", 0.188), _style.get("seat", _style.color), "smooth")
+			if _style.has("pad"):
+				_plate(Vector3(0.35, 0.05, 0.35), at + Vector3(0, seat + 0.012, 0), 0.173, _style.pad, "smooth")
 			for i in 4:
 				var out := Vector3(1, 0, 0).rotated(Vector3.UP, (i + 0.5) * PI / 2.0)
 				_wooden_leg(at + out * 0.11 + Vector3(0, seat - 0.04, 0), at + out * 0.19, 0.026)
@@ -181,7 +198,7 @@ func _table_stools(size: Vector2, height: float, seat: float, away: float) -> vo
 func _wooden_leg(from: Vector3, foot: Vector3, thick: float) -> void:
 	var high := from.distance_to(foot)
 	var p := PackedVector2Array([Vector2(0, high / 2.0), Vector2(thick, high / 2.0), Vector2(thick * 0.6, -high / 2.0 + 0.01), Vector2(thick * 0.5, -high / 2.0), Vector2(0, -high / 2.0)])
-	var it := Shapes.part(_flat, Shapes.lathe(p, 20), (from + foot) / 2.0, _style.second, "smooth")
+	var it := Shapes.part(_flat, Shapes.lathe(p, 20), (from + foot) / 2.0, _style.get("leg", _style.second), "smooth")
 	it.quaternion = Quaternion(Vector3.UP, (from - foot).normalized())
 
 

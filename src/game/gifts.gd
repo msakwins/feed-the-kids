@@ -30,7 +30,7 @@ const BEFORE := [
 const WEEK := ["dish", "clothes", "abroad", "furniture", "sweet"]
 const INSTEAD := ["clothes", "furniture", "dish", "sweet"]  # …and once none is left. Dishes from elsewhere wait for a Wednesday
 const TO_WEAR := ["hat", "outfit"]
-const TABLES := ["Bancs en bois", "Chaises d'école", "Tabourets ronds", "Bancs bleus"]  # the styles of woodwork.gd
+const TABLES := ["Bancs en bois", "Chaises d'école", "Tabourets ronds", "Bancs colorés"]  # the first styles of woodwork.gd, the others come along with one of these
 
 
 ## What a day brings the first time it is won, for the next one, with the MACHINES of that one, the last to come at the end (`owned`). When

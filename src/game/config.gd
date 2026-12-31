@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-31.61"
+const VERSION := "2026-12-31.62"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -334,6 +334,7 @@ const DECOR := {
 	"neon_cream": {"name": "Plafonnier crème", "price": 20, "size": Vector3(1.36, 0.12, 0.44), "ceiling": true},
 	"neon_round": {"name": "Plafonnier rond", "price": 20, "size": Vector3(0.8, 0.14, 0.8), "ceiling": true},
 	"neon_tubes": {"name": "Néons", "price": 20, "size": Vector3(1.4, 0.12, 0.3), "ceiling": true},
+	"neon_wood": {"name": "Plafonnier en bois", "price": 20, "size": Vector3(0.87, 0.11, 0.87), "ceiling": true},
 	"lamps_enamel": {"name": "Lampes émaillées", "price": 30, "size": Vector3(1.5, 0.84, 0.4), "ceiling": true},
 	"lamps_woven": {"name": "Lampes en rotin", "price": 35, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
 	"lamps_glass": {"name": "Lampes en verre", "price": 40, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},

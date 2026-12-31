@@ -122,7 +122,7 @@ static func build(kind: String, parent: Node3D) -> void:
 			_aquarium(to)
 		"hamsters":
 			HamsterCage.build(to)
-		"neon", "neon_cream", "neon_round", "neon_tubes":
+		"neon", "neon_cream", "neon_round", "neon_tubes", "neon_wood":
 			_neon(kind, to, false)
 		"lamps_enamel", "lamps_woven", "lamps_glass":
 			_hanging_lamps(to, kind)
@@ -238,6 +238,12 @@ static func _neon(kind: String, to: Node3D, lit: bool) -> Array[MeshInstance3D]:
 			for x: float in [-0.64, 0.64]:
 				for z: float in [-0.075, 0.075]:
 					Shapes.rbox(to, Vector3(0.07, 0.085, 0.085), Vector3(x, -0.065, z), RING, 0.02, "enamel")
+		["neon_wood", false]:
+			for k: float in [-0.4, 0.4]:
+				Shapes.rbox(to, Vector3(0.07, 0.11, 0.87), Vector3(k, -0.045, 0), OAK, 0.02, "smooth")
+				Shapes.rbox(to, Vector3(0.87, 0.11, 0.07), Vector3(0, -0.045, k), OAK, 0.02, "smooth")
+		["neon_wood", true]:
+			out.append(Shapes.rbox(to, Vector3(0.76, 0.05, 0.76), Vector3(0, -0.045, 0), Color.WHITE, 0.01))
 		["neon_tubes", true]:
 			for z: float in [-0.075, 0.075]:
 				out.append(Shapes.rbox(to, Vector3(1.24, 0.06, 0.06), Vector3(0, -0.075, z), Color.WHITE, 0.029))

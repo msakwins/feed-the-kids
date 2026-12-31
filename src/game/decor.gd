@@ -33,7 +33,7 @@ const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 const STEP := 0.2  # between two places tried for what has to move
 const LOOKS_EVERY := 0.5  # seconds
 const TREE_BY_WALL := Vector2(0.8, -11.02)  # from the right wall of the hall to the middle of the Christmas tree, and its z
-const LAMPS := ["neon", "neon_cream", "neon_round", "neon_tubes"]  # the light of a room comes from those
+const LAMPS := ["neon", "neon_cream", "neon_round", "neon_tubes", "neon_wood"]  # the light of a room comes from those
 const FIRST_LAMP := "neon"
 const KITCHEN_MENU_AT := [0.6, 0.0, -1.3, -3.2, -5.0]  # along the back wall, the best first
 

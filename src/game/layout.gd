@@ -65,6 +65,7 @@ const Progress = preload("res://src/game/progress.gd")
 const Hands = preload("res://src/game/hands.gd")
 const Items = preload("res://src/game/items.gd")
 const Seats = preload("res://src/game/seats.gd")
+const Woodwork = preload("res://src/art/woodwork.gd")
 const Gifts = preload("res://src/game/gifts.gd")
 const Ways = preload("res://src/game/ways.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
@@ -1178,7 +1179,7 @@ func _next_style(piece: String) -> int:
 
 func styles_there(piece: String) -> Array:
 	var what := "tables" if _is_table(piece) else piece
-	return range(_styled[piece].STYLES.size()).filter(func(style): return style == style_of(piece) or not is_locked([what, style]))
+	return range(_styled[piece].STYLES.size()).filter(func(style): return style == style_of(piece) or not is_locked([what, Woodwork.family(style) if what == "tables" else style]))
 
 
 ## Still to be won, see gifts.gd.
@@ -1188,7 +1189,7 @@ func is_locked(gift: Array) -> bool:
 
 ## What a day brings, seen from here: the tables are those that were not chosen first.
 func gift_here(gift: Array) -> Array:
-	return Gifts.other_tables(gift, first_tables if first_tables >= 0 else style_of("hall_0"))
+	return Gifts.other_tables(gift, first_tables if first_tables >= 0 else Woodwork.family(style_of("hall_0")))
 
 
 ## Host: new decor waits in the inventory.
