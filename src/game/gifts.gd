@@ -1,5 +1,5 @@
 extends RefCounted
-## What each new day brings once it has a star: a recipe, the next day something to wear, then furniture, and so on.
+## What each new day brings once it has a star: a recipe, something to wear or furniture, always on the same days of the week.
 ## The recipes and the furniture are the canteen's; what cooks wear is each player's own (settings.gd).
 
 const Config = preload("res://src/game/config.gd")
@@ -26,32 +26,38 @@ const BEFORE := [
 	["decor", "books"], ["hat", 8], ["decor", "rug"], ["outfit", 4], ["decor", "lamps_enamel"],
 	["hat", 7], ["decor", "map"], ["outfit", 6], ["decor", "aquarium"], ["outfit", 3],
 ]
-const WEDNESDAY := 2  # also in calendar.gd, which reads this file
+## What comes from Monday to Friday: a French dish, clothes, a dish from elsewhere, furniture, a dessert or a starter…
+const WEEK := ["dish", "clothes", "abroad", "furniture", "sweet"]
+const INSTEAD := ["clothes", "furniture", "dish", "sweet"]  # …and once none is left. Dishes from elsewhere wait for a Wednesday
 const TO_WEAR := ["hat", "outfit"]
 const TABLES := ["Bancs en bois", "Chaises d'école"]  # the styles of woodwork.gd
 
 
-## What a day brings the first time it is won, with the MACHINES of the next one, the last to come at the end (`owned`). When nothing is left
-## of its kind, one of the next kind. Empty when there is nothing at all.
+## What a day brings the first time it is won, for the next one, with the MACHINES of that one, the last to come at the end (`owned`). When
+## nothing is left of its kind, one of another kind. Empty when there is nothing at all.
 static func next(progress: RefCounted, level: int, owned: Array) -> Array:
-	if (level + 1) % Config.DAYS.size() == WEDNESDAY:  # a dish from elsewhere, for the day they are cooked
-		var from_elsewhere := Menu.ABROAD.filter(func(dish): return not dish in progress.recipes and can_make(dish, owned))
-		if not from_elsewhere.is_empty():
-			return ["recipe", from_elsewhere[0]]
-	for i in 3:
-		var some := _left(progress, (level + i) % 3, owned, level + 1)
+	var kind: String = WEEK[(level + 1) % Config.DAYS.size()]
+	for each: String in [kind] + INSTEAD:
+		var some := _left(progress, each, owned, level + 1)
 		if not some.is_empty():
 			return some[0]
 	return []
 
 
 ## `tomorrow`: the day it is for. Desserts and starters are not served in the first weeks.
-static func _left(progress: RefCounted, turn: int, owned: Array, tomorrow: int) -> Array:
-	if turn > 0:
-		return [CLOTHES, FURNITURE][turn - 1].filter(func(gift): return not has(progress, gift))
-	var dishes := RECIPES.keys().filter(func(dish): return not dish in progress.recipes and not dish in Menu.ABROAD and can_make(dish, owned) and not (dish in Menu.DESSERTS and tomorrow < Config.DESSERTS_FROM or dish in Menu.STARTERS and tomorrow < Config.STARTERS_FROM))
-	for kind: String in owned.slice(-1):  # for the last machine first
-		var its := dishes.filter(func(dish): return kind in RECIPES[dish])
+static func _left(progress: RefCounted, kind: String, owned: Array, tomorrow: int) -> Array:
+	if kind in ["clothes", "furniture"]:
+		return (CLOTHES if kind == "clothes" else FURNITURE).filter(func(gift): return not has(progress, gift))
+	var dishes := RECIPES.keys().filter(func(dish): return not dish in progress.recipes and can_make(dish, owned))
+	match kind:
+		"abroad":
+			dishes = Menu.ABROAD.filter(func(dish): return dish in dishes)
+		"sweet":
+			dishes = dishes.filter(func(dish): return dish in Menu.DESSERTS and tomorrow >= Config.DESSERTS_FROM or dish in Menu.STARTERS and tomorrow >= Config.STARTERS_FROM)
+		_:
+			dishes = dishes.filter(func(dish): return not dish in Menu.ABROAD + Menu.DESSERTS + Menu.STARTERS)
+	for machine: String in owned.slice(-1) if kind != "abroad" else []:  # for the last machine first
+		var its := dishes.filter(func(dish): return machine in RECIPES[dish])
 		if not its.is_empty():
 			dishes = its
 	return dishes.map(func(dish): return ["recipe", dish])

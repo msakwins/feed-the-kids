@@ -368,7 +368,10 @@ func keys(target: Node) -> bool:
 		if Input.is_action_just_pressed("restart"):
 			game.worktop.turn()
 		elif Input.is_action_just_pressed("throw") and can_store():
+			var kind: String = game.worktop.held()
 			game.worktop.put_back()
+			if not kind in stored:
+				ask(["store", kind])
 	elif game.robots.is_holding():
 		if Input.is_action_just_pressed("restart"):
 			game.robots.turn()
@@ -539,6 +542,10 @@ func _keep_free(in_hall: bool, piece := "") -> Array:
 	return KEEP_FREE + [Rect2(PASSAGE.position + Vector2(kitchen_right(), 0), PASSAGE.size)]
 
 
+func is_kept_free(area: Rect2, in_hall: bool) -> bool:
+	return _pieces.has_all(HALL_THINGS) and _keep_free(in_hall).any(area.intersects)  # not while the hall is being built
+
+
 func _by_right_wall() -> Array:
 	var painting := Vector2(hall_right(), SecretRoom.PAINTING_Z[1 if Config.is_big(school) else 0])
 	return [Rect2(BY_PAINTING.position + painting, BY_PAINTING.size), Rect2(BY_TOILETS.position + Vector2(hall_right(), 0), BY_TOILETS.size)]
@@ -661,7 +668,14 @@ func stars() -> int:
 ## Does the shop sell it yet? `kind`: see Config.SHOP_DAYS.
 func is_for_sale(kind: String) -> bool:
 	var today: int = game.progress.next_day() if game.network.is_host() else _host_day
+	if lacks_first(kind):
+		return false
 	return game.service.all_machines or today + 1 >= Config.SHOP_DAYS.get(kind, 0) or game.robots.has(kind)
+
+
+## A second one of a machine they have not unlocked yet?
+func lacks_first(kind: String) -> bool:
+	return Config.MORE.has(kind) and Config.MACHINES.has(Config.model(kind)) and not Config.model(kind) in game.service.owned
 
 
 ## The machine that was unlocked, until the end of the day it comes on.
@@ -786,7 +800,7 @@ func _make(change: Array) -> void:
 					_show_counters()
 					_show_machines()
 		["store", var piece]:
-			if _pieces.has(piece) and piece != _held and _may_store(piece):
+			if (_pieces.has(piece) and piece != _held or game.worktop.has(piece) and not game.worktop.holds(piece)) and _may_store(piece):
 				stored.append(piece)
 				_show_counters()
 				_show_machines()
@@ -1013,7 +1027,7 @@ func _stored(what: String) -> Array:
 
 ## Can what this cook holds go there?
 func can_store() -> bool:
-	return game.worktop.holds_new() or _held != "" and not _buying and (_held in stored or _may_store(_held))
+	return game.worktop.holds_new() or game.worktop.is_holding() and _may_store(game.worktop.held()) or _held != "" and not _buying and (_held in stored or _may_store(_held))
 
 
 ## One table stays, and a counter for each small machine. Nothing lies on what goes, nor cooks on it.
@@ -1053,24 +1067,42 @@ func take_out(what: String) -> void:
 
 ## The floor under the tables, a held one too, the trolleys, the decor, and what is behind the right wall.
 func _hall_floor() -> Array:
+	return _hall_without_decor() + game.decor.floor_taken()
+
+
+func _hall_without_decor() -> Array:
 	var taken := Config.TROLLEYS.map(func(at): return Rect2(Vector2(at.x, at.z) - Config.TROLLEY_AREA / 2.0, Config.TROLLEY_AREA))
 	taken.append(Rect2(hall_right(), HALL.position.y - 1.0, 12.0, 12.0))
 	for i in _hall_tables.size():
 		if _hall_tables[i].visible:
 			taken.append(_footprint("hall_%d" % i))
-	return taken + HALL_THINGS.map(_footprint) + game.decor.floor_taken()
+	return taken + HALL_THINGS.map(_footprint)
 
 
 ## Kids must be able to walk to every seat, with what is held where it is. `place` says what and where.
 func kids_can_walk(place: Array) -> bool:
 	if _tried.is_empty() or _tried[0] != place:
-		var ways := Ways.new()
-		ways.furnish(_hall_floor())
-		var seats := Seats.new()
-		seats.furnish(_hall_tables.filter(func(table): return table.visible).map(func(table): return table.global_transform))
-		var stops: Array = seats.all().map(Seats.floor_spot) + [in_place("water", Config.TAP), in_place("water", Config.CARAFE_RACK), in_place("cold_1", Vector2(0, Config.BUFFET_STOP))]
-		_tried = [place, stops.all(func(stop): return ways.can_reach(Config.ENTRANCE, stop))]
+		_tried = [place, _reach_all(_hall_floor())]
 	return _tried[1]
+
+
+## With these areas for all the decor?
+func leaves_ways(areas: Array) -> bool:
+	return not _pieces.has_all(HALL_THINGS) or _reach_all(_hall_without_decor() + areas)
+
+
+## What the place of the Christmas tree depends on, besides the decor.
+func hall_furniture() -> Array:
+	return _hall_without_decor() if _pieces.has_all(HALL_THINGS) else []
+
+
+func _reach_all(taken: Array) -> bool:
+	var ways := Ways.new()
+	ways.furnish(taken)
+	var seats := Seats.new()
+	seats.furnish(_hall_tables.filter(func(table): return table.visible).map(func(table): return table.global_transform))
+	var stops: Array = seats.all().map(Seats.floor_spot) + [in_place("water", Config.TAP), in_place("water", Config.CARAFE_RACK), in_place("cold_1", Vector2(0, Config.BUFFET_STOP))]
+	return stops.all(func(stop): return ways.can_reach(Config.ENTRANCE, stop))
 
 
 ## The hall changed: `kids_can_walk` has to look again.

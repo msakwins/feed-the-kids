@@ -6,8 +6,9 @@ const Config = preload("res://src/game/config.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const WorkCounter = preload("res://src/world/work_counter.gd")
 
-const NAMES := {"prep_board": "planche", "mixer": "batteur", "cutter": "découpeuse", "peeler": "éplucheuse"}
-const HOMES := {"mixer": ["counter_1", 0], "prep_board": ["counter_2", 0], "cutter": ["counter_3", 0], "peeler": ["counter_4", 0]}  # which counter, quarter turns
+const NAMES := {"prep_board": "planche", "mixer": "batteur", "cutter": "découpeuse", "peeler": "éplucheuse", "prep_board_2": "planche", "mixer_2": "batteur", "cutter_2": "découpeuse"}
+const HOMES := {"mixer": ["counter_1", 0], "prep_board": ["counter_2", 0], "cutter": ["counter_3", 0], "peeler": ["counter_4", 0],
+	"prep_board_2": ["counter_5", 0], "mixer_2": ["counter_6", 0], "cutter_2": ["counter_7", 0]}  # which counter, quarter turns
 const REACH := 3.6  # metres
 const AIMS := 0.45  # how far from the crosshair a counter can be
 const AHEAD := 1.1  # where it is held, while the cook looks at no free counter
@@ -46,7 +47,7 @@ func _is_there(kind: String) -> bool:
 
 ## How many there can be on one day, once the kitchen has `owned` machines.
 func most(owned: Array) -> int:
-	return NAMES.keys().filter(func(kind): return not Config.MACHINES.has(kind) or kind in owned).size()
+	return NAMES.keys().filter(func(kind): return game.layout.owns(kind) if kind in Config.MORE_MACHINES else not Config.MACHINES.has(kind) or kind in owned).size()
 
 
 ## How many of the counters they take.
@@ -132,6 +133,10 @@ func _is_free(place: Array, but := "") -> bool:
 
 func is_holding() -> bool:
 	return _held != ""
+
+
+func held() -> String:
+	return _held
 
 
 func holds(kind: String) -> bool:

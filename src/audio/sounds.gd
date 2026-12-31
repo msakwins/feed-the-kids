@@ -286,8 +286,8 @@ func _on_used(station: Node3D) -> void:
 		spray(station.global_position)
 	elif _broken.get(station.kind, 0) > station.broken_turns():
 		play_at(station, "wrench")
-	elif USED.has(station.kind) and not (station.kind == "bin" and station.count == 0):  # its bag is heard in the hands
-		play_at(station, USED[station.kind])
+	elif USED.has(Config.model(station.kind)) and not (station.kind == "bin" and station.count == 0):  # its bag is heard in the hands
+		play_at(station, USED[Config.model(station.kind)])
 	if station.kind in DOORS:
 		await get_tree().create_timer(DOOR_CLOSES, false).timeout
 		play_at(station, "close", 0.8)
@@ -323,7 +323,7 @@ func _watch_station(station: Node3D, delta: float) -> void:
 		elif station.broken_turns() == 0:
 			play_at(station, "ding")
 		_broken[kind] = station.broken_turns()
-	if kind == "cutter" and station.state == "cooking":
+	if Config.model(kind) == "cutter" and station.state == "cooking":
 		_watch_blade(station)
 	if _loops.has(kind):
 		var player: AudioStreamPlayer3D = _loops[kind]

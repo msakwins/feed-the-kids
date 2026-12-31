@@ -223,6 +223,9 @@ const WARES := {
 	"counters": {"name": "Plan de travail", "count": 4, "more": 1, "levels": [COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER, COUNTER]},
 	"grill_2": {"name": "Plaque", "count": 1, "more": 1, "levels": [{"price": 120, "stars": 0}, {"price": 200, "stars": 0}]},
 	"pot_2": {"name": "Marmite", "count": 1, "more": 1, "levels": [{"price": 150, "stars": 0}]},
+	"prep_board_2": {"name": "Planche", "count": 1, "more": 1, "levels": [{"price": 40, "stars": 0}]},
+	"mixer_2": {"name": "Batteur", "count": 1, "more": 1, "levels": [{"price": 90, "stars": 0}]},
+	"cutter_2": {"name": "Découpeuse", "count": 1, "more": 1, "levels": [{"price": 110, "stars": 0}]},
 	"pantry_2": {"name": "Étagères de réserve", "count": 1, "more": 1, "levels": [{"price": 50, "stars": 0}]},
 	"trolley_2": {"name": "Chariot à plateaux", "count": 1, "more": 1, "levels": [{"price": 60, "stars": 4}]},
 	"plates": {"name": "Assiettes", "count": 8, "more": 2, "levels": [{"price": 20, "stars": 0}, {"price": 30, "stars": 9}, {"price": 40, "stars": 22}, {"price": 50, "stars": 30}]},
@@ -231,9 +234,9 @@ const WARES := {
 }
 const WARES_BEFORE := {"trolley_2": 1, "plates": 1, "glasses": 1, "trays": 1}  # for the canteens that opened when all this was there from the start
 ## The machines that can be bought besides the first one of their kind, one after the other: what is bought -> which they are…
-const MORE := {"grill_2": ["grill_2", "grill_3"], "pot_2": ["pot_2"]}
-const MORE_MACHINES := ["grill_2", "grill_3", "pot_2"]  # …all of them…
-const MODELS := {"grill_2": "grill", "grill_3": "grill", "pot_2": "pot"}  # …and what each is one more of
+const MORE := {"grill_2": ["grill_2", "grill_3"], "pot_2": ["pot_2"], "prep_board_2": ["prep_board_2"], "mixer_2": ["mixer_2"], "cutter_2": ["cutter_2"]}
+const MORE_MACHINES := ["grill_2", "grill_3", "pot_2", "prep_board_2", "mixer_2", "cutter_2"]  # …all of them…
+const MODELS := {"grill_2": "grill", "grill_3": "grill", "pot_2": "pot", "prep_board_2": "prep_board", "mixer_2": "mixer", "cutter_2": "cutter"}  # …and what each is one more of
 ## What the shop does to a machine, twice: to all of that kind. `holds`: how much it takes at once, `time`: seconds it needs, `burn`: seconds before it burns, `was` and `now`: the change, in words.
 const UPGRADES := {
 	"grill": {"name": "Plaque", "levels": [
@@ -281,7 +284,7 @@ const DESSERTS_FROM := 5  # the second Monday
 const STARTERS_FROM := 10  # the third one
 ## The day from which the shop sells each thing, 1 = the first Monday. What is not here is sold from the start: the decor.
 const SHOP_DAYS := {
-	"counters": 2, "plates": 2, "glasses": 2, "trays": 2, "grill_2": 3, "pantry_2": 3, "table": 3, "trolley_2": 5, "pot_2": 10,  # equipment
+	"counters": 2, "plates": 2, "glasses": 2, "trays": 2, "grill_2": 3, "prep_board_2": 3, "mixer_2": 4, "cutter_2": 5, "pantry_2": 3, "table": 3, "trolley_2": 5, "pot_2": 10,  # equipment
 	"school_2": 5, "school_3": 20, "grill": 10, "pot": 10, "fryer": 15, "oven": 15,  # a bigger school, and better machines
 	"sweeper": 5, "washer": 7, "water": 9, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18,  # robots
 }
@@ -358,6 +361,7 @@ const FIXTURES := {
 	"recipes": {"name": "Recettes", "price": 0, "size": Vector3(1.74, 1.2, 0.06), "wall": true},
 	"extinguisher": {"name": "Extincteur", "price": 0, "size": Vector3(0.4, 0.7, 0.26), "wall": true},
 	"shelf": {"name": "Étagère", "price": 0, "size": Vector3(1.76, 0.5, 0.28), "wall": true},
+	"tree": {"name": "Sapin", "price": 0, "size": Vector3(1.5, 2.4, 1.5)},  # at Christmas, with its gifts
 }
 ## Some days, the line goes on strike: no more vegetables, and nobody takes a plate until what they ask for is ready.
 const INSPECTOR_CHANCE := 0.35  # for each day, once they came for the first time

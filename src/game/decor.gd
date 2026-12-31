@@ -30,12 +30,17 @@ const RIGHT_BIG := [["hall_side_right", Rect2(-10.1, 0.0, 1.5, 2.6)], ["hall_sid
 ## Where the hall's own plant stands; layout.gd keeps the rest free.
 const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 const STEP := 0.2  # between two places tried for what has to move
+const LOOKS_EVERY := 0.5  # seconds
+const TREE_BY_WALL := Vector2(0.8, -11.02)  # from the right wall of the hall to the middle of the Christmas tree, and its z
 const KITCHEN_MENU_AT := [0.6, 0.0, -1.3, -3.2, -5.0]  # along the back wall, the best first
 
 var game: Node
 var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away}
 var _nodes: Array = []  # the same, as shown
-var _fixtures := {}  # one of Config.FIXTURES -> {"node", "mount": from the wall to it, "body": for the crosshair, or null}
+var _fixtures := {}  # one of Config.FIXTURES -> {"node", "mount": from its place to it, "body": for the crosshair, or null}
+var _tree_among := []  # what stood in the hall when a place was chosen for the Christmas tree…
+var _tree_spot := Vector2.INF  # …and that place, or nowhere: then nobody minds it
+var _wait := 0.0
 var _held := -1
 var _from := []  # its place before
 var _is_paid := true
@@ -48,6 +53,18 @@ func _ready() -> void:
 	_mark.mesh = BoxMesh.new()
 	_mark.visible = false
 	add_child(_mark)
+
+
+## The Christmas tree makes way when the furniture around it moved.
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _wait > 0.0 or not _fixtures.has("tree") or _entry("tree") >= 0 or not _fixtures.tree.node.is_visible_in_tree():
+		return
+	_wait = LOOKS_EVERY
+	var among := _tree_among
+	_tree_home()
+	if among != _tree_among:
+		_show_fixture("tree")
 
 
 static func about(kind: String) -> Dictionary:
@@ -77,6 +94,8 @@ func first_place(kind: String) -> Transform3D:
 func _home(kind: String) -> Array:
 	var walls := _wall_places()
 	match kind:
+		"tree":
+			return _tree_home()
 		"menu":
 			return [0.0, 1.9, walls.hall_far, 0]
 		"notices":
@@ -96,6 +115,30 @@ func _home(kind: String) -> Array:
 		"extinguisher":
 			return [walls.right, 1.3, minf(3.2, walls.back - 0.75), 3]
 	return [walls.right - 0.04, 1.8, 0.5, 3]  # the recipes
+
+
+## In the corner of the hall, or the closest place to its left where nothing stands and kids can still go everywhere.
+## `but`: a piece not to look at, like the held one.
+func _tree_home(but := -1) -> Array:
+	var first := Vector2(game.layout.hall_right() - TREE_BY_WALL.x, TREE_BY_WALL.y)
+	var others := range(all.size()).filter(func(k): return k != but and k != _held and not all[k].place.is_empty() and _stands(all[k].kind) and all[k].kind != "tree").map(_area)
+	var there: Array = [first, others, game.layout.hall_furniture()]
+	if there != _tree_among:
+		_tree_among = there
+		_tree_spot = Vector2.INF
+		for i in 24:
+			var spot := first - Vector2(i * STEP, 0)
+			var area := _area_at("tree", spot, 0)
+			if game.layout.has_room(area) and not game.layout.is_kept_free(area, true) and not others.any(area.intersects) and game.layout.leaves_ways(others + [area]):
+				_tree_spot = spot
+				break
+	var at := _tree_spot if _tree_spot.is_finite() else first
+	return [at.x, Blocks.HALL_FLOOR, at.y, 0]
+
+
+## The node of one of them, to show something else there.
+func fixture(kind: String) -> Node3D:
+	return _fixtures[kind].node
 
 
 ## The first of these places along the back wall of the kitchen where nothing hangs that was put there before.
@@ -128,7 +171,7 @@ func _show_fixture(kind: String) -> void:
 	var is_held: bool = is_holding() and all[_held].kind == kind
 	if it.body != null:
 		it.body.transform = at
-		it.body.collision_layer = 1 if game.layout.editing and not is_held and it.node.is_visible_in_tree() else 0
+		it.body.collision_layer = 1 if (game.layout.editing or _stands(kind) and (_entry(kind) >= 0 or _tree_spot.is_finite())) and not is_held and it.node.is_visible_in_tree() else 0
 	elif it.get("is_solid", true) == is_held:  # its own body
 		it.is_solid = not is_held
 		for shape: CollisionShape3D in it.node.find_children("*", "CollisionShape3D", true, false):
@@ -484,7 +527,7 @@ func _has_room(i: int) -> bool:
 
 
 func _meets_another(i: int) -> bool:
-	if is_for_walls(all[i].kind) and _meets_fixture(i):
+	if is_for_walls(all[i].kind) and _meets_fixture(i) or _stands(all[i].kind) and _fixtures_at_home().any(func(kind): return _stands(kind) and _area_at(kind, _spot_of(_tree_home(i)), 0).intersects(_area(i))):
 		return true
 	for k in all.size():
 		if k == i or k == _held or all[k].place.is_empty() or is_for_walls(all[k].kind) != is_for_walls(all[i].kind):
@@ -492,6 +535,8 @@ func _meets_another(i: int) -> bool:
 		if is_for_walls(all[i].kind):
 			if all[k].place[3] == all[i].place[3] and absf(_depth(k) - _depth(i)) < TOUCH and _wall_area(i).intersects(_wall_area(k)):
 				return true
+		elif not _is_seen(k):
+			continue
 		elif _stands(all[k].kind) == _stands(all[i].kind) and _hangs(all[k].kind) == _hangs(all[i].kind) and _area(i).intersects(_area(k)):  # a rug goes under everything but another rug
 			return true
 	return false
@@ -683,7 +728,21 @@ func _area_at(kind: String, spot: Vector2, turns: int) -> Rect2:
 
 ## The floor under the pieces that stand on it.
 func floor_taken() -> Array:
-	return range(all.size()).filter(func(i): return not all[i].place.is_empty() and _stands(all[i].kind)).map(_area)
+	var out := range(all.size()).filter(func(i): return not all[i].place.is_empty() and _stands(all[i].kind) and _is_seen(i)).map(_area)
+	for kind: String in _fixtures_at_home().filter(_stands):
+		var area := _area_at(kind, _spot_of(_home(kind)), 0)
+		if _tree_spot.is_finite():
+			out.append(area)
+	return out
+
+
+func _spot_of(place: Array) -> Vector2:
+	return Vector2(place[0], place[2])
+
+
+## The Christmas tree is only there at Christmas.
+func _is_seen(i: int) -> bool:
+	return not _fixtures.has(all[i].kind) or _fixtures[all[i].kind].node.is_visible_in_tree()
 
 
 # --- When the school changes ---

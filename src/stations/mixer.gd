@@ -57,7 +57,7 @@ func reset() -> void:
 
 
 func used_today() -> bool:
-	return not _today().is_empty()
+	return super() if kind in Config.MORE_MACHINES else not _today().is_empty()
 
 
 func refresh() -> void:
@@ -132,7 +132,7 @@ func _use(peer: int, hand) -> void:
 
 
 func _output() -> Dictionary:
-	return {"t": _mix(), "n": Menu.helpings(_mix(), count)}
+	return {"t": _mix(), "n": Menu.helpings(_mix(), count, game.service.all_foods())}
 
 
 ## Every dish that can still come out, for what is in or in the hands: [its picture, what it needs: [ingredient, is it in?]].

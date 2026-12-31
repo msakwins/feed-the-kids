@@ -102,6 +102,9 @@ const STATIONS := [
 	["prep_board", PrepBoard, Vector3(0.6, 0.04, 0.66), Vector3.UP, Color.TRANSPARENT],
 	["mixer", Mixer, Vector3(0.44, 0.6, 0.62), Vector3.UP, Color.TRANSPARENT],
 	["cutter", Cutter, Vector3(0.56, 0.16, 0.62), Vector3.UP, Color.TRANSPARENT],
+	["prep_board_2", PrepBoard, Vector3(0.6, 0.04, 0.66), Vector3.UP, Color.TRANSPARENT],
+	["mixer_2", Mixer, Vector3(0.44, 0.6, 0.62), Vector3.UP, Color.TRANSPARENT],
+	["cutter_2", Cutter, Vector3(0.56, 0.16, 0.62), Vector3.UP, Color.TRANSPARENT],
 	["peeler", Peeler, Vector3(0.6, 0.18, 0.62), Vector3.UP, Color.TRANSPARENT],
 	# On the counter.
 	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-3.72, 0.79, -2.72), Color.TRANSPARENT],

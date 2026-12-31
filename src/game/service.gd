@@ -608,7 +608,7 @@ func _tick_breaks() -> void:
 
 func break_down(kind: String) -> void:
 	game.stations[kind].break_down()
-	game.network.announce("En panne · " + game.layout.NAMES[kind])
+	game.network.announce("En panne · " + game.layout.NAMES.get(kind, game.worktop.NAMES.get(kind, "")))
 
 
 ## All the levers are up again.

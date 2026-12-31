@@ -68,6 +68,11 @@ func _build_walls() -> void:
 	Props.clock(_clock, Vector3.ZERO, 0.0)
 	for it: Array in [["menu", _board], ["notices", _notices], ["clock_hall", _clock]]:
 		game.decor.add_fixture(it[0], it[1], false)
+	var tree := Node3D.new()  # season_decor.gd brings it at Christmas
+	tree.visible = false
+	tree.transform = game.decor.first_place("tree")
+	add_child(tree)
+	game.decor.add_fixture("tree", tree, false)
 	for kind: String in ["window_1", "window_2", "window_3"]:
 		var window := SeasonWindow.new()
 		window.name = kind

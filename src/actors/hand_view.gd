@@ -407,9 +407,9 @@ func _build(hand: Dictionary) -> void:
 		"napolitana":
 			_big_dish("tomato_pasta", hand.n)
 		"grated_carrots":
-			_in_pan("grated", Food.CARROT_PEELED, 300, hand.n)
+			_in_pan("grated", Food.CARROT_PEELED, 300, hand.n, Config.TRAY)
 		"cucumbers":
-			_in_pan("cucumber", Food.CUCUMBER, 110, hand.n)
+			_in_pan("cucumber", Food.CUCUMBER, 110, hand.n, Config.TRAY)
 		"boiled_pasta", "drained_pasta", "boiled_spaghetti", "drained_spaghetti":
 			_in_pot(Items.STRAINS.has(hand.t), "spaghetti" in hand.t)
 		"carbonara":
@@ -780,10 +780,10 @@ func _one_of_many(put: Callable, at: Vector3) -> void:
 		Settle.whole(on, key)
 
 
-## Loose cooked food filling a serving tray; `n` pieces make a full one.
-func _in_pan(kind: String, color: Color, n: int, portions: int) -> void:
+## Loose cooked food filling a serving tray; `n` pieces make a full one, of `most` helpings.
+func _in_pan(kind: String, color: Color, n: int, portions: int, most := Config.BATCH) -> void:
 	_pan()
-	Food.heap(_items, Vector3(0, PAN_FLOOR, 0), kind, color, n, PAN - Vector2.ONE * 0.03, false).show_part(minf(portions / float(Config.BATCH), 1.0))
+	Food.heap(_items, Vector3(0, PAN_FLOOR, 0), kind, color, n, PAN - Vector2.ONE * 0.03, false).show_part(minf(portions / float(most), 1.0))
 
 
 ## The same with a dish from the pot, see big_dish.gd.

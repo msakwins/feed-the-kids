@@ -434,7 +434,7 @@ func _was_to_be() -> String:
 
 
 func _output() -> Dictionary:
-	return {"t": recipes[what], "n": Menu.helpings(recipes[what], count)}
+	return {"t": recipes[what], "n": Menu.helpings(recipes[what], count, game.service.all_foods())}
 
 
 func _look() -> Array:

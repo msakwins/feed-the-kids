@@ -18,18 +18,15 @@ const CEILING := 2.98
 const LEFT := -6.92
 const HALL_BACK := -11.82
 const HALL_FRONT := -3.4
-const TREE := Vector3(5.7, 0.0, -10.9)
-const SMALL_HALL := 4.9  # x of its right wall, for these places
-const TREE_IN_SMALL_HALL := Vector3(4.12, 0.0, -11.12)
-const GIFTS_IN_SMALL_HALL := [Vector3(3.2, 0, -11.35), Vector3(3.3, 0, -10.85), Vector3(4.4, 0, -10.05), Vector3(4.1, 0, -10.2)]
+const SMALL_HALL := 4.9  # x of its right wall, for the cupboard
 const TREE_HIGH := 2.3
 const SMALL_TREE := Vector3(0.45, 0.97, 0.05)  # on the fridge
 const SMALL_TREE_HIGH := 0.45
-const GIFTS := [  # where, size, colour, ribbon, turned
-	[Vector3(4.6, 0, -10.8), Vector3(0.36, 0.26, 0.3), Christmas.RED, Christmas.IVORY, 0.3],
-	[Vector3(5.0, 0, -10.2), Vector3(0.26, 0.18, 0.26), Christmas.IVORY, Christmas.FIR, -0.4],
-	[Vector3(5.6, 0, -9.95), Vector3(0.3, 0.34, 0.3), Christmas.BLUE, Christmas.GOLD, 0.2],
-	[Vector3(4.2, 0, -10.5), Vector3(0.22, 0.16, 0.22), Christmas.GOLD, Christmas.RED, 0.9],
+const GIFTS := [  # where, from the foot of the tree, size, colour, ribbon, turned
+	[Vector3(-0.52, 0, 0.42), Vector3(0.34, 0.26, 0.28), Christmas.RED, Christmas.IVORY, 0.3],
+	[Vector3(0.0, 0, 0.58), Vector3(0.26, 0.18, 0.26), Christmas.IVORY, Christmas.FIR, -0.2],
+	[Vector3(0.5, 0, 0.46), Vector3(0.28, 0.32, 0.28), Christmas.BLUE, Christmas.GOLD, 0.2],
+	[Vector3(-0.6, 0, -0.02), Vector3(0.2, 0.16, 0.2), Christmas.GOLD, Christmas.RED, 0.4],
 ]
 const CUPBOARD := Vector3(4.5, 0, -11.72)
 const CUPBOARD_IN_SMALL_HALL := Vector3(3.98, 0, -11.72)
@@ -67,6 +64,7 @@ func refresh() -> void:
 	var shows := [Seasons.now, is_christmas]
 	if shows != _shows:
 		_shows = shows
+		_show_tree(is_christmas)
 		_walls = []
 		if _rooms.has("kitchen"):
 			_rooms.kitchen.visible = is_christmas
@@ -105,18 +103,10 @@ func _show(room: String, build: Callable) -> void:
 		_hang_wreath(all, wreath)
 	for piece: GeometryInstance3D in all.find_children("*", "GeometryInstance3D", true, false):
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # close to the ceiling lights, they would cover the walls
-	if all.has_meta("halos") and room == "hall":
-		Shapes.shadow(all, Vector2(1.3, 1.3), _tree_at() + Vector3(0, Blocks.HALL_FLOOR, 0), 0.6, 0.35)
-	if all.has_meta("halos"):
-		Christmas.show_halos(all)
 	if room == "hall":
 		Lighting.belongs_to_hall(all)
 	if game.decor != null:
 		game.decor.hide_covered()
-
-
-func _tree_at() -> Vector3:
-	return _in_small_hall(TREE_IN_SMALL_HALL) if not Config.is_big(game.layout.school) else TREE
 
 
 ## Its right wall moves too.
@@ -129,12 +119,6 @@ func _hall(to: Node3D, right: float) -> void:
 	Christmas.garland(to, Vector3(LEFT, HIGH, HALL_BACK), Vector3(LEFT, HIGH, HALL_FRONT), Vector3.RIGHT)
 	Christmas.garland(to, Vector3(right - 0.08, HIGH, HALL_BACK), Vector3(right - 0.08, HIGH, HALL_FRONT), Vector3.LEFT)
 	_wreaths.append([Vector3(-2.2, 2.0, -11.93), 0.0, 0.25])
-	_tree(to, _tree_at(), TREE_HIGH)
-	for i in GIFTS.size():
-		var gift: Array = GIFTS[i]
-		var it := Shapes.pivot(to, _in_small_hall(GIFTS_IN_SMALL_HALL[i]) if not Config.is_big(game.layout.school) else gift[0])
-		it.rotation.y = gift[4]
-		Christmas.gift(it, gift[1], gift[2], gift[3])
 
 
 ## `walls`: x of the right one and z of the back one. A small kitchen only gets a garland.
@@ -159,10 +143,24 @@ func _hang_wreath(to: Node3D, it: Array) -> void:
 	wreath.add_to_group("gives_way")
 
 
-func _tree(to: Node3D, at: Vector3, high: float) -> void:
-	var tree := Shapes.pivot(to, at)
-	Christmas.tree(tree, high)
-	to.set_meta("halos", to.get_meta("halos", []) + tree.get_meta("halos").map(func(light): return [light[0] + at, light[1], light[2]]))
+## With its gifts around it. Cooks move it like the rest of the decor (decor.gd), and kids walk around it.
+func _show_tree(is_there: bool) -> void:
+	var tree: Node3D = game.decor.fixture("tree")
+	if is_there and tree.get_child_count() == 0:
+		Christmas.tree(tree, TREE_HIGH)
+		for gift: Array in GIFTS:
+			var it := Shapes.pivot(tree, gift[0])
+			it.rotation.y = gift[4]
+			Christmas.gift(it, gift[1], gift[2], gift[3])
+		Shapes.merge(tree)
+		for piece: GeometryInstance3D in tree.find_children("*", "GeometryInstance3D", true, false):
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Shapes.shadow(tree, Vector2(1.3, 1.3), Vector3.ZERO, 0.6, 0.35)
+		Christmas.show_halos(tree)
+	tree.visible = is_there
+	game.decor.show_fixtures()
+	game.decor.light("tree")
+	game.layout.forget_walk()
 
 
 # --- The other seasons, or winter without Christmas ---

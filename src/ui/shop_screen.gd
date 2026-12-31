@@ -11,7 +11,7 @@ const Icon = preload("res://src/ui/icon.gd")
 
 const CARD := Vector2(1140, 500)
 const EDGE := 34
-const TAB := Vector2(210, 56)
+const TAB := Vector2(236, 56)
 const THING := Vector2(258, 430)
 const PICTURE := Vector2(226, 200)
 const SMALL := Vector2(188, 133)  # the same for all the rest, three lines of four
@@ -23,7 +23,7 @@ const MACHINE := Vector2(400, 98)
 const DETAILS := Vector2(384, 430)
 const PIP := Vector2(34, 12)
 const BOUGHT := Color(0.26, 0.54, 0.31)
-const PAGES := {"school": ["École", "school"], "machines": ["Machines", "at_fryer"], "gear": ["Équipement", "plate"], "floor": ["Meubles", "shelf"], "walls": ["Déco", "frame"]}
+const PAGES := {"school": ["École", "school"], "machines": ["Améliorations", "at_fryer"], "gear": ["Cuisine", "plate"], "robots": ["Robots", "robot"], "floor": ["Meubles", "shelf"], "walls": ["Déco", "frame"]}
 
 ## Those that take stars: never sold.
 const STARS := {"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four", "dishwasher": "Lave-vaisselle"}
@@ -138,16 +138,18 @@ func _show_page(page: String) -> void:
 		"machines":
 			_machines()
 		"gear":
-			for ware: String in Config.WARES:
+			for ware: String in Config.WARES.keys().filter(func(one): return not game.layout.lacks_first(one)):
 				_ware(ware)
-			var price: int = game.layout.table_price()
-			_thing("table", "Tables", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table), true)
+		"robots":
 			for kind: String in Config.ROBOTS.keys():
 				var robot: Dictionary = Config.ROBOTS[kind]
 				var there: int = game.robots.sweepers().size() if kind == "sweeper" else 0
 				_thing(kind, robot.name, "%d / %d" % [there, Config.SWEEPERS.size()] if there > 0 else "", "price" if game.robots.next_of(kind) != "" else "" if there > 0 else "Acheté", robot.price, true,
 					func(): game.layout.buy_robot(kind), true)
 		"floor", "walls":
+			if page == "floor":
+				var price: int = game.layout.table_price()
+				_thing("table", "Tables", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table), true)
 			for kind: String in Config.DECOR:
 				if _page_of(kind) == page:
 					_decor(kind)

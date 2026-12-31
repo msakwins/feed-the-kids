@@ -82,6 +82,8 @@ func _menu() -> Array:
 
 
 func used_today() -> bool:
+	if kind in Config.MORE_MACHINES:
+		return super()
 	return "oven" in game.service.machines or not today().is_empty() or game.service.goods().any(func(good): return CUTS.has(good)) or _menu().any(func(food): return food in ["log", "donuts"])
 
 
@@ -159,7 +161,7 @@ func _use(peer: int, hand) -> void:
 		"raw", "sliced":
 			if hand == null:
 				var out := "raw_" + _dish if state == "raw" else _slices()
-				game.hands.give(peer, {"t": out, "n": Menu.helpings(out, count)})
+				game.hands.give(peer, {"t": out, "n": Menu.helpings(out, count, _menu())})
 				_clear()
 		"idle", "making":
 			if state == "idle" and _is_cut(hand):
@@ -433,8 +435,9 @@ func _lay_bowls() -> void:
 	if _dish == "mousse" and state != "sliced":
 		Classics.mixing_bowl(_made, Vector3(0, 0.055, 0), _step)
 		return
-	for i in count:
-		var at := Vector3(Shapes.in_rows(i, count).x * 0.14, 0, Shapes.in_rows(i, count).y * 0.16)
+	var all := Menu.helpings(NO_OVEN[_dish], count, _menu())
+	for i in all:
+		var at := Vector3(Shapes.in_rows(i, all).x * 0.14, 0, Shapes.in_rows(i, all).y * 0.16)
 		if _dish == "mousse":
 			Classics.mousse(_made, at).scale *= 1.35
 		else:

@@ -326,8 +326,8 @@ func _dish() -> String:
 
 func _output() -> Dictionary:
 	if _mix() != "":
-		return {"t": _mix(), "n": Menu.helpings(_mix(), _whole())}
-	return {"t": _dish(), "n": Menu.helpings(_dish(), _whole())} if recipes[what] == "" else super()
+		return {"t": _mix(), "n": Menu.helpings(_mix(), _whole(), game.service.all_foods())}
+	return {"t": _dish(), "n": Menu.helpings(_dish(), _whole(), game.service.all_foods())} if recipes[what] == "" else super()
 
 
 func _was_to_be() -> String:

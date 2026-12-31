@@ -119,7 +119,7 @@ const GOODS := {
 
 ## The big dishes: one cooking, with one pack of each thing, makes twice as many helpings of them. For the others, one pack makes `Config.LOT`.
 const BIG := ["bolognese", "napolitana", "carbonara", "couscous", "chili", "curry", "paella", "lentil_dish", "beef_stew", "ratatouille", "soup", "mash", "cooked_carrots", "cooked_peas", "cooked_beans", "cooked_broccoli", "bread", "fries",
-	"compote", "slices", "quiche", "tart", "galette_slices", "lasagna", "hachis", "dauphinois", "tartiflette"]
+	"grated_carrots", "cucumbers", "mousse", "log_slices", "compote", "slices", "quiche", "tart", "galette_slices", "lasagna", "hachis", "dauphinois", "tartiflette"]
 
 ## Dishes of pasta, potatoes, rice, grain or dough: one of them is enough on a plate.
 const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "croque", "quiche", "tartiflette"]
@@ -143,9 +143,10 @@ const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad",
 	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"], "raw_fries": ["fries"], "raw_cordon": ["cordon"]}
 
 
-## How many helpings come out, once `n` of everything went into `ready`.
-static func helpings(ready: String, n: int) -> int:
-	return n * 2 if ready in BIG else n
+## How many helpings come out, once `n` of everything went into `ready`. `foods`: all that is served. Tomatoes make as many as other
+## starters, but not on a day with burgers: they go in those by four.
+static func helpings(ready: String, n: int, foods: Array) -> int:
+	return n * 2 if ready in BIG or ready == "cut_tomatoes" and "tomato_salad" in foods and not "burger" in foods else n
 
 
 ## Is this worth making today?

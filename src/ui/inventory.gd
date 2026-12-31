@@ -18,7 +18,7 @@ const BORDER := 4  # around the chosen one
 ## Each kind: its icon, its name, and what is of that kind. What is in none of them is only in the first one, which has them all.
 const KINDS := [
 	["shelf", "Tout", []],
-	["at_fryer", "Cuisine", ["fryer", "cutter", "peeler", "oven", "dishwasher", "grill_2", "grill_3", "pot_2", "counters", "pans", "tools", "wooden_tools", "spices", "herbs"]],
+	["at_fryer", "Cuisine", ["fryer", "cutter", "peeler", "oven", "dishwasher", "grill_2", "grill_3", "pot_2", "prep_board_2", "mixer_2", "cutter_2", "counters", "pans", "tools", "wooden_tools", "spices", "herbs"]],
 	["table", "Meubles", ["table", "rug", "coats", "books", "games", "aquarium", "hamsters"]],
 	["plant", "Plantes", ["ficus", "palm", "cactus", "hedge", "planter"]],
 	["lamp", "Lampes", ["lamp", "lamps_enamel", "lamps_woven", "lamps_glass"]],
@@ -226,5 +226,7 @@ func _card(thing: Array) -> void:
 static func name_of(what: String) -> String:
 	if Config.MACHINES.has(what) or what == "dishwasher":
 		return Config.machine_name(what)
+	if Config.WARES.has(what):
+		return Config.WARES[what].name
 	what = Config.model(what)
-	return Config.UPGRADES[what].name if Config.UPGRADES.has(what) else "Table" if what == "table" else Config.WARES[what].name if Config.WARES.has(what) else Config.DECOR[what].name
+	return Config.UPGRADES[what].name if Config.UPGRADES.has(what) else "Table" if what == "table" else Config.DECOR[what].name
