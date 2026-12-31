@@ -530,8 +530,8 @@ static func whole(parent: Node, good: String) -> void:
 		"pastry":
 			_roll(parent, 0.27, 0.048)
 		"eggs":
-			Shapes.rbox(parent, Vector3(0.4, 0.07, 0.22), Vector3.ZERO, Palette.CARDBOARD, 0.02)
-			for i in 8:
-				egg(parent, Vector3(-0.138 + (i % 4) * 0.092, 0.045, -0.048 + int(i / 4.0) * 0.096), 0.038)
+			Shapes.rbox(parent, Vector3(0.225, 0.07, 0.225), Vector3.ZERO, Palette.CARDBOARD, 0.02)
+			for i in 4:  # what one press takes, Config.LOT
+				egg(parent, Vector3(-0.048 + (i % 2) * 0.096, 0.045, -0.048 + int(i / 2.0) * 0.096), 0.038)
 		_:
 			load(CLASSICS).carried(parent, good)

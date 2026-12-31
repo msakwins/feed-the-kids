@@ -243,13 +243,14 @@ static func _once_baked(it: Node3D, key: String, put: Callable) -> void:
 	Settle.copy(it, Vector3.ZERO, "once_baked|" + key, put).add_to_group(DONE)
 
 
-## Up to eight on a baking tray, `wide` for all of it.
-static func croques(parent: Node, pos: Vector3, wide: float, n := 8, layers := 3, baked := 1.0) -> Node3D:
+## Up to eight on a baking tray, `wide` for all of it. `is_carried`: the left half first, otherwise four are in the middle.
+static func croques(parent: Node, pos: Vector3, wide: float, n := 8, layers := 3, baked := 1.0, is_carried := false) -> Node3D:
 	var whole := Shapes.pivot(parent, pos)
 	Shapes.rbox(whole, Vector3(wide, 0.01, wide * 0.68), Vector3(0, 0.005, 0), Palette.STEEL_DARK, 0.004, "steel")
 	Shapes.frame(whole, Vector2(wide, wide * 0.68), 0.0, 0.014, 0.024, Palette.STEEL_DARK)
 	for i in mini(n, 8):
-		croque(whole, Vector3(Shapes.in_rows(i, n).x * wide * 0.238, 0.01, Shapes.in_rows(i, n).y * wide * 0.31), wide * 0.215, layers, baked)
+		var at := Shapes.from_left(i) if is_carried else Shapes.in_rows(i, n)
+		croque(whole, Vector3(at.x * wide * 0.238, 0.01, at.y * wide * 0.31), wide * 0.215, layers, baked)
 	return whole
 
 

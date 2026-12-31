@@ -146,6 +146,11 @@ static func in_rows(i: int, n: int) -> Vector2:
 	return Vector2([-0.5, 0.5][i % 2] * (1.0 if i < 4 else 3.0), int(i / 2.0) % 2 - 0.5)
 
 
+## The same on a tray for eight that cooks carry or serve from: the left half is filled first, and four leave the right one empty.
+static func from_left(i: int) -> Vector2:
+	return Vector2(i % 2 - 1.5 + 2.0 * int(i / 4.0), int(i / 2.0) % 2 - 0.5)
+
+
 static func pivot(parent: Node, pos := Vector3.ZERO) -> Node3D:
 	var n := Node3D.new()
 	n.position = pos

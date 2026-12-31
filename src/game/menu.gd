@@ -120,7 +120,7 @@ const GOODS := {
 
 
 ## The big dishes: one cooking, with one pack of each thing, makes twice as many helpings of them. For the others, one pack makes `Config.LOT`.
-const BIG := ["bolognese", "napolitana", "carbonara", "couscous", "chili", "curry", "paella", "lentil_dish", "beef_stew", "ratatouille", "soup", "mash", "cooked_carrots", "cooked_peas", "cooked_beans", "cooked_broccoli",
+const BIG := ["bolognese", "napolitana", "carbonara", "couscous", "chili", "curry", "paella", "lentil_dish", "beef_stew", "ratatouille", "soup", "mash", "cooked_carrots", "cooked_peas", "cooked_beans", "cooked_broccoli", "bread", "fries",
 	"compote", "slices", "quiche", "tart", "galette_slices", "lasagna", "hachis", "dauphinois", "tartiflette"]
 
 ## Dishes of pasta, potatoes, rice, grain or dough: one of them is enough on a plate.

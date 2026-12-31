@@ -511,7 +511,7 @@ func _build(hand: Dictionary) -> void:
 		"bread":
 			_pan()
 			for i in mini(hand.n, 8):
-				Dishes.in_dish(Shapes.pivot(_items, Vector3(Shapes.in_rows(i, hand.n).x * 0.096, PAN_FLOOR, Shapes.in_rows(i, hand.n).y * 0.12)), Vector3(0, -0.012, 0), "bread", i)
+				Dishes.in_dish(Shapes.pivot(_items, Vector3(Shapes.from_left(i).x * 0.096, PAN_FLOOR, Shapes.from_left(i).y * 0.12)), Vector3(0, -0.012, 0), "bread", i)
 		"baguettes":
 			_in_crate(Menu.units("baguettes", hand.n), func(on: Node3D, at: Vector3): Dishes.baguette(on, at + Vector3(0, 0.01, 0), 0.2).rotation.y = PI / 2.0)
 		"burgers":
@@ -551,7 +551,7 @@ func _build(hand: Dictionary) -> void:
 			Shapes.rbox(_items, Vector3(0.44, 0.02, 0.3), Vector3.ZERO, Palette.WOOD, 0.008, "wood")
 			Market.sponge(_items, Vector3(0, 0.006, 0), Vector2(0.38, 0.24), 1.0)
 		"raw_croque", "croques":
-			Classics.croques(_items, Vector3(0, -0.01, 0), 0.46, hand.n, 3, 0.0 if hand.t == "raw_croque" else 1.0)
+			Classics.croques(_items, Vector3(0, -0.01, 0), 0.46, hand.n, 3, 0.0 if hand.t == "raw_croque" else 1.0, true)
 			_handles = Vector3(0.236, 0.006, 0.08)
 		"raw_quiche", "quiche", "raw_tart", "tart":
 			_in_tin(hand.t.trim_prefix("raw_"), Food.SLICES if hand.t.begins_with("raw_") else hand.n, 0.0 if hand.t.begins_with("raw_") else 1.0)
@@ -668,7 +668,7 @@ func _build_burnt(what: String, n: int) -> void:
 			Food.gratin(_items, Vector3(0, -0.03, 0), what, Vector2(0.44, 0.3), 3, 2.0)
 			_handles = GRATIN_HANDLES
 		"croques":
-			Classics.croques(_items, Vector3(0, -0.01, 0), 0.46, n, 3, 2.0)
+			Classics.croques(_items, Vector3(0, -0.01, 0), 0.46, n, 3, 2.0, true)
 			_handles = Vector3(0.236, 0.006, 0.08)
 		"tart":
 			_in_tin(what, Food.SLICES, 2.0)
@@ -728,7 +728,7 @@ func _on_sheet(n: int, put: Callable) -> void:
 	_handles = Vector3(0.226, 0.0, 0.1)  # its edge, whatever sticks out of it
 	_on_a_sheet = true
 	for i in mini(n, 8):
-		var at := Shapes.in_rows(i, n) * Vector2(0.106, 0.144)
+		var at := Shapes.from_left(i) * Vector2(0.106, 0.144)
 		_one_of_many(put, Vector3(at.x, 0.025, at.y))
 
 
