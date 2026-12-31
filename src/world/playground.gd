@@ -80,16 +80,25 @@ var _step := 0  # rows done, one after the other
 var _lit := {}  # number -> seconds left
 
 
-func _ready() -> void:
+## See dining_hall.gd.
+func parts() -> Array[Callable]:
+	return [_lay_ground, _build_edges, _build_games, _add_lamps, _add_door]
+
+
+func _lay_ground() -> void:
 	add_child(ground)
 	game.layout.add_styled("floor_playground", ground)
 	for what: String in GAMES:
 		_games[what] = Shapes.pivot(self, GAMES[what][0])
-	_build_edges()
-	_build_games()
+
+
+func _add_lamps() -> void:
 	for x: float in [-3.2, 10.2]:
 		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
-	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, Lighting.KITCHEN + Lighting.EVEN))  # for the cooks, what they hold and the kids
+	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, Lighting.KITCHEN + Lighting.EVEN + Lighting.HANDS))  # for the cooks, what they hold and the kids
+
+
+func _add_door() -> void:
 	_door = SchoolDoor.new()
 	_door.game = game
 	_door.position = Vector3(AREA.position.x, 0, (SCHOOL_DOOR.x + SCHOOL_DOOR.y) / 2.0)

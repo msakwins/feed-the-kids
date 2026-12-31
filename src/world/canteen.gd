@@ -197,10 +197,14 @@ var _counters := {}  # name -> counter
 ## Builds everything, a little per frame, so that the loading screen stays
 ## alive. `report` is called with the share that is done, 0 to 1.
 func build(report: Callable) -> void:
+	hall = DiningHall.new()
+	hall.game = game
 	var steps: Array[Callable] = [
 		_light, _build_floors_and_ceiling, _build_walls, _shade_corners,
-		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, _add_line.bind(KitchenSide.FULL), _add_trays, func(): add_child(secret_room), _build_hall,
+		_build_kitchen, _add_stock_room, _add_side, _add_bay, _add_changing_room, _add_line.bind(KitchenSide.FULL), _add_trays, func(): add_child(secret_room), func(): add_child(hall),
 	]
+	steps.append_array(hall.parts())
+	steps.append(_open_hall)
 	for i: int in Config.WARES.counters.count + Config.WARES.counters.levels.size():
 		steps.append(_add_counter.bind("counter_%d" % (i + 1)))
 	for s: Array in STATIONS:
@@ -365,10 +369,7 @@ func _build_kitchen() -> void:
 	game.service.strike_changed.connect(write)
 
 
-func _build_hall() -> void:
-	hall = DiningHall.new()
-	hall.game = game
-	add_child(hall)
+func _open_hall() -> void:
 	var write := func(): hall.show_menu(game.service.rules())
 	game.service.began.connect(write)
 	game.service.strike_changed.connect(write)

@@ -10,13 +10,20 @@ const TRACK := Color(0.89, 0.812, 0.624)
 const FILL := Color(0.294, 0.184, 0.286)
 const BAR := Vector2(380, 16)
 const LOOK := 0.55  # seconds to see it stamped
-const SPEED := 1.6  # the bar glides to where it should be, at most this fast
+const SPEED := 0.9  # of the bar, at most, in bars a second…
+const PICKS_UP := 2.4  # …and how fast that changes: it never jumps nor stops at once
+const EAGER := 1.6  # the higher, the closer it is to `_until` when what it waits for should be over
 
 var stamp := FrenchStamp.new()
 var _back: ColorRect
 var _fill: Panel
 var _share := 0.0
 var _goal := 0.0
+var _speed := 0.0
+var _from := 0.0  # it goes on by itself from there…
+var _until := 0.0  # …to there, slower and slower…
+var _takes := 1.0  # …in about this many seconds…
+var _waited := 0.0  # …since when
 
 
 func _ready() -> void:
@@ -43,7 +50,15 @@ func _bar(parent: Node, color: Color) -> Panel:
 
 ## `share`: 0 to 1.
 func show_progress(share: float) -> void:
-	_goal = share
+	_goal = maxf(_goal, share)
+
+
+## For what does not say how far it is: the bar should come close to `share` in this many seconds.
+func expect(share: float, seconds: float) -> void:
+	_from = maxf(_goal, _share)
+	_until = share
+	_takes = seconds
+	_waited = 0.0
 
 
 ## Lets the bar reach the end, stamps the title, then fades away.
@@ -61,5 +76,9 @@ func finish() -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.04)  # building the canteen makes some frames long
-	_share = move_toward(_share, _goal, delta * minf(SPEED, 0.25 + 3.0 * (_goal - _share)))
+	_waited += delta
+	if _until > _from:
+		_goal = maxf(_goal, lerpf(_from, _until, 1.0 - exp(-EAGER * _waited / _takes)))
+	_speed = move_toward(_speed, minf(SPEED, 0.03 + 5.0 * (_goal - _share)), PICKS_UP * delta)
+	_share = move_toward(_share, _goal, _speed * delta)
 	_fill.size = Vector2(lerpf(BAR.y, BAR.x, _share), BAR.y)

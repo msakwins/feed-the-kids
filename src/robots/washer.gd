@@ -52,6 +52,8 @@ func _ready() -> void:
 	_arm(Vector3(0.225, 0.33, 0.02), Vector3(0.31, 0.25, 0.17), Vector3(0.12, 0.29, 0.33))
 	var plate := Tableware.plate(self, Vector3(-0.06, 0.28, 0.33), 0.12)
 	plate.rotation.x = 0.95
+	for shade in plate.get_children().slice(-2):  # its shadows would become solid with the rest
+		shade.free()
 	var sponge := Shapes.rbox(self, Vector3(0.1, 0.045, 0.065), Vector3(0.08, 0.31, 0.36), Palette.YELLOW, 0.014, "smooth")
 	sponge.rotation.x = 0.95
 	for b: Array in [[-0.12, 0.36, 0.36, 0.022], [-0.02, 0.39, 0.33, 0.03], [0.03, 0.35, 0.39, 0.018], [-0.08, 0.42, 0.31, 0.016]]:

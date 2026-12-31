@@ -48,6 +48,7 @@ func _ready() -> void:
 	if from_eyes:
 		Materials.hold_near(self)
 	Lighting.light_evenly(self)
+	Lighting.put_in(self, Lighting.HANDS)
 	visible = false
 
 

@@ -31,10 +31,11 @@ func run() -> void:
 	_seen_from.position = Vector3(0, 1.6, 1.0)
 	add_child(_seen_from)
 	_seen_from.make_current()
+	_frame_began = Time.get_ticks_msec()
 	for folder: String in PICTURES.slice(0, 1 if OS.has_feature("web") else 2):  # a browser has little memory
 		for file in ResourceLoader.list_directory(folder):
 			_kept.append(load(folder + file))
-	_frame_began = Time.get_ticks_msec()
+			await _breathe()
 	var fire := Fire.new()
 	fire.position = AT
 	fire.strength = 1.0

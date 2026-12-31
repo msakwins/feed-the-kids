@@ -55,14 +55,16 @@ var _was_in: Array[int] = [0, 0]  # the last kid who was in each: the other door
 var _keeps_out: Array[StaticBody3D] = []  # in front of each door: the hats of cooks stay out of it while a kid is inside
 
 
-func _ready() -> void:
-	_shell()
-	_make_solid()
-	for i in 2:
-		_cabin(FRONT + 0.02 + i * CABIN)
-	_furnish()
-	_trough()
-	_shelf()
+const FLOOR_TILES := [Color(0.86, 0.77, 0.64), Color(0.79, 0.69, 0.55)]  # painted beforehand: tools/bake_textures.gd
+const WALL_TILES := [Color(0.97, 0.95, 0.9), Color(0.94, 0.915, 0.86)]
+
+
+## See dining_hall.gd.
+func parts() -> Array[Callable]:
+	return [_shell, _make_solid, _cabin.bind(FRONT + 0.02), _cabin.bind(FRONT + 0.02 + CABIN), _furnish, _trough, _shelf, _decorate]
+
+
+func _decorate() -> void:
 	var drawings := Shapes.pivot(self, Vector3(NEAR - 0.03, 1.72, SHELF))
 	drawings.rotation.y = -PI / 2.0
 	drawings.scale = Vector3.ONE * 0.78
@@ -251,12 +253,12 @@ func _shell() -> void:
 	var wide := NEAR - FAR
 	var deep := BACK - FRONT
 	Blocks.slab(self, Vector3(wide, 0.2, deep), mid + Vector3(0, -0.1, 0), Palette.HALL_FLOOR)
-	Blocks.slab(self, Vector3(wide + 0.3, 0.02, deep), mid + Vector3(0.15, 0.01, 0), Color.WHITE).material_override = _tiled([Color(0.86, 0.77, 0.64), Color(0.79, 0.69, 0.55)], 1.25)
+	Blocks.slab(self, Vector3(wide + 0.3, 0.02, deep), mid + Vector3(0.15, 0.01, 0), Color.WHITE).material_override = _tiled(FLOOR_TILES, 1.25)
 	Blocks.slab(self, Vector3(wide, 0.2, deep), mid + Vector3(0, CEILING + 0.1, 0), Palette.CEILING).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Blocks.look(self, Vector3(0.1, 3, deep), Vector3(FAR - 0.05, 1.5, mid.z), Palette.HALL_WALL)
 	Blocks.look(self, Vector3(wide, 3, 0.1), Vector3(mid.x, 1.5, FRONT - 0.05), Palette.HALL_WALL)
 	Blocks.look(self, Vector3(wide, 3, 0.1), Vector3(mid.x, 1.5, BACK + 0.05), Palette.HALL_WALL)
-	var white := _tiled([Color(0.97, 0.95, 0.9), Color(0.94, 0.915, 0.86)], 2.6)
+	var white := _tiled(WALL_TILES, 2.6)
 	var from_door := DOOR.x + DOOR.y / 2.0 + 0.045
 	var to_door := DOOR.x - DOOR.y / 2.0 - 0.045
 	for part: Array in [[Vector3(0.05, TILES, deep), Vector3(FAR, 0, mid.z)], [Vector3(wide, TILES, 0.05), Vector3(mid.x, 0, FRONT)], [Vector3(wide, TILES, 0.05), Vector3(mid.x, 0, BACK)],

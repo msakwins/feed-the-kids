@@ -28,7 +28,7 @@ func _ready() -> void:
 	if OS.has_feature("threads"):  # not in a browser
 		var task := WorkerThreadPool.add_task(read_shapes) if has_shapes else -1
 		ResourceLoader.load_threaded_request(GAME, "", true)
-		loading.show_progress(SHARE)
+		loading.expect(SHARE, 4.0)
 		while ResourceLoader.load_threaded_get_status(GAME) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or has_shapes and not WorkerThreadPool.is_task_completed(task):
 			await get_tree().process_frame
 		if has_shapes:

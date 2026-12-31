@@ -129,9 +129,11 @@ func _ready() -> void:
 	layout = _part(Layout, "Layout")
 	Seasons.now = Calendar.season()
 	canteen = _part(Canteen, "Canteen")
-	await canteen.build(func(share: float): loading.show_progress(lerpf(0.45, 0.95, share)))
+	await canteen.build(func(share: float): loading.show_progress(lerpf(0.45, 0.7, share)))
+	loading.expect(0.98, 3.5)
 	service.owned = progress.owned.duplicate()
 	layout.restore()
+	await get_tree().process_frame
 	season_decor = _part(SeasonDecor, "SeasonDecor")
 	await get_tree().process_frame
 	hud = _part(Hud, "Hud")

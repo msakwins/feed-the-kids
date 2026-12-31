@@ -42,7 +42,25 @@ var _notices: Node3D
 var _garlands: Node3D
 
 
-func _ready() -> void:
+## What to do one after the other once it is in the canteen, so that the loading screen keeps moving.
+func parts() -> Array[Callable]:
+	playground = Playground.new()
+	playground.game = game
+	toilets = Toilets.new()
+	toilets.game = game
+	var out: Array[Callable] = [_build_walls]
+	for i in Config.TABLES.size():
+		out.append(_add_table)
+	out.append(_add_doors)
+	out.append(add_child.bind(playground))
+	out.append_array(playground.parts())
+	out.append(add_child.bind(toilets))
+	out.append_array(toilets.parts())
+	out.append(func(): grow(Config.SCHOOLS[0].right))
+	return out
+
+
+func _build_walls() -> void:
 	_menu_board()
 	_notice_board()
 	_drawings_on(self, -6.97, -1.0, [-8.0])
@@ -56,23 +74,21 @@ func _ready() -> void:
 		window.transform = game.decor.first_place(kind)
 		add_child(window)
 		game.decor.add_fixture(kind, window, false)
-	for i in Config.TABLES.size():
-		var table := HallTable.new()
-		add_child(table)
-		table.build()
-		tables.append(table)
+
+
+func _add_table() -> void:
+	var table := HallTable.new()
+	add_child(table)
+	table.build()
+	tables.append(table)
+
+
+func _add_doors() -> void:
 	var doors := PlaygroundDoor.new()
 	doors.game = game
 	doors.walls = game.canteen.hall_walls
 	game.canteen.hall_walls.face(self, Vector3(0.03, HallSide.SKIRT, 8.7), Vector3(-6.99, HallSide.SKIRT / 2.0, -7.65))
 	add_child(doors)
-	playground = Playground.new()
-	playground.game = game
-	add_child(playground)
-	toilets = Toilets.new()
-	toilets.game = game
-	add_child(toilets)
-	grow(Config.SCHOOLS[0].right)
 
 
 ## Moves the right wall, and what is on it.

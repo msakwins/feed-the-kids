@@ -18,6 +18,7 @@ const TOWARD := 0.6  # the light from the eyes on what is carried: all lamps are
 const TWIN := 1.3  # how much stronger: light without shadows is drawn a little weaker
 const KITCHEN := 1  # layers, for the lamps: everything is in the kitchen's…
 const EVEN := 16  # what cooks carry and put down: the same light everywhere, no shadow of theirs or on them
+const HANDS := 8  # of the cook who plays: the same as EVEN, without the light from the eyes
 const HALL := 2  # …until `belongs_to_hall`
 const HALL_LINE := -2.4  # z: what is beyond is in the hall
 const LAMPS := "lamps"  # groups: what gives light, and what glows
@@ -52,7 +53,7 @@ func _ready() -> void:
 		var twin := lamp(self, center.position, center.light_energy * TWIN, center.omni_range, WARM)
 		twin.omni_attenuation = center.omni_attenuation
 		twin.light_size = center.light_size
-		twin.light_cull_mask = HALL + KITCHEN + EVEN - own
+		twin.light_cull_mask = HALL + KITCHEN + EVEN + HANDS - own
 		for x: float in [-4.6, 4.6]:
 			lamp(self, Vector3(x, 2.5, z), 0.2, 6.0, WARM)
 	_add_ceiling_lamps()

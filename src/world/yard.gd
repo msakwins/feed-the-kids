@@ -49,7 +49,7 @@ func _ready() -> void:
 	near.omni_range = 9.0
 	near.omni_attenuation = 0.5
 	near.light_energy = 0.34
-	near.light_cull_mask = Lighting.KITCHEN + Lighting.EVEN
+	near.light_cull_mask = Lighting.KITCHEN + Lighting.EVEN + Lighting.HANDS
 	add_child(near)
 	add_to_group(Seasons.SHOWS_SEASONS)
 	show_season(Seasons.now)
