@@ -679,7 +679,7 @@ func _feel(from: Vector3, to: Vector3) -> Dictionary:
 ## Where each wall is: x or z, on the side where things hang.
 func _wall_places() -> Dictionary:
 	return {"hall_far": -11.99, "hall_side_left": -6.99, "hall_side_right": game.layout.hall_right() - 0.01, "hall_front": -3.165,
-		"back": game.layout.kitchen_back() + (0.04 if game.layout.kitchen_back() > 4.0 else -0.01), "left": -6.99, "right": game.layout.kitchen_right() - 0.01, "front": -2.845}
+		"back": game.layout.kitchen_back() + (0.04 if game.layout.kitchen_back() > 5.0 else -0.01), "left": -6.99, "right": game.layout.kitchen_right() - 0.01, "front": -2.845}
 
 
 func _wall_at(hit: Dictionary) -> String:
