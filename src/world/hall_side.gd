@@ -78,8 +78,3 @@ func build(to: float) -> void:
 	Shapes.wall_shadow(self, Vector2(more, 0.1), Vector3(x, 2.98, BACK + 0.01), 0.45, 0.22)
 	for i in roundi(more / COLUMN):
 		Lighting.lamp(self, Vector3(FIRST + (i + 0.7) * COLUMN, 2.5, -7.4), 0.3, 6.5, Lighting.WARM)
-	var at := FIRST + 1.0
-	while at < right:
-		for z: float in [-6.0, -10.0]:
-			Lighting.ceiling_panel(self, Vector3(at, 2.97, z))
-		at += 3.2

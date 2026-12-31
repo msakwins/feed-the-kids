@@ -10,6 +10,7 @@ const Blocks = preload("res://src/world/blocks.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
 const HALL_FRONT := -3.0  # z between the dining hall and the kitchen
+const HALL_MORE := Vector2(8.0, 3.2)  # x of the first lamps there, and how far apart they are
 const FAR := 14.0  # how far a wall can be from the cook
 const IN_FRONT := 1.8  # where a piece waits, while the cook looks at no wall
 const HEIGHTS := Vector2(0.15, 2.92)  # between the floor and the ceiling
@@ -32,6 +33,8 @@ const PLANT := Rect2(-6.8, -11.8, 0.6, 0.6)
 const STEP := 0.2  # between two places tried for what has to move
 const LOOKS_EVERY := 0.5  # seconds
 const TREE_BY_WALL := Vector2(0.8, -11.02)  # from the right wall of the hall to the middle of the Christmas tree, and its z
+const LAMPS := ["neon", "neon_cream", "neon_round", "neon_tubes"]  # the light of a room comes from those
+const FIRST_LAMP := "neon"
 const KITCHEN_MENU_AT := [0.6, 0.0, -1.3, -3.2, -5.0]  # along the back wall, the best first
 
 var game: Node
@@ -65,6 +68,57 @@ func _process(delta: float) -> void:
 	_tree_home()
 	if among != _tree_among:
 		_show_fixture("tree")
+
+
+# --- Ceiling lamps ---
+
+## Where those of the start are, for a school of this size: [the hall or not, column, row] -> place.
+func lamp_homes() -> Dictionary:
+	var out := {}
+	for in_hall: bool in [false, true]:
+		var columns := [-4.0, 0.0, 4.0]
+		if in_hall:
+			for i in 8:  # the part that only the big school has
+				columns.append(HALL_MORE.x + i * HALL_MORE.y)
+		var right: float = game.layout.hall_right() if in_hall else game.layout.kitchen_right()
+		var rows := [-6.0, -10.0] if in_hall else [0.0, 3.5 if game.layout.kitchen_back() > 4.0 else 2.4]
+		for i in columns.size():
+			for k in rows.size():
+				if columns[i] + about(FIRST_LAMP).size.x / 2.0 < right:
+					out[[in_hall, i, k]] = [columns[i], CEILING, rows[k], 0]
+	return out
+
+
+func first_lamps() -> Array:
+	return lamp_homes().values().map(func(place): return {"kind": FIRST_LAMP, "place": place})
+
+
+## Host: the school grew. Those that were never moved follow it, and its new part has its own. `before`: lamp_homes() of the smaller one.
+func light_up(before: Dictionary) -> void:
+	var homes := lamp_homes()
+	for key: Array in homes:
+		if before.has(key):
+			var i := all.find_custom(func(piece): return piece.kind in LAMPS and piece.place == before[key])
+			if i >= 0 and i != _held and homes[key] != before[key]:
+				_put(i, homes[key])
+		else:
+			_add(FIRST_LAMP, homes[key])
+			if _meets_another(all.size() - 1 if _is_paid else _held - 1):
+				_put(all.size() - 1 if _is_paid else _held - 1, [])
+
+
+## Where they hang now, in one of the rooms: x and z.
+func lamps(in_hall: bool) -> Array:
+	return all.filter(func(piece): return piece.kind in LAMPS and not piece.place.is_empty() and (piece.place[2] < HALL_FRONT) == in_hall).map(func(piece): return _spot_of(piece.place))
+
+
+func first_spots(in_hall: bool) -> Array:
+	return lamp_homes().values().filter(func(place): return (place[2] < HALL_FRONT) == in_hall).map(_spot_of)
+
+
+## The light follows them.
+func lamps_changed() -> void:
+	game.canteen.light_from_lamps()
 
 
 static func about(kind: String) -> Dictionary:
@@ -227,6 +281,7 @@ func _remove(i: int) -> void:
 	if _held > i:
 		_held -= 1
 	hide_covered()
+	lamps_changed()
 	show_fixtures()
 
 
@@ -264,6 +319,7 @@ func _cut(n: int) -> void:
 		all.pop_back()
 		_nodes.pop_back().queue_free()
 	hide_covered()
+	lamps_changed()
 	show_fixtures()
 
 
@@ -315,6 +371,8 @@ func _put(i: int, place: Array) -> void:
 		_nodes[i].transform = _where(place)
 	_make_solid(i)
 	hide_covered()
+	if all[i].kind in LAMPS:
+		lamps_changed()
 	if _fixtures.has(all[i].kind):
 		_show_fixture(all[i].kind)
 

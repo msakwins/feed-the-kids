@@ -218,7 +218,7 @@ func restore() -> void:
 		_paint_all(file.get_value("kitchen", "paints", {}))
 		_style_all(file.get_value("kitchen", "styles", {}))
 		_equip(_with_washer(file.get_value("kitchen", "upgrades", {})), file.get_value("kitchen", "wares", {} if game.progress.is_empty() else Config.WARES_BEFORE))
-		game.decor.show_all(file.get_value("kitchen", "decor", []))
+		game.decor.show_all(file.get_value("kitchen", "decor", []) + ([] if file.has_section_key("kitchen", "lamps") else game.decor.first_lamps()))
 		game.decor.fit(kitchen_right(), false)
 		var back_was: float = file.get_value("kitchen", "back", SMALL_BACK_BEFORE if kitchen == 0 else kitchen_back())
 		game.decor.move_back(back_was, kitchen_back())
@@ -317,7 +317,7 @@ func _start_over() -> void:
 	game.robots.places = {}
 	game.robots.owned = []
 	_equip({"dishwasher": 0}, {})
-	game.decor.show_all([])
+	game.decor.show_all(game.decor.first_lamps())
 	Materials.repaint(0)
 	_paint_all({})
 	_style_all({})
@@ -834,6 +834,7 @@ func _make(change: Array) -> void:
 		["school"]:
 			if school + 1 < Config.SCHOOLS.size() and is_for_sale("school_%d" % (school + 2)) and game.progress.spend(Config.SCHOOLS[school + 1].price):
 				var wall := hall_right()
+				var lamps: Dictionary = game.decor.lamp_homes()
 				school += 1
 				tables = maxi(tables, tables_owned())
 				game.decor.move_wall(wall, hall_right())
@@ -843,6 +844,7 @@ func _make(change: Array) -> void:
 				_untangle_tables()
 				if not game.service.all_machines:
 					kitchen = school
+				game.decor.light_up(lamps)
 		["robot", var kind]:
 			var one: String = game.robots.next_of(kind)
 			if Config.ROBOTS.has(kind) and one != "" and is_for_sale(kind) and game.progress.spend(Config.ROBOTS[kind].price):
@@ -1186,7 +1188,7 @@ func is_locked(gift: Array) -> bool:
 
 ## What a day brings, seen from here: the tables are those that were not chosen first.
 func gift_here(gift: Array) -> Array:
-	return ["tables", 1 - (first_tables if first_tables >= 0 else style_of("hall_0"))] if gift[0] == "tables" else gift
+	return Gifts.other_tables(gift, first_tables if first_tables >= 0 else style_of("hall_0"))
 
 
 ## Host: new decor waits in the inventory.
@@ -1583,6 +1585,7 @@ func save() -> void:
 	file.set_value("kitchen", "size", school)
 	file.set_value("kitchen", "back", kitchen_back())
 	file.set_value("kitchen", "decor", game.decor.saved())
+	file.set_value("kitchen", "lamps", true)  # they are in the decor
 	file.set_value("kitchen", "upgrades", upgrades)
 	file.set_value("kitchen", "wares", wares)
 	file.save(_path())

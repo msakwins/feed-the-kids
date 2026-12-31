@@ -9,7 +9,10 @@ const Config = preload("res://src/game/config.gd")
 const STYLES := [
 	{"kind": "boards", "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},  # honey boards, with benches
 	{"kind": "chairs", "color": Color(0.76, 0.51, 0.31), "second": Color(0.24, 0.33, 0.3), "top": Color(0.84, 0.75, 0.6), "tones": [0.0], "split": 0.0, "edge": 0.016, "surface": "wood"},  # a canteen: laminate, plywood chairs, green metal
+	{"kind": "stools", "color": Color(0.8, 0.58, 0.38), "second": Color(0.736, 0.534, 0.35), "tones": [0.0], "split": 0.0, "edge": 0.02, "surface": "smooth"},  # a rounded top, with round stools
+	{"kind": "painted", "color": Color(0.8, 0.58, 0.38), "second": Color(0.2, 0.5, 0.78), "tones": [0.0, 0.07, -0.05, 0.04, -0.02], "split": 0.012, "edge": 0.02, "surface": "smooth"},  # the benches, on blue legs
 ]
+const FOR_SHELVES := 2  # shelves only come in the first ones
 const TUBE := 0.019
 
 static var _back: ArrayMesh
@@ -32,6 +35,8 @@ func _board(size: Vector3, pos: Vector3, edge: float, dark := 0.0, stands := fal
 	var k: float = dark + _style.tones[_count % _style.tones.size()]
 	_count += 1
 	var color: Color = _style.color.darkened(k) if k > 0.0 else _style.color.lightened(-k)
+	if dark > 0.0 and _style.kind == "painted":  # legs and what holds them
+		color = _style.second
 	if stands:
 		Shapes.rbox(_up, Vector3(size.y, size.x, size.z), Vector3(pos.y, -pos.x, pos.z), color, edge, _style.surface)
 	else:
@@ -133,7 +138,9 @@ func _done(name: String) -> void:
 static func table(parent: Node3D, style: int, size: Vector2, height: float, bench_height: float, bench_z: float) -> void:
 	var it := new(parent, style)
 	match it._style.kind:
-		"boards":
+		"stools":
+			it._table_stools(size, height, bench_height, bench_z)
+		"boards", "painted":
 			it._table_boards(size, height, bench_height, bench_z)
 		"chairs":
 			it._table_chairs(size, height, bench_height, bench_z)
@@ -154,6 +161,28 @@ func _table_boards(size: Vector2, height: float, bench_height: float, bench_z: f
 		for x: float in [-leg.x + 0.12, leg.x - 0.12]:
 			_board(Vector3(0.075, bench_height - 0.055, 0.29), Vector3(x, (bench_height - 0.055) / 2.0, z), 0.015, DARKER, true)
 		_board(Vector3(leg.x * 2.0 - 0.24, 0.06, 0.035), Vector3(0, bench_height - 0.09, z), 0.01, DARKER)
+
+
+func _table_stools(size: Vector2, height: float, seat: float, away: float) -> void:
+	_plate(Vector3(size.x, 0.055, size.y), Vector3(0, height - 0.0275, 0), 0.26, _style.color, "smooth")
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			_wooden_leg(Vector3(x * (size.x / 2.0 - 0.3), height - 0.05, z * (size.y / 2.0 - 0.24)), Vector3(x * (size.x / 2.0 - 0.2), 0, z * (size.y / 2.0 - 0.15)), 0.042)
+	for x: float in [-Config.SEAT_X, Config.SEAT_X]:
+		for z: float in [-away, away]:
+			var at := Vector3(x, 0, z)
+			_plate(Vector3(0.38, 0.05, 0.38), at + Vector3(0, seat - 0.025, 0), 0.188, _style.color, "smooth")
+			for i in 4:
+				var out := Vector3(1, 0, 0).rotated(Vector3.UP, (i + 0.5) * PI / 2.0)
+				_wooden_leg(at + out * 0.11 + Vector3(0, seat - 0.04, 0), at + out * 0.19, 0.026)
+
+
+## Round, thinner at its foot.
+func _wooden_leg(from: Vector3, foot: Vector3, thick: float) -> void:
+	var high := from.distance_to(foot)
+	var p := PackedVector2Array([Vector2(0, high / 2.0), Vector2(thick, high / 2.0), Vector2(thick * 0.6, -high / 2.0 + 0.01), Vector2(thick * 0.5, -high / 2.0), Vector2(0, -high / 2.0)])
+	var it := Shapes.part(_flat, Shapes.lathe(p, 20), (from + foot) / 2.0, _style.second, "smooth")
+	it.quaternion = Quaternion(Vector3.UP, (from - foot).normalized())
 
 
 ## A laminate canteen table and four plywood chairs on metal tubes.

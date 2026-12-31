@@ -330,6 +330,10 @@ const DECOR := {
 	"hedge": {"name": "Jardinière", "price": 35, "size": Vector3(1.42, 1.1, 0.5)},
 	"games": {"name": "Étagère à jeux", "price": 30, "size": Vector3(1.1, 0.96, 0.36)},
 	"lamp": {"name": "Lampadaire", "price": 25, "size": Vector3(0.5, 1.63, 0.5)},
+	"neon": {"name": "Plafonnier", "price": 15, "size": Vector3(1.32, 0.08, 0.52), "ceiling": true},
+	"neon_cream": {"name": "Plafonnier crème", "price": 20, "size": Vector3(1.36, 0.12, 0.44), "ceiling": true},
+	"neon_round": {"name": "Plafonnier rond", "price": 20, "size": Vector3(0.8, 0.14, 0.8), "ceiling": true},
+	"neon_tubes": {"name": "Néons", "price": 20, "size": Vector3(1.4, 0.12, 0.3), "ceiling": true},
 	"lamps_enamel": {"name": "Lampes émaillées", "price": 30, "size": Vector3(1.5, 0.84, 0.4), "ceiling": true},
 	"lamps_woven": {"name": "Lampes en rotin", "price": 35, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
 	"lamps_glass": {"name": "Lampes en verre", "price": 40, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
@@ -347,7 +351,7 @@ const DECOR := {
 	"planter": {"name": "Petites plantes", "price": 15, "size": Vector3(1.0, 0.44, 0.22), "wall": true},
 	"bunting": {"name": "Guirlande", "price": 15, "size": Vector3(1.96, 0.42, 0.13), "wall": true},
 }
-const DECOR_MAX := 40
+const DECOR_MAX := 60  # with the lamps that are there from the start
 ## What hangs on the walls from the start, and can be moved like decor: it is not bought, and is only listed with it once it was moved.
 const FIXTURES := {
 	"menu": {"name": "Menu", "price": 0, "size": Vector3(3.2, 1.3, 0.07), "wall": true},

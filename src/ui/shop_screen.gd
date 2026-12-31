@@ -9,7 +9,7 @@ const Controls = preload("res://src/game/controls.gd")
 const Kit = preload("res://src/ui/kit.gd")
 const Icon = preload("res://src/ui/icon.gd")
 
-const CARD := Vector2(1140, 500)
+const CARD := Vector2(1196, 500)
 const EDGE := 34
 const TAB := Vector2(236, 56)
 const THING := Vector2(258, 430)
@@ -21,6 +21,7 @@ const CHOSEN := Color(1.0, 0.89, 0.64)
 const PICKED := Color(0.84, 0.91, 0.97)
 const MACHINE := Vector2(400, 98)
 const DETAILS := Vector2(384, 430)
+const LOADING := Vector2(104, 12)
 const PIP := Vector2(34, 12)
 const BOUGHT := Color(0.26, 0.54, 0.31)
 const PAGES := {"school": ["École", "school"], "machines": ["Améliorations", "at_fryer"], "gear": ["Cuisine", "plate"], "robots": ["Robots", "robot"], "floor": ["Meubles", "shelf"], "walls": ["Déco", "frame"]}
@@ -38,6 +39,7 @@ var _scroll: ScrollContainer
 var _savings: Label
 var _built := false
 var _is_old := false  # what it shows changed
+var _is_loading := false  # a bigger school is being built
 
 
 func _ready() -> void:
@@ -89,7 +91,7 @@ func refresh() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _is_old and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if _is_old and not _is_loading and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_show_page(_page)
 
 
@@ -134,7 +136,7 @@ func _show_page(page: String) -> void:
 				var school: Dictionary = Config.SCHOOLS[i]
 				var state := "Achetée" if i <= game.layout.school and i > 0 else "" if i <= game.layout.school else "price"
 				_thing("school_%d" % (i + 1), school.name, "%s\n%d tables%s" % [school.kitchen, school.tables, " max" if i > 0 else ""], state, school.price,
-					i == game.layout.school + 1, func(): game.layout.buy_school())
+					i == game.layout.school + 1, _buy_school)
 		"machines":
 			_machines()
 		"gear":
@@ -315,6 +317,9 @@ func _thing(picture: String, title: String, detail: String, state: String, price
 		Kit.title(foot, state, 17 if is_small else 21, BOUGHT)
 		return
 	var button := _buy_button(foot, price, buy)
+	if picture.begins_with("school_"):
+		button.pressed.disconnect(buy)
+		button.pressed.connect(buy.bind(button))
 	button.disabled = button.disabled or not is_open
 	if is_small:
 		button.custom_minimum_size = SMALL_BUTTON
@@ -327,6 +332,37 @@ func _buy_button(parent: Node, price: int, buy: Callable) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = game.layout.savings() < price
 	return button
+
+
+## Building it takes longer than one image: a bar fills in the button meanwhile. `button`: the one that was clicked.
+func _buy_school(button: Button) -> void:
+	if _is_loading:
+		return
+	_is_loading = true
+	button.text = ""
+	button.icon = null
+	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var track := Panel.new()
+	track.add_theme_stylebox_override("panel", Kit.flat(Color(1, 1, 1, 0.35), int(LOADING.y / 2.0)))
+	button.add_child(track)
+	track.size = LOADING
+	track.position = (button.size - LOADING) / 2.0 - Vector2(0, 2.5)  # its face is above its edge
+	var fill := Panel.new()
+	fill.add_theme_stylebox_override("panel", Kit.flat(Color.WHITE, int(LOADING.y / 2.0)))
+	fill.size = Vector2(LOADING.y, LOADING.y)
+	track.add_child(fill)
+	await _fill_to(fill, 0.7, 0.35)
+	game.layout.buy_school()
+	await get_tree().process_frame  # the long one
+	await get_tree().process_frame
+	if is_instance_valid(fill):  # or another page was opened
+		await _fill_to(fill, 1.0, 0.25)
+	_is_loading = false
+
+
+func _fill_to(fill: Panel, share: float, seconds: float) -> void:
+	fill.create_tween().tween_property(fill, "size:x", LOADING.x * share, seconds).set_trans(Tween.TRANS_SINE)
+	await get_tree().create_timer(seconds).timeout
 
 
 ## It is paid once it has its place.

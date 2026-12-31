@@ -8,7 +8,7 @@ extends "res://src/stations/stock_station.gd"
 ## all is in service.stock, as for the fridges: `settle` makes the crates agree with it.
 
 const Woodwork = preload("res://src/art/woodwork.gd")
-const STYLES := Woodwork.STYLES
+static var STYLES := Woodwork.STYLES.slice(0, Woodwork.FOR_SHELVES)
 const Crate = preload("res://src/art/crate.gd")
 
 const GOODS := ["flour", "sauce", "raw_pasta", "raw_spaghetti", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "oranges", "pears", "raw_potatoes", "raw_carrots", "raw_courgettes", "raw_aubergines", "tomatoes", "toast", "sugar", "chocolate", "almonds", "onions", "peppers", "lemons", "garlic", "breadcrumbs",

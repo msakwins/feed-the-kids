@@ -21,12 +21,15 @@ const EVEN := 16  # what cooks carry and put down: the same light everywhere, no
 const HANDS := 8  # of the cook who plays: the same as EVEN, without the light from the eyes
 const HALL := 2  # …until `belongs_to_hall`
 const HALL_LINE := -2.4  # z: what is beyond is in the hall
+const LEAST := 0.72  # how strong the light is in a room without any ceiling lamp…
+const MOST := 1.15  # …and with twice as many as at the start
+const FOLLOWS := 0.7  # how much it moves with them
 const LAMPS := "lamps"  # groups: what gives light, and what glows
 const GLOWS := "glows"
 
 var game: Node
 var _environment: Environment
-var _by_the_back: Node3D  # the last row of lamps of the kitchen
+var _follow := []  # [a light of the kitchen or of the hall, its room, its place and its strength with the lamps of the start, which side: -1, 0, 1]
 var _sun: DirectionalLight3D
 var _from_eyes: DirectionalLight3D  # only on EVEN
 var _power := 1.0  # 0 = dark
@@ -54,9 +57,10 @@ func _ready() -> void:
 		twin.omni_attenuation = center.omni_attenuation
 		twin.light_size = center.light_size
 		twin.light_cull_mask = HALL + KITCHEN + EVEN + HANDS - own
+		_follow += [[center, own == HALL, center.position, center.light_energy, 0], [twin, own == HALL, twin.position, twin.light_energy, 0]]
 		for x: float in [-4.6, 4.6]:
-			lamp(self, Vector3(x, 2.5, z), 0.2, 6.0, WARM)
-	_add_ceiling_lamps()
+			var side := lamp(self, Vector3(x, 2.5, z), 0.2, 6.0, WARM)
+			_follow.append([side, z < HALL_LINE, side.position, side.light_energy, signf(x)])
 	game.service.power_changed.connect(func(_on: bool): _flicker = 0.7)
 
 
@@ -172,17 +176,23 @@ func _add_sun() -> void:
 	_sun = sun
 
 
-## `back`: z of the back wall of the kitchen.
-func fit(back: float) -> void:
-	_by_the_back.position.z = 0.0 if back > 4.0 else -1.1
+## The light of a room comes from where its lamps hang, and there is a little more of it with more of them. Never much less.
+func follow_lamps() -> void:
+	for each: Array in _follow:
+		var now: Array = game.decor.lamps(each[1])
+		var first: Array = game.decor.first_spots(each[1])
+		var share := clampf(float(now.size()) / first.size(), 0.0, 2.0)
+		var strength := lerpf(LEAST, 1.0, share) if share < 1.0 else lerpf(1.0, MOST, share - 1.0)
+		var moved := Vector2.ZERO if now.is_empty() else (_middle(now) - _middle(first)) * FOLLOWS
+		if each[4] != 0:  # those on one side: more light where there are more lamps
+			strength *= clampf(1.0 + each[4] * moved.x * 0.2, 0.6, 1.4)
+		each[0].position = each[2] + Vector3(moved.x if each[4] == 0 else 0.0, 0, moved.y)
+		each[0].set_meta("full", each[3] * strength)
+		each[0].light_energy = each[3] * strength * _power
 
 
-func _add_ceiling_lamps() -> void:
-	_by_the_back = Shapes.pivot(self)
-	for x: float in [-4.0, 0.0, 4.0]:
-		for z: float in [0.0, -6.0, -10.0]:
-			ceiling_panel(self, Vector3(x, 2.97, z))
-		ceiling_panel(_by_the_back, Vector3(x, 2.97, 3.5))
+func _middle(spots: Array) -> Vector2:
+	return spots.reduce(func(sum, spot): return sum + spot, Vector2.ZERO) / spots.size()
 
 
 ## A flat lamp on the ceiling. Only its look: `lamp` gives the light.

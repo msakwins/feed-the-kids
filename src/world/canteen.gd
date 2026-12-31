@@ -314,7 +314,12 @@ func resize_kitchen() -> void:
 		game.stations[kind].move_home(right - before)
 	_kitchen.fit(right, back)
 	game.decor.show_fixtures()
-	_lighting.fit(back)
+	light_from_lamps()
+
+
+func light_from_lamps() -> void:
+	if _lighting != null:
+		_lighting.follow_lamps()
 
 
 ## The desserts, where there is room for them in a school of this size.

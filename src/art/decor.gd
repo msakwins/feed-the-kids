@@ -5,6 +5,7 @@ extends RefCounted
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const Aquarium = preload("res://src/art/aquarium.gd")
 const HamsterCage = preload("res://src/art/hamster_cage.gd")
 const Kitchenware = preload("res://src/art/kitchenware.gd")
@@ -20,6 +21,8 @@ const YELLOW := Color(0.97, 0.76, 0.33)
 const BLUE := Color(0.36, 0.58, 0.8)
 const BRASS := Color(0.88, 0.67, 0.32)
 const WARM := Color(1.0, 0.93, 0.74)
+const ENAMEL := Color(0.96, 0.92, 0.83)
+const RING := Color(0.98, 0.76, 0.2)
 
 
 ## The middle of what is built, compared with where it starts: the back of what hangs on a wall stays on it.
@@ -27,8 +30,12 @@ const MIDDLE := {"coats": Vector3(0, 0, 0.13), "drawings": Vector3(0, 0.29, 0), 
 	"pans": Vector3(0, -0.26, 0), "tools": Vector3(0, -0.23, 0), "wooden_tools": Vector3(0, -0.24, 0), "spices": Vector3(0, -0.18, 0), "herbs": Vector3(0, -0.2, 0)}
 
 
-## What moves in it, on top of what `build` makes, which is put together in one piece.
+## What moves in it or goes out in a power cut, on top of what `build` makes, which is put together in one piece.
 static func add_life(kind: String, parent: Node3D) -> void:
+	for lit: MeshInstance3D in _neon(kind, parent, true):
+		lit.material_override = Materials.glowing(Color(1, 0.96, 0.86), Color(1.0, 0.92, 0.76), 0.6)
+		lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Lighting.electric(lit)
 	if kind == "aquarium":
 		parent.add_child(Aquarium.new())
 	elif kind == "hamsters":
@@ -115,6 +122,8 @@ static func build(kind: String, parent: Node3D) -> void:
 			_aquarium(to)
 		"hamsters":
 			HamsterCage.build(to)
+		"neon", "neon_cream", "neon_round", "neon_tubes":
+			_neon(kind, to, false)
 		"lamps_enamel", "lamps_woven", "lamps_glass":
 			_hanging_lamps(to, kind)
 		"drawings":
@@ -206,6 +215,33 @@ static func _aquarium(to: Node3D) -> void:
 	Shapes.rbox(to, Vector3(0.94, 0.42, 0.38), Vector3(0, 0.85, 0), Color(0.6, 0.84, 0.95, 0.3), 0.01)
 	Shapes.rbox(to, Vector3(0.98, 0.05, 0.42), Vector3(0, 1.08, 0), Palette.DARK, 0.02, "smooth")
 	Shapes.rbox(to, Vector3(0.98, 0.03, 0.42), Vector3(0, 0.635, 0), Palette.DARK, 0.012, "smooth")
+
+
+## Flat lamps, right under the ceiling, which is at y = 0. `lit`: what glows, or the rest.
+static func _neon(kind: String, to: Node3D, lit: bool) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	match [kind, lit]:
+		["neon", false]:
+			Shapes.rbox(to, Vector3(1.32, 0.05, 0.52), Vector3(0, -0.005, 0), Palette.STEEL)
+		["neon", true]:
+			out.append(Shapes.rbox(to, Vector3(1.2, 0.04, 0.4), Vector3(0, -0.025, 0), Color.WHITE))
+		["neon_cream", false]:
+			Shapes.rbox(to, Vector3(1.36, 0.09, 0.44), Vector3(0, -0.02, 0), ENAMEL, 0.04, "enamel")
+		["neon_cream", true]:
+			out.append(Shapes.rbox(to, Vector3(1.2, 0.04, 0.28), Vector3(0, -0.053, 0), Color.WHITE))
+		["neon_round", false]:
+			Shapes.cylinder(to, 0.4, 0.08, Vector3(0, -0.02, 0), RING, "enamel")
+		["neon_round", true]:
+			out.append(Shapes.sphere(to, 0.35, 0.16, Vector3(0, -0.055, 0), Color.WHITE))
+		["neon_tubes", false]:
+			Shapes.rbox(to, Vector3(1.4, 0.06, 0.3), Vector3(0, -0.01, 0), ENAMEL, 0.028, "enamel")
+			for x: float in [-0.64, 0.64]:
+				for z: float in [-0.075, 0.075]:
+					Shapes.rbox(to, Vector3(0.07, 0.085, 0.085), Vector3(x, -0.065, z), RING, 0.02, "enamel")
+		["neon_tubes", true]:
+			for z: float in [-0.075, 0.075]:
+				out.append(Shapes.rbox(to, Vector3(1.24, 0.06, 0.06), Vector3(0, -0.075, z), Color.WHITE, 0.029))
+	return out
 
 
 ## Three lamps under an oak rail on the ceiling, which is at y = 0.

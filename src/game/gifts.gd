@@ -16,9 +16,9 @@ const RECIPES := {
 ## [what, which one], in the order they come.
 const CLOTHES := [["outfit", 1], ["hat", 5], ["outfit", 2], ["hat", 6], ["outfit", 5], ["hat", 8], ["outfit", 14], ["outfit", 4], ["hat", 7],
 	["outfit", 16], ["outfit", 6], ["outfit", 17], ["outfit", 3], ["outfit", 15], ["outfit", 13], ["outfit", 11], ["outfit", 12]]
-## "tables": those that were not chosen on the first day.
+## "tables": those that were not chosen on the first day, in order.
 const FURNITURE := [["decor", "ficus"], ["decor", "drawings"], ["tables", 0], ["decor", "lamp"], ["decor", "books"],
-	["decor", "rug"], ["decor", "lamps_enamel"], ["decor", "map"], ["decor", "aquarium"]]
+	["tables", 1], ["decor", "rug"], ["decor", "lamps_enamel"], ["tables", 2], ["decor", "map"], ["decor", "aquarium"]]
 ## What the days brought when there were no recipes among them, for the saves of that time.
 const BEFORE := [
 	["decor", "ficus"], ["outfit", 1], ["decor", "drawings"], ["hat", 5], ["tables", 0],
@@ -30,7 +30,7 @@ const BEFORE := [
 const WEEK := ["dish", "clothes", "abroad", "furniture", "sweet"]
 const INSTEAD := ["clothes", "furniture", "dish", "sweet"]  # …and once none is left. Dishes from elsewhere wait for a Wednesday
 const TO_WEAR := ["hat", "outfit"]
-const TABLES := ["Bancs en bois", "Chaises d'école"]  # the styles of woodwork.gd
+const TABLES := ["Bancs en bois", "Chaises d'école", "Tabourets ronds", "Bancs bleus"]  # the styles of woodwork.gd
 
 
 ## What a day brings the first time it is won, for the next one, with the MACHINES of that one, the last to come at the end (`owned`). When
@@ -97,4 +97,9 @@ static func locked(progress: RefCounted, first: int) -> Array:
 	if first < 0:
 		return []
 	var out := FURNITURE.filter(func(gift): return not has(progress, gift))
-	return out.map(func(gift): return ["tables", 1 - first] if gift[0] == "tables" else gift)
+	return out.map(func(gift): return other_tables(gift, first))
+
+
+## Which style that gift is, when the canteen began with `first`.
+static func other_tables(gift: Array, first: int) -> Array:
+	return ["tables", range(TABLES.size()).filter(func(style): return style != first)[gift[1]]] if gift[0] == "tables" else gift

@@ -47,6 +47,12 @@ const WORDS := {"sausages": "ajouter les saucisses", "merguez": "ajouter les mer
 	"cut_onions": "ajouter les oignons", "cut_courgettes": "ajouter les courgettes", "cut_peppers": "ajouter les poivrons"}
 const ADDED_AT := {"prawns": 0.33, "cut_onions": 0.66, "cut_courgettes": 0.5, "cut_peppers": 0.66}
 ## What changes the colour of all that is in the pot.
+## Grains cook all together, in one bed: [half the size of one, how many are seen].
+const GRAINS := {"raw_lentils": [Vector3(0.0085, 0.0045, 0.0085), 1100], "semolina": [Vector3(0.0055, 0.005, 0.0055), 2600], "red_beans": [Vector3(0.0165, 0.0095, 0.01), 480],
+	"raw_rice": [Vector3(0.0115, 0.0048, 0.0048), 1500]}
+const BED := 0.25  # its radius…
+const BED_HIGH := 0.045
+const FULL := 1.06  # …how much wider it is with two packs
 const TINTS := {"curry_sauce": Dishes.CURRY, "steaks": Dishes.CHILI, "sauce": Food.PASTA_TOMATO, "carbo": Food.PASTA_CREAM}
 ## what is in -> [colour raw, colour cooked]
 const COLORS := {
@@ -399,11 +405,9 @@ func _build() -> void:
 		long.append(Spaghetti.nest(self, _floating(i), 0.2, 26, 0.0048))
 		drained.append(Spaghetti.nest(self, _floating(i) - Vector3(0, WATER - DRAINED, 0), 0.27, 46, 0.0056))
 	batches = {"raw_beans": beans, "peeled_carrots": carrots, "raw_pasta": pasta, "drained_pasta": strained, "raw_spaghetti": long, "drained_spaghetti": drained, "peeled": potatoes, "raw_broccoli": broccoli, "raw_peas": peas}
-	for grain: String in ["raw_lentils", "semolina", "red_beans", "raw_rice"]:
-		var mounds: Array[Node3D] = []
-		for i in PIECES:
-			mounds.append(Dishes.mound(self, _floating(i) - Vector3(0, 0.02, 0), grain, 0.085))
-		batches[grain] = mounds
+	for grain: String in GRAINS:
+		var one: Array[Node3D] = [_grains(grain)]
+		batches[grain] = one
 	for each: Array in [["cut_courgettes", "courgette"], ["cut_aubergines", "aubergine"], ["cut_tomatoes", "tomato"]]:
 		var rounds: Array[Node3D] = []
 		for i in PIECES:
@@ -434,6 +438,36 @@ func _build() -> void:
 			Dishes.bit(_additions[thing], Vector3(cos(a), 0, sin(a)) * 0.13, thing).rotation.y = a * 1.7
 	_additions["ragu"] = Shapes.pivot(self, Vector3(0, top + DRAINED + 0.026, 0))
 	Spaghetti.ragu(_additions["ragu"], "pot", Vector3.ZERO, Vector2(0.18, 0.17), 0.03, 110, 0.0145)
+
+
+func _grains(grain: String) -> Node3D:
+	var bed := Shapes.pivot(self, Vector3(0, top + WATER - 0.012, 0))
+	Dishes._plain(Shapes.sphere(bed, BED, BED_HIGH * 2.0, Vector3(0, -0.012, 0), Color.WHITE, "smooth"), 0.0)
+	var one := SphereMesh.new()
+	one.radius = 1.0
+	one.height = 2.0
+	one.radial_segments = 8
+	one.rings = 3
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = one
+	many.instance_count = GRAINS[grain][1]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	for i in many.instance_count:
+		var r := (BED - 0.006) * sqrt((i + 0.5) / many.instance_count)
+		var a := i * 2.39996 + dice.randf() * 0.5
+		var y := -0.012 + BED_HIGH * sqrt(maxf(0.0, 1.0 - pow(r / BED, 2.0))) + dice.randf_range(-0.001, 0.004)
+		var lies := Basis.from_euler(Vector3(dice.randf_range(-0.45, 0.45), dice.randf() * TAU, dice.randf_range(-0.45, 0.45))).scaled_local(GRAINS[grain][0])
+		many.set_instance_transform(i, Transform3D(lies, Vector3(cos(a) * r, y, sin(a) * r)))
+		many.set_instance_color(i, Color.WHITE * dice.randf_range(0.86, 1.1))
+	var all := MultiMeshInstance3D.new()
+	all.multimesh = many
+	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bed.add_child(all)
+	all.material_override = Materials.of(COLORS[grain][0], "smooth")
+	return bed
 
 
 func _build_pot() -> void:
@@ -490,10 +524,12 @@ func _update_look() -> void:
 		for more: String in _added:
 			cooked = TINTS.get(more, cooked)
 		Food.cook(each[0], COLORS[thing][0], cooked, state, progress())
+		if GRAINS.has(thing):  # the grains are drawn apart from what is under them
+			each[0].get_child(1).material_override = each[0].get_child(0).material_override
 	var turns_into: Array = LIQUIDS.get(_mix() if _mix() != "" else recipes.get(what, ""), [])
 	var share := progress() if state != "idle" else 0.0
 	for each: Array in _afloat:  # the fuller, the bigger; some of it melts
-		each[0].scale = each[0].get_meta("size") * (1.0 + 0.4 * maxf(0.0, count - Config.BATCH) / Config.BATCH) * (lerpf(1.0, turns_into[1], share) if not turns_into.is_empty() else 1.0)
+		each[0].scale = each[0].get_meta("size") * (1.0 + (FULL - 1.0 if GRAINS.has(each[2]) else 0.4) * maxf(0.0, count - Config.BATCH) / Config.BATCH) * (lerpf(1.0, turns_into[1], share) if not turns_into.is_empty() else 1.0)
 	var color := WATER_COLOR
 	if state != "idle" and "cream" in [what] + _added:
 		color = color.lerp(WITH_CREAM, 0.8)
@@ -504,6 +540,8 @@ func _update_look() -> void:
 	_water.tint(color, WATER_LIGHT if turns_into.is_empty() else color.lightened(0.35))
 	for thing: String in _additions:
 		_additions[thing].visible = state != "idle" and thing in _added
+		if WORDS.has(thing):  # on the grains, not under them
+			_additions[thing].position.y = top + WATER + 0.018 + (GRAINS[what][0].y * 2.4 if GRAINS.has(what) else 0.0)
 	for flame in _flames:
 		flame.visible = is_on() and works()
 
@@ -518,7 +556,7 @@ func _share_water() -> void:
 	for k in things.size():
 		var pieces: Array = batches[things[k]]
 		for i in pieces.size():
-			pieces[i].visible = i < _floats and i % things.size() == k
+			pieces[i].visible = GRAINS.has(things[k]) or i < _floats and i % things.size() == k
 			if pieces[i].visible:
 				if what in SINGLES:
 					pieces[i].position = _floating(i, _floats)
@@ -549,6 +587,10 @@ func _process(delta: float) -> void:
 		return
 	for each: Array in _afloat:
 		var i: int = each[1]
+		if GRAINS.has(each[2]):
+			each[0].position = Vector3(0, top + WATER - 0.012 + sin(_clock * 2.5) * 0.003, 0)
+			each[0].rotation = Vector3(0.02 * sin(_clock * 2.0), _turn, 0.02 * cos(_clock * 1.7))
+			continue
 		each[0].position = _floating(i, _floats).rotated(Vector3.UP, _turn) + Vector3(0, sin(_clock * 2.5 + i * 1.9) * 0.005, 0)
 		each[0].rotation = Vector3(0.05 * sin(_clock * 2.0 + i), _turn * 1.5, 0.05 * cos(_clock * 1.7 + i))
 
