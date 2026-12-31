@@ -761,7 +761,7 @@ func _order(boxes: Dictionary) -> void:
 ## Host only. `boxes` may come from a friend's game: only what can be bought counts.
 func order(boxes: Dictionary) -> void:
 	var wanted := {}
-	for good: String in goods():
+	for good: String in Menu.GOODS:
 		var n := clampi(int(boxes.get(good, 0)), 0, room_in_truck(good))
 		if n > 0:
 			wanted[good] = n

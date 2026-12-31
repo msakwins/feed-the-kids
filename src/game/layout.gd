@@ -12,6 +12,7 @@ extends Node3D
 ## the result to all. The kitchen is remembered on the host's computer.
 
 const GRID := 0.05
+const TO_WALL := 0.3  # what is put down closer than that to a wall stands against it
 const REACH := Vector2(1.3, 3.6)  # how close and how far a held piece can be
 const ROOM := Rect2(-7.0, -2.45, 14.0, 8.4)  # x and z, once the kitchen has its full size
 ## The same for the tables of the dining hall. There, kids need their line, the fountain, the door and the trolleys.
@@ -235,6 +236,7 @@ func restore() -> void:
 				if owns(piece) and not piece in stored and not _is_table(piece):  # a table has its place in the hall
 					stored.append(piece)
 		_bring_counter(game.progress.owned)
+		_onto_squares()
 		_untangle_counters()
 		_untangle_tables()
 		_arranged()
@@ -437,12 +439,51 @@ func follow(eye: Transform3D) -> void:
 	var half := _footprint(_held).size / 2.0
 	var inside := _room_of(_held)
 	spot = spot.clamp(inside.position + half, inside.end - half)
-	_place(_held, [spot.x, spot.y, turns])
+	_place(_held, _snapped(_held, [spot.x, spot.y, turns]))
 	var area := _footprint(_held)
+	spot = area.get_center()
 	(_mark.mesh as BoxMesh).size = Vector3(area.size.x + 0.08, 0.02, area.size.y + 0.08)
 	_mark.position = Vector3(spot.x, 0.035, spot.y)
 	_mark.material_override = mark_look(_fits(_held))
 	_mark.visible = true
+
+
+## In the kitchen, counters fill the squares of the floor (floor_grid.gd), and the rest stands flat against the walls.
+func _snapped(piece: String, place: Array) -> Array:
+	if not _in_kitchen(piece):
+		return place
+	var inside := room(false)
+	var area := _floor_at(piece, place)
+	var by := Vector2.ZERO
+	if _is_counter(piece):
+		var from := FloorGrid.corner(inside)
+		var last := (FloorGrid.squares(inside) - Vector2i.ONE).max(Vector2i.ZERO)
+		var square := Vector2i(((area.get_center() - from) / FloorGrid.CELL).floor()).clamp(Vector2i.ZERO, last)
+		by = from + (Vector2(square) + Vector2.ONE / 2.0) * FloorGrid.CELL - area.get_center()
+	else:
+		var before := area.position - inside.position
+		var after := inside.end - area.end
+		for i in 2:
+			by[i] = after[i] if absf(after[i]) < TO_WALL else -before[i] if absf(before[i]) < TO_WALL else 0.0
+	return [place[0] + by.x, place[1] + by.y, place[2]]
+
+
+## Counters that were put down between the squares, before there were any, move to them: all those of a row together, if there is room.
+func _onto_squares() -> void:
+	var rows := {}
+	for piece: String in _counters_there():
+		var place: Array = _pieces[piece].place
+		var to := _snapped(piece, place)
+		var by := Vector2(to[0] - place[0], to[1] - place[1]).snappedf(0.01)
+		if by != Vector2.ZERO:
+			rows[by] = rows.get(by, []) + [piece]
+	for by: Vector2 in rows:
+		var before: Array = rows[by].map(func(piece): return _pieces[piece].place)
+		for piece: String in rows[by]:
+			_place(piece, _snapped(piece, _pieces[piece].place))
+		if not rows[by].all(_has_place):
+			for i in before.size():
+				_place(rows[by][i], before[i])
 
 
 ## The floor a cook looks at, no farther than `reach`.
@@ -1223,6 +1264,7 @@ func _move_walls(from: Vector2) -> void:
 		var other: Array = there.homes.get(piece, [])
 		for i in other.size():
 			home[i] = other[i]
+		home = _snapped(piece, home)
 		if home == it.home:
 			continue
 		var before: Array = it.place
@@ -1268,7 +1310,8 @@ func _find_place(piece: String) -> void:
 			for x in range(ceili(floor_here.position.x / 0.2), floori(floor_here.end.x / 0.2)):
 				for z in range(ceili(floor_here.position.y / 0.2), floori(floor_here.end.y / 0.2)):
 					var at := Vector2(x, z) * 0.2
-					var place := [at.x, at.y, turns]
+					var place := _snapped(piece, [at.x, at.y, turns])
+					at = Vector2(place[0], place[1])
 					var area := _floor_at(piece, place)
 					if at.distance_to(middle) < far and floor_here.encloses(area) and has_room(area.grow(around), piece):
 						_place(piece, place)

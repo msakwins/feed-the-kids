@@ -1,12 +1,14 @@
 extends MeshInstance3D
-## White lines on the floor while the kitchen is being arranged, with the places already taken in red.
+## Squares on the floor while the kitchen is being arranged, from the corner on the left at the back: a counter fills one.
+## The places already taken are in red.
 ## It is drawn again when something moved, not at every frame.
 
-const CELL := 0.5
-const LINE := Color(1, 1, 1, 0.55)
+const CELL := 0.7
+const LINE := Color(0.15, 0.42, 0.72, 0.5)
+const EVEN := Color(0.2, 0.5, 0.8, 0.2)  # one square out of two
 const TAKEN := Color(0.95, 0.35, 0.3, 0.42)
 const HIGH := 0.034
-const EDGE := 0.12  # something that only touches the side of a square does not take it
+const EDGE := 0.02  # something that only touches the side of a square does not take it
 
 var layout: Node
 var _drawn := []  # what it was drawn for
@@ -41,14 +43,19 @@ func _draw_rooms() -> void:
 	_colors.clear()
 	for floor_there: Array in layout.floors():
 		var room: Rect2 = floor_there[0]
-		var taken: Array = floor_there[1].filter(room.intersects)
-		for i in ceili(room.size.x / CELL):
-			for j in ceili(room.size.y / CELL):
-				var cell := Rect2(room.position + Vector2(i, j) * CELL, Vector2.ONE * CELL).intersection(room)
-				if cell.size.x > EDGE and cell.size.y > EDGE and taken.any(cell.grow(-EDGE / 2.0).intersects):  # by the walls, some are cut very thin
-					_square(cell.grow(-0.02), HIGH, TAKEN)
-				_square(Rect2(cell.position - Vector2(0.01, 0), Vector2(0.02, cell.size.y)), HIGH + 0.002, LINE)
-				_square(Rect2(cell.position - Vector2(0, 0.01), Vector2(cell.size.x, 0.02)), HIGH + 0.002, LINE)
+		var taken: Array = floor_there[1].filter(room.intersects).map(room.intersection)
+		_fill(taken)
+		var many := squares(room)
+		var from := corner(room)
+		for i in many.x:
+			for j in many.y:
+				var cell := Rect2(from + Vector2(i, j) * CELL, Vector2.ONE * CELL)
+				if (i + j) % 2 == 0 and not taken.any(cell.grow(-EDGE).intersects):
+					_square(cell, HIGH, EVEN)
+		for i in many.x + 1:
+			_square(Rect2(from + Vector2(i * CELL - 0.01, 0), Vector2(0.02, many.y * CELL)), HIGH + 0.002, LINE)
+		for j in many.y + 1:
+			_square(Rect2(from + Vector2(0, j * CELL - 0.01), Vector2(many.x * CELL, 0.02)), HIGH + 0.002, LINE)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _corners
@@ -56,6 +63,32 @@ func _draw_rooms() -> void:
 	var all := ArrayMesh.new()
 	all.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh = all
+
+
+## How many squares fit in a room…
+static func squares(room: Rect2) -> Vector2i:
+	return Vector2i(((room.size + Vector2.ONE * 0.02) / CELL).floor())
+
+
+## …and where the first one is.
+static func corner(room: Rect2) -> Vector2:
+	return Vector2(room.position.x, room.end.y - squares(room).y * CELL)
+
+
+## All of these places, each bit of floor once.
+func _fill(areas: Array) -> void:
+	var xs := []
+	var ys := []
+	for area: Rect2 in areas:
+		xs.append_array([area.position.x, area.end.x])
+		ys.append_array([area.position.y, area.end.y])
+	xs.sort()
+	ys.sort()
+	for i in xs.size() - 1:
+		for j in ys.size() - 1:
+			var bit := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+			if bit.size.x > 0.001 and bit.size.y > 0.001 and areas.any(func(area): return area.has_point(bit.get_center())):
+				_square(bit, HIGH, TAKEN)
 
 
 func _square(area: Rect2, high: float, color: Color) -> void:

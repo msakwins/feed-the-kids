@@ -158,7 +158,8 @@ func _use(peer: int, hand) -> void:
 				_add_to_burgers(peer, hand)
 		"raw", "sliced":
 			if hand == null:
-				game.hands.give(peer, {"t": "raw_" + _dish if state == "raw" else _slices(), "n": count})
+				var out := "raw_" + _dish if state == "raw" else _slices()
+				game.hands.give(peer, {"t": out, "n": Menu.helpings(out, count)})
 				_clear()
 		"idle", "making":
 			if state == "idle" and _is_cut(hand):

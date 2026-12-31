@@ -429,7 +429,7 @@ func _was_to_be() -> String:
 
 
 func _output() -> Dictionary:
-	return {"t": recipes[what], "n": count}
+	return {"t": recipes[what], "n": Menu.helpings(recipes[what], count)}
 
 
 func _look() -> Array:

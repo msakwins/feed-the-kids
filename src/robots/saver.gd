@@ -174,7 +174,7 @@ func _cook(delta: float) -> void:
 	_share = minf(1.0, _share + delta / COOKS)
 	if _share < 1.0:
 		return
-	_pile = game.hands.put_down({"t": Menu.FOODS[_making].ready, "n": Config.BATCH}, rack.global_position)
+	_pile = game.hands.put_down({"t": Menu.FOODS[_making].ready, "n": Menu.helpings(Menu.FOODS[_making].ready, Config.BATCH)}, rack.global_position)
 	game.hands.drops[_pile].robot = true
 	_taken = {}
 	_making = ""

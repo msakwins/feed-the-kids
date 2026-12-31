@@ -7,8 +7,8 @@ const Classics = preload("res://src/art/classics.gd")
 ## What comes out -> [the dishes it is for, what goes in].
 const MIXES := {
 	"beaten_eggs": [["omelette"], ["eggs", "milk"]],
-	"batter": [["crepes"], ["flour", "eggs", "milk", "sugar"]],
-	"dough": [["donuts"], ["flour", "eggs", "milk", "sugar"]],
+	"batter": [["crepes"], ["flour", "eggs", "milk"]],
+	"dough": [["donuts"], ["flour", "eggs", "milk"]],
 	"mash": [["mash", "hachis"], ["boiled_potatoes", "milk", "butter"]],
 	"pizza_dough": [["pizza"], ["flour"]],
 	"white_sauce": [["lasagna"], ["flour", "milk", "butter"]],
@@ -132,7 +132,7 @@ func _use(peer: int, hand) -> void:
 
 
 func _output() -> Dictionary:
-	return {"t": _mix(), "n": count}
+	return {"t": _mix(), "n": Menu.helpings(_mix(), count)}
 
 
 ## Every dish that can still come out, for what is in or in the hands: [its picture, what it needs: [ingredient, is it in?]].

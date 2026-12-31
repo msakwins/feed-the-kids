@@ -53,7 +53,7 @@ static func join(a, b, foods: Array) -> Dictionary:
 	var n := mini(_enough_for(a, made), _enough_for(b, made))
 	if there.size() < takes.size():
 		return {"t": STARTED, "of": made, "n": n, "in": takes.filter(func(part): return part in there)}
-	return {"t": made, "n": n}.merged({"fresh": true} if JOINS[made].has("fresh") else {})
+	return {"t": made, "n": Menu.helpings(made, n)}.merged({"fresh": true} if JOINS[made].has("fresh") else {})
 
 
 ## The one of today that takes all of these, each once ("" = none).

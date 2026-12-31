@@ -1,6 +1,7 @@
 extends "res://src/stations/stock_station.gd"
 ## The wooden shelves of the stock room, for what keeps without a fridge. Food stays in the crates it came in: a cook
-## puts each one on the place they look at, and takes from it. A crate goes away once it is empty.
+## puts each one on the place they look at, and takes from it. A crate goes away once it is empty. Before the day and after the
+## last kid, they take whole crates instead, to tidy up.
 ## Desserts leave in hands like the rest, or many at once on their trolley.
 ##
 ## There are two ("pantry" and "pantry_3"), and one more can be bought ("pantry_2"). The first one knows what is on all (`boxes`); how much there is of each food in
@@ -166,6 +167,8 @@ func prompt(hand) -> String:
 		return "E : remettre" if not _swaps(hand, good) else "E : échanger contre " + Menu.words(good, mini(Config.BATCH, stock(good)))
 	if good == "":
 		return ""
+	if _tidies():
+		return "E : déplacer la caisse · " + Menu.GOODS[good].name
 	return Menu.GOODS[good].name + " · x0" if stock(good) == 0 else "E : prendre " + Menu.words(good, mini(Config.BATCH, stock(good)))
 
 
@@ -186,6 +189,13 @@ func _use(peer: int, hand) -> void:
 		else:
 			game.stations[hand.t].take_off(coming)
 		store._put_crate(coming[0], coming[1], place)
+	elif hand == null and _tidies():
+		var box: Array = [] if place < 0 else store.boxes[place]
+		if not box.is_empty() and box[1] > 0:
+			store.boxes[place] = []
+			game.service.stock[box[0]] -= box[1]
+			game.hands.give(peer, {"t": "crate", "good": box[0], "n": box[1]})
+			store.settle()
 	elif can_browse(hand):
 		var good := _good_at(asked)
 		if good == "" and hand == null:
@@ -207,7 +217,12 @@ func _use(peer: int, hand) -> void:
 
 
 func can_browse(hand) -> bool:
-	return hand == null and not game.service.preparing or hand != null and hand.t in holds and not _is_fresh(hand)
+	return hand == null or hand.t in holds and not _is_fresh(hand)
+
+
+## Is there no kid to cook for?
+func _tidies() -> bool:
+	return game.service.preparing or game.service.closing
 
 
 func _swaps(hand, good: String) -> bool:

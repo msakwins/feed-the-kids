@@ -52,7 +52,7 @@ const GRATIN_HANDLES := Vector3(0.256, 0.049, 0.035)
 const BASKET := Vector3(0.28, 0.11, 0.22)  # fries come in it
 const BAG_TOP := 0.13
 const LONG := ["raw_carrots", "peeled_carrots", "raw_cucumbers", "raw_courgettes", "raw_aubergines", "baguettes"]  # few of them lie along their crate
-const ROUND_ONES := {"plate": 0.128, "toilet_paper": 0.062, "salad": 0.13, "rubbish": 0.213, "raw_pizza": 0.224, "raw_galette": 0.224, "baked_galette": 0.224, "raw_quiche": 0.224, "quiche": 0.224, "raw_tart": 0.224, "tart": 0.224}  # how far out they are held
+const ROUND_ONES := {"plate": 0.128, "toilet_paper": 0.062, "salad": 0.13, "rubbish": 0.213, "raw_pizza": 0.224, "raw_galette": 0.224, "baked_galette": 0.224, "raw_quiche": 0.224, "quiche": 0.224, "raw_tart": 0.224, "tart": 0.224, "slices": 0.205, "galette_slices": 0.205}  # how far out they are held
 const ON_A_TRAY := ["dirty", "clean"]  # held by the tray, however high what is on it
 const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
 const UNDER := 0.022  # how far below an edge the middle of the hand is: the thumb goes over it
@@ -133,15 +133,13 @@ func show_hand(hand) -> void:
 func leave(n: int) -> void:
 	var pieces := []
 	match what():
-		"croques", "quiche":  # one node holds them all
-			pieces = _items.get_child(1 if what() == "quiche" else 0).get_children()
+		"croques", "quiche", "slices", "galette_slices":  # one node holds them all
+			pieces = _items.get_child(0 if what() == "croques" else 1).get_children()
 			if what() == "croques":
 				pieces = pieces.filter(func(it): return it.has_meta("croque"))  # not its tray
 		_:
 			if _on_a_sheet:
 				pieces = _items.get_children().slice(_dish_parts)
-	if what() == "quiche":  # each helping is two of its slices, and one quiche looks whole
-		n *= 2
 	for i in pieces.size():
 		pieces[i].visible = i < n
 
@@ -387,7 +385,8 @@ func _build(hand: Dictionary) -> void:
 		"raw_cucumbers":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.cucumber(on, at, 0.15).rotation.y = PI / 2.0)
 		"slices":
-			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Food.pizza_slice(on, at + Vector3(0, -0.005, -0.06), 0.125))
+			Shapes.cylinder(_items, 0.205, 0.014, Vector3.ZERO, Palette.STEEL)
+			_keep_slices(Food.pizza(_items, Vector3(0, 0.008, 0), ROUND, 3, 1.0), hand.n)
 		"raw_pizza":
 			Shapes.cylinder(_items, 0.21, 0.015, Vector3.ZERO, Palette.WOOD)
 			Food.pizza(_items, Vector3(0, 0.01, 0), ROUND, 3, 0.0)
@@ -509,7 +508,8 @@ func _build(hand: Dictionary) -> void:
 		"raw_donuts", "plain_donuts", "donuts":
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Dishes.donut(on, at + Vector3(0, 0.018, 0), 0.04, Dishes.DOUGH_RAW if hand.t == "raw_donuts" else Dishes.DONUT, hand.t == "donuts"))
 		"galette_slices":
-			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Dishes.galette_slice(on, at + Vector3(0, -0.005, -0.06), 0.12))
+			Shapes.cylinder(_items, 0.205, 0.014, Vector3.ZERO, Palette.STEEL)
+			_keep_slices(Dishes.galette(_items, Vector3(0, 0.008, 0), ROUND, 3, 1.0), hand.n)
 		"log_slices":
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Dishes.log_slice(on, at + Vector3(0, -0.008, 0), 0.044))
 		"raw_galette", "baked_galette":
@@ -525,7 +525,7 @@ func _build(hand: Dictionary) -> void:
 			Classics.croques(_items, Vector3(0, -0.01, 0), 0.46, hand.n, 3, 0.0 if hand.t == "raw_croque" else 1.0)
 			_handles = Vector3(0.236, 0.006, 0.08)
 		"raw_quiche", "quiche", "raw_tart", "tart":
-			_in_tin(hand.t.trim_prefix("raw_"), hand.n * 2, 0.0 if hand.t.begins_with("raw_") else 1.0)
+			_in_tin(hand.t.trim_prefix("raw_"), Food.SLICES if hand.t.begins_with("raw_") else hand.n, 0.0 if hand.t.begins_with("raw_") else 1.0)
 		"raw_cordon", "cordons":
 			_on_sheet(hand.n, func(on: Node3D, at: Vector3): Classics.cordon(on, at + Vector3(0, 0.006, 0), Classics.CORDON_DONE if hand.t == "cordons" else Classics.CORDON_RAW, 0.12).rotation.y = 0.75)
 		"raw_beef", "beef":
@@ -661,6 +661,12 @@ func _build_burnt(what: String, n: int) -> void:
 func _burn_after(parts: int) -> void:
 	for food: Node3D in _items.get_children().slice(parts):
 		Burnt.burn(food)
+
+
+## `n` helpings are left of a round one, that was cut in slices.
+func _keep_slices(whole: Node3D, n: int) -> void:
+	for i in whole.get_child_count():
+		whole.get_child(i).visible = i < n
 
 
 ## A tart in its tin; `n` slices of it.

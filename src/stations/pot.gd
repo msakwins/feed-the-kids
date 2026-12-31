@@ -263,8 +263,9 @@ func _use(peer: int, hand) -> void:
 ## What there is enough of everything for. The rest stays in, and waits for what is missing.
 func _give_some(peer: int) -> void:
 	var some := _output()
+	var n := _whole()
 	game.hands.give(peer, some)
-	count -= some.n
+	count -= n
 	for thing: String in _got.keys():
 		_got[thing] -= some.n
 		if _got[thing] <= 0:
@@ -325,8 +326,8 @@ func _dish() -> String:
 
 func _output() -> Dictionary:
 	if _mix() != "":
-		return {"t": _mix(), "n": _whole()}
-	return {"t": _dish(), "n": _whole()} if recipes[what] == "" else super()
+		return {"t": _mix(), "n": Menu.helpings(_mix(), _whole())}
+	return {"t": _dish(), "n": Menu.helpings(_dish(), _whole())} if recipes[what] == "" else super()
 
 
 func _was_to_be() -> String:

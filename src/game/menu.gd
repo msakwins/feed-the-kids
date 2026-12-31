@@ -119,6 +119,10 @@ const GOODS := {
 }
 
 
+## The big dishes: one cooking, with one pack of each thing, makes twice as many helpings of them. For the others, one pack makes `Config.LOT`.
+const BIG := ["bolognese", "napolitana", "carbonara", "couscous", "chili", "curry", "paella", "lentil_dish", "beef_stew", "ratatouille", "soup", "mash", "cooked_carrots", "cooked_peas", "cooked_beans", "cooked_broccoli",
+	"compote", "slices", "quiche", "tart", "galette_slices", "lasagna", "hachis", "dauphinois", "tartiflette"]
+
 ## Dishes of pasta, potatoes, rice, grain or dough: one of them is enough on a plate.
 const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "croque", "quiche", "tartiflette"]
 const WITH_SIDE := ["croque", "quiche"]  # …but those want a vegetable
@@ -137,6 +141,11 @@ const WITH_DOUGH := ["pizza", "burger", "croque", "quiche"]  # no bread with tho
 ## Made for one dish only, on the days there is one.
 const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille", "tomato_pasta", "burger"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche", "pizza"], "boiled_potatoes": ["mash", "hachis"],
 	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"], "raw_fries": ["fries"]}
+
+
+## How many helpings come out, once `n` of everything went into `ready`.
+static func helpings(ready: String, n: int) -> int:
+	return n * 2 if ready in BIG else n
 
 
 ## Is this worth making today?
