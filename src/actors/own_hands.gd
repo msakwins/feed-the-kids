@@ -29,6 +29,7 @@ var _bar := []  # held last, as seen from here: hands that let go come along wit
 var _thumbs := []  # which way the thumbs point there, the same
 var open := [false, false]  # hands that lie flat instead
 var under := Vector3.ZERO  # what is over the plate they hold; zero = no plate. Their thumbs are then where the fingers point
+var sides := false  # against the sides of a crate, thumbs over its edge: their thumbs say where the fingers point then, too
 var from_eyes := false  # they go with the view, and not with the feet
 var _grip := 0.0  # 0 = arms down, 1 = on the bar
 
@@ -80,11 +81,14 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		var thumb: Vector3 = inward if _thumbs.is_empty() else _thumbs[i].normalized()
 		var turned := Quaternion(Vector3.UP, side * CookArm.TURNED)
 		var forearm := Basis()
-		var plate: bool = under != Vector3.ZERO and not open[i]
+		var plate: bool = (under != Vector3.ZERO or sides) and not open[i]
 		var over := (there * under).normalized()
+		if sides:  # what they hold is between them
+			over = (inward - thumb * inward.dot(thumb)).normalized()
 		var place := CookArm.RIM if plate else CookArm.ROUND
 		if plate:
-			elbow = elbow.lerp(hand - (thumb * CookArm.FLAT.x + over * CookArm.FLAT.y).normalized() * CookArm.LOWER, share)
+			var way := (thumb * 0.85 + over * 0.12 + Vector3.UP * 0.5) if sides else (thumb * CookArm.FLAT.x + over * CookArm.FLAT.y)
+			elbow = elbow.lerp(hand - way.normalized() * CookArm.LOWER, share)
 		for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
 			var held := CookArm.inside(turned, side, place)
 			forearm = Basis.looking_at(hand - elbow) * Basis(Vector3.RIGHT, PI / 2.0)

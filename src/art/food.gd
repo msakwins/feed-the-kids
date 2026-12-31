@@ -51,8 +51,8 @@ const BROCCOLI_RAW := Color(0.55, 0.74, 0.5)
 const BROCCOLI_DONE := Color(0.3, 0.58, 0.22)
 const PEAS_RAW := Color(0.68, 0.84, 0.5)
 const PEAS_DONE := Color(0.48, 0.74, 0.26)
-## What is sold loose, in crates -> [see `loose`, its colour, how many make a little heap].
-const HEAPS := {"raw_beans": ["beans", BEANS_DONE, 26], "raw_peas": ["peas", PEAS_DONE, 70]}
+## What is sold loose, in crates -> [see `loose`, its colour, how many make a little heap]. See `poured`.
+const HEAPS := {"raw_beans": ["beans", BEANS_DONE, 26], "raw_peas": ["peas", PEAS_DONE, 70], "prawns": ["", Color(0.98, 0.66, 0.52), 0]}
 
 const CLASSICS := "res://src/art/classics.gd"
 const GratinTop = preload("res://src/art/gratin_top.gd")
@@ -138,6 +138,54 @@ static func heap(parent: Node, pos: Vector3, kind: String, color: Color, n: int,
 	pile.add_to_group(PLAIN)
 	paint(pile, color)
 	return pile
+
+
+## Beans or peas poured in a crate: flat, a little higher in the middle, and none goes through its boards. `pos`: the middle of the
+## underside, `room`: x and z inside the boards.
+static func poured(parent: Node, pos: Vector3, good: String, room: Vector2) -> Node3D:
+	var it := Shapes.pivot(parent, pos)
+	var color: Color = HEAPS[good][1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	Shapes.rbox(it, Vector3(room.x, 0.03, room.y), Vector3(0, 0.015, 0), color.darkened(0.25), 0.004, "smooth")
+	var top := func(x: float, z: float) -> float: return 0.032 + 0.022 * (1.0 - pow(absf(x) * 2.0 / room.x, 2.0)) * (1.0 - pow(absf(z) * 2.0 / room.y, 2.0))
+	if good == "raw_peas":
+		const APART := 0.0172
+		var across := int(room.x / APART)
+		var deep := int(room.y / (APART * 0.87))
+		for i in across * deep:
+			var row := int(i / float(across))
+			var x := (i % across + (0.75 if row % 2 else 0.25) - across / 2.0) * room.x / across
+			var z := (row + 0.5 - deep / 2.0) * room.y / deep
+			var one := Shapes.part(it, _pea(), Vector3(x, top.call(x, z) + rng.randf_range(-0.004, 0.004), z), color)
+			_plain(one, rng.randf_range(-0.1, 0.12))
+	elif good == "prawns":  # whole ones, close together, on their side
+		var across := roundi(room.x / 0.066)
+		var deep := roundi(room.y / 0.062)
+		for layer in 2:
+			for i in (across - layer) * (deep - layer):
+				var x := (i % (across - layer) + 0.5 - (across - layer) / 2.0) * (room.x - 0.02) / across
+				var z := (int(i / float(across - layer)) + 0.5 - (deep - layer) / 2.0) * (room.y - 0.02) / deep
+				var one: Node3D = load("res://src/art/dishes.gd").prawn(it, Vector3(x, 0.034 + 0.016 * layer, z), 0.082)
+				one.rotation = Vector3(rng.randf_range(-0.2, 0.2), i * 2.4 + layer, rng.randf_range(-0.2, 0.2))
+		return it
+	else:
+		const HALF := 0.06
+		var deep := int(room.y / 0.0115)
+		var across := maxi(2, roundi(room.x / 0.105))
+		for layer in 2:
+			for i in across * deep:
+				var x := (i % across + 0.5 - across / 2.0) * room.x / across + rng.randf_range(-0.03, 0.03)
+				var turn := rng.randf_range(-0.42, 0.42)
+				var z := (int(i / float(across)) + 0.5 - deep / 2.0) * room.y / deep
+				x = clampf(x, HALF - room.x / 2.0, room.x / 2.0 - HALF)
+				var most := room.y / 2.0 - HALF * absf(sin(turn)) - 0.006
+				z = clampf(z, -most, most)
+				var one := Shapes.part(it, _bean(1.15), Vector3(x, top.call(x, z) - 0.004 + 0.008 * layer + rng.randf_range(-0.003, 0.003), z), color)
+				one.rotation = Vector3(rng.randf_range(-0.3, 0.3), turn + (PI if i % 2 else 0.0), rng.randf_range(-0.05, 0.05))
+				_plain(one, rng.randf_range(-0.1, 0.12))
+	paint(it, color)
+	return it
 
 
 ## One piece of it, and how it lies, see heap.gd.

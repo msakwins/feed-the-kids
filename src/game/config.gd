@@ -20,6 +20,8 @@ const MOROCCO := "morocco"
 const AMERICA := "america"
 const INDIA := "india"
 const SPAIN := "spain"
+const MEXICO := "mexico"
+const COUNTRIES := [ITALY, MOROCCO, AMERICA, INDIA, SPAIN, MEXICO]
 const GOLD := [Color(0.97, 0.78, 0.33), Color(0.98, 0.95, 0.85), Color(0.6, 0.45, 0.75)]
 const SWEET := [Color(0.97, 0.82, 0.5), Color(0.93, 0.6, 0.55), Color(0.98, 0.95, 0.85)]
 const CARNIVAL := [Color(0.93, 0.45, 0.42), Color(0.97, 0.78, 0.33), Color(0.4, 0.7, 0.5), Color(0.38, 0.6, 0.86), Color(0.63, 0.5, 0.82)]
@@ -149,7 +151,7 @@ const MENUS := [
 	[
 		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "peas"], "starter": "cucumbers", "dessert": "fruit"},
 		{"title": "Mardi gras", "mains": ["chicken", "tomato_pasta"], "sides": ["carrots", "beans"], "starter": "grated_carrots", "dessert": "donuts", "flags": CARNIVAL},
-		{"title": "Chili du Texas", "mains": ["chili", "omelette"], "sides": [], "starter": "cucumbers", "dessert": "yogurt", "flags": AMERICA},
+		{"title": "Chili du Mexique", "mains": ["chili", "omelette"], "sides": [], "starter": "cucumbers", "dessert": "yogurt", "flags": MEXICO},
 		{"title": "Pâtes au choix", "mains": ["carbonara", "tomato_pasta"], "sides": [], "starter": "cucumbers", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "dauphinois"], "sides": ["beans"], "starter": "", "dessert": "fruit"},
 	],

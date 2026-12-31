@@ -70,6 +70,10 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 			_no_fries(menu, level, owned)
 	if fresh in Menu.DESSERTS and level < Config.DESSERTS_FROM or fresh in Menu.STARTERS and level < Config.STARTERS_FROM:
 		fresh = ""
+	if level % Config.DAYS.size() != WEDNESDAY:
+		if fresh in Menu.ABROAD:
+			fresh = ""
+		menu = _at_home(menu, level, owned)
 	menu = _first_weeks(menu, level)
 	out.merge(menu if recipes == null else _with(recipes, menu, level, owned))
 	out.desserts = _two_desserts(out.dessert, level, owned, recipes) if level >= Config.DESSERTS_FROM else []
@@ -116,6 +120,22 @@ static func _first_weeks(menu: Dictionary, level: int) -> Dictionary:
 	return out
 
 
+## Dishes from elsewhere are for Wednesdays: something else on the other days.
+static func _at_home(menu: Dictionary, level: int, owned: Array) -> Dictionary:
+	if not menu.mains.any(func(main): return main in Menu.ABROAD):
+		return menu
+	var out := menu.duplicate()
+	out.mains = menu.mains.filter(func(main): return not main in Menu.ABROAD)
+	if out.mains.all(func(main): return main in Menu.MEATLESS):
+		out.mains.push_front("chicken" if "oven" in owned and level % 2 == 0 else "steak")
+	_choose_sides(out, owned)
+	if out.get("flags", "") in Config.COUNTRIES:
+		out.erase("flags")
+	if not out.has("flags"):
+		out.title = Menu.FOODS[out.mains[0]].menu
+	return out
+
+
 ## Fries are made from potatoes: peeled, cut, then fried.
 static func makes_fries(owned: Array) -> bool:
 	return ["fryer", "cutter", "peeler"].all(func(machine): return machine in owned)
@@ -135,8 +155,8 @@ static func _no_fries(menu: Dictionary, level: int, owned: Array) -> void:
 
 ## A menu with only the `recipes` that were won, dish -> day. The one of the day before is on it.
 static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Array) -> Dictionary:
-	var is_abroad := level % Config.DAYS.size() == WEDNESDAY  # the day of the dishes from elsewhere: burgers wait for it
-	var is_known := func(dish): return not dish in Gifts.RECIPES or dish in recipes and Gifts.can_make(dish, owned) and (dish != "burger" or is_abroad)
+	var is_abroad := level % Config.DAYS.size() == WEDNESDAY  # the day of the dishes from elsewhere
+	var is_known := func(dish): return not dish in Gifts.RECIPES or dish in recipes and Gifts.can_make(dish, owned) and (is_abroad or not dish in Menu.ABROAD)
 	var fresh: String = "" if recipes.find_key(level - 1) == null else recipes.find_key(level - 1)
 	if not is_known.call(fresh) or fresh in Menu.DESSERTS and level < Config.DESSERTS_FROM or fresh in Menu.STARTERS and level < Config.STARTERS_FROM:
 		fresh = ""
@@ -154,7 +174,11 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Arra
 		some.append_array(recipes.keys().filter(func(dish): return is_known.call(dish) and (not for_oven or "oven" in Gifts.RECIPES[dish]) and not dish in Menu.DESSERTS + Menu.MEATLESS + Menu.STARTERS + Menu.VEGETABLES))
 		mains = [some[level % some.size()]]
 	var classics := Menu.CLASSICS.filter(func(dish): return dish in recipes and is_known.call(dish))
-	if not classics.is_empty() and level % 2 == 0 and not menu.has("flags") and not "fish" in mains:
+	var elsewhere := Menu.ABROAD.filter(func(dish): return is_known.call(dish))
+	if is_abroad and not elsewhere.is_empty():
+		if not mains.any(func(main): return main in Menu.ABROAD):
+			mains = [elsewhere[int(level / float(Config.DAYS.size())) % elsewhere.size()]]
+	elif not classics.is_empty() and level % 2 == 0 and not menu.has("flags") and not "fish" in mains:
 		mains = [classics[int(level / 2.0) % classics.size()]]
 	if fresh in Menu.DESSERTS:
 		out.dessert = fresh

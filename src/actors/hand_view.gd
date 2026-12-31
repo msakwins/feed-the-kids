@@ -57,6 +57,8 @@ const LONG := ["raw_carrots", "peeled_carrots", "raw_cucumbers", "raw_courgettes
 const ROUND_ONES := {"plate": 0.128, "toilet_paper": 0.062, "salad": 0.13, "rubbish": 0.213, "raw_pizza": 0.224, "raw_galette": 0.224, "baked_galette": 0.224, "raw_quiche": 0.224, "quiche": 0.224, "raw_tart": 0.224, "tart": 0.224, "slices": 0.205, "galette_slices": 0.205}  # how far out they are held
 const ON_A_TRAY := ["dirty", "clean"]  # held by the tray, however high what is on it
 const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
+const ON_RIM := Vector2(0.55, 0.118)  # of a plate: where the hands are around it, and how far from its middle
+const FINGERS_IN := 0.25  # how much the fingers point to each other under it
 const UNDER := 0.022  # how far below an edge the middle of the hand is: the thumb goes over it
 const NOT_NEAR := 0.165  # `deep` of what stays as far as it is
 const POT_SIZE := 0.72  # smaller than on the stove, or it would hide everything
@@ -73,6 +75,7 @@ var reach := 0.0  # 0 at rest, 1 stretched out
 var _shown := {}
 var _items: Node3D
 var _on_a_sheet := false  # side by side, one node for each
+var _in_wood := false  # …or in a wooden crate
 var _full: Node3D  # what fills a big dish…
 var _full_of := ""
 var _left := {}  # …and what takes its place, see leave(): is it the last helping -> it
@@ -109,6 +112,7 @@ func show_hand(hand) -> void:
 	_lids.clear()
 	_dish_parts = 0
 	_on_a_sheet = false
+	_in_wood = false
 	_full = null
 	_left.clear()
 	for item in _items.get_children():
@@ -245,6 +249,11 @@ func nozzle(otherwise: Vector3) -> Vector3:
 	return _horn.global_position if _horn != null else otherwise
 
 
+## How both hands hold it, in the view of the local cook: "under" a plate, by the "sides" of a crate, or "" as anything else.
+func hold() -> String:
+	return "under" if what() == "plate" else "sides" if _in_wood or what() == "crate" else ""
+
+
 # --- Repairing ---
 
 ## The jaw of the wrench around `point`; `out`: away from the machine. `turn`: its handle goes that much to the right. `share`: 0 = still as it is held.
@@ -259,6 +268,15 @@ func wrench_on(point: Vector3, out: Vector3, turn: float, share: float) -> void:
 
 func _find_grips(what: String) -> Array:
 	_thumbs = [Vector3.FORWARD]
+	if is_near and hold() == "under":
+		var rim := Vector3(cos(ON_RIM.x), 0, sin(ON_RIM.x)) * ON_RIM.y + Vector3(0, 0.0115, 0)
+		_thumbs = [Vector3(sin(FINGERS_IN), 0, -cos(FINGERS_IN)), Vector3(-sin(FINGERS_IN), 0, -cos(FINGERS_IN))]
+		return [rim * Vector3(-1, 1, 1), rim]
+	if is_near and hold() == "sides":
+		var all := Shapes.bounds(_items)
+		var side := Vector3(all.size.x / 2.0 + 0.002, all.end.y - 0.036, all.end.z * 0.1)
+		_thumbs = [Vector3(0, 0.12, -1).normalized(), Vector3(0, 0.12, -1).normalized()]
+		return [side * Vector3(-1, 1, 1), side]
 	if what == "broom":
 		var stick: Node3D = _items.get_child(-1)
 		_thumbs = [stick.basis.y.normalized()]
@@ -359,7 +377,7 @@ func _build(hand: Dictionary) -> void:
 		"crate":
 			Crate.build(_items, Vector3(0, -0.14, 0), hand.good, 0.0, hand.n)
 		"plate":
-			Tableware.plate(_items, Vector3.ZERO, 0.135)
+			Tableware.plate(_items, Vector3.ZERO, 0.135).get_child(-1).visible = not animated  # its shadow, on what it stands on
 			Tableware.put_food(Shapes.pivot(_items, Vector3(0, 0.001, 0)), hand.on)
 		"bag":
 			LunchBag.build(_items, hand.on).position.y = BAG_TOP
@@ -416,8 +434,7 @@ func _build(hand: Dictionary) -> void:
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.head_of_broccoli(on, at, 0.86))
 		"raw_beans", "raw_peas":
 			_in_crate(0, func(_on: Node3D, _at: Vector3): pass)
-			var heap: Array = Food.HEAPS[hand.t]
-			Food.heap(_items, Vector3(0, 0.032, 0), heap[0], heap[1], heap[2] * 5, Vector2(0.33, 0.23))
+			Food.poured(_items, Vector3(0, 0.012, 0), hand.t, Vector2(0.346, 0.246))
 		"raw_cucumbers":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.cucumber(on, at, 0.15).rotation.y = PI / 2.0)
 		"slices":
@@ -737,14 +754,15 @@ func _on_sheet(n: int, put: Callable) -> void:
 
 ## Up to eight vegetables in a wooden crate.
 func _in_crate(n: int, put: Callable) -> void:
+	_in_wood = true
 	var wood := Shapes.pivot(_items, Vector3(0, -0.06, 0))
 	if not Settle.again(wood, "held|crate"):
-		Crate.wood(wood, Vector3(0.38, 0.13, 0.28), 0.085)
+		Crate.wood(wood, Vector3(0.38, 0.155, 0.28), 0.07)
 		Settle.whole(wood, "held|crate")
 	_dish_parts = _items.get_child_count()
 	for i in mini(n, 8):
 		var at := Shapes.in_rows(i, n) * Vector2(0.08, 0.1)
-		_one_of_many(put, Vector3(at.x, 0.07, at.y))
+		_one_of_many(put, Vector3(at.x, 0.055, at.y))
 		if n <= 4 and _shown.t in LONG:
 			_items.get_child(-1).rotation.y = PI / 2.0
 

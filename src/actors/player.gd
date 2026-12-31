@@ -99,6 +99,8 @@ const NEAR_EYES := 0.7  # hands at work are no farther than that from the eyes�
 const LET_GO := 0.3  # seconds: from there on they start from below
 const NEAR_BODY := 0.62  # …or from a friend's chest
 const SHOULDERS := 0.78
+## What hands hold in their own way (HandView.hold): [where it is, how big, how much it leans toward the eyes].
+const HOLDS := {"under": [Vector3(0, -0.31, -0.6), 1.0, 0.3], "sides": [Vector3(0, -0.33, -0.6), 0.8, 0.12]}
 const BOTH_IN_VIEW := Vector3(0, -0.4, -0.72)  # …and with both
 
 var peer_id := 1
@@ -643,8 +645,9 @@ func _process(delta: float) -> void:
 			game.layout.follow(_camera.global_transform)
 		# The hands swing a little wider, and a little later.
 		var late := sin(beat - 0.5) * on
-		hand_view.position = (BOTH_IN_VIEW if hand_view.with_both() else HAND_IN_VIEW - hand_view.grip() * hand_view.scale) + Vector3(-0.024 * late, -0.024 * (0.5 + 0.5 * cos(2.0 * beat - 0.9)) * on - 0.02 * _walk.run, 0.02 * _walk.run)
-		hand_view.rotation = Vector3(0.02 * drop, 0, 0.03 * late)
+		var held: Array = HOLDS.get(hand_view.hold(), [])
+		hand_view.position = (held[0] if not held.is_empty() else BOTH_IN_VIEW if hand_view.with_both() else HAND_IN_VIEW - hand_view.grip() * hand_view.scale) + Vector3(-0.024 * late, -0.024 * (0.5 + 0.5 * cos(2.0 * beat - 0.9)) * on - 0.02 * _walk.run, 0.02 * _walk.run)
+		hand_view.rotation = Vector3(0.02 * drop + (held[2] if not held.is_empty() else 0.0), 0, 0.03 * late)
 		if hand_view.strains():
 			_hold_over_sink()
 		var pushed: Node3D = game.hands.pushed_by(peer_id)
@@ -652,6 +655,9 @@ func _process(delta: float) -> void:
 		_cart_hands.follow(delta, pushed.grips() if pushed != null else _toy.grips(self) if rolling else [], _toy.thumbs() if rolling else [])
 		_hands = _work(delta, _camera.global_position, NEAR_EYES)
 		_own_hands.open = _hands[2]
+		if not _hands[0].is_empty():
+			_own_hands.under = hand_view.global_basis.y if hand_view.hold() == "under" and _job == null else Vector3.ZERO
+			_own_hands.sides = hand_view.hold() == "sides" and _job == null
 		_own_hands.follow(delta, _hands[0], _hands[1])
 	else:
 		var rolls := (position - _was).length() / maxf(delta, 0.001)
@@ -872,7 +878,7 @@ func show_held(hand) -> void:
 func _work(delta: float, eye: Vector3, far: float) -> Array:
 	_held_for += delta
 	hand_view.visible = true
-	hand_view.scale = Vector3.ONE * (IN_VIEW if is_local else 1.0)
+	hand_view.scale = Vector3.ONE * ((HOLDS[hand_view.hold()][1] if HOLDS.has(hand_view.hold()) else IN_VIEW) if is_local else 1.0)
 	if _job != null and (is_down or not _job.step(delta)):
 		_job = null
 	var out := []

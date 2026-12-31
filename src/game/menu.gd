@@ -126,6 +126,7 @@ const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagn
 const WITH_SIDE := ["croque", "quiche"]  # …but those want a vegetable
 const ALONE := ["pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "tartiflette", "beef_carrots"]  # a full plate already: nothing beside them. All the others have a side
 const FRIED := ["fish", "cordon", "fries", "donuts"]  # one of these a day, at most: the first ones stay
+const ABROAD := ["pasta", "burger", "couscous", "carbonara", "chili", "pizza", "lasagna", "curry", "paella"]  # dishes from elsewhere, in the order they come: on Wednesdays only
 const MEATLESS := ["omelette", "tomato_pasta", "dauphinois"]
 const CLASSICS := ["cordon", "croque", "quiche", "beef_carrots", "tartiflette"]  # main dishes that take turns with those of the menus, once known…
 const STARTERS := ["egg_mayo", "tomato_salad", "soup"]  # …the same for the starters…

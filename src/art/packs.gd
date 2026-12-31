@@ -247,9 +247,8 @@ static func _punnet(parent: Node, band: Color, good: String) -> void:
 	Shapes.rbox(parent, Vector3(0.28, 0.02, 0.2), Vector3(0, -0.03, 0), Palette.CHINA, 0.01)
 	Shapes.frame(parent, Vector2(0.29, 0.21), -0.036, 0.014, 0.05, Palette.CHINA)
 	if good == "prawns":
-		for i in 12:
-			var one := Dishes.prawn(parent, Vector3((i % 4 - 1.5) * 0.062, 0.0 + 0.004 * (i % 3), (int(i / 4.0) - 1) * 0.058), 0.07)
-			one.rotation.y = i * 2.4
+		for i in 10:  # in two rows, side by side, all the same way
+			Dishes.prawn(parent, Vector3((i % 5 - 2) * 0.05, -0.004, (int(i / 5.0) - 0.5) * 0.088), 0.078).rotation.y = PI / 2.0
 		return
 	for i in 60:
 		var at := Vector3((i % 10 - 4.5) * 0.025, -0.008 + 0.012 * ((i * 7) % 3), (int(i / 10.0) - 2.5) * 0.029)

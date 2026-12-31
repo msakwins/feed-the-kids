@@ -13,14 +13,16 @@ const Menu = preload("res://src/game/menu.gd")
 
 const SIZE := Vector3(0.44, 0.27, 0.36)  # of a delivery
 const COLOR := Color(0.93, 0.84, 0.68)
-const FILLED := SIZE.y - 0.008  # the top of the food: seen over the boards, under the crate that stands on it
+const FILLED := SIZE.y - 0.03  # the top of the food, at most: under the boards
+const DEEP := 0.125  # from the boards down to the floor, at least
+const SINKS := 0.06  # how much lower what is poured gets, until there is almost none
 const VEGETABLES := ["raw_potatoes", "raw_carrots"]
 ## Pieces across and deep in a full one. The others: 4 and 2, or this for bags and jars.
 const BAGS := Vector2i(3, 2)
 const ROWS := {
 	"fillets": Vector2i(2, 4), "raw_chicken": Vector2i(2, 4), "raw_sausage": Vector2i(2, 4), "raw_merguez": Vector2i(2, 4),
 	"raw_cucumbers": Vector2i(2, 4), "raw_courgettes": Vector2i(2, 4), "raw_aubergines": Vector2i(2, 4), "ham": Vector2i(2, 3), "chocolate": Vector2i(2, 3),
-	"baguettes": Vector2i(2, 3), "pastry": Vector2i(2, 3), "herbs": Vector2i(2, 3), "bacon": Vector2i(2, 2), "prawns": Vector2i(1, 3),
+	"baguettes": Vector2i(2, 3), "pastry": Vector2i(2, 3), "herbs": Vector2i(2, 3), "bacon": Vector2i(2, 2),
 }
 const LOOSE := 1.4  # small ones stay together: this much room for one, at most
 const TIGHT := 0.8  # how small what is too big gets: beyond that, it lies on its neighbours
@@ -93,10 +95,8 @@ static func _fill(body: Node3D, good: String, pieces: int) -> void:
 				some[i].free()
 		return
 	if Food.HEAPS.has(good):  # it sinks as it empties
-		var heap: Array = Food.HEAPS[good]
-		var full := pieces / float(rows.x * rows.y)
-		Food.heap(food, Vector3.ZERO, heap[0], heap[1], roundi(heap[2] * lerpf(2.0, 7.0, full)), room * lerpf(0.6, 1.0, full))
-		_raise(body, food)
+		Food.poured(food, Vector3(0, FILLED - 0.06 - SINKS * (1.0 - pieces / float(rows.x * rows.y)), 0), good, Vector2(SIZE.x, SIZE.z) - Vector2.ONE * (THIN * 2.0 + 0.004))
+		wood(body, SIZE, SIZE.y - DEEP - SINKS)
 		return
 	for i in pieces:
 		var it := _piece(food, Vector3.ZERO, good)
@@ -136,11 +136,11 @@ static func _picture_y() -> float:
 	return SIZE.y / 2.0
 
 
-## The food up to the rim, whatever its height, on the floor of its crate.
+## The food on the floor of its crate, never over the boards.
 static func _raise(body: Node3D, food: Node3D) -> void:
 	var box := Shapes.bounds(food)
-	food.position.y = FILLED - box.end.y
-	var floor_y := FILLED - box.size.y - 0.006
+	var floor_y := minf(FILLED - box.size.y - 0.006, SIZE.y - DEEP)
+	food.position.y = floor_y + 0.006 - box.position.y
 	wood(body, SIZE, floor_y)
 
 
