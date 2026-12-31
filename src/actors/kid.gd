@@ -56,7 +56,7 @@ var hurts_in := 0.0  # host: seconds of eating left after they cut a finger (0 =
 var shelf := 0  # host: the starters or the desserts, while choosing
 var extras: Array = []  # the starter and the dessert they took
 var patience := 70.0  # seconds, for the first in line
-var in_line := false  # host: they reached the line, and their wait began
+var in_line := false  # they reached the line, and their wait began
 var has_ordered := false  # they know what they want, and show it
 var _wait_time := 70.0  # the same with the kids who were ahead of them
 var patience_left := 1.0  # 1 = just arrived, 0 = gives up
@@ -200,7 +200,7 @@ func _process(delta: float) -> void:
 	_show_tray(delta)
 	_show_dust()
 	_was_served = has_food or (_was_served and state != "queue")
-	_bubble.visible = state in ["queue", "fight", "hurt"] or (mood == HUNGRY and (not _was_served or _fed_for < SULKS_FOR))
+	_bubble.visible = state in ["fight", "hurt"] or (state == "queue" and in_line) or (mood == HUNGRY and (not _was_served or _fed_for < SULKS_FOR))
 	_bubble.thinking = mood == WAITING and not has_ordered
 	_bubble.asking = mood == WAITING
 	_bubble.hurt = state == "hurt"
@@ -297,7 +297,7 @@ func _add_glass_reader() -> void:
 
 func snapshot() -> Array:
 	return [kid_id, position, state, mood, patience_left, _faces(), has_tray, has_food, has_eaten, glass_no, wants, extras,
-		allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes, has_ordered, wants_bag]
+		allergy, meal, keeps_plate, carafe, tray_at, has_plaster, is_king, has_cutlery, takes, has_ordered, wants_bag, in_line]
 
 
 func apply_snapshot(data: Array) -> void:
@@ -321,4 +321,5 @@ func apply_snapshot(data: Array) -> void:
 	has_cutlery = data[19]
 	takes = data[20]
 	has_ordered = data[21]
+	in_line = data[23]
 	wants = data[10]

@@ -6,6 +6,7 @@ const Controls = preload("res://src/game/controls.gd")
 const Config = preload("res://src/game/config.gd")
 const Settings = preload("res://src/game/settings.gd")
 const Items = preload("res://src/game/items.gd")
+const Menu = preload("res://src/game/menu.gd")
 const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Together = preload("res://src/game/together.gd")
 const CookBody = preload("res://src/actors/cook_body.gd")
@@ -672,6 +673,7 @@ func _process(delta: float) -> void:
 			_body.rotation.y = lerp_angle(_body.rotation.y, game.stations.dolly.rotation.y - rotation.y if rides() else 0.0, minf(1.0, 12.0 * delta))
 		var pose: int = _toy.pose_at(position) if _toy != null else 0
 		_body.is_carried = _toy != null
+		_body.show_shadow(_toy == null or not _toy.has_shade())
 		_body.kick = _toy.kick() if _toy != null else 1.0
 		_body.ride(delta, game.stations.dolly.seats.find(peer_id) if rides() else 0 if pose == 1 else 2 if pose == 2 else -1, rolls)
 		_climb(delta)
@@ -1122,6 +1124,9 @@ func prompt() -> String:
 		var both: Dictionary = game.hands.joined(l.drop, hand)
 		if not both.is_empty():
 			return BurgerTray.words(Together.unpacked(hand), thing) if both.t == "burger_tray" else Together.words(hand)
+		var food: String = game.hands.served_from(l.drop, hand)
+		if food != "":
+			return "E : servir " + Menu.FOODS[food].name
 		if hand == null and BurgerTray.is_full(thing):
 			return BurgerTray.words_to_close(thing)
 		if Items.is_type(hand, "cheese") and Items.is_type(thing, "burger_tray") and not "grated_cheese" in thing.in:

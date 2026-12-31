@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2026-12-29.52"
+const VERSION := "2026-12-31.59"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -200,8 +200,8 @@ const MEAL_PRICE := 2  # what kids pay goes to the savings
 const EXTRA_PRICE := 1  # for a starter or a dessert
 const STAR_PRIZE := 10  # for the savings, on top of what kids paid
 const LOT := 4  # helpings that one order of any food makes (menu.gd), and what a cook takes at once from where it is kept
-const TRAYS_MAX := 8  # orders of each food on their way at once: food is free
-const STOCK_MAX := 16  # orders of each food the kitchen keeps, from one day to the next, with what is on its way
+const TRAYS_MAX := 4  # orders of each food on their way at once: food is free
+const STOCK_MAX := 8  # orders of each food the kitchen keeps, from one day to the next, with what is on its way
 const CRATE := 8  # how many fit in one, for what is counted one by one…
 const BAGS_IN_A_CRATE := 6  # …and for what comes in bags
 const DELIVERY_TIME := 9.0  # and the truck needs a few seconds to park

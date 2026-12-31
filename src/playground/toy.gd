@@ -31,6 +31,11 @@ func _build_toy(_on: Node3D) -> void:
 	pass
 
 
+## Does it make the shadow of who is on it?
+func has_shade() -> bool:
+	return false
+
+
 ## It comes when the school grows.
 func used_today() -> bool:
 	return game.canteen.hall.playground.has_toy(kind)

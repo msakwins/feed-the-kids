@@ -352,6 +352,11 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 	_shadow.position.y = 0.03 - height / BUILD.y
 
 
+## Its own shadow on the ground, unless what it is on makes it.
+func show_shadow(shown: bool) -> void:
+	_shadow.visible = shown
+
+
 ## Free arms go around the jacket, never through it: as far aside as it takes.
 func _keep_out() -> void:
 	for i in 2:

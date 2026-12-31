@@ -765,7 +765,7 @@ func order(boxes: Dictionary) -> void:
 		var n := clampi(int(boxes.get(good, 0)), 0, room_in_truck(good))
 		if n > 0:
 			wanted[good] = n
-	if not is_serving() or wanted.is_empty():
+	if not started or wanted.is_empty():
 		return
 	for good: String in wanted:
 		deliveries.append([good, Config.DELIVERY_TIME, wanted[good] * Menu.lot(good, all_foods())])

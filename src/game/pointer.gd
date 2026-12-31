@@ -115,7 +115,7 @@ func _aimed(cook: Node3D) -> Array:
 func _where_it_goes(hand) -> Array:
 	if hand == null:
 		return []
-	var trays: Array = game.hands.drops.keys().filter(func(id): return game.hands.drop_nodes.has(id) and not game.hands.joined(id, hand).is_empty())
+	var trays: Array = game.hands.drops.keys().filter(func(id): return game.hands.drop_nodes.has(id) and (not game.hands.joined(id, hand).is_empty() or game.hands.served_from(id, hand) != ""))
 	return trays.map(func(id): return game.hands.drop_nodes[id]) + game.stations.values().filter(func(station):
 		var text: String = station.prompt_for(hand) if station.visible else ""
 		return text.begins_with("E : ") and text != station.prompt(null) and not NOT_THERE.any(func(start): return text.begins_with(start)))

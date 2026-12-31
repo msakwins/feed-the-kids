@@ -24,7 +24,7 @@ var asking := true  # false hides the food (once served, or gone)
 var hurt := false  # shows a plaster instead
 var thinking := false  # they have not ordered yet
 
-var _time := 0.0
+var _time := randf() * 2.6  # so that kids do not all think at the same pace
 var _smile := 1.0
 var _room := 0.0  # how many foods it has room for
 var _shader := ShaderMaterial.new()
@@ -147,6 +147,7 @@ func show_wait(left: float, smile: float, delta: float) -> void:
 	_shader.set_shader_parameter("left", left)
 	_shader.set_shader_parameter("smile", _smile)
 	_shader.set_shader_parameter("thinks", thinking)
+	_shader.set_shader_parameter("clock", _time)
 	_shader.set_shader_parameter("foods", 0.0 if thinking else _room if asking else 1.0 if hurt else 0.0)
 
 

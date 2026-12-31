@@ -14,7 +14,7 @@ var _filled_with: Array = []
 
 
 func _init() -> void:
-	holds = ["raw_steak", "fillets", "raw_chicken", "bacon", "herbs", "cream", "cheese", "raw_cucumbers", "salad", "tomatoes", "eggs", "raw_sausage", "raw_merguez", "pastry", "milk", "butter", "ham", "raw_beef", "raw_cordon", "mayo"]
+	holds = ["raw_steak", "fillets", "raw_chicken", "bacon", "herbs", "cream", "cheese", "raw_cucumbers", "salad", "eggs", "raw_sausage", "raw_merguez", "pastry", "milk", "butter", "ham", "raw_beef", "raw_cordon", "mayo"]
 	has_door = true
 
 

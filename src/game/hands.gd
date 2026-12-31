@@ -5,6 +5,7 @@ extends Node3D
 const Shapes = preload("res://src/art/shapes.gd")
 const Config = preload("res://src/game/config.gd")
 const Items = preload("res://src/game/items.gd")
+const Menu = preload("res://src/game/menu.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Messes = preload("res://src/game/messes.gd")
 const HandView = preload("res://src/actors/hand_view.gd")
@@ -94,6 +95,16 @@ func joined(id: int, hand) -> Dictionary:
 	hand = Together.unpacked(hand)
 	var tray := BurgerTray.join(drops[id].h, hand) if "burger" in game.service.foods() else {}
 	return tray if not tray.is_empty() else Together.join(drops[id].h, hand, game.service.all_foods())
+
+
+## The food that a plate takes one helping of there, or "": like on the kids' counter.
+func served_from(id: int, hand) -> String:
+	if not drops.has(id) or not Items.is_meal(hand):
+		return ""
+	for food: String in game.service.foods():
+		if Menu.FOODS[food].ready == drops[id].h.t:
+			return food if Items.has_room_for(hand, food) else ""
+	return ""
 
 
 ## Host: a counter went somewhere else, with what lies on it.
@@ -390,6 +401,14 @@ func _pick(id: int) -> void:
 	var hand = of(peer)
 	if drops[id].h.t == "dirty":
 		_take_trays(peer, id)
+		return
+	var food := served_from(id, hand)
+	if food != "":
+		did(peer, "put", "", drops[id].p)
+		hand.on.append(food)
+		drops[id].h.n -= 1
+		if drops[id].h.n <= 0:
+			drops.erase(id)
 		return
 	var tray := joined(id, hand)
 	if not tray.is_empty():

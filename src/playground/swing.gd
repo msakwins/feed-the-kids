@@ -11,6 +11,7 @@ const SITS := 0.05  # a cook, over the board
 var _swing: Node3D
 var _high := 0.0
 var _phase := 0.0
+var _shade: Node3D  # flat on the ground, under the board and who sits on it
 
 
 func _build_toy(on: Node3D) -> void:
@@ -19,12 +20,14 @@ func _build_toy(on: Node3D) -> void:
 	for x: float in [-ROPES, ROPES]:
 		Shapes.rod(it, Vector3(x, 0, 0), Vector3(x, -LONG + 0.02, 0), 0.011, Palette.STEEL_DARK)
 	Shapes.rbox(it, Vector3(ROPES * 2.0 + 0.06, 0.045, 0.24), Vector3(0, -LONG, 0), Palette.RED, 0.02, "smooth")
+	_shade = Shapes.shadow(on, Vector2(0.72, 0.4), Vector3(0, 0.035, 0), 0.22, 0.42, true)
 
 
 func _process(delta: float) -> void:
 	_high = move_toward(_high, 0.0 if riders.is_empty() else HIGHEST, delta * (0.3 if riders.is_empty() else 0.17))
 	_phase = _phase + BEAT * delta if _high > 0.0 else 0.0
 	_swing.rotation.x = _high * sin(_phase)
+	_shade.position.z = -LONG * sin(_swing.rotation.x)
 
 
 func _seat() -> Vector3:
@@ -33,6 +36,11 @@ func _seat() -> Vector3:
 
 func begin(cook: Node3D) -> void:
 	cook.rotation.y = global_rotation.y + PI  # toward the canteen
+
+
+## Theirs would tilt and fly with them.
+func has_shade() -> bool:
+	return true
 
 
 func carry(cook: Node3D, _delta: float, _way: Vector2) -> bool:

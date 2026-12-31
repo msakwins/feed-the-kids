@@ -28,9 +28,10 @@ func open_screen() -> void:
 		game.order_screen.open()
 
 
-## Once the day has started, and not during a power cut: the screen is dark then.
+## Once the day has started, until it ends: what is ordered after the last kid is for the next days.
+## Not during a power cut: the screen is dark then.
 func _can_order() -> bool:
-	return game.service.is_serving() and not game.service.preparing and game.service.has_power(kind)
+	return game.service.started and not game.service.preparing and game.service.has_power(kind)
 
 
 func outlined() -> Array:

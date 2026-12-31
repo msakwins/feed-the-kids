@@ -10,7 +10,7 @@ const Woodwork = preload("res://src/art/woodwork.gd")
 const STYLES := Woodwork.STYLES
 const Crate = preload("res://src/art/crate.gd")
 
-const GOODS := ["flour", "sauce", "raw_pasta", "raw_spaghetti", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "oranges", "pears", "raw_potatoes", "raw_carrots", "raw_courgettes", "raw_aubergines", "toast", "sugar", "chocolate", "almonds", "onions", "peppers", "lemons", "garlic", "breadcrumbs"]
+const GOODS := ["flour", "sauce", "raw_pasta", "raw_spaghetti", "sheets", "ragu", "raw_lentils", "semolina", "red_beans", "raw_rice", "curry_sauce", "baguettes", "buns", "yogurt", "apples", "oranges", "pears", "raw_potatoes", "raw_carrots", "raw_courgettes", "raw_aubergines", "tomatoes", "toast", "sugar", "chocolate", "almonds", "onions", "peppers", "lemons", "garlic", "breadcrumbs"]
 const DESSERTS := ["yogurt", "apples", "oranges", "pears"]
 const LEVELS := 4  # the last one is the top
 const IN_A_ROW := 4

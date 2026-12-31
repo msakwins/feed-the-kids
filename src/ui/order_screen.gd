@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_repeat(delta)
-	if not game.service.is_serving():  # the service ended meanwhile
+	if not game.service.started:  # the day ended meanwhile
 		visible = false
 		return
 	var service: Node = game.service
