@@ -26,7 +26,6 @@ const HOW := {
 	"peas": [["pot", "Cuire", ["raw_peas"]], ["counter", "Ajouter du beurre", ["bowl_peas", "butter"]], ["dish", "Poser le plat", ["bowl_peas"]]],
 	"beans": [["pot", "Cuire", ["raw_beans"]], ["counter", "Ajouter du beurre", ["bowl_beans", "butter"]], ["dish", "Poser le plat", ["bowl_beans"]]],
 	"carrots": [["peeler", "Éplucher", ["raw_carrots"]], ["pot", "Cuire", ["peeled_carrots"]], ["counter", "Ajouter du beurre", ["bowl_carrots", "butter"]], ["dish", "Poser le plat", ["bowl_carrots"]]],
-	"fries": [["fryer", "Frire", ["raw_fries"]], ["dish", "Poser le plat", ["fries"]]],
 	"fresh_fries": [["peeler", "Éplucher", ["raw_potatoes"]], ["cutter", "Couper", ["peeled"]], ["fryer", "Frire", ["raw_fries"]], ["dish", "Poser le plat", ["fries"]]],
 	"grated_carrots": [["peeler", "Éplucher", ["raw_carrots"]], ["cutter", "Râper", ["peeled_carrots"]], ["counter", "Ajouter du citron", ["grated_carrots", "lemons"]], ["cold_0", "Remplir", ["grated_carrots"]]],
 	"cucumbers": [["cutter", "Couper", ["raw_cucumbers"]], ["counter", "Mélanger", ["bowl_cucumbers", "lemons", "cream"]], ["cold_0", "Remplir", ["bowl_cucumbers"]]],
@@ -46,7 +45,7 @@ const HOW := {
 	"log": [["mixer", "Mélanger", ["flour", "eggs", "sugar"]], ["oven", "Cuire", ["log_batter"]], ["counter", "Garnir", ["sponge", "cream", "chocolate"]], ["prep_board", "Couper", ["raw_log"]], ["cold_1", "Remplir", ["log_slices"]]],
 	"croque": [["cutter", "Râper", ["cheese"]], ["prep_board", "Garnir", ["toast", "ham"]], ["prep_board", "Recouvrir", ["grated_cheese"]], ["oven", "Cuire", ["raw_croque"]], ["dish", "Poser le plat", ["croques"]]],
 	"quiche": [["cutter", "Couper", ["ham"]], ["prep_board", "Garnir", ["pastry", "diced_ham"]], ["prep_board", "Verser", ["eggs", "cream"]], ["oven", "Cuire", ["raw_quiche"]], ["dish", "Poser le plat", ["quiche"]]],
-	"cordon": [["fryer", "Frire", ["raw_cordon"]], ["dish", "Poser le plat", ["cordons"]]],
+	"cordon": [["counter", "Garnir", ["raw_chicken", "ham", "cheese"]], ["counter", "Ajouter la chapelure", ["breadcrumbs"]], ["fryer", "Frire", ["raw_cordon"]], ["dish", "Poser le plat", ["cordons"]]],
 	"tartiflette": [["peeler", "Éplucher", ["raw_potatoes"]], ["prep_board", "Garnir", ["peeled", "ham", "cheese"]], ["oven", "Cuire", ["raw_tartiflette"]], ["dish", "Poser le plat", ["tartiflette"]]],
 	"beef_carrots": [["peeler", "Éplucher", ["raw_carrots"]], ["grill", "Griller", ["raw_beef"]], ["pot", "Cuire", ["beef", "peeled_carrots"]], ["dish", "Poser le plat", ["beef_stew"]]],
 	"ratatouille": [["cutter", "Couper", ["raw_courgettes", "raw_aubergines", "tomatoes"]], ["pot", "Cuire", ["cut_courgettes", "cut_aubergines", "sliced_tomatoes"]], ["dish", "Poser le plat", ["ratatouille"]]],
@@ -93,7 +92,6 @@ const IN_SHORT := {
 	"peas": ["raw_peas", "pot", "butter"],
 	"beans": ["raw_beans", "pot", "butter"],
 	"carrots": ["raw_carrots", "peeler", "pot", "butter"],
-	"fries": ["raw_fries", "fryer"],
 	"fresh_fries": ["raw_potatoes", "peeler", "cutter", "fryer"],
 	"grated_carrots": ["raw_carrots", "peeler", "cutter", "lemons"],
 	"cucumbers": ["raw_cucumbers", "cutter", "lemons", "cream"],
@@ -111,7 +109,7 @@ const IN_SHORT := {
 	"log": ["flour", "eggs", "sugar", "mixer", "oven", "cream", "chocolate", "prep_board"],
 	"croque": ["toast", "ham", "cheese", "cutter", "prep_board", "oven"],
 	"quiche": ["ham", "cutter", "pastry", "eggs", "cream", "prep_board", "oven"],
-	"cordon": ["raw_cordon", "fryer"],
+	"cordon": ["raw_chicken", "ham", "cheese", "breadcrumbs", "fryer"],
 	"tartiflette": ["raw_potatoes", "peeler", "ham", "cheese", "prep_board", "oven"],
 	"beef_carrots": ["raw_beef", "grill", "raw_carrots", "peeler", "pot"],
 	"ratatouille": ["raw_courgettes", "raw_aubergines", "tomatoes", "cutter", "pot"],
@@ -136,9 +134,9 @@ const ROWS := {4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4]}
 const PLACES := {"mixer": "Batteur", "cutter": "Découpeuse", "prep_board": "Planche", "oven": "Four", "pot": "Marmite", "grill": "Plaque", "fryer": "Friteuse", "peeler": "Éplucheuse",
 	"sink": "Évier", "counter": "Plan de travail", "dish": "Comptoir", "cart": "Chariot", "cold_0": "Entrées", "cold_1": "Desserts"}
 ## These stay hidden until they are there: Config.FIRST_MACHINES and Config.MACHINES.
-const UNLOCKED := ["fridge", "grill", "pot", "oven", "fryer", "freezer", "cutter", "peeler", "pantry"]
+const UNLOCKED := ["fridge", "grill", "pot", "oven", "fryer", "cutter", "peeler", "pantry"]
 ## What a new machine is wanted for, the best first (`brings`).
-const WANTED := ["chicken", "pizza", "lasagna", "fresh_fries", "fries", "mash", "grated_carrots", "donuts", "cucumbers", "carrots", "bread",
+const WANTED := ["chicken", "pizza", "lasagna", "fresh_fries", "mash", "grated_carrots", "donuts", "fish", "cucumbers", "carrots", "bread",
 	"galette", "curry", "paella", "hachis", "dauphinois", "croque", "quiche", "tart", "tartiflette", "cordon", "ratatouille", "soup", "compote", "beef_carrots", "tomato_salad"]
 
 
@@ -162,9 +160,7 @@ static func dishes(level: int, owned: Array = Config.MACHINES.keys(), recipes: V
 	var out: Array = []
 	for food: String in Menu.foods(day) + Menu.cold(day):
 		if food != "":
-			out.append("plain_burger" if food == "burger" and not "cheese" in Menu.goods(day) else food)
-		if food == "fries" and "raw_potatoes" in Menu.goods(day) and "cutter" in owned:
-			out.append("fresh_fries")
+			out.append("plain_burger" if food == "burger" and not "cheese" in Menu.goods(day) else "fresh_fries" if food == "fries" else food)
 	return out
 
 
@@ -198,10 +194,7 @@ static func name_of(dish: String) -> Array:
 ## The dishes that one of Config.MACHINES brings to a kitchen that has `owned` ones, `most` at most.
 static func brings(kind: String, owned: Array, most: int) -> Array:
 	var there := Config.FIRST_MACHINES + owned + [kind]
-	var out := WANTED.filter(func(dish): return kind in IN_SHORT[dish] and IN_SHORT[dish].all(func(thing): return not thing in UNLOCKED or thing in there))
-	if "fresh_fries" in out:  # better than frozen ones
-		out.erase("fries")
-	return out.slice(0, most)
+	return WANTED.filter(func(dish): return kind in IN_SHORT[dish] and IN_SHORT[dish].all(func(thing): return not thing in UNLOCKED or thing in there)).slice(0, most)
 
 
 ## How a new machine comes in.

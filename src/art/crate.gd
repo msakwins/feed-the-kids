@@ -1,7 +1,6 @@
 extends RefCounted
 ## Wooden crates, standing flat so that they stack: the ones food is delivered in, with a
-## picture of what is inside, and plain ones that a station fills itself. Frozen food comes
-## in cardboard boxes of the same size.
+## picture of what is inside, and plain ones that a station fills itself.
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Settle = preload("res://src/art/settle.gd")
@@ -9,7 +8,6 @@ const Palette = preload("res://src/art/palette.gd")
 const Fittings = preload("res://src/art/fittings.gd")
 const FoodBox = preload("res://src/art/food_box.gd")
 const Food = preload("res://src/art/food.gd")
-const Packs = preload("res://src/art/packs.gd")
 const Items = preload("res://src/game/items.gd")
 const Menu = preload("res://src/game/menu.gd")
 
@@ -22,12 +20,11 @@ const BAGS := Vector2i(3, 2)
 const ROWS := {
 	"fillets": Vector2i(2, 4), "raw_chicken": Vector2i(2, 4), "raw_sausage": Vector2i(2, 4), "raw_merguez": Vector2i(2, 4),
 	"raw_cucumbers": Vector2i(2, 4), "raw_courgettes": Vector2i(2, 4), "raw_aubergines": Vector2i(2, 4), "ham": Vector2i(2, 3), "chocolate": Vector2i(2, 3),
-	"baguettes": Vector2i(2, 3), "pastry": Vector2i(2, 3), "herbs": Vector2i(2, 3), "bacon": Vector2i(2, 2),
+	"baguettes": Vector2i(2, 3), "pastry": Vector2i(2, 3), "herbs": Vector2i(2, 3), "bacon": Vector2i(2, 2), "prawns": Vector2i(1, 3),
 }
 const LOOSE := 1.4  # small ones stay together: this much room for one, at most
 const TIGHT := 0.8  # how small what is too big gets: beyond that, it lies on its neighbours
 const LEANING := {"raw_steak": 0.3}  # each on the next one
-const BELOW := 0.028  # how much lower the picture is on cardboard: under the hole to hold it
 const SLAT := 0.085  # about how high a slat is, with its gap
 const THIN := 0.014
 
@@ -45,7 +42,7 @@ static func build(parent: Node, pos: Vector3, good: String, turn := 0.0, n := 10
 	for side: float in [0.0, PI]:
 		var label := Shapes.pivot(it)
 		label.rotation.y = side
-		Fittings.picture(label, Items.icon_of(good), Vector3(0, _picture_y(good), -SIZE.z / 2.0 - 0.014), 0.13)
+		Fittings.picture(label, Items.icon_of(good), Vector3(0, _picture_y(), -SIZE.z / 2.0 - 0.014), 0.13)
 	return it
 
 
@@ -81,19 +78,25 @@ static func pile(parent: Node3D, crates: Array, place: Callable) -> void:
 
 static func _fill(body: Node3D, good: String, pieces: int) -> void:
 	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(body, Vector3(0.17, 0.155, 0.008), Vector3(0, _picture_y(good), side * (SIZE.z / 2.0 + 0.004)), Palette.PAPER, 0.003, "smooth")
+		Shapes.rbox(body, Vector3(0.17, 0.155, 0.008), Vector3(0, _picture_y(), side * (SIZE.z / 2.0 + 0.004)), Palette.PAPER, 0.003, "smooth")
 	var room := Vector2(SIZE.x - 0.06, SIZE.z - 0.06)
 	var rows := _rows(good)
 	var cell := Vector2(room.x / rows.x, room.y / rows.y)
 	var food := Shapes.pivot(body)
 	if good in VEGETABLES:
 		var some := vegetables(food, good, room, 0.0, 1)
-		_raise(body, food, good)
+		_raise(body, food)
 		for i in some.size():
 			if i < pieces:
 				some[i].position = _place(i, pieces, rows, cell) + Vector3(0, some[i].position.y, 0)
 			else:
 				some[i].free()
+		return
+	if Food.HEAPS.has(good):  # it sinks as it empties
+		var heap: Array = Food.HEAPS[good]
+		var full := pieces / float(rows.x * rows.y)
+		Food.heap(food, Vector3.ZERO, heap[0], heap[1], roundi(heap[2] * lerpf(2.0, 7.0, full)), room * lerpf(0.6, 1.0, full))
+		_raise(body, food)
 		return
 	for i in pieces:
 		var it := _piece(food, Vector3.ZERO, good)
@@ -102,7 +105,7 @@ static func _fill(body: Node3D, good: String, pieces: int) -> void:
 		it.scale = Vector3.ONE * big
 		it.position = _place(i, pieces, rows, cell.min(Vector2(box.x, box.z) * big * LOOSE))
 		it.rotation.z = LEANING.get(good, 0.0)
-	_raise(body, food, good)
+	_raise(body, food)
 
 
 ## Of one of so many `pieces`, in the middle, with as many in each row, or one more in the first ones.
@@ -129,28 +132,16 @@ static func _piece(parent: Node, at: Vector3, good: String) -> Node3D:
 	return it
 
 
-static func _picture_y(good: String) -> float:
-	return SIZE.y / 2.0 - (BELOW if good in Packs.FROZEN else 0.0)
+static func _picture_y() -> float:
+	return SIZE.y / 2.0
 
 
 ## The food up to the rim, whatever its height, on the floor of its crate.
-static func _raise(body: Node3D, food: Node3D, good: String) -> void:
+static func _raise(body: Node3D, food: Node3D) -> void:
 	var box := Shapes.bounds(food)
 	food.position.y = FILLED - box.end.y
 	var floor_y := FILLED - box.size.y - 0.006
-	if good in Packs.FROZEN:
-		_cardboard(body, floor_y)
-	else:
-		wood(body, SIZE, floor_y)
-
-
-static func _cardboard(parent: Node, floor_y: float) -> void:
-	var color := Palette.CARDBOARD
-	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(parent, Vector3(SIZE.x, SIZE.y - 0.002, 0.012), Vector3(0, SIZE.y / 2.0, side * (SIZE.z / 2.0 - 0.006)), color, 0.004)
-		Shapes.rbox(parent, Vector3(0.012, SIZE.y - 0.002, SIZE.z - 0.02), Vector3(side * (SIZE.x / 2.0 - 0.006), SIZE.y / 2.0, 0), color.darkened(0.06), 0.004)
-		Shapes.rbox(parent, Vector3(0.1, 0.026, 0.006), Vector3(0, SIZE.y - 0.04, side * (SIZE.z / 2.0 - 0.001)), color.darkened(0.4), 0.012)
-	Shapes.rbox(parent, Vector3(SIZE.x - 0.02, 0.01, SIZE.z - 0.02), Vector3(0, floor_y, 0), color.darkened(0.12), 0.003)
+	wood(body, SIZE, floor_y)
 
 
 ## The crate alone: slats with gaps between them, a post in each corner, and a floor

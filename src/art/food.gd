@@ -51,8 +51,8 @@ const BROCCOLI_RAW := Color(0.55, 0.74, 0.5)
 const BROCCOLI_DONE := Color(0.3, 0.58, 0.22)
 const PEAS_RAW := Color(0.68, 0.84, 0.5)
 const PEAS_DONE := Color(0.48, 0.74, 0.26)
-## Frozen goods -> the colour on their bag.
-const FROZEN := {"raw_fries": FRIES_RAW, "raw_beans": BEANS_RAW, "raw_broccoli": BROCCOLI_DONE, "raw_peas": PEAS_DONE, "prawns": Color(0.98, 0.58, 0.42)}
+## What is sold loose, in crates -> [see `loose`, its colour, how many make a little heap].
+const HEAPS := {"raw_beans": ["beans", BEANS_DONE, 26], "raw_peas": ["peas", PEAS_DONE, 70]}
 
 const CLASSICS := "res://src/art/classics.gd"
 const GratinTop = preload("res://src/art/gratin_top.gd")
@@ -294,6 +294,19 @@ static func pasta_pile(parent: Node, pos: Vector3, color: Color, n := 16, spread
 
 static func broccoli_pile(parent: Node, pos: Vector3, color: Color, n := 6, spread := 0.05, seed := 1) -> Node3D:
 	return _heap(parent, pos + Vector3(0, 0.012, 0), color, n, spread, seed, _floret(), 0.5)
+
+
+## A whole one, lying on its side a little: about 0.13 wide.
+static func head_of_broccoli(parent: Node, pos: Vector3, size := 1.0) -> Node3D:
+	var it := Shapes.pivot(parent, pos)
+	it.scale = Vector3.ONE * size
+	Shapes.cylinder(it, 0.018, 0.06, Vector3(0, -0.028, 0), Color(0.6, 0.74, 0.4), "smooth")
+	for i in 8:
+		var a := i * TAU / 7.0
+		var at := Vector3(cos(a) * 0.036, 0.008, sin(a) * 0.036) if i < 7 else Vector3(0, 0.026, 0)
+		var one := Shapes.part(it, _floret(1.15), at, BROCCOLI_DONE)
+		one.rotation = Vector3(sin(a) * 0.5, i * 1.3, -cos(a) * 0.5) if i < 7 else Vector3.ZERO
+	return it
 
 
 static func pea_pile(parent: Node, pos: Vector3, color: Color, n := 34, spread := 0.05, seed := 1) -> Node3D:
@@ -779,7 +792,7 @@ static func sample(parent: Node, pos: Vector3, good: String) -> Node3D:
 	match good:
 		"raw_steak":
 			patty(n, Vector3.ZERO, STEAK_RAW, 0.069).rotation.y = pos.x * 9.0 + pos.y * 5.0
-		"flour", "sauce", "raw_pasta", "raw_spaghetti", "ragu", "raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns":
+		"flour", "sauce", "raw_pasta", "raw_spaghetti", "ragu", "prawns":
 			load("res://src/art/packs.gd").stored(n, good)
 		"cheese":
 			Shapes.part(n, Shapes.wedge(0.19, 0.9, 0.07), Vector3(0, -0.03, -0.1), CHEESE_DONE)
@@ -793,6 +806,10 @@ static func sample(parent: Node, pos: Vector3, good: String) -> Node3D:
 			Shapes.rbox(n, Vector3(0.126, 0.062, 0.05), Vector3(0, 0.0, 0), Palette.RED, 0.006)
 		"raw_cucumbers":
 			cucumber(n, Vector3.ZERO, 0.17)
+		"raw_broccoli":
+			head_of_broccoli(n, Vector3.ZERO)
+		"raw_beans", "raw_peas":
+			heap(n, Vector3.ZERO, HEAPS[good][0], HEAPS[good][1], HEAPS[good][2], Vector2(0.15, 0.13))
 		"yogurt":
 			yogurt(n, Vector3(0, -0.04, 0)).scale = Vector3.ONE * 1.6
 		"apples":

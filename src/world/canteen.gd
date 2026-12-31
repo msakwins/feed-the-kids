@@ -30,7 +30,6 @@ const SinkStation = preload("res://src/stations/sink.gd")
 const Fridge = preload("res://src/stations/fridge.gd")
 const Grill = preload("res://src/stations/grill.gd")
 const Fryer = preload("res://src/stations/fryer.gd")
-const Freezer = preload("res://src/stations/freezer.gd")
 const Dishwasher = preload("res://src/stations/dishwasher.gd")
 const Bin = preload("res://src/stations/bin.gd")
 const BagPile = preload("res://src/stations/bag_pile.gd")
@@ -83,8 +82,8 @@ const FROM_LEFT := -PI / 2.0  # its back to the left wall
 const FROM_RIGHT := PI / 2.0
 const STATIONS := [
 	# Along the back, from left to right: meat, vegetables, pizza, then fries and fish
-	# (fridge next to the grill, freezer next to the fryer).
-	["fridge", Fridge, Vector3(1.2, 1.68, 0.85), Vector3(-4.6, 0.84, 5.4), Color.TRANSPARENT],
+	# (fridge next to the grill).
+	["fridge", Fridge, Vector3(1.7, 1.94, 0.85), Vector3(-4.85, 0.97, 5.4), Color.TRANSPARENT],
 	["grill", Grill, Vector3(1.12, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
 	["grill_2", Grill, Vector3(1.12, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
 	["grill_3", Grill, Vector3(1.12, 0.72, 0.9), Vector3(-2.85, 0.36, 5.4), Palette.CREAM],
@@ -92,7 +91,6 @@ const STATIONS := [
 	["pot_2", Pot, Vector3(0.8, 0.72, 0.9), Vector3(-1.35, 0.36, 5.4), Palette.CREAM],
 	["oven", Oven, Vector3(1.1, 1.24, 0.9), Vector3(-0.3, 0.62, 5.4), Color.TRANSPARENT],
 	["fryer", Fryer, Vector3(1.4, 0.72, 0.9), Vector3(1.05, 0.36, 5.4), Color.TRANSPARENT],
-	["freezer", Freezer, Vector3(1.2, 0.76, 0.85), Vector3(2.45, 0.38, 5.4), Color.TRANSPARENT],
 	# Left wall, by the doorway to the hall: dirty trays come in here.
 	["bin", Bin, Vector3(0.7, 0.8, 0.7), Vector3(-6.6, 0.4, -1.2), Color.TRANSPARENT, FROM_LEFT],
 	["dishwasher", Dishwasher, Vector3(0.9, 1.5, 0.8), Vector3(-6.55, 0.75, 3.0), Color.TRANSPARENT, FROM_LEFT],
@@ -171,7 +169,7 @@ const ON_THE_SIDE := ["extinguisher"]
 const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench", "handbook"]
 ## What goes with the stock room, besides its shelves (layout.gd).
 const IN_STOCK := ["cart"]
-const BACK_WALL := ["fridge", "grill", "grill_2", "grill_3", "fryer", "pot", "pot_2", "freezer", "oven"]
+const BACK_WALL := ["fridge", "grill", "grill_2", "grill_3", "fryer", "pot", "pot_2", "oven"]
 ## Cooks can move these and the counters (layout.gd).
 const MOVABLE := BACK_WALL + ["bin", "dishwasher"] + Pantry.SHELVES
 const STEP_TIME := 6  # milliseconds of work between two frames, while loading

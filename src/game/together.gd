@@ -10,6 +10,7 @@ const STARTED := "started"
 ## is the main thing. The number: how many helpings one of them is enough for, 0 = any amount is enough.
 const JOINS := {
 	"raw_fish": {"for": ["fish"], "of": {"fillets": 1, "eggs": 0, "breadcrumbs": 0}, "left": "Œufs et chapelure à ajouter"},
+	"raw_cordon": {"for": ["cordon"], "of": {"raw_chicken": 1, "ham": 0, "cheese": 0, "breadcrumbs": 0}, "left": "Jambon, fromage et chapelure à ajouter"},
 	"herb_chicken": {"for": ["chicken"], "of": {"raw_chicken": 1, "butter": 0, "herbs": 0}, "left": "Beurre et herbes à ajouter"},
 	"cooked_beans": {"for": ["beans"], "of": {"plain_beans": 1, "butter": 0}, "left": "Beurre à ajouter"},
 	"cooked_peas": {"for": ["peas"], "of": {"plain_peas": 1, "butter": 0}, "left": "Beurre à ajouter"},
@@ -25,7 +26,7 @@ const JOINS := {
 	"raw_log": {"for": ["log"], "of": {"sponge": 1, "cream": 0, "chocolate": 0}, "left": "Crème et chocolat à ajouter"},
 }
 ## What E does with each of them on the others.
-const WORDS := {"cut_onions": "ajouter les oignons", "eggs": "ajouter les œufs", "breadcrumbs": "ajouter la chapelure", "lemons": "ajouter le citron", "butter": "ajouter le beurre",
+const WORDS := {"cut_onions": "ajouter les oignons", "eggs": "ajouter les œufs", "breadcrumbs": "ajouter la chapelure", "ham": "ajouter le jambon", "cheese": "ajouter le fromage", "lemons": "ajouter le citron", "butter": "ajouter le beurre",
 	"herbs": "ajouter les herbes", "sauce": "ajouter la sauce tomate", "cream": "ajouter la crème", "sugar": "ajouter le sucre", "chocolate": "ajouter le chocolat",
 	"steaks": "ajouter les steaks", "grilled_bacon": "ajouter les lardons", "cut_tomatoes": "ajouter les tomates"}
 

@@ -8,7 +8,6 @@ const Materials = preload("res://src/art/materials.gd")
 const Food = preload("res://src/art/food.gd")
 const Dishes = preload("res://src/art/dishes.gd")
 
-const FILM := Color(0.55, 0.78, 1.0)  # of frozen food
 const COW := Color(0.31, 0.19, 0.27)  # the dark of her coat: her face is on the milk
 const BUTTER := Color(1.0, 0.85, 0.42)
 const ALMOND := Color(0.72, 0.45, 0.24)
@@ -17,19 +16,16 @@ const KINDS := {
 	"flour": ["paper", Palette.BLUE],
 	"raw_pasta": ["film", Food.PASTA_RAW], "raw_spaghetti": ["film", Palette.ORANGE], "raw_lentils": ["film", Food.LEAF], "semolina": ["film", Palette.MUSTARD],
 	"red_beans": ["film", Palette.RED], "raw_rice": ["film", Palette.BLUE],
-	"raw_fries": ["film", FILM], "raw_beans": ["film", FILM], "raw_broccoli": ["film", FILM],
-	"raw_peas": ["film", FILM], "prawns": ["film", FILM],
 	"sauce": ["tin", Food.TOMATO, Palette.STEEL], "ragu": ["jar", Palette.YELLOW, Food.RAGU], "curry_sauce": ["jar", Palette.RED, Dishes.CURRY],
 	"milk": ["carton", COW, Palette.BLUE], "cream": ["carton", Color(0.56, 0.74, 0.9), Palette.BLUE], "butter": ["block", Palette.BLUE, BUTTER],
 	"mayo": ["jar", Palette.BLUE, Color(1.0, 0.92, 0.62)], "sugar": ["paper", Color(0.95, 0.6, 0.6)],
 	"almonds": ["film", Palette.MUSTARD], "breadcrumbs": ["paper", Palette.ORANGE],
-	"bacon": ["punnet", Food.BACON, Palette.PAPER],
+	"bacon": ["punnet", Food.BACON, Palette.PAPER], "prawns": ["punnet", Palette.BLUE],
 }
 ## How small each pack is on the shelves, and whether it lies on its back there.
 const STORED := {"paper": 0.62, "film": 0.62, "tin": 0.55, "jar": 0.57, "carton": 0.52, "block": 0.6, "punnet": 0.62}
 const HELD := 0.7  # …and in the hands of a cook: hardly bigger, or it would seem to grow
 const LYING := ["paper", "film"]
-const FROZEN := ["raw_fries", "raw_beans", "raw_broccoli", "raw_peas", "prawns"]  # in packets that fill their box
 
 ## Half its size at each height: [height, wide, deep].
 const FILM_BAG := [[-0.15, 0.094, 0.05], [-0.143, 0.101, 0.058], [-0.1, 0.106, 0.067], [-0.04, 0.107, 0.063], [0.02, 0.107, 0.048], [0.07, 0.108, 0.025], [0.103, 0.109, 0.007], [0.115, 0.11, 0.0045], [0.15, 0.11, 0.004]]
@@ -62,7 +58,7 @@ static func _build(parent: Node, good: String) -> void:
 		"block":
 			_block(parent, look[1], look[2])
 		"punnet":
-			_punnet(parent, look[1])
+			_punnet(parent, look[1], good)
 
 
 ## The same, in the hands of a cook.
@@ -77,7 +73,7 @@ static func stored(parent: Node, good: String) -> void:
 	var kind: String = KINDS[good][0]
 	var it := Shapes.pivot(parent)
 	build(it, good)
-	it.scale = Vector3.ONE * STORED[kind] if not good in FROZEN else Vector3(0.57, 0.486, 0.66)
+	it.scale = Vector3.ONE * STORED[kind]
 	if kind in LYING:
 		it.rotation.x = -PI / 2.0
 
@@ -247,9 +243,14 @@ static func _block(parent: Node, band: Color, inside: Color) -> void:
 
 
 ## Meat in a white tray, a band of paper across it.
-static func _punnet(parent: Node, band: Color) -> void:
+static func _punnet(parent: Node, band: Color, good: String) -> void:
 	Shapes.rbox(parent, Vector3(0.28, 0.02, 0.2), Vector3(0, -0.03, 0), Palette.CHINA, 0.01)
 	Shapes.frame(parent, Vector2(0.29, 0.21), -0.036, 0.014, 0.05, Palette.CHINA)
+	if good == "prawns":
+		for i in 12:
+			var one := Dishes.prawn(parent, Vector3((i % 4 - 1.5) * 0.062, 0.0 + 0.004 * (i % 3), (int(i / 4.0) - 1) * 0.058), 0.07)
+			one.rotation.y = i * 2.4
+		return
 	for i in 60:
 		var at := Vector3((i % 10 - 4.5) * 0.025, -0.008 + 0.012 * ((i * 7) % 3), (int(i / 10.0) - 2.5) * 0.029)
 		Shapes.rbox(parent, Vector3(0.027, 0.02, 0.022), at, Color(0.98, 0.72, 0.68) if i % 3 else Food.BACON, 0.006).rotation.y = i * 1.7

@@ -31,7 +31,7 @@ const TALL := 1.2  # taller than this, a machine would hide what cooks use on a 
 ## What each piece is called on screen.
 const NAMES := {
 	"fridge": "réfrigérateur", "grill": "plaque", "grill_2": "plaque", "grill_3": "plaque", "pot": "marmite", "pot_2": "marmite", "oven": "four", "fryer": "friteuse",
-	"freezer": "congélateur", "bin": "poubelle", "dishwasher": "lave-vaisselle",
+	"bin": "poubelle", "dishwasher": "lave-vaisselle",
 	"pantry": "étagères", "pantry_2": "étagères", "pantry_3": "étagères",
 	"sink": "évier", "water": "fontaine à eau", "cold_1": "desserts",
 	"hopscotch": "marelle", "tree": "arbre", "swings": "balançoires", "slide": "toboggan", "spider_net": "araignée", "roundabout": "tourniquet", "goal": "but", "bench": "banc",

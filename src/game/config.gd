@@ -26,7 +26,7 @@ const CARNIVAL := [Color(0.93, 0.45, 0.42), Color(0.97, 0.78, 0.33), Color(0.4, 
 const CHRISTMAS := [Color(0.82, 0.3, 0.3), Color(0.3, 0.56, 0.38), Color(0.97, 0.8, 0.4)]
 
 ## What every kitchen has from the first day.
-const FIRST_MACHINES := ["grill", "fridge", "pantry", "pot", "freezer"]
+const FIRST_MACHINES := ["grill", "fridge", "pantry", "pot"]
 ## The others are never sold: they are unlocked with stars (unlock_screen.gd). The next day, the truck brings it in a big box (big_box.gd).
 const MACHINES := {"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four"}
 ## What the stars are for: once a kitchen has all of the first ones, it can choose among the next ones. The dishwasher does not change what is cooked.
@@ -38,14 +38,14 @@ const STARS_FROM := [2, 4, 6, 8, 10]  # the first one can come on that day, the 
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
 const KITCHENS := [
 	{"machines": 0, "right": 1.0, "back": 3.95, "hall": 3.3, "tables": 2,
-		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.4], "freezer": [-5.1], "dishwasher": [-3.95, 3.5, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
+		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.1], "dishwasher": [-3.95, 3.5, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
 	{"machines": 3, "right": 2.8, "back": 4.4, "hall": 4.9, "tables": 4,
-		"homes": {"fridge": [-5.5], "grill": [-3.8], "pot": [-2.3], "oven": [-1.25], "fryer": [0.1], "freezer": [1.5], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
+		"homes": {"fridge": [-4.95], "grill": [-3.4], "pot": [-1.95], "oven": [-0.9], "fryer": [0.45], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
 	{"machines": 9, "right": 5.3, "back": 5.95, "hall": 4.9, "tables": 4, "homes": {}},
 ]
 
 ## The menus of a week for the MACHINES a kitchen has, when there are not all of them yet. The last one to come is used every day.
-## Fish is on Fridays, once there is a fryer.
+## Fish is on Fridays, once there is a fryer, and on Mondays too until potatoes can be peeled and cut: then there are fries (calendar.gd).
 const EARLY_MENUS := {
 	[]: [  # grill and pot: always a vegetable
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["beans"], "starter": "", "dessert": "yogurt"},
@@ -55,7 +55,7 @@ const EARLY_MENUS := {
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["broccoli"], "starter": "", "dessert": "fruit"},
 	],
 	["fryer"]: [
-		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt"},
+		{"title": "Jour du poisson", "mains": ["fish", "omelette"], "sides": ["beans"], "starter": "", "dessert": "yogurt"},
 		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries", "peas"], "starter": "", "dessert": "donuts", "flags": CARNIVAL},
 		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "", "dessert": "yogurt", "flags": AMERICA},
 		{"title": "Steak frites", "mains": ["steak", "tomato_pasta"], "sides": ["fries", "peas"], "starter": "", "dessert": "fruit"},
@@ -69,7 +69,7 @@ const EARLY_MENUS := {
 		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["broccoli"], "starter": "cucumbers", "dessert": "yogurt"},
 	],
 	["fryer", "cutter"]: [
-		{"title": "Steak frites", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "yogurt"},
+		{"title": "Jour du poisson", "mains": ["fish", "omelette"], "sides": ["beans"], "starter": "cucumbers", "dessert": "yogurt"},
 		{"title": "Jour des beignets", "mains": ["lentils", "omelette"], "sides": ["fries", "peas"], "starter": "cucumbers", "dessert": "donuts", "flags": CARNIVAL},
 		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "cucumbers", "dessert": "yogurt", "flags": AMERICA},
 		{"title": "Pâtes d'Italie", "mains": ["pasta", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit", "flags": ITALY},
@@ -126,8 +126,8 @@ const EARLY_MENUS := {
 ## `flags`: the colours of the garlands hung in the hall.
 const MENUS := [
 	[
-		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt", "without": ["raw_potatoes"]},  # grill, fryer, pot
-		{"title": "Poulet ou omelette", "mains": ["chicken", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "fruit", "without": ["raw_potatoes"]},  # and the oven
+		{"title": "Steak ou omelette", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "yogurt"},  # grill, fryer, pot
+		{"title": "Poulet ou omelette", "mains": ["chicken", "omelette"], "sides": ["fries", "beans"], "starter": "", "dessert": "fruit"},  # and the oven
 		{"title": "Pâtes d'Italie", "mains": ["pasta", "tomato_pasta"], "sides": [], "starter": "cucumbers", "dessert": "yogurt", "flags": ITALY},  # a sauce to add, a starter to cut
 		{"title": "Frites maison", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit"},  # potatoes to peel and cut
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "carrots"], "starter": "grated_carrots", "dessert": "yogurt"},  # carrots to grate
@@ -135,7 +135,7 @@ const MENUS := [
 	[
 		{"title": "Jour de la pizza", "mains": ["pizza", "omelette"], "sides": [], "starter": "cucumbers", "dessert": "fruit"},
 		{"title": "Galette des rois", "mains": ["chicken", "omelette"], "sides": ["carrots", "beans"], "starter": "", "dessert": "galette", "flags": GOLD},
-		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "", "dessert": "yogurt", "without": ["raw_potatoes"], "flags": AMERICA},
+		{"title": "Burger des États-Unis", "mains": ["burger", "omelette"], "sides": ["fries"], "starter": "", "dessert": "yogurt", "flags": AMERICA},
 		{"title": "Hachis parmentier", "mains": ["hachis", "tomato_pasta"], "sides": [], "starter": "grated_carrots", "dessert": "fruit"},
 		{"title": "Jour du poisson", "mains": ["fish", "omelette"], "sides": ["mash", "broccoli"], "starter": "grated_carrots", "dessert": "fruit"},
 	],

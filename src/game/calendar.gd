@@ -11,7 +11,7 @@ const Characters = preload("res://src/game/characters.gd")
 
 const WEDNESDAY := 2
 const EVERY_DAY := ["crepes", "donuts", "mousse", "compote", "tart"]  # desserts for any day; the others are for their feast
-const WOULD_DO := {"raw_potatoes": "fries", "cheese": "burger"}  # goods that can be left out -> what is made without them too
+const WOULD_DO := {"cheese": "burger"}  # goods that can be left out -> what is made without them too
 
 
 ## The same day once kids are on strike for `food`: it comes on the menu, and vegetables go.
@@ -27,8 +27,6 @@ static func on_strike(day: Dictionary, food: String) -> Dictionary:
 	out.starters = Menu.starters(day).filter(func(starter): return not starter in Config.VEGETABLES)
 	out.starter = "" if out.starters.is_empty() else out.starters[0]
 	out.favourite = food
-	if is_side and not "raw_potatoes" in Menu.goods(day):  # frozen ones, it is quicker
-		out.without = day.get("without", []) + ["raw_potatoes"]
 	return out
 
 
@@ -52,7 +50,7 @@ static func strike_options(level: int, owned: Array = Config.MACHINES.keys(), re
 		had.append_array(Menu.foods(day(before, 0, owned, recipes)))
 	return Config.STRIKE_FOR.filter(func(food):
 		var then := on_strike(day(level, 0, owned, recipes), food)
-		return food in had and (food != "fries" or _fried(then).size() == 1 and then.mains.any(func(main): return "fries" in Menu.sides_with(main, then))) and Menu.foods(then).size() <= Config.dishes_max(owned) and not Menu.is_too_much(then))
+		return food in had and (food != "fries" or makes_fries(owned) and _fried(then).size() == 1 and then.mains.any(func(main): return "fries" in Menu.sides_with(main, then))) and Menu.foods(then).size() <= Config.dishes_max(owned) and not Menu.is_too_much(then))
 
 
 ## Everything about one service. `school`: how big it is, a number in Config.SCHOOLS.
@@ -67,7 +65,9 @@ static func day(level: int, school := 0, owned: Array = Config.MACHINES.keys(), 
 	var fresh := "" if recipes == null or recipes.find_key(level - 1) == null else str(recipes.find_key(level - 1))  # the recipe of the day before: it stays on the menu
 	if not has_all:
 		menu = menu.duplicate()
-		menu.without = _not_sold(menu, owned)
+		menu.without = [] if "cutter" in owned else ["cheese"]  # it is cut
+		if not makes_fries(owned):
+			_no_fries(menu, level, owned)
 	if fresh in Menu.DESSERTS and level < Config.DESSERTS_FROM or fresh in Menu.STARTERS and level < Config.STARTERS_FROM:
 		fresh = ""
 	menu = _first_weeks(menu, level)
@@ -116,12 +116,21 @@ static func _first_weeks(menu: Dictionary, level: int) -> Dictionary:
 	return out
 
 
-## What would do for a dish, but not with these machines: cheese is cut, and so are potatoes for the fries.
-static func _not_sold(menu: Dictionary, owned: Array) -> Array:
-	var out := [] if "cutter" in owned else ["cheese"]
-	if not ("cutter" in owned and "peeler" in owned or menu.sides.has("mash")):
-		out.append("raw_potatoes")
-	return out
+## Fries are made from potatoes: peeled, cut, then fried.
+static func makes_fries(owned: Array) -> bool:
+	return ["fryer", "cutter", "peeler"].all(func(machine): return machine in owned)
+
+
+static func _no_fries(menu: Dictionary, level: int, owned: Array) -> void:
+	if not "fries" in menu.sides:
+		return
+	menu.sides = menu.sides.filter(func(side): return side != "fries")
+	if "peeler" in owned and not "mash" in menu.sides:
+		menu.sides.append("mash")
+	if menu.sides.is_empty():
+		menu.sides = [_vegetable(level)]
+	if menu.title.ends_with("frites"):
+		menu.title = Menu.FOODS[menu.mains[0]].menu
 
 
 ## A menu with only the `recipes` that were won, dish -> day. The one of the day before is on it.
@@ -290,8 +299,7 @@ static func _and_bread(day: Dictionary) -> Dictionary:
 ## What goes with other main dishes than those of the menu.
 static func _choose_sides(day: Dictionary, owned: Array) -> void:
 	if day.sides.is_empty() and day.mains.any(func(main): return main in ["steak", "chicken", "burger", "cordon"]):
-		day.sides = ["fries", "beans"] if "fryer" in owned else ["beans"]
-		day.without = day.get("without", []) + ["raw_potatoes"]
+		day.sides = ["fries", "beans"] if makes_fries(owned) else ["beans"]
 	if not day.mains.any(func(main): return not main in Menu.STARCHY):
 		day.sides = []
 	if day.mains.any(func(main): return main in Menu.WITH_SIDE) and not day.sides.any(func(side): return not side in Menu.STARCHY):

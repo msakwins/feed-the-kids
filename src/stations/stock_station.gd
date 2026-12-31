@@ -255,7 +255,7 @@ func _write_left(good: String, i: int) -> void:
 	_cards[i][1].text = "x%d" % Menu.units(good, stock(good))
 
 
-## Home-cut fries don't go in the freezer with the frozen ones.
+## A sauce made here does not go back with the jars.
 func _is_fresh(hand) -> bool:
 	return hand != null and hand.get("fresh", false)
 

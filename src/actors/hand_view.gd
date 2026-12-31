@@ -412,6 +412,12 @@ func _build(hand: Dictionary) -> void:
 		"sheets":
 			Food.sample(_items, Vector3.ZERO, "sheets").scale *= 1.25
 			_handles = Vector3(0.081, 0.0, 0.074)
+		"raw_broccoli":
+			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.head_of_broccoli(on, at, 0.86))
+		"raw_beans", "raw_peas":
+			_in_crate(0, func(_on: Node3D, _at: Vector3): pass)
+			var heap: Array = Food.HEAPS[hand.t]
+			Food.heap(_items, Vector3(0, 0.032, 0), heap[0], heap[1], heap[2] * 5, Vector2(0.33, 0.23))
 		"raw_cucumbers":
 			_in_crate(hand.n, func(on: Node3D, at: Vector3): Food.cucumber(on, at, 0.15).rotation.y = PI / 2.0)
 		"slices":
@@ -437,13 +443,10 @@ func _build(hand: Dictionary) -> void:
 		"cooked_beans":
 			_big_dish("beans", hand.n)
 		"raw_fries":
-			if hand.get("fresh", false):
-				Packs.bowl(_items, 0.17, 0.1, Palette.STEEL)
-				_dish_parts = _items.get_child_count()
-				_handles = Vector3(0.155, 0.04, 0.06)
-				Food.heap(_items, Vector3(0, -0.02, 0), "fries", Food.FRIES_RAW, 46, Vector2(0.26, 0.26), true)
-			else:
-				Packs.held(_items, hand.t)
+			Packs.bowl(_items, 0.17, 0.1, Palette.CHINA)
+			_dish_parts = _items.get_child_count()
+			_handles = Vector3(0.155, 0.04, 0.06)
+			Food.heap(_items, Vector3(0, -0.02, 0), "fries", Food.FRIES_RAW, 46, Vector2(0.26, 0.26), true)
 		"fries" when is_served:
 			_big_dish("fries", hand.n)
 		"fries":  # the fryer's basket
@@ -645,7 +648,7 @@ static func medikit(parent: Node3D) -> void:
 
 ## Two packs of the same, one beside the other.
 func _is_two(hand: Dictionary) -> bool:
-	return Menu.GOODS.get(hand.t, {}).has("per") and hand.t != "baguettes" and not hand.get("fresh", false) and Menu.units(hand.t, hand.get("n", 0)) == 2
+	return Menu.GOODS.get(hand.t, {}).has("per") and not hand.t in ["baguettes", "raw_beans", "raw_peas"] and not hand.get("fresh", false) and Menu.units(hand.t, hand.get("n", 0)) == 2
 
 
 func _make_two() -> void:

@@ -1,6 +1,6 @@
 extends "res://src/robots/robot.gd"
 ## The delivery robot: it brings the crates from the truck, or those left by the back door, to where they are kept: the
-## shelves, the fridge or the freezer. A few at a time, one on the other.
+## shelves, the fridge. A few at a time, one on the other.
 
 
 const Crate = preload("res://src/art/crate.gd")

@@ -21,7 +21,8 @@ func _init(places: Array, size: Vector3, has_lid := true, is_bare := false) -> v
 	_is_bare = is_bare
 
 
-func fill(goods: Array) -> void:
+## `plan`: for each food, the numbers of its places. Without it, all have as many.
+func fill(goods: Array, plan := []) -> void:
 	for box in get_children():
 		remove_child(box)
 		box.queue_free()
@@ -29,9 +30,9 @@ func fill(goods: Array) -> void:
 	for i in goods.size():
 		_boxes[goods[i]] = []
 		var each := int(_places.size() / float(goods.size()))
-		for k in each:
+		for number: int in plan[i] if not plan.is_empty() else range(i * each, (i + 1) * each):
 			var box: FoodBox = ShelfFood.new() if _is_bare else OpenCrate.new() if goods[i] in OpenCrate.Crate.VEGETABLES else FoodBox.new()
-			box.position = _places[i * each + k]
+			box.position = _places[number]
 			add_child(box)
 			if _is_bare:
 				box.is_lowest = _places.all(func(place): return place.y >= box.position.y - 0.01)

@@ -17,7 +17,6 @@ const CARD := Vector2(0.17, 0.085)
 const ROWS := {
 	"raw_steak": [2, 2, 3, 1.05], "onions": [4, 3, 1, 1.0], "lemons": [4, 3, 1, 1.0], "peppers": [4, 3, 1, 0.95], "garlic": [3, 2, 1, 1.0], "bacon": [2, 2, 2, 0.8], "herbs": [1, 3, 2, 1.1], "apples": [4, 3, 1, 1.0], "eggs": [4, 3, 1, 1.5], "yogurt": [4, 3, 1, 0.95],
 	"buns": [4, 2, 2, 0.95], "tomatoes": [4, 3, 1, 1.0], "salad": [2, 2, 1, 0.95],
-	"raw_fries": [2, 2, 1, 0.95], "raw_beans": [2, 2, 1, 0.95], "raw_peas": [2, 2, 1, 0.95], "raw_broccoli": [2, 2, 1, 0.95], "prawns": [2, 2, 2, 0.95],
 }
 const USUAL := [2, 2, 2, 0.9]
 

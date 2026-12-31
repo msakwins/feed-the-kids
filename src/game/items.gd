@@ -39,7 +39,7 @@ const NAMES := {
 	"soup": "%d bols de soupe", "boiled_eggs": "%d œufs durs", "egg_mayo": "%d œufs mayonnaise", "cut_apples": "%d pommes coupées", "peeled_apples": "%d pommes épluchées",
 	"raw_tart": "une tarte à mettre au four", "tart": "%d parts de tarte", "melted_chocolate": "du chocolat fondu", "mousse": "%d mousses au chocolat", "compote": "%d compotes",
 	"boiled_potatoes": "%d pommes de terre cuites", "beaten_eggs": "des œufs battus", "batter": "de la pâte à crêpes", "dough": "de la pâte à beignets", "frangipane": "de la frangipane", "white_sauce": "de la sauce blanche", "pizza_dough": "de la pâte à pizza",
-	"raw_steak": "%d steaks crus", "raw_fish": "%d poissons panés crus", "herb_chicken": "%d cuisses de poulet aux herbes",
+	"raw_steak": "%d steaks crus", "raw_fish": "%d poissons panés crus", "raw_cordon": "%d cordons bleus crus", "herb_chicken": "%d cuisses de poulet aux herbes",
 	"plain_beans": "%d portions de haricots verts", "plain_peas": "%d portions de petits pois", "plain_broccoli": "%d portions de brocolis", "plain_carrots": "%d portions de carottes",
 	"ragu": "de la sauce bolognaise", "sauce": "de la sauce tomate", "carbo": "de la sauce carbonara", "cut_onions": "%d oignons coupés", "cut_peppers": "%d poivrons coupés",
 	"cut_cucumbers": "%d concombres coupés", "shredded_carrots": "%d portions de carottes râpées", "plain_crepes": "%d crêpes sans sucre", "raw_donuts": "%d beignets crus", "plain_donuts": "%d beignets sans sucre",
@@ -63,13 +63,13 @@ const CARDS := {
 	"bolognese": ["bolognese", "Spaghettis", "bolognaise"], "napolitana": ["napolitana", "Pâtes", "à la tomate"], "carbonara": ["carbonara", "Pâtes", "carbonara"],
 	"sheets": ["sheets", "Feuilles de lasagne", ""], "raw_lasagna": ["raw_lasagna", "Lasagnes", "crues"], "lasagna": ["lasagna", "Lasagnes", "en parts"],
 	"raw_hachis": ["raw_hachis", "Hachis parmentier", "cru"], "hachis": ["hachis", "Hachis parmentier", "en parts"],
-	"raw_fries": ["raw_fries", "Frites", "surgelées"], "fries": ["fries", "Frites", "cuites"], "mash": ["mash", "Purée", ""],
+	"raw_fries": ["fries", "Frites", "crues"], "fries": ["fries", "Frites", "cuites"], "mash": ["mash", "Purée", ""],
 	"raw_potatoes": ["raw_potatoes", "Pommes de terre", ""], "peeled": ["peeled", "Pommes de terre", "épluchées"],
 	"raw_carrots": ["raw_carrots", "Carottes", ""], "peeled_carrots": ["peeled_carrots", "Carottes", "épluchées"],
 	"plain_carrots": ["bowl_carrots", "Carottes", "sans beurre"], "cooked_carrots": ["raw_carrots", "Carottes", "au beurre"], "shredded_carrots": ["grated_carrots", "Carottes", "sans citron"], "grated_carrots": ["grated_carrots", "Carottes", "râpées"],
-	"raw_beans": ["raw_beans", "Haricots verts", "surgelés"], "plain_beans": ["bowl_beans", "Haricots verts", "sans beurre"], "cooked_beans": ["raw_beans", "Haricots verts", "au beurre"],
-	"raw_broccoli": ["raw_broccoli", "Brocolis", "surgelés"], "plain_broccoli": ["bowl_broccoli", "Brocolis", "sans beurre"], "cooked_broccoli": ["raw_broccoli", "Brocolis", "au beurre"],
-	"raw_peas": ["raw_peas", "Petits pois", "surgelés"], "plain_peas": ["bowl_peas", "Petits pois", "sans beurre"], "cooked_peas": ["raw_peas", "Petits pois", "au beurre"],
+	"raw_beans": ["raw_beans", "Haricots verts", ""], "plain_beans": ["bowl_beans", "Haricots verts", "sans beurre"], "cooked_beans": ["raw_beans", "Haricots verts", "au beurre"],
+	"raw_broccoli": ["raw_broccoli", "Brocolis", ""], "plain_broccoli": ["bowl_broccoli", "Brocolis", "sans beurre"], "cooked_broccoli": ["raw_broccoli", "Brocolis", "au beurre"],
+	"raw_peas": ["raw_peas", "Petits pois", ""], "plain_peas": ["bowl_peas", "Petits pois", "sans beurre"], "cooked_peas": ["raw_peas", "Petits pois", "au beurre"],
 	"raw_cucumbers": ["raw_cucumbers", "Concombres", "entiers"], "cut_cucumbers": ["bowl_cucumbers", "Concombres", "coupés"], "cucumbers": ["raw_cucumbers", "Concombres", "en salade"],
 	"eggs": ["eggs", "Œufs", ""], "omelettes": ["omelettes", "Omelettes", ""],
 	"buns": ["buns", "Pains à burger", ""], "salad": ["salad", "Salade", ""], "tomatoes": ["tomatoes", "Tomates", ""], "burgers": ["burgers", "Burgers", ""],
@@ -80,7 +80,7 @@ const CARDS := {
 	"semolina": ["semolina", "Semoule", ""], "couscous": ["couscous", "Couscous", ""],
 	"red_beans": ["red_beans", "Haricots rouges", ""], "chili": ["chili", "Chili con carne", ""],
 	"raw_rice": ["raw_rice", "Riz", "cru"], "curry_sauce": ["curry_sauce", "Sauce curry", ""], "curry": ["curry", "Curry de poulet", ""],
-	"prawns": ["prawns", "Crevettes", "surgelées"], "paella": ["paella", "Paella", ""],
+	"prawns": ["prawns", "Crevettes", ""], "paella": ["paella", "Paella", ""],
 	"baguettes": ["baguettes", "Baguettes", "entières"], "bread": ["bread", "Pain", "en tranches"],
 	"pastry": ["pastry", "Pâte feuilletée", ""], "frangipane": ["frangipane", "Frangipane", ""],
 	"raw_galette": ["raw_galette", "Galette des rois", "crue"], "baked_galette": ["galette", "Galette des rois", "à couper"], "galette_slices": ["galette_slices", "Galette des rois", "en parts"],
@@ -183,8 +183,6 @@ static func card(hand: Dictionary) -> Array:
 		Together.STARTED:
 			return [icon_of(hand.of), CARDS[hand.of][1], "à finir", hand.n]
 	var look: Array = CARDS[hand.t]
-	if hand.t == "raw_fries" and hand.get("fresh", false):
-		look = ["fries", "Frites maison", "crues"]
 	return look + [0 if hand.t in ONE else Menu.units(hand.t, hand.n) if is_good(hand) else hand.n]
 
 
@@ -212,7 +210,7 @@ static func describe(hand: Dictionary) -> String:
 		Together.STARTED:
 			return "la préparation"
 		"raw_fries":
-			return "%d portions de frites fraîches" % hand.n if hand.get("fresh", false) else Menu.words(hand.t, hand.n)
+			return "%d portions de frites crues" % hand.n
 		"dirty":
 			return "%d %s%s" % [hand.n, "plateau sale" if hand.n == 1 else "plateaux sales", " (avec des restes)" if hand.w > 0 else ""]
 	if is_good(hand):

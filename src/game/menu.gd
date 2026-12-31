@@ -5,7 +5,7 @@ const Config = preload("res://src/game/config.gd")
 
 ## What is served: from the big dishes, or from the cold display for starters
 ## and desserts. `ready`: what fills the dish or the display;
-## `needs`: what to buy (fries can be made from either one).
+## `needs`: what to buy.
 const FOODS := {
 	"steak": {"name": "le steak", "menu": "Steak haché", "ready": "steaks", "needs": ["raw_steak"]},
 	"fish": {"name": "le poisson", "menu": "Poisson pané", "ready": "cooked_fish", "needs": ["fillets", "eggs", "breadcrumbs"]},
@@ -20,7 +20,7 @@ const FOODS := {
 	"mash": {"name": "la purée", "menu": "Purée", "ready": "mash", "needs": ["raw_potatoes", "milk", "butter"]},
 	"broccoli": {"name": "les brocolis", "menu": "Brocolis", "ready": "cooked_broccoli", "needs": ["raw_broccoli", "butter"]},
 	"peas": {"name": "les petits pois", "menu": "Petits pois", "ready": "cooked_peas", "needs": ["raw_peas", "butter"]},
-	"fries": {"name": "les frites", "menu": "Frites", "ready": "fries", "needs": ["raw_fries", "raw_potatoes"]},
+	"fries": {"name": "les frites", "menu": "Frites", "ready": "fries", "needs": ["raw_potatoes"]},
 	"carrots": {"name": "les carottes", "menu": "Carottes", "ready": "cooked_carrots", "needs": ["raw_carrots", "butter"]},
 	"beans": {"name": "les haricots verts", "menu": "Haricots verts", "ready": "cooked_beans", "needs": ["raw_beans", "butter"]},
 	"omelette": {"name": "l'omelette", "menu": "Omelette", "ready": "omelettes", "needs": ["eggs", "milk"]},
@@ -32,7 +32,7 @@ const FOODS := {
 	"paella": {"name": "la paella", "menu": "Paella", "ready": "paella", "needs": ["raw_rice", "raw_chicken", "prawns", "peppers"]},
 	"croque": {"name": "le croque-monsieur", "menu": "Croque-monsieur", "ready": "croques", "needs": ["toast", "ham", "cheese"]},
 	"quiche": {"name": "la part de quiche", "menu": "Quiche lorraine", "ready": "quiche", "needs": ["pastry", "ham", "eggs", "cream"]},
-	"cordon": {"name": "le cordon bleu", "menu": "Cordon bleu", "ready": "cordons", "needs": ["raw_cordon"]},
+	"cordon": {"name": "le cordon bleu", "menu": "Cordon bleu", "ready": "cordons", "needs": ["raw_chicken", "ham", "cheese", "breadcrumbs"]},
 	"tartiflette": {"name": "la tartiflette", "menu": "Tartiflette", "ready": "tartiflette", "needs": ["raw_potatoes", "ham", "cheese"]},
 	"beef_carrots": {"name": "le bœuf carottes", "menu": "Bœuf carottes", "ready": "beef_stew", "needs": ["raw_beef", "raw_carrots"]},
 	"ratatouille": {"name": "la ratatouille", "menu": "Ratatouille", "ready": "ratatouille", "needs": ["raw_courgettes", "raw_aubergines", "tomatoes"]},
@@ -71,12 +71,11 @@ const GOODS := {
 	"flour": {"name": "Farine", "unit": "sac", "of": "de farine", "per": 4},
 	"sauce": {"name": "Sauce tomate", "unit": "boîte", "of": "de sauce tomate", "per": 4},
 	"cheese": {"name": "Fromage", "unit": "bloc", "of": "de fromage", "per": 4},
-	"raw_fries": {"name": "Frites surgelées", "unit": "sac", "of": "de frites surgelées", "per": 4},
 	"raw_potatoes": {"name": "Pommes de terre", "words": "pommes de terre"},
 	"raw_carrots": {"name": "Carottes", "words": "carottes"},
-	"raw_beans": {"name": "Haricots verts", "unit": "sac", "of": "de haricots surgelés", "per": 4},
-	"raw_broccoli": {"name": "Brocolis", "unit": "sac", "of": "de brocolis surgelés", "per": 4},
-	"raw_peas": {"name": "Petits pois", "unit": "sac", "of": "de petits pois surgelés", "per": 4},
+	"raw_beans": {"name": "Haricots verts", "unit": "cagette", "of": "de haricots verts", "per": 4},
+	"raw_broccoli": {"name": "Brocolis", "words": "brocolis"},
+	"raw_peas": {"name": "Petits pois", "unit": "cagette", "of": "de petits pois", "per": 4},
 	"raw_cucumbers": {"name": "Concombres", "words": "concombres"},
 	"yogurt": {"name": "Yaourts", "words": "yaourts"},
 	"apples": {"name": "Pommes", "words": "pommes"},
@@ -94,13 +93,12 @@ const GOODS := {
 	"red_beans": {"name": "Haricots rouges", "unit": "boîte", "of": "de haricots rouges", "per": 4},
 	"raw_rice": {"name": "Riz", "unit": "sac", "of": "de riz", "per": 4},
 	"curry_sauce": {"name": "Sauce curry", "unit": "pot", "of": "de sauce curry", "per": 4},
-	"prawns": {"name": "Crevettes", "unit": "sac", "of": "de crevettes", "per": 4},
+	"prawns": {"name": "Crevettes", "unit": "barquette", "of": "de crevettes", "per": 4},
 	"baguettes": {"name": "Baguettes", "unit": "baguette", "of": "", "per": 4},
 	"pastry": {"name": "Pâte feuilletée", "unit": "paquet", "of": "de pâte feuilletée", "per": 4, "times": {"galette": 2}},
 	"milk": {"name": "Lait", "unit": "brique", "of": "de lait", "per": 4},
 	"butter": {"name": "Beurre", "unit": "plaquette", "of": "de beurre", "per": 4},
 	"almonds": {"name": "Amandes", "unit": "sachet", "of": "d'amandes", "per": 4},
-	"raw_cordon": {"name": "Cordons bleus", "words": "cordons bleus"},
 	"raw_beef": {"name": "Bœuf", "words": "pièces de bœuf"},
 	"raw_courgettes": {"name": "Courgettes", "words": "courgettes"},
 	"raw_aubergines": {"name": "Aubergines", "words": "aubergines"},
@@ -141,7 +139,7 @@ const WITH_DOUGH := ["pizza", "burger", "croque", "quiche"]  # no bread with tho
 
 ## Made for one dish only, on the days there is one.
 const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille", "tomato_pasta", "burger"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche", "pizza"], "boiled_potatoes": ["mash", "hachis"],
-	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"], "raw_fries": ["fries"]}
+	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"], "raw_fries": ["fries"], "raw_cordon": ["cordon"]}
 
 
 ## How many helpings come out, once `n` of everything went into `ready`.

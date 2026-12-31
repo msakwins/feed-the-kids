@@ -23,7 +23,7 @@ const SMALL_HALL := 4.9  # x of its right wall, for these places
 const TREE_IN_SMALL_HALL := Vector3(4.12, 0.0, -11.12)
 const GIFTS_IN_SMALL_HALL := [Vector3(3.2, 0, -11.35), Vector3(3.3, 0, -10.85), Vector3(4.4, 0, -10.05), Vector3(4.1, 0, -10.2)]
 const TREE_HIGH := 2.3
-const SMALL_TREE := Vector3(0.3, 0.84, 0.05)  # on the fridge
+const SMALL_TREE := Vector3(0.45, 0.97, 0.05)  # on the fridge
 const SMALL_TREE_HIGH := 0.45
 const GIFTS := [  # where, size, colour, ribbon, turned
 	[Vector3(4.6, 0, -10.8), Vector3(0.36, 0.26, 0.3), Christmas.RED, Christmas.IVORY, 0.3],

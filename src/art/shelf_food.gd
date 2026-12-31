@@ -1,9 +1,9 @@
 extends "res://src/art/food_box.gd"
 ## Food straight on a shelf of the fridge, without a box: as big as its place allows, so that each thing is known at once.
 
-const ACROSS := {"milk": [4, 2, 1], "cream": [4, 2, 1], "mayo": [4, 2, 1], "butter": [2, 2, 2], "cheese": [2, 2, 2], "ham": [2, 2, 2]}  # instead of ROWS
+const ACROSS := {"milk": [4, 2, 1], "cream": [4, 2, 1], "mayo": [4, 2, 1], "butter": [2, 2, 2], "cheese": [2, 2, 2], "ham": [2, 2, 2], "prawns": [1, 2, 2]}  # instead of ROWS
 const FACES := ["milk", "cream"]  # what has a front: it is turned toward the cook
-const BARE := ["raw_steak", "fillets", "raw_chicken", "raw_sausage", "raw_merguez", "raw_beef", "raw_cordon"]  # on a tray
+const BARE := ["raw_steak", "fillets", "raw_chicken", "raw_sausage", "raw_merguez", "raw_beef"]  # on a tray
 const LARGEST := 1.9  # times its size in a crate
 const FILLS := 0.92
 const HIGH := 0.27  # up to the next shelf

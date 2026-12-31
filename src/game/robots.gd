@@ -27,7 +27,7 @@ const PROBE := 0.4  # how high something must be in the way
 const PARKED := 0.12  # how far a trolley moves before its place is looked at again
 const SETTLE := 3  # frames before what moved can be found
 ## Where those that work in one room wait: beside which station.
-const WAITS_BY := {"sweeper_2": "freezer", "washer": "sink", "saver": "grill", "firefighter": "oven", "carrier": "drop_off"}
+const WAITS_BY := {"sweeper_2": "fryer", "washer": "sink", "saver": "grill", "firefighter": "oven", "carrier": "drop_off"}
 const BETWEEN := 0.75  # two robots that wait
 const BESIDE_CRATES := 0.35  # where the driver leaves them
 const IN_TOILETS_ONLY := ["refiller", "sweeper_3"]  # nothing else is placed there: they stay

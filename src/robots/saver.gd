@@ -120,10 +120,6 @@ func _start() -> void:
 ## {good: how much a tray takes}
 func _needs() -> Dictionary:
 	var goods: Array = Pages.goods(dish, game)
-	if dish == "fries":  # frozen ones, or potatoes on the days without
-		goods = Menu.FOODS.fries.needs.filter(func(good): return good in game.service.goods())
-		var there := goods.filter(func(good): return game.service.stock.get(good, 0) >= Config.BATCH)
-		goods = [goods[0] if there.is_empty() else there[0]]
 	var out := {}
 	for good: String in goods:
 		out[good] = Menu.lot(good, [dish]) * int(Config.BATCH / float(Config.LOT))

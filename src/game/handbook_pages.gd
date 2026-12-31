@@ -10,9 +10,9 @@ const Steps = preload("res://src/game/steps.gd")
 
 ## Its tabs: [name, icon].
 const PARTS := {"mains": ["Plats", "steaks"], "sides": ["Légumes", "fries"], "starters": ["Entrées", "bowl_cucumbers"], "desserts": ["Desserts", "tart"], "machines": ["Appareils", "at_oven"]}
-const SIDES := ["mash", "broccoli", "peas", "beans", "carrots", "fries", "fresh_fries", "ratatouille"]
+const SIDES := ["mash", "broccoli", "peas", "beans", "carrots", "fresh_fries", "ratatouille"]
 const STARTERS := ["grated_carrots", "cucumbers", "tomato_salad", "egg_mayo", "soup", "bread"]
-const MACHINES := {"grill": "Plaque", "pot": "Marmite", "prep_board": "Planche", "mixer": "Batteur", "sink": "Évier", "fridge": "Frigo", "freezer": "Congélateur", "pantry": "Étagères",
+const MACHINES := {"grill": "Plaque", "pot": "Marmite", "prep_board": "Planche", "mixer": "Batteur", "sink": "Évier", "fridge": "Frigo", "pantry": "Étagères",
 	"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four", "dishwasher": "Lave-vaisselle"}
 ## What each of them turns into what: [icon, icon, name]. The others keep things (`kept`).
 const MAKES := {
@@ -43,7 +43,7 @@ const FOR := {
 	"melted_chocolate": ["mousse"], "pizza_dough": ["pizza"], "raw_pizza": ["pizza"], "white_sauce": ["lasagna"], "raw_lasagna": ["lasagna"], "raw_hachis": ["hachis"], "raw_dauphinois": ["dauphinois"],
 	"raw_tartiflette": ["tartiflette"], "raw_croque": ["croque"], "croques": ["croque"], "raw_quiche": ["quiche"], "burgers": ["burger"], "raw_tart": ["tart"], "frangipane": ["galette"], "raw_galette": ["galette"],
 	"log_batter": ["log"], "sponge": ["log"], "log_slices": ["log"], "dough": ["donuts"], "raw_donuts": ["donuts"], "plain_donuts": ["donuts"], "mash": ["mash", "hachis"], "raw_fries": ["fresh_fries"],
-	"fries": ["fries", "fresh_fries"], "cooked_fish": ["fish"], "cordons": ["cordon"], "bowl_cucumbers": ["cucumbers"], "roast_chicken": ["chicken", "curry", "paella"],
+	"fries": ["fresh_fries"], "raw_cordon": ["cordon"], "cooked_fish": ["fish"], "cordons": ["cordon"], "bowl_cucumbers": ["cucumbers"], "roast_chicken": ["chicken", "curry", "paella"],
 	"cut_onions": ["pasta", "tomato_pasta", "lentils", "chili", "curry"], "cut_tomatoes": ["tomato_pasta", "burger", "ratatouille", "tomato_salad"], "cut_courgettes": ["couscous", "ratatouille"],
 	"cut_aubergines": ["ratatouille"], "cut_peppers": ["paella"], "grated_cheese": ["pizza", "hachis", "burger", "croque"], "diced_ham": ["pizza", "quiche"], "cut_apples": ["tart"],
 	"peeled": ["mash", "hachis", "fresh_fries", "dauphinois", "tartiflette", "soup"], "peeled_carrots": ["carrots", "grated_carrots", "beef_carrots", "soup"], "peeled_apples": ["compote"],
@@ -93,8 +93,8 @@ static func steps(dish: String, game: Node) -> Array:
 static func goods(dish: String, game: Node) -> Array:
 	if dish == "fruit":
 		return Menu.FRUITS.keys()
-	if dish in ["fries", "fresh_fries"]:
-		return ["raw_fries" if dish == "fries" else "raw_potatoes"]
+	if dish == "fresh_fries":
+		return Menu.FOODS.fries.needs
 	return Menu.FOODS[dish].needs.filter(func(good): return good != "cheese" or _version(dish, game) != "plain_burger")
 
 
