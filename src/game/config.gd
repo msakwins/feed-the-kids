@@ -308,13 +308,14 @@ const CLEAN_HALL := 12  # at the end of the day…
 const DIRT_COST := 2  # …minus this for each thing left to clean
 const TIP := 2  # from a kid who got a plaster
 ## Robots, in the order they are sold; `home`: where those of the dining hall wait. The others find a corner (robots.gd).
+## `models`: what follows the name, at first and once it is improved.
 const ROBOTS := {
-	"sweeper": {"name": "Robot ménage", "price": 200, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
-	"washer": {"name": "Robot vaisselle", "price": 250},
-	"carrier": {"name": "Robot livraison", "price": 250},
+	"sweeper": {"name": "Balayeur", "models": ["3000", "3500"], "price": 200, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
+	"washer": {"name": "Plongeur", "models": ["X8", "X9"], "price": 250},
+	"carrier": {"name": "Livreur", "models": ["GT 500", "GT 600"], "price": 250},
 	"refiller": {"name": "Robot toilettes", "price": 250},
-	"saver": {"name": "Robot cuistot", "price": 250},
-	"fry_arm": {"name": "Robot friteuse", "price": 250},
+	"saver": {"name": "Cuistot", "models": ["2000", "2500"], "price": 250},
+	"fry_arm": {"name": "Friteuse Turbo", "models": ["180", "200"], "price": 250},
 	"hauler": {"name": "Robot plateaux", "price": 250, "home": Vector3(6.6, 0.004, -3.85), "small": Vector3(-0.3, 0.004, -11.35)},
 }
 ## Not in the game until there is something better for them to do (src/robots/water.gd, firefighter.gd). Who bought one gets this back.

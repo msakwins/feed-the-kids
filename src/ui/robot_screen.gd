@@ -15,6 +15,7 @@ const TINTS := [Color(1.0, 0.9, 0.7), Color(0.84, 0.92, 0.98), Color(0.99, 0.85,
 const WITH_PICTURE := 3  # columns of cards, at most, with the robot beside them
 
 var game: Node
+var _title: Label
 var _stage: Control
 var _grid: GridContainer
 var _shown := ""  # the dish with a line around it
@@ -25,7 +26,8 @@ func _ready() -> void:
 	visible = false
 	var parts := Kit.headed(Kit.overlay(self), Kit.CORAL, 0.0)
 	var head := Kit.row(parts[1], 12)
-	Kit.on_color(Kit.title(head, "Robot cuistot", 34))
+	_title = Kit.title(head, "", 34)
+	Kit.on_color(_title)
 	var column := Kit.column(Kit.inset(parts[2], Color.TRANSPARENT, 0, Vector2(12, 8)), 16)
 	var row := Kit.row(column, 22)
 	_stage = Kit.inset(row, Color(0.84, 0.92, 0.98), 26, Vector2(10, 14))
@@ -42,6 +44,7 @@ func _ready() -> void:
 
 
 func open() -> void:
+	_title.text = game.robots.name_of("saver")
 	_fill()
 	visible = true
 	Controls.free_mouse()

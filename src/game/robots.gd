@@ -403,7 +403,17 @@ func prompt(target: Node) -> String:
 
 
 func _name(kind: String) -> String:
-	return Config.ROBOTS["sweeper" if kind in Config.SWEEPERS else kind].name.to_lower()
+	return name_of("sweeper" if kind in Config.SWEEPERS else kind)
+
+
+## With its model, which changes when it is improved. `and_next`: the one after it too.
+func name_of(kind: String, and_next := false) -> String:
+	var it: Dictionary = Config.ROBOTS[kind]
+	if not it.has("models"):
+		return it.name
+	if is_better(kind):
+		return "%s %s" % [it.name, it.models[1]]
+	return "%s %s" % [it.name, it.models[0]] + (" › " + it.models[1].trim_prefix("GT ") if and_next else "")
 
 
 ## Host: this one waits there from now on.

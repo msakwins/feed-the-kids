@@ -148,7 +148,7 @@ func _show_page(page: String) -> void:
 			for kind: String in Config.ROBOTS.keys():
 				var robot: Dictionary = Config.ROBOTS[kind]
 				var there: int = game.robots.sweepers().size() if kind == "sweeper" else 0
-				_thing(kind, robot.name, "%d / %d" % [there, Config.SWEEPERS.size()] if there > 0 else "", "price" if game.robots.next_of(kind) != "" else "" if there > 0 else "Acheté", robot.price, true,
+				_thing(kind, game.robots.name_of(kind), "%d / %d" % [there, Config.SWEEPERS.size()] if there > 0 else "", "price" if game.robots.next_of(kind) != "" else "" if there > 0 else "Acheté", robot.price, true,
 					func(): game.layout.buy_robot(kind), true)
 		"decor":  # what stands on the floor first
 			var price: int = game.layout.table_price()
@@ -187,8 +187,8 @@ func _scroll_back(list: ScrollContainer, to: int) -> void:
 		list.scroll_vertical = to
 
 
-func _name_of(kind: String) -> String:
-	return Config.ROBOTS[kind].name if Config.ROBOTS.has(kind) else Config.UPGRADES[kind].name
+func _name_of(kind: String, and_next := false) -> String:
+	return game.robots.name_of(kind, and_next) if Config.ROBOTS.has(kind) else Config.UPGRADES[kind].name
 
 
 func _upgrades_of(kind: String) -> Dictionary:
@@ -241,7 +241,7 @@ func _machine_card(parent: Node, kind: String) -> void:
 func _levels(row: Node, words: Node, kind: String) -> void:
 	var machine: Dictionary = _upgrades_of(kind)[kind]
 	var next: Dictionary = game.layout.next_of(_upgrades_of(kind), game.layout.upgrades, kind)
-	Kit.title(words, _name_of(kind), 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	Kit.title(words, _name_of(kind), 20 if Config.ROBOTS.has(kind) else 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var text := Kit.label(words, next.get("text", machine.levels[-1].text), 15, Kit.SOFT_INK, true)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var pips := Kit.row(row, 5)
@@ -261,7 +261,7 @@ func _details(parent: Node, kind: String) -> void:
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var column := Kit.column(card, 10)
 	_picture(column, kind, 104)
-	Kit.title(column, _name_of(kind), 28)
+	Kit.title(column, _name_of(kind, true), 25 if Config.ROBOTS.has(kind) else 28)
 	var next: Dictionary = game.layout.next_of(_upgrades_of(kind), game.layout.upgrades, kind)
 	var now := _does(kind, game.layout.upgrades.get(kind, 0))
 	var after := now if next.is_empty() else _does(kind, game.layout.upgrades.get(kind, 0) + 1)
