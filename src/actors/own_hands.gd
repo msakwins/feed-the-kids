@@ -11,7 +11,7 @@ const CookArm = preload("res://src/actors/cook_arm.gd")
 const CookClothes = preload("res://src/actors/cook_clothes.gd")
 
 const ON_BAR := Vector3(0.36, 1.08, 0.12)  # the shoulder on a trolley or a scooter, from the cook's feet…
-const BEHIND_BAR := Vector3(0.27, 0.9, 0.05)  # …the same on a trolley: straight from the body
+const BEHIND_BAR := Vector3(0.26, 0.6, -0.02)  # …the same on a trolley: straight from the body, and soon out of the view
 const BENDS := 0.13  # …and how far the elbow is out of the straight line to it
 const ELBOW_OUT := Vector3(1.0, -0.4, 0.0)  # which way
 const SHOULDER := Vector3(0.3, -0.42, 0.0)  # from the eyes, out of the view

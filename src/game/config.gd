@@ -94,7 +94,7 @@ const EARLY_MENUS := {
 	],
 	["fryer", "cutter", "peeler"]: [
 		{"title": "Frites maison", "mains": ["steak", "omelette"], "sides": ["fries", "beans"], "starter": "cucumbers", "dessert": "fruit"},
-		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "fries"], "starter": "grated_carrots", "dessert": "yogurt"},
+		{"title": "Steak purée", "mains": ["steak", "omelette"], "sides": ["mash", "beans"], "starter": "grated_carrots", "dessert": "yogurt"},
 		{"title": "Couscous du Maroc", "mains": ["couscous", "omelette"], "sides": ["fries"], "starter": "grated_carrots", "dessert": "fruit", "flags": MOROCCO},
 		{"title": "Pâtes au choix", "mains": ["carbonara", "omelette"], "sides": ["fries", "beans"], "starter": "grated_carrots", "dessert": "yogurt"},
 		{"title": "Jour du poisson", "mains": ["fish", "tomato_pasta"], "sides": ["fries", "carrots"], "starter": "grated_carrots", "dessert": "fruit"},

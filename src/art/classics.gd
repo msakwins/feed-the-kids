@@ -913,7 +913,7 @@ static func on_plate(parent: Node, pos: Vector3, food: String) -> Node3D:
 		"beef_carrots":
 			return beef_stew(parent, pos)
 		"ratatouille":
-			return ratatouille(parent, pos)
+			return ratatouille(parent, pos, 0.083)
 		"soup":
 			return soup(parent, pos)
 		"egg_mayo":

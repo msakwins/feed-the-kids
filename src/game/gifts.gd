@@ -8,8 +8,8 @@ const Menu = preload("res://src/game/menu.gd")
 
 ## The dishes that are not known at first, and which of the MACHINES they take. The Christmas log needs none, but comes last.
 const RECIPES := {
-	"lentils": [], "crepes": [], "burger": [], "egg_mayo": [], "pasta": [], "mousse": [], "couscous": [], "carbonara": [], "chili": [],
-	"cordon": ["fryer"], "donuts": ["fryer"], "ratatouille": ["cutter"], "tomato_salad": ["cutter"], "compote": ["peeler"], "beef_carrots": ["peeler"], "soup": ["peeler"],
+	"lentils": [], "crepes": [], "egg_mayo": [], "pasta": [], "mousse": [], "couscous": [], "carbonara": [], "chili": [],
+	"burger": ["cutter", "peeler", "fryer"], "cordon": ["fryer"], "donuts": ["fryer"], "ratatouille": ["cutter"], "tomato_salad": ["cutter"], "compote": ["peeler"], "beef_carrots": ["peeler"], "soup": ["peeler"],
 	"pizza": ["cutter", "oven"], "croque": ["cutter", "oven"], "lasagna": ["oven"], "tart": ["cutter", "oven"], "quiche": ["cutter", "oven"], "tartiflette": ["peeler", "oven"],
 	"hachis": ["cutter", "peeler", "oven"], "galette": ["oven"], "curry": ["oven"], "dauphinois": ["peeler", "oven"], "paella": ["oven"], "log": ["oven"],
 }

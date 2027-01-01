@@ -10,7 +10,7 @@ const Steps = preload("res://src/game/steps.gd")
 
 ## Its tabs: [name, icon].
 const PARTS := {"mains": ["Plats", "steaks"], "sides": ["Légumes", "fries"], "starters": ["Entrées", "bowl_cucumbers"], "desserts": ["Desserts", "tart"], "machines": ["Appareils", "at_oven"]}
-const SIDES := ["mash", "broccoli", "peas", "beans", "carrots", "fresh_fries", "ratatouille"]
+const SIDES := ["mash", "broccoli", "peas", "beans", "carrots", "fresh_fries"]
 const STARTERS := ["grated_carrots", "cucumbers", "tomato_salad", "egg_mayo", "soup", "bread"]
 const MACHINES := {"grill": "Plaque", "pot": "Marmite", "prep_board": "Planche", "mixer": "Batteur", "sink": "Évier", "fridge": "Frigo", "pantry": "Étagères",
 	"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four", "dishwasher": "Lave-vaisselle"}
