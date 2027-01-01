@@ -105,19 +105,38 @@ func pusher() -> Node3D:
 
 ## How far it can be in front of this cook before it meets something, from `close` to `ahead`.
 func room_ahead(cook: Node3D) -> float:
-	var way := -cook.global_basis.z
+	var near := closest()
+	_feel(cook.global_position, cook.global_rotation.y, near)
+	_feeler.motion = -cook.global_basis.z * (ahead - near)
+	return near + get_world_3d().direct_space_state.cast_motion(_feeler)[0] * (ahead - near)
+
+
+## Is there room for it `out` in front of who would stand at `at`, with nothing between them? Or it could be behind a wall.
+func fits(at: Vector3, yaw: float, out := closest()) -> bool:
+	_feel(at, yaw, out)
+	_feeler.motion = Vector3.ZERO
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_shape(_feeler, 1).is_empty():
+		return false
+	var from := Vector3(at.x, 0.55, at.z)
+	var half: Vector3 = _feeler.shape.size / 2.0
+	for corner: Vector3 in [Vector3(-half.x, 0, -half.z), Vector3(0, 0, -half.z), Vector3(half.x, 0, -half.z), Vector3(-half.x, 0, half.z), Vector3(half.x, 0, half.z)]:
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, _feeler.transform * corner, 1, _feeler.exclude)):
+			return false
+	return true
+
+
+func _feel(at: Vector3, yaw: float, out: float) -> void:
+	var turned := Basis(Vector3.UP, yaw)
 	var room := bulk()
 	_feeler.shape.size = Vector3(room.x - SKIN * 2.0, 0.9, room.z - SKIN * 2.0)
-	var near := closest()
-	_feeler.transform = Transform3D(Basis(Vector3.UP, cook.global_rotation.y), Vector3(cook.global_position.x, 0.55, cook.global_position.z) + way * near)
-	_feeler.motion = way * (ahead - near)
+	_feeler.transform = Transform3D(turned, Vector3(at.x, 0.55, at.z) - turned.z * out)
 	var skip: Array[RID] = [get_rid()]
 	if through_walls:
 		skip.append(get_tree().get_first_node_in_group("secret_way").get_rid())
 	for player: PhysicsBody3D in game.network.players.values():  # who rides it is not in its way
 		skip.append(player.get_rid())
 	_feeler.exclude = skip
-	return near + get_world_3d().direct_space_state.cast_motion(_feeler)[0] * (ahead - near)
 
 
 ## `close`, or more when someone is on it.
@@ -169,6 +188,8 @@ func _process(delta: float) -> void:
 		var share := smoothstep(0.0, 1.0, _taken)
 		var room := room_ahead(cook)
 		_out = lerpf(_out, room, 1.0 - exp(-(GOES_OUT if room > _out else COMES_IN if _taken >= 1.0 else COMES_IN_TAKEN) * delta))
+		if _taken >= 1.0 and room < _out and not fits(cook.global_position, cook.global_rotation.y, _out):  # never in a wall, even for a moment
+			_out = room
 		var goal: Vector3 = cook.seen() - cook.basis.z * _out
 		position = _from.origin.lerp(Vector3(goal.x, _home.y, goal.z), share)
 		rotation.y = lerp_angle(_from.basis.get_euler().y, cook.rotation.y, share)

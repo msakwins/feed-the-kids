@@ -94,6 +94,8 @@ const STEP_ROLL := 0.0045
 const SEES := 2.2  # how far they reach…
 const SEES_KID := 3.8  # …to the first kid in line
 const NEAR_KID := 0.45  # from the middle of them, a cook aims at them
+const ROOM_STEP := 0.05  # how finely they look for room for their trolley…
+const ROOM_SPEED := 0.14  # …and how far they step there, 60 times a second
 const SEES_OVER := 2.9  # …and over a trolley
 const NEAR_TRAYS := Vector2(2.3, 0.8)  # with trays on a trolley: how far from the sink or the dishwasher is close enough, and how much they face it
 const HAND_IN_VIEW := Vector3(0.25, -0.27, -0.68)  # with one hand…
@@ -150,6 +152,7 @@ var _trolley: CollisionShape3D  # the one they push is as solid as they are: the
 var _on_cart := 0.0  # 0 on the floor, 1 on the trolley
 var _sitting := 0.0
 var _cart_yaw := 0.0  # which way the trolley under them was going
+var _fits_at := 0.0  # the last way they faced with room for their trolley
 var _ride_left := 0.0  # seconds before the trolley answers another hop
 var _hop_left := 0.0  # seconds a hop off still carries them
 var _toy: Node3D  # what they play on in the playground
@@ -322,7 +325,11 @@ func _physics_process(delta: float) -> void:
 		velocity.x = lunge.x
 		velocity.z = lunge.z
 	var before := position
+	if pushing:
+		_make_room(pushed)
 	move_and_slide()
+	if pushing:
+		_make_room(pushed)
 	_get_unstuck(before, delta)
 	_send(delta)
 
@@ -528,6 +535,25 @@ func _meet_carts(pushed: Node3D, riding: bool) -> void:
 		elif cart in _through and away.length() > CLEAR_OF_CART:
 			_through.erase(cart)
 			remove_collision_exception_with(cart)
+
+
+## Taken against a wall, or turned to it, a trolley would be in the wall: they step back, or aside. Where there is no room
+## for that, they cannot turn.
+func _make_room(pushed: Node3D) -> void:
+	if pushed.fits(position, rotation.y):
+		_fits_at = rotation.y
+		return
+	var was := _trolley.disabled
+	_trolley.disabled = true
+	for far in range(1, 21):
+		for way: Vector3 in [Vector3.BACK, Vector3(-0.7, 0, 0.7), Vector3(0.7, 0, 0.7), Vector3.LEFT, Vector3.RIGHT]:
+			var step := basis * way * far * ROOM_STEP
+			if pushed.fits(position + step, rotation.y) and not test_move(global_transform, step):
+				position += step.limit_length(ROOM_SPEED)
+				_trolley.disabled = was
+				return
+	_trolley.disabled = was
+	rotation.y = _fits_at if pushed.fits(position, _fits_at) else rotation.y
 
 
 ## The wall behind the painting lets the flat trolley through, pushed or ridden, and whoever is behind it come out.

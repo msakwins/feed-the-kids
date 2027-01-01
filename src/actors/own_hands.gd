@@ -11,6 +11,7 @@ const CookArm = preload("res://src/actors/cook_arm.gd")
 const CookClothes = preload("res://src/actors/cook_clothes.gd")
 
 const ON_BAR := Vector3(0.36, 1.08, 0.12)  # the shoulder on a trolley or a scooter, from the cook's feet…
+const BEHIND_BAR := Vector3(0.27, 0.9, 0.05)  # …the same on a trolley: straight from the body
 const BENDS := 0.13  # …and how far the elbow is out of the straight line to it
 const ELBOW_OUT := Vector3(1.0, -0.4, 0.0)  # which way
 const SHOULDER := Vector3(0.3, -0.42, 0.0)  # from the eyes, out of the view
@@ -85,10 +86,11 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		if _bar[i] == null:
 			continue
 		var mirror := Vector3(-1.0 if i == 0 else 1.0, 1, 1)
+		var rolls: bool = not from_eyes and _thumbs.is_empty()
 		var feet := Vector3(0, -EYES if from_eyes else 0.0, 0)
 		var hand := (REST * mirror + feet).lerp(_bar[i], share)
 		hand.y += 0.07 * sin(share * PI)  # over the bar, then down on it
-		var shoulder := _shoulder(i, hand, mirror) if from_eyes else ON_BAR * mirror
+		var shoulder := _shoulder(i, hand, mirror) if from_eyes else (BEHIND_BAR if rolls else ON_BAR) * mirror
 		var elbow := _elbow(i, shoulder, hand, mirror) if from_eyes else _elbow_on_bar(shoulder, hand, mirror)
 		var side := mirror.x
 		var inward: Vector3 = Vector3.ZERO if _bar[1 - i] == null else (_bar[1 - i] - _bar[i]).normalized()
@@ -106,6 +108,8 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		var place := CookArm.RIM if plate else CookArm.PAN if along else CookArm.ROUND
 		if from_eyes and (plate or along):
 			elbow = elbow.lerp(hand - (hand - BODY * mirror).normalized() * CookArm.LOWER, share)
+		if rolls:
+			elbow = hand - (hand - shoulder).normalized() * CookArm.LOWER
 		for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
 			var held := CookArm.inside(turned, side, place)
 			forearm = Basis.looking_at(hand - elbow) * Basis(Vector3.RIGHT, PI / 2.0)
@@ -121,7 +125,7 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		_arms[i].position = hand - forearm * CookArm.inside(_wrists[i].quaternion, side, place)
 		var bend := _arms[i].position
 		var up := (shoulder - bend).normalized()
-		if from_eyes:
+		if from_eyes or rolls:
 			up = up.slerp(-(_arms[i].basis * Vector3.FORWARD), GOES_ON * share)
 		_uppers[i].transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), bend + up * CookArm.UPPER)
 

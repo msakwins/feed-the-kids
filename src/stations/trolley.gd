@@ -19,7 +19,7 @@ var _boxes: Node3D
 
 
 func _init() -> void:
-	bar = Vector3(0.36, 0.5, 0.33)
+	bar = Vector3(0.25, 0.28, 0.35)  # hands are as far apart as shoulders
 	ahead = 0.69  # its bar as close to the cook as those of the others
 	takes = []
 
@@ -188,6 +188,8 @@ func _build() -> void:
 	for y: float in [-0.52, 0.62]:
 		Shapes.rbox(self, Vector3(0.8, 0.03, 0.58), Vector3(0, y, 0), Palette.STEEL, 0.008)
 	Shapes.cylinder(self, 0.016, 0.76, Vector3(0, bar.y, bar.z), Palette.MUSTARD).rotation.z = PI / 2.0
+	for x: float in [-0.38, 0.38]:
+		Shapes.rbox(self, Vector3(0.03, 0.03, bar.z - 0.25), Vector3(x, bar.y, (bar.z + 0.27) / 2.0), Palette.STEEL, 0.008)
 	_boxes = Shapes.pivot(self)
 	for i in Config.TROLLEY_MAX:
 		var y := -0.42 + i * 0.17

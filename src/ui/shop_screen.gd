@@ -353,14 +353,14 @@ func _thing(picture: String, title: String, detail: String, state: String, price
 	Kit.title(column, title, 15 if is_small else 22)
 	if detail != "" and not is_small:
 		Kit.label(column, detail, 18, Kit.SOFT_INK)
-	var foot := Kit.row(column, 8)
+	var foot := Kit.row(column, 7 if is_small else 8)  # or a card would be wider than the others
 	foot.custom_minimum_size.y = SMALL_BUTTON.y if is_small else 60.0
 	if is_small and detail != "":
 		Kit.title(foot, detail, 15, Kit.SOFT_INK)
 	if state == "stars":
-		foot.add_child(Icon.new("lock", 24))
-		foot.add_child(Icon.new("star", 24))
-		Kit.title(foot, "%d / %d" % [game.layout.stars(), price], 18)
+		foot.add_child(Icon.new("lock", 18 if is_small else 24))
+		foot.add_child(Icon.new("star", 18 if is_small else 24))
+		Kit.title(foot, "%d / %d" % [game.layout.stars(), price], 15 if is_small else 18)
 		return
 	if state != "price":
 		Kit.title(foot, state, 17 if is_small else 21, BOUGHT)

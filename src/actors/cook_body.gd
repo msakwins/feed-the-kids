@@ -27,6 +27,7 @@ const FLAT := 0.86
 const SHOULDER := Vector2(0.196, 0.91)
 const SPLAY := 0.27  # arms go around the belly
 const ELBOWS_OUT := 0.8  # when they hold something: hands come from the sides
+const ELBOWS_BAR := 0.25  # …and behind a trolley, straight from the body
 const LIES := 0.2  # height of the hips of who is on the floor
 const ON_BACK := 1.42
 const CLEAR := 0.02  # between the jacket and the middle of a free hand
@@ -339,7 +340,7 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 				if _open[i]:
 					CookArm.close(_wrists[i], false)
 		if _gripping > 0.0:
-			_grab(i, _bar, _bar_thumbs, _gripping)
+			_grab(i, _bar, _bar_thumbs, _gripping, ELBOWS_BAR if _bar_thumbs.is_empty() else ELBOWS_OUT)
 		if _grips.is_empty():
 			_arms[i].rotation.x += reach * 0.5
 	if _riding > 0.0:
@@ -349,7 +350,7 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 			_ride_along(walk)
 		if _gripping > 0.0:
 			for i in 2:
-				_grab(i, _bar, _bar_thumbs, _gripping)
+				_grab(i, _bar, _bar_thumbs, _gripping, ELBOWS_BAR if _bar_thumbs.is_empty() else ELBOWS_OUT)
 	if fall > 0.0:
 		_lie_down()
 	elif _gripping <= 0.0:
@@ -521,13 +522,13 @@ func _ways_there(ways: Array) -> Array:
 
 
 ## A hand goes round one of the places to hold.
-func _grab(i: int, places: Array, thumbs: Array, share: float) -> void:
+func _grab(i: int, places: Array, thumbs: Array, share: float, elbows := ELBOWS_OUT) -> void:
 	var there := _upper.global_basis.inverse()
 	var inward := Vector3.ZERO
 	if places[1 - i] != null:
 		inward = (there * (places[1 - i] - places[i])).normalized()
 	var thumb: Vector3 = inward if thumbs.is_empty() else (there * thumbs[i]).normalized()
-	_reach_for(i, _upper.to_local(places[i]), share, thumb, inward)
+	_reach_for(i, _upper.to_local(places[i]), share, thumb, inward, elbows)
 
 
 ## From the places where hands should be to where they are, the longer way of the two.
@@ -543,14 +544,14 @@ func misses(places: Array) -> Vector3:
 
 
 ## Bends an arm so that its hand is around `point`, its thumb toward `thumb`, seen from the chest. `share`: how far it has got.
-func _reach_for(i: int, point: Vector3, share: float, thumb: Vector3, inward: Vector3) -> void:
+func _reach_for(i: int, point: Vector3, share: float, thumb: Vector3, inward: Vector3, elbows := ELBOWS_OUT) -> void:
 	share = smoothstep(0.0, 1.0, share)
 	var side := -1.0 if i == 0 else 1.0
 	var way := point - _arms[i].position
 	var arm_from := _arms[i].quaternion
 	var elbow_from := _elbows[i].rotation.x
 	var turned := Quaternion(Vector3.UP, side * CookArm.TURNED)
-	var aside := lerpf(ELBOWS_OUT, 0.35, stretch)  # …and further, for an elbow that would go in the jacket
+	var aside := lerpf(elbows, 0.35, stretch)  # …and further, for an elbow that would go in the jacket
 	for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
 		var held := CookArm.inside(turned, side)
 		var lower := held.length()
