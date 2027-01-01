@@ -102,7 +102,7 @@ const LET_GO := 0.3  # seconds: from there on they start from below
 const NEAR_BODY := 0.62  # …or from a friend's chest
 const SHOULDERS := 0.78
 ## What hands hold in their own way (HandView.hold): [where it is, how big, how much it leans toward the eyes].
-const HOLDS := {"under": [Vector3(0, -0.31, -0.6), 1.0, 0.3], "sides": [Vector3(0, -0.33, -0.6), 0.8, 0.12], "edge": [Vector3(0, -0.3, -0.55), 0.88, 0.3], "handle": [Vector3(0.13, -0.35, -0.74), 0.9, 0.12]}
+const HOLDS := {"under": [Vector3(0, -0.31, -0.6), 1.0, 0.3], "sides": [Vector3(0, -0.33, -0.6), 0.8, 0.12], "edge": [Vector3(0, -0.28, -0.57), 0.88, 0.3], "handle": [Vector3(0.13, -0.31, -0.74), 0.9, 0.12]}
 const BOTH_IN_VIEW := Vector3(0, -0.4, -0.72)  # …and with both
 
 var peer_id := 1
@@ -720,9 +720,9 @@ func _process(delta: float) -> void:
 		_own_hands.open = _hands[2]
 		if not _hands[0].is_empty():
 			_own_hands.under = hand_view.global_basis.y if hand_view.hold() in ["under", "edge"] and _job == null else Vector3.ZERO
-			_own_hands.from_below = hand_view.hold() == "edge"
+			_own_hands.holds_dish = hand_view.hold() == "edge"
 			_own_hands.along = hand_view.hold() == "handle" and _job == null
-			_own_hands.sides = hand_view.hold() == "sides" and _job == null
+			_own_hands.sides = hand_view.hold() in ["sides", "edge"] and _job == null
 		_own_hands.follow(delta, _hands[0], _hands[1])
 	else:
 		var rolls := (position - _was).length() / maxf(delta, 0.001)

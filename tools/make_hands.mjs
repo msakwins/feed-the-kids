@@ -13,13 +13,13 @@ const FISTED=STYLE!='open',wrist=STYLE=='under'?cone([0,.1,0],[.008,.05,0],.043,
 // open: every finger starts at the wrist and runs through the palm: [knuckle z, tip z, how far down, thickness]
 const OPEN=()=>({fingers:[[-.0275,-.041,.034,.0138],[-.009,-.0138,.043,.0144],[.01,.0155,.0415,.0141],[.0275,.0415,.031,.0129]].map(([k,e,l,r])=>curve([[0,.066,k*.3],[.005,.03,k*1.15],[.005,.0,k*1.1],[.004,-l*.5,e*.95],[-.008,-l*.88,e*1.04],[-.016,-l,e*.98]],[.026,.0255,.0215,r*1.08,r*1.03,r*.92],10)),
  thumb:curve([[0,.058,-.008],[-.002,.036,-.036],[-.006,.016,-.058],[-.014,-.001,-.06]],[.027,.024,.0178,.0152],8),melt:.007});
-// closed around a bar that lies along z, at x -.02, y -.004: each finger has two parts, a little bent, and one joint; the thumb comes over them.
+// closed around a bar that lies along z, at x -.027, y .004 and .0165 thick: each finger goes all the way around it, and the thumb comes over them.
 // Fingers and thumb are as long as those of the open hand: `most`
 const eased=(pts,rs,most)=>{let l=pts.map((p,i)=>[...p,rs[i]]);for(let k=0;k<2;k++){const o=[l[0]];for(let i=0;i<l.length-1;i++)for(const u of[.27,.73])o.push(l[i].map((x,q)=>x+(l[i+1][q]-x)*u));l=[...o,l.at(-1)]}
  const o=[l[0]];let far=0;for(let i=1;i<l.length;i++){const d=len(sub(l[i],l[i-1]));if(far+d>=most){const u=(most-far)/d;o.push(l[i-1].map((x,q)=>x+(l[i][q]-x)*u));far=most;break}far+=d;o.push(l[i])}
  console.log('closed',far.toFixed(4),'open',most.toFixed(4));return[o.map(p=>p.slice(0,3)),o.map(p=>p[3])]};
-const FIST=()=>{const open=OPEN();return{fingers:[[-.0355,.0127],[-.012,.0133],[.012,.013],[.0345,.0119]].map(([z,r],i)=>eased([[0,.066,z*.3],[.004,.034,z*.85],[.006,.01,z*.97],[.004,-.008,z],[-.007,-.024,z*1.03],[-.026,-.031,z*1.04],[-.05,-.03,z*1.03]],[.026,.0225,r*1.16,r*1.06,r*1.04,r,r*.95],long(open.fingers[i][0]))),
- thumb:eased([[0,.058,-.008],[-.004,.045,-.034],[-.02,.034,-.052],[-.038,.016,-.055],[-.05,-.004,-.05]],[.027,.0222,.018,.0166,.0152],long(open.thumb[0])),melt:.004}};
+const FIST=()=>{const open=OPEN();return{fingers:[[-.0355,.0125],[-.012,.0131],[.012,.0128],[.0345,.0117]].map(([z,r],i)=>eased([[0,.066,z*.3],[.005,.034,z*.85],[.003,.008,z*.97],[-.004,-.016,z],[-.022,-.028,z*1.02],[-.043,-.025,z*1.03],[-.057,-.009,z*1.03],[-.058,.008,z*1.02],[-.05,.018,z*1.02]],[.026,.0225,r*1.14,r*1.06,r*1.04,r*1.02,r,r*.97,r*.95],long(open.fingers[i][0])*1.38)),
+ thumb:eased([[0,.058,-.008],[-.005,.051,-.034],[-.026,.045,-.051],[-.05,.032,-.055],[-.066,.01,-.046],[-.07,-.004,-.036]],[.027,.0222,.018,.0166,.0155,.0145],long(open.thumb[0])*1.2),melt:.004}};
 // under a plate: the fingers flat, side by side, the thumb over its rim, which is at x -.018 and goes down to y .008
 const UNDER=()=>{const open=OPEN();return{fingers:[[-.031,.0127],[-.0105,.0133],[.0105,.013],[.0305,.0119]].map(([z,r],i)=>eased([[.006,.066,z*.3],[.013,.034,z*.9],[.0165,.01,z],[.02,-.018,z*1.02],[.0235,-.045,z*1.02],[.0245,-.09,z]],[.026,.0205,r*1.14,r*1.05,r,r*.94],long(open.fingers[i][0]))),
  thumb:eased([[.006,.062,-.012],[-.002,.046,-.03],[-.021,.029,-.038],[-.0425,.013,-.027],[-.0475,-.006,-.002],[-.0455,-.02,.022]],[.025,.019,.0158,.0145,.0138,.013],long(open.thumb[0])*1.02),melt:.006}};

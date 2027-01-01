@@ -12,7 +12,7 @@ const LEFT_UNDER = preload("res://assets/under_left.res")
 const RIGHT_UNDER = preload("res://assets/under_right.res")
 
 const WRIST := LOWER - 0.05  # elbow to wrist, where the hand turns
-const ROUND := Vector3(0.039, -0.052, 0)  # from the wrist, what a closed hand goes round
+const ROUND := Vector3(0.027, -0.046, 0)  # from the wrist, what a closed hand goes round
 const RIM := Vector3(0.018, -0.052, 0)  # from the wrist, the edge of a plate between the thumb and the fingers…
 const FLAT := Vector2(0.95, 0.3)  # …and how the forearm goes to it: along the fingers, and up
 const ACROSS := Vector3(0.2, -0.25, -1.0)  # how that lies in it, toward the thumb: under it, not through it
