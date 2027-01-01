@@ -356,7 +356,7 @@ const DECOR := {
 	"lamps_glass": {"name": "Lampes en verre", "price": 40, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
 	"lockers": {"name": "Casiers", "price": 40, "size": Vector3(1.32, 1.34, 0.44)},
 	"foosball": {"name": "Baby-foot", "price": 60, "size": Vector3(1.32, 1.0, 1.14)},
-	"aquarium": {"name": "Aquarium", "price": 60, "size": Vector3(1.0, 1.12, 0.46)},
+	"aquarium": {"name": "Aquarium", "price": 60, "size": Vector3(1.04, 1.39, 0.46)},
 	"hamsters": {"name": "Cage à hamsters", "price": 50, "size": Vector3(1.18, 1.25, 0.52)},
 	"drawings": {"name": "Dessins", "price": 10, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
 	"frame": {"name": "Tableau", "price": 15, "size": Vector3(0.8, 0.62, 0.03), "wall": true},

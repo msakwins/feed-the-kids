@@ -137,7 +137,7 @@ static func build(kind: String, parent: Node3D, look := 0) -> void:
 		"lamp":
 			_lamp(to)
 		"aquarium":
-			_aquarium(to)
+			Aquarium.build(to)
 		"hamsters":
 			HamsterCage.build(to)
 		"neon", "neon_cream", "neon_round", "neon_tubes", "neon_wood":
@@ -220,23 +220,6 @@ static func _lamp(to: Node3D) -> void:
 
 
 ## On its cabinet: sand, pebbles and weeds. The fish are in aquarium.gd.
-static func _aquarium(to: Node3D) -> void:
-	Shapes.rbox(to, Vector3(1.0, 0.62, 0.42), Vector3(0, 0.31, 0), OAK, 0.03, "smooth")
-	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(to, Vector3(0.44, 0.48, 0.02), Vector3(side * 0.245, 0.31, 0.215), OAK.lightened(0.1), 0.012, "smooth")
-		Shapes.sphere(to, 0.018, 0.036, Vector3(side * 0.06, 0.36, 0.235), Palette.DARK)
-	Shapes.rbox(to, Vector3(0.9, 0.05, 0.34), Vector3(0, 0.66, 0), Color(0.9, 0.8, 0.58), 0.02)
-	for i in 26:
-		Shapes.sphere(to, 0.022, 0.03, Vector3(0.42 * sin(i * 2.4), 0.685, 0.14 * cos(i * 3.7)), Color(0.75, 0.62, 0.45) if i % 2 else Color(0.95, 0.88, 0.7))
-	var weeds := [-0.38, -0.35, -0.31, 0.32, 0.36, 0.4, 0.05, 0.08, -0.02]
-	for i in weeds.size():
-		var h := 0.18 + 0.05 * (i % 3)
-		Shapes.sphere(to, 0.5, 1.0, Vector3(weeds[i], 0.68 + h / 2.0, -0.09 + 0.02 * (i % 3)), LEAF.lightened(0.1 * (i % 2))).scale = Vector3(0.035, h, 0.02)
-	Shapes.rbox(to, Vector3(0.94, 0.42, 0.38), Vector3(0, 0.85, 0), Color(0.6, 0.84, 0.95, 0.3), 0.01)
-	Shapes.rbox(to, Vector3(0.98, 0.05, 0.42), Vector3(0, 1.08, 0), Palette.DARK, 0.02, "smooth")
-	Shapes.rbox(to, Vector3(0.98, 0.03, 0.42), Vector3(0, 0.635, 0), Palette.DARK, 0.012, "smooth")
-
-
 ## Flat lamps, right under the ceiling, which is at y = 0. `lit`: what glows, or the rest.
 static func _neon(kind: String, to: Node3D, lit: bool) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []

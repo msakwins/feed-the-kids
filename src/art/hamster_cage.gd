@@ -1,8 +1,9 @@
 extends Node3D
 ## The hamsters' cage, on its cupboard: two boxes of straw joined by a tube. `build` makes all that stays still;
-## the node itself is the wheel, which turns under the one who runs in it.
+## the node itself is the wheel, which turns under the one who runs in it, and the one who lives upstairs.
 
 const Shapes = preload("res://src/art/shapes.gd")
+const Hamster = preload("res://src/art/hamster.gd")
 
 const CREAM := Color(0.97, 0.93, 0.85)
 const YEL := Color(0.99, 0.78, 0.2)
@@ -12,25 +13,68 @@ const CHROME := Color(0.86, 0.87, 0.88)
 const RED := Color(0.93, 0.36, 0.2)
 const TOP := 0.624  # of the cupboard
 const WHEEL := Vector3(-0.375, TOP + 0.215, 0)
+const UPSTAIRS := Vector3(0.36, TOP + 0.335, -0.06)
+const NEAR := 0.03  # how far the other one walks to the glass…
+const AT_GLASS := 0.075  # …and where it is once it stands
+const GLASS := 0.497  # where its paws touch it
+const ROUND := 15.0  # seconds: what the other one does, again and again
 const SPEED := 2.6  # turns of the wheel, in radians each second
 
 var _wheel: Node3D
-var _runner: Node3D
+var _runner: Hamster
+var _other: Hamster  # upstairs: it nibbles a seed, looks around, then stands up and scratches the glass
 var _clock := 0.0
 
 
 func _ready() -> void:
 	_wheel = Shapes.pivot(self, WHEEL)
 	wheel(_wheel, 0.108, YEL)
-	_runner = Shapes.pivot(self, WHEEL + Vector3(0, -0.1, 0.012))
-	hamster(_runner, Vector3.ZERO, PI / 2.0, 0.95)
+	_runner = Hamster.new()
+	_runner.rotation.y = PI / 2.0
+	_runner.scale = Vector3.ONE * 0.95
+	_runner.eat(false)
+	add_child(_runner)
+	_other = Hamster.new()
+	add_child(_other)
 
 
 func _process(delta: float) -> void:
 	_clock += delta
 	_wheel.rotation.z = -_clock * SPEED
-	_runner.position.y = WHEEL.y - 0.1 + 0.004 * absf(sin(_clock * 9.0))
+	_runner.position = WHEEL + Vector3(0, -0.1 + 0.004 * absf(sin(_clock * 9.0)), 0.012)
 	_runner.rotation.z = 0.05 * sin(_clock * 9.0)
+	_runner.pose(0.0, [_step(_clock * 18.0), _step(_clock * 18.0 + PI)])
+	for i in 2:
+		_runner.step(i, 0.014 * sin(_clock * 18.0 + PI * (1 - i)))
+	_live_upstairs(fmod(_clock, ROUND))
+
+
+static func _step(phase: float) -> Vector3:
+	return Hamster.WALKS + Vector3(0, 0.008 * maxf(0.0, cos(phase)), 0.016 * sin(phase))
+
+
+## First it eats, sitting up; then it looks left and right; then it goes to the glass, stands up and scratches it.
+func _live_upstairs(t: float) -> void:
+	var eats := _between(t, 0.0, 5.0)
+	var looks := _between(t, 5.6, 8.4)
+	var there := _between(t, 8.8, 13.8)
+	var stands := _between(t, 9.6, 13.0)
+	var walks := there > 0.0 and there < 1.0
+	_other.rotation.y = lerpf(-0.25, PI / 2.0, there)
+	_other.position = UPSTAIRS + Vector3(lerpf(NEAR * there, AT_GLASS, stands), 0, 0)
+	_other.eat(eats > 0.5)
+	var paws := []
+	for i in 2:
+		var at: Vector3 = _step(_clock * 16.0 + PI * i) if walks else Hamster.WALKS
+		at = at.lerp(_other.mouth(), eats)
+		# one paw after the other, down the glass
+		paws.append(at.lerp(Vector3(0.022, 0.104 + 0.013 * sin(_clock * 15.0 + PI * i), GLASS - UPSTAIRS.x - AT_GLASS), stands))
+	_other.pose(0.75 * eats + 1.15 * stands, paws, 0.05 * eats * sin(_clock * 16.0), 0.5 * sin((t - 5.6) * 2.2) * looks)
+
+
+## 0, then 1 from `from` to `to`.
+static func _between(t: float, from: float, to: float) -> float:
+	return smoothstep(from, from + 0.6, t) * (1.0 - smoothstep(to, to + 0.6, t))
 
 
 static func build(to: Node3D) -> void:
@@ -73,13 +117,12 @@ static func build(to: Node3D) -> void:
 	_wheel_feet(top)
 	house(top, v(-0.075, 0.1, -0.075), CREAM.lightened(0.2), RED, -0.25)
 	dish(top, v(-0.19, 0.103, 0.115), RED)
-	# high: a floor, its ladder, the bottle, and another one who looks out
+	# high: a floor, its ladder, the bottle
 	Shapes.rbox(top, v(0.3, 0.018, 0.2), v(0.345, 0.325, -0.075), CREAM, 0.007, "smooth")
 	for x: float in [0.215, 0.285]:
 		Shapes.rod(top, v(x, 0.098, 0.13), v(x, 0.335, 0.025), 0.007, OAK)
 	for i in 6:
 		Shapes.rod(top, v(0.215, 0.125 + i * 0.036, 0.118 - i * 0.016), v(0.285, 0.125 + i * 0.036, 0.118 - i * 0.016), 0.006, OAK.lightened(0.15))
-	hamster(top, v(0.375, 0.335, -0.045), -0.25, 1.1)
 	bottle(top, v(0.538, 0.27, 0.07))
 	Shapes.rod(top, v(0.535, 0.17, 0.05), v(0.47, 0.15, 0.05), 0.0055, CHROME)
 	Shapes.ring(top, 0.026, 0.034, v(0.538, 0.29, 0.07), YEL)
@@ -100,26 +143,6 @@ static func wheel(w: Node3D, r: float, color: Color) -> void:
 		var a := i * PI / 3.0
 		Shapes.rod(w, Vector3(cos(a) * r, sin(a) * r, -0.032), Vector3(-cos(a) * r, -sin(a) * r, -0.032), 0.0045, color)
 	Shapes.cylinder(w, 0.014, 0.02, Vector3(0, 0, -0.032), color).rotation.x = PI / 2.0
-
-
-static func hamster(to: Node3D, at: Vector3, turn: float, big := 1.0) -> void:
-	var h := Shapes.pivot(to, at)
-	h.rotation.y = turn
-	h.scale = Vector3.ONE * big
-	const FUR := Color(0.93, 0.66, 0.36)
-	const BELLY := Color(1.0, 0.95, 0.86)
-	const PINK := Color(0.98, 0.7, 0.66)
-	egg(h, Vector3(0.1, 0.09, 0.125), Vector3(0, 0.046, -0.012), FUR, Vector3.ZERO, "fabric")
-	egg(h, Vector3(0.086, 0.066, 0.1), Vector3(0, 0.037, 0.002), BELLY, Vector3.ZERO, "fabric")
-	egg(h, Vector3(0.082, 0.074, 0.075), Vector3(0, 0.066, 0.052), FUR, Vector3.ZERO, "fabric")
-	for x: float in [-1.0, 1.0]:
-		egg(h, Vector3(0.042, 0.038, 0.04), Vector3(x * 0.021, 0.054, 0.074), BELLY, Vector3.ZERO, "fabric")
-		egg(h, Vector3(0.03, 0.032, 0.014), Vector3(x * 0.031, 0.102, 0.042), FUR.darkened(0.12), Vector3(-0.2, 0, x * -0.5), "fabric")
-		egg(h, Vector3(0.018, 0.02, 0.01), Vector3(x * 0.031, 0.102, 0.048), PINK, Vector3(-0.2, 0, x * -0.5))
-		Shapes.sphere(h, 0.0072, 0.0144, Vector3(x * 0.0265, 0.078, 0.0815), Color(0.14, 0.1, 0.12))
-		egg(h, Vector3(0.017, 0.013, 0.025), Vector3(x * 0.022, 0.007, 0.05), PINK)
-		egg(h, Vector3(0.02, 0.013, 0.03), Vector3(x * 0.032, 0.007, -0.03), PINK)
-	Shapes.sphere(h, 0.0055, 0.009, Vector3(0, 0.064, 0.094), PINK.darkened(0.15))
 
 
 static func straw(to: Node3D, half: Vector2, y: float) -> void:
