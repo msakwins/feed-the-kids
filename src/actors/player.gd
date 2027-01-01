@@ -342,7 +342,7 @@ func _wants_low() -> bool:
 
 ## Where the keys send them.
 func _walks() -> Vector2:
-	if not game.in_game or game.order_screen.visible or game.handbook.visible or game.robot_screen.visible or game.shop_screen.visible or game.day_intro.visible:
+	if not game.in_game or game.layout.is_building() or game.order_screen.visible or game.handbook.visible or game.robot_screen.visible or game.shop_screen.visible or game.day_intro.visible:
 		return Vector2.ZERO
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 

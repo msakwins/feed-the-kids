@@ -200,7 +200,7 @@ func _part(script: GDScript, part_name: String) -> Node:
 
 
 func _process(delta: float) -> void:
-	if not is_loaded:
+	if not is_loaded or layout.is_building():
 		return
 	if in_game:
 		_keys()

@@ -187,8 +187,7 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Arra
 	var classics := Menu.CLASSICS.filter(func(dish): return dish in recipes and is_known.call(dish))
 	var elsewhere := Menu.ABROAD.filter(func(dish): return is_known.call(dish))
 	if is_abroad and not elsewhere.is_empty():
-		if not mains.any(func(main): return main in Menu.ABROAD):
-			mains = [elsewhere[int(level / float(Config.DAYS.size())) % elsewhere.size()]]
+		mains = [elsewhere[int(level / float(Config.DAYS.size())) % elsewhere.size()]]
 	elif not classics.is_empty() and level % 2 == 0 and not menu.has("flags") and not "fish" in mains:
 		mains = [classics[int(level / 2.0) % classics.size()]]
 	if fresh in Menu.DESSERTS:
@@ -204,6 +203,9 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Arra
 	if is_same:
 		return out
 	var feast := _feast_of([out.dessert, mains[-1]])
+	if feast.is_empty() and mains[-1] in Menu.ABROAD:  # the garlands of its country
+		var kin := _feast_of(Menu.ABROAD.filter(func(dish): return Menu.FROM[dish] == Menu.FROM[mains[-1]]))
+		feast = {"title": Menu.FOODS[mains[-1]].menu, "flags": kin.flags} if kin.has("flags") else {}
 	out.title = feast.title if not feast.is_empty() else "Jour du poisson" if "fish" in mains else Menu.FOODS[mains[0]].menu
 	out.erase("flags")
 	if feast.has("flags"):

@@ -211,6 +211,11 @@ func _is_strainable() -> bool:
 	return state == "ready" and TO_STRAIN.has(what)
 
 
+## Strained, with no sauce yet: a cook can take it back, to the bin too.
+func _is_plain() -> bool:
+	return state == "ready" and what in STRAINED and _added.is_empty()
+
+
 func reset() -> void:
 	_forget()
 	super()
@@ -219,7 +224,7 @@ func reset() -> void:
 func prompt(hand) -> String:
 	if _is_away():
 		return "" if hand == null or not hand.t in Items.POTS else "E : reposer la marmite" if hand.t in STRAINED else "E : remettre sur le feu"
-	if hand == null and _is_strainable():
+	if hand == null and (_is_strainable() or _is_plain()):
 		return "E : prendre la marmite"
 	if hand == null and is_running():
 		return "E : remuer"
@@ -245,8 +250,8 @@ func _use(peer: int, hand) -> void:
 			_forget()
 			game.hands.empty(peer)
 		return
-	if hand == null and _is_strainable():
-		game.hands.give(peer, {"t": TO_STRAIN[what], "n": count})
+	if hand == null and (_is_strainable() or _is_plain()):
+		game.hands.give(peer, {"t": TO_STRAIN.get(what, what), "n": count})
 		state = "away"
 		count = 0
 		return
@@ -258,6 +263,8 @@ func _use(peer: int, hand) -> void:
 		return
 	if _goes_in(hand):
 		_add(hand, count)
+		if what in STRAINED:
+			what = DISHES[_possible()[0]][0]
 		game.hands.empty(peer)
 		timer = 0.0
 	elif hand == null and _is_short() and _dish() != "" and broken == 0:
@@ -308,13 +315,13 @@ func needs() -> Array:
 		var mixes := _mixes([what] + _added)
 		return MIXES[mixes[0]].map(func(thing): return [thing, thing == what or thing in _added]) if mixes.size() == 1 else []
 	var dishes := _possible() if _is_unfinished() or _is_short() else []
-	return DISHES[dishes[0]].map(func(thing): return [thing, thing == what or _got.get(thing, 0) >= count]) if dishes.size() == 1 else []
+	return DISHES[dishes[0]].map(func(thing): return [thing, thing == DISHES[dishes[0]][0] or _got.get(thing, 0) >= count]) if dishes.size() == 1 else []
 
 
-## Today's dishes that can still come out of what is in the pot.
+## Today's dishes that can still come out of what is in the pot. Any pasta takes any sauce: that decides which dish it is.
 func _possible() -> Array:
 	var ready: Array = game.service.foods().map(func(food): return Menu.FOODS[food].ready)
-	return DISHES.keys().filter(func(dish): return dish in ready and DISHES[dish][0] == what and _added.all(func(thing): return thing in DISHES[dish]))
+	return DISHES.keys().filter(func(dish): return dish in ready and (DISHES[dish][0] == what or what in STRAINED and DISHES[dish][0] in STRAINED) and _added.all(func(thing): return thing in DISHES[dish]))
 
 
 ## The bolognese sauce is made here: the one that is bought goes in lasagna.

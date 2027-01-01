@@ -11,6 +11,7 @@ extends Node3D
 ## Each game moves pieces by itself, then asks the host (`ask`), who has the kitchen, its money and its save, and shows
 ## the result to all. The kitchen is remembered on the host's computer.
 
+const BuildingScreen = preload("res://src/ui/building_screen.gd")
 const GRID := 0.05
 const TO_WALL := 0.3  # what is put down closer than that to a wall stands against it
 const NEXT_TO := 1.5  # what is put down can be in line with what is closer than this…
@@ -32,6 +33,7 @@ const HALL_BEFORE := [3.3, 4.9, 12.6]  # …and of the halls
 const BACK_BEFORE := [2.8, 4.55, 5.95]  # where the back wall of each kitchen was, up to version .56
 const NEW_ONES := ["fryer", "cutter", "peeler", "oven", "dishwasher"] + Config.MORE_MACHINES  # machines that come later: cooks choose where they go
 const HALL_THINGS := ["water", "cold_1"]  # besides its tables
+const COVERED := 0.6  # seconds for the page to be on the screens of all friends before the school changes
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
 ## What each piece is called on screen.
 const NAMES := {
@@ -80,6 +82,7 @@ const SecretRoom = preload("res://src/world/secret_room.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Themes = preload("res://src/art/themes.gd")
 
+var _building: CanvasLayer  # the page over everything while the school changes
 var game: Node
 var editing := false
 
@@ -853,7 +856,9 @@ func _equip(with_upgrades: Dictionary, with_wares: Dictionary) -> void:
 # --- What a cook wants, and the host does ---
 
 func ask(change: Array) -> void:
-	if game.network.is_host():
+	if game.network.is_host() and change == ["school"] and has_friends():
+		_build_school()
+	elif game.network.is_host():
 		_do(change)
 		save()
 	else:
@@ -862,10 +867,54 @@ func ask(change: Array) -> void:
 
 @rpc("any_peer", "reliable")
 func _ask(change: Array) -> void:
+	if change == ["school"] and has_friends():
+		_build_school()
+		return
 	var is_before_a_day: bool = game.service.preparing or not game.service.started
 	if not change.is_empty() and (is_before_a_day or change[0] in ["piece", "worktop"] and change[1] in stored):
 		_do(change)
 	save()  # when it could not be done, that game sees it
+
+
+func has_friends() -> bool:
+	return game.network.online and game.network.players.size() > 1
+
+
+## With friends, a page covers every screen first: it changes behind it, for all of them (host).
+func _build_school() -> void:
+	if is_building():
+		return
+	if not _can_build_school():
+		save()
+		return
+	_show_building.rpc()
+	await get_tree().create_timer(COVERED).timeout
+	if _can_build_school() and game.network.is_host():
+		_do(["school"])
+		save()
+	_building_is_over.rpc()
+
+
+func _can_build_school() -> bool:
+	return (game.service.preparing or not game.service.started) and school + 1 < Config.SCHOOLS.size() and is_for_sale("school_%d" % (school + 2)) and savings() >= Config.SCHOOLS[school + 1].price
+
+
+func is_building() -> bool:
+	return is_instance_valid(_building)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_building() -> void:
+	if not is_building():
+		_building = BuildingScreen.new()
+		game.add_child(_building)
+
+
+## After what changed: news come in the order they were sent.
+@rpc("authority", "call_local", "reliable")
+func _building_is_over() -> void:
+	if is_building():
+		_building.finish()
 
 
 func _do(change: Array) -> void:

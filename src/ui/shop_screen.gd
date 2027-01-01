@@ -387,6 +387,9 @@ func _buy_button(parent: Node, price: int, buy: Callable) -> Button:
 func _buy_school(button: Button) -> void:
 	if _is_loading:
 		return
+	if game.layout.has_friends():  # a page covers all screens then
+		game.layout.buy_school()
+		return
 	_is_loading = true
 	button.text = ""
 	button.icon = null
