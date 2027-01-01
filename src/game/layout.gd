@@ -386,6 +386,8 @@ func keys(target: Node) -> bool:
 		_place(_held, [place[0], place[1], (place[2] + 1) % 4])
 	elif Input.is_action_just_pressed("reset_kitchen") and _held == "":
 		ask(["reset"])
+	elif Input.is_action_just_pressed("colors") and _held == "" and game.decor.colored_at(target) >= 0:
+		game.decor.next_look(game.decor.colored_at(target))
 	elif Input.is_action_just_pressed("colors") and (game.decor.at(target) < 0 or has_styles(aimed(target))):
 		_next_color(target)
 	return Input.is_action_just_pressed("start")
@@ -868,6 +870,9 @@ func _make(change: Array) -> void:
 			game.decor.buy(kind, place)
 		["decor", var i, var kind, var place]:
 			game.decor.move(i, kind, place)
+		["decor_look", var i, var kind, var look]:
+			if i >= 0 and i < game.decor.all.size() and game.decor.all[i].kind == kind:
+				game.decor.paint(i, look)
 		["colors", var piece, var number]:
 			_color(piece, number)
 		["reset"]:

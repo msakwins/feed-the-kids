@@ -228,6 +228,7 @@ const WARES := {
 	"cutter_2": {"name": "Découpeuse", "count": 1, "more": 1, "levels": [{"price": 110, "stars": 0}]},
 	"pantry_2": {"name": "Étagères de réserve", "count": 1, "more": 1, "levels": [{"price": 50, "stars": 0}]},
 	"trolley_2": {"name": "Chariot à plateaux", "count": 1, "more": 1, "levels": [{"price": 60, "stars": 4}]},
+	"brooms": {"name": "Balais", "count": 1, "more": 1, "levels": [{"price": 20, "stars": 0}, {"price": 20, "stars": 0}, {"price": 20, "stars": 0}]},
 	"plates": {"name": "Assiettes", "count": 8, "more": 2, "levels": [{"price": 20, "stars": 0}, {"price": 30, "stars": 9}, {"price": 40, "stars": 22}, {"price": 50, "stars": 30}]},
 	"glasses": {"name": "Verres", "count": 10, "more": 5, "levels": [{"price": 20, "stars": 0}, {"price": 40, "stars": 15}]},
 	"trays": {"name": "Plateaux", "count": 12, "more": 4, "levels": [{"price": 20, "stars": 0}, {"price": 35, "stars": 9}, {"price": 45, "stars": 22}]},
@@ -338,6 +339,8 @@ const DECOR := {
 	"lamps_enamel": {"name": "Lampes émaillées", "price": 30, "size": Vector3(1.5, 0.84, 0.4), "ceiling": true},
 	"lamps_woven": {"name": "Lampes en rotin", "price": 35, "size": Vector3(1.54, 0.98, 0.44), "ceiling": true},
 	"lamps_glass": {"name": "Lampes en verre", "price": 40, "size": Vector3(1.5, 0.94, 0.32), "ceiling": true},
+	"lockers": {"name": "Casiers", "price": 40, "size": Vector3(1.32, 1.34, 0.44)},
+	"foosball": {"name": "Baby-foot", "price": 60, "size": Vector3(1.32, 1.0, 1.14)},
 	"aquarium": {"name": "Aquarium", "price": 60, "size": Vector3(1.0, 1.12, 0.46)},
 	"hamsters": {"name": "Cage à hamsters", "price": 50, "size": Vector3(1.18, 1.25, 0.52)},
 	"drawings": {"name": "Dessins", "price": 10, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
@@ -390,6 +393,7 @@ const DRIP_FAR := 0.6  # how far from the front of the machine a drip can end up
 const DRIP_CHANCE := 0.12  # each time a wet machine is filled or emptied, or something is washed or strained
 const DRIPS := {"fryer": "oil", "pot": "water", "dishwasher": "water", "sink": "water"}
 const MESS_CHANCE := 0.06  # for a kid who is not clumsy
+const PUSH_REST := 6.0  # seconds after a cook fell from a push of the broom, before the same two can do it again
 const SLIP_CHANCE := 0.5  # a kid who carries a meal through food or water on the floor falls and loses it, once at most
 const FALL_TIME := 1.8
 const HURT_CHANCE := 0.12  # a kid cuts a finger at the table

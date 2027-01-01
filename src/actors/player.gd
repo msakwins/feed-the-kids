@@ -45,6 +45,8 @@ const DOWN_TIME := 1.1  # seconds on the floor after slipping in a run
 const SLIDES := 0.38  # seconds until they stop, on what they slipped on
 const FALLS := 3.2  # how fast they are on their back…
 const RISES := 2.6  # …and up again
+const LIES_LONG := 1.15  # from their feet to the top of their head, on their back
+const PUSHED_FAR := 0.45
 const STEADY_TIME := 1.6  # then no slipping again for a moment
 const LYING := 0.42  # height of the eyes on the floor
 const GRAVITY := 19.0  # stronger than real: a short, lively jump
@@ -100,7 +102,7 @@ const LET_GO := 0.3  # seconds: from there on they start from below
 const NEAR_BODY := 0.62  # …or from a friend's chest
 const SHOULDERS := 0.78
 ## What hands hold in their own way (HandView.hold): [where it is, how big, how much it leans toward the eyes].
-const HOLDS := {"under": [Vector3(0, -0.31, -0.6), 1.0, 0.3], "sides": [Vector3(0, -0.33, -0.6), 0.8, 0.12]}
+const HOLDS := {"under": [Vector3(0, -0.31, -0.6), 1.0, 0.3], "sides": [Vector3(0, -0.33, -0.6), 0.8, 0.12], "edge": [Vector3(0, -0.3, -0.55), 0.88, 0.3], "handle": [Vector3(0.13, -0.35, -0.74), 0.9, 0.12]}
 const BOTH_IN_VIEW := Vector3(0, -0.4, -0.72)  # …and with both
 
 var peer_id := 1
@@ -151,6 +153,9 @@ var _through := []  # the trolleys they push, ride or still walk out of
 var _send_in := 0.0
 var _fall := 0.0  # speed of the current fall
 var _down_left := 0.0
+var _pushed_in := 0.0  # seconds until the broom of another cook is on them
+var _pushed_from := Vector3.ZERO
+var _falls_to := INF  # which way they turn as they fall from it: their back goes where there is room
 var _steady_left := 0.0
 var _stops := 0.0  # how fast they stop once they fell
 var _aside := 0.0
@@ -306,6 +311,10 @@ func _physics_process(delta: float) -> void:
 	elif _hop_left <= 0.0:
 		velocity.x = move_toward(velocity.x, goal.x, grip * delta)
 		velocity.z = move_toward(velocity.z, goal.z, grip * delta)
+	var lunge: Vector3 = _job.lunge() if _job != null else Vector3.ZERO
+	if lunge != Vector3.ZERO:
+		velocity.x = lunge.x
+		velocity.z = lunge.z
 	var before := position
 	move_and_slide()
 	_get_unstuck(before, delta)
@@ -442,11 +451,16 @@ func can_mount() -> bool:
 ## What the second key does with what they look at, "" = nothing special.
 func second_prompt() -> String:
 	var off := _words_to_unload()
-	return off if off != "" else "Éteindre" if _hot() != "" else "Fermer" if _open_door() != "" else "Monter" if can_mount() else ""
+	return off if off != "" else "Pousser" if can_push() else "Éteindre" if _hot() != "" else "Fermer" if _open_door() != "" else "Monter" if can_mount() else ""
 
 
 func _can_use_second() -> bool:
 	return game.is_loaded and not is_down and _toy == null and game.service.started and not game.layout.editing and not rides()
+
+
+## With the broom, a friend in front of them.
+func can_push() -> bool:
+	return _can_use_second() and game.hands.can_push(peer_id) != 0
 
 
 ## The machine they look at, when what is done in it would burn, or "".
@@ -569,11 +583,60 @@ func _slipped_on() -> Vector3:
 
 
 ## Running through a spill ends on the floor, and so does what was held.
+func be_pushed(from: Vector3) -> void:
+	_pushed_from = from
+	_pushed_in = Job.PUSH_HITS * Job.TOOLS.push
+
+
+## The broom is on them: they slide back a little and fall, toward where there is room to lie.
+func _fall_back() -> void:
+	if is_down or game.hands.pushes_cart(peer_id) or _toy != null or rides():
+		return
+	var away := ((position - _pushed_from) * Vector3(1, 0, 1)).normalized()
+	if away == Vector3.ZERO:
+		away = basis.z
+	var best := -1.0
+	var way := away
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
+		var room := _room_to(away.rotated(Vector3.UP, turn))
+		if room > best + 0.05:
+			best = room
+			way = away.rotated(Vector3.UP, turn)
+		if room >= LIES_LONG + PUSHED_FAR:
+			break
+	is_down = true
+	_down_left = DOWN_TIME
+	_falls_to = atan2(way.x, way.z)
+	var far := clampf(best - LIES_LONG, 0.0, PUSHED_FAR)
+	velocity = way * far * 2.0 / SLIDES
+	_stops = far * 2.0 / SLIDES / SLIDES
+	game.hands.request_drop()
+
+
+## Free floor that way, up to what they need.
+func _room_to(way: Vector3) -> float:
+	var most := LIES_LONG + PUSHED_FAR
+	for side: float in [-0.25, 0.0, 0.25]:
+		for high: float in [0.25, 0.7]:
+			var from := global_position + Vector3(0, high, 0) + way.cross(Vector3.UP) * side
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * (LIES_LONG + PUSHED_FAR), 1, [get_rid()]))
+			if hit:
+				most = minf(most, from.distance_to(hit.position))
+	return most
+
+
 func _watch_step(spill: bool, wet: int, delta: float) -> void:
+	if _pushed_in > 0.0:
+		_pushed_in -= delta
+		if _pushed_in <= 0.0:
+			_fall_back()
+	if is_down and is_finite(_falls_to):
+		rotation.y = lerp_angle(rotation.y, _falls_to, 1.0 - exp(-16.0 * delta))
 	_down_left -= delta
 	_steady_left -= delta
 	if is_down and _down_left <= 0.0:
 		is_down = false
+		_falls_to = INF
 		_steady_left = STEADY_TIME
 	elif spill and not is_down and _steady_left <= 0.0 and Vector2(velocity.x, velocity.z).length() > (BIG_FALL if wet >= Config.SPILL_BIG else SPEED + 0.8) and not game.hands.pushes_cart(peer_id):
 		is_down = true
@@ -656,7 +719,9 @@ func _process(delta: float) -> void:
 		_hands = _work(delta, _camera.global_position, NEAR_EYES)
 		_own_hands.open = _hands[2]
 		if not _hands[0].is_empty():
-			_own_hands.under = hand_view.global_basis.y if hand_view.hold() == "under" and _job == null else Vector3.ZERO
+			_own_hands.under = hand_view.global_basis.y if hand_view.hold() in ["under", "edge"] and _job == null else Vector3.ZERO
+			_own_hands.from_below = hand_view.hold() == "edge"
+			_own_hands.along = hand_view.hold() == "handle" and _job == null
 			_own_hands.sides = hand_view.hold() == "sides" and _job == null
 		_own_hands.follow(delta, _hands[0], _hands[1])
 	else:
@@ -701,9 +766,11 @@ func _process(delta: float) -> void:
 		var soon := 1.0 - exp(-FOLLOW * delta)
 		var sweeps: bool = Items.is_type(game.hands.of(peer_id), "broom")
 		var back: float = maxf(0.0, BAR_FROM_BELLY - pushed.bar_ahead(self)) if pushing else 0.0 if rides() or _toy != null or is_down or hand_view.strains() else _in_the_way(_job.steps_in() if _job != null else 0.0)
+		if _job != null and _job.what == "push":
+			back = _job.pushes_from()
 		_tilted = lerpf(_tilted, UPRIGHT if sweeps and back > 0.1 else 0.0, soon)
 		hand_view.rotation = Vector3(_tilted, 0, 0)
-		_back = lerpf(_back, minf(back, BROOM_BACK) if sweeps else back, soon)
+		_back = lerpf(_back, minf(back, BROOM_BACK) if sweeps else back, soon if _job == null or _job.what != "push" else 1.0 - exp(-18.0 * delta))
 		_body.position.z = _back
 		hand_view.position.z += _back
 		_aside = lerpf(_aside, _job.steps_aside() if _job != null and not is_down else 0.0, 1.0 - exp(-8.0 * delta))
@@ -718,6 +785,11 @@ func _process(delta: float) -> void:
 		_reach_more(delta)
 		if _job != null and _job.keeps_hold() or _job == null and not grips.size() and hand_view.with_both() and not hand_view.strains():
 			_keep_in_hands()
+		if sweeps and _job != null and _job.what == "push":
+			hand_view.lift_broom()
+		elif sweeps and not is_down and _tilted < 0.2:
+			hand_view.rest_broom(global_position.y - height())
+			_body.regrip(hand_view.grips(), hand_view.thumbs())
 		_body.position.y = high + (_toy.lifts if _toy != null else 0.0)
 		_body.show_head_to(get_viewport().get_camera_3d())
 
@@ -820,6 +892,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _words_to_unload() != "":
 			var l := look()
 			game.hands.request_unload(l.station.kind, l.good)
+		elif can_push():
+			game.hands.request_push()
 		elif _hot() != "":
 			game.hands.request_shut(_hot())
 		elif _open_door() != "":

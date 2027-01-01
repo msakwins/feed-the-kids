@@ -38,7 +38,7 @@ const FIRST_LAMP := "neon"
 const KITCHEN_MENU_AT := [0.6, 0.0, -1.3, -3.2, -5.0]  # along the back wall, the best first
 
 var game: Node
-var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away}
+var all: Array = []  # {"kind", "place": [x, y, z, quarter turns], or [] when put away, "look": its colour, when it has another than the first}
 var _nodes: Array = []  # the same, as shown
 var _fixtures := {}  # one of Config.FIXTURES -> {"node", "mount": from its place to it, "body": for the crosshair, or null}
 var _tree_among := []  # what stood in the hall when a place was chosen for the Christmas tree…
@@ -297,7 +297,7 @@ func show_all(pieces: Array) -> void:
 		if i < all.size() and all[i].kind != pieces[i].kind:
 			_cut(i)
 		if i == all.size():
-			_add(pieces[i].kind, pieces[i].place)
+			_add(pieces[i].kind, pieces[i].place, pieces[i].get("look", 0))
 		elif i == _held:
 			if _from.is_empty() and not pieces[i].place.is_empty():
 				new_one = pieces[i].kind
@@ -306,6 +306,7 @@ func show_all(pieces: Array) -> void:
 			_from = pieces[i].place.duplicate()
 		elif all[i].place != pieces[i].place:
 			_put(i, pieces[i].place.duplicate())
+		paint(i, pieces[i].get("look", 0))
 	_cut(pieces.size())
 	if new_one != "" and not (_fixtures.has(new_one) and _entry(new_one) >= 0):
 		take(new_one)
@@ -330,12 +331,12 @@ func saved() -> Array:
 		if i != _held:
 			pieces.append(all[i])
 		elif _is_paid:
-			pieces.append({"kind": all[i].kind, "place": _from})
+			pieces.append(all[i].merged({"place": _from}, true))
 	return pieces
 
 
 ## One that is not paid stays the last.
-func _add(kind: String, place: Array) -> void:
+func _add(kind: String, place: Array, look := 0) -> void:
 	var i := all.size()
 	if is_holding() and not _is_paid:
 		i = _held
@@ -343,19 +344,65 @@ func _add(kind: String, place: Array) -> void:
 	var body := StaticBody3D.new()
 	Blocks.shape(body, about(kind).size)
 	(body.get_child(0) as Node3D).position = _middle(kind)
-	var look := Shapes.pivot(body)
-	if not _fixtures.has(kind):
-		Look.build(kind, look)
-		Shapes.merge(look)
+	var shown := _build(kind, body, look)
 	if _hangs(kind):  # so close to the ceiling lights, its shadow would cover the walls
-		for piece: GeometryInstance3D in look.find_children("*", "GeometryInstance3D", true, false):
+		for piece: GeometryInstance3D in shown.find_children("*", "GeometryInstance3D", true, false):
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not _fixtures.has(kind):
-		Look.add_life(kind, look)
+		Look.add_life(kind, shown)
 	add_child(body)
 	all.insert(i, {"kind": kind, "place": []})
+	if look > 0:
+		all[i].look = look
 	_nodes.insert(i, body)
 	_put(i, place)
+
+
+func _build(kind: String, body: Node3D, look: int) -> Node3D:
+	var shown := Shapes.pivot(body)
+	if not _fixtures.has(kind):
+		Look.build(kind, shown, clampi(look, 0, maxi(looks_of(kind).size() - 1, 0)))
+		Shapes.merge(shown)
+	return shown
+
+
+# --- Its colours ---
+
+## All it comes in; most only have one.
+func looks_of(kind: String) -> Array:
+	return Look.LOOKS.get(kind, [])
+
+
+func look_of(i: int) -> int:
+	return all[i].get("look", 0)
+
+
+## Host, and at once for who chose it.
+func paint(i: int, look: int) -> void:
+	if i < 0 or i >= all.size() or look == look_of(i) or look < 0 or look >= looks_of(all[i].kind).size():
+		return
+	if look == 0:
+		all[i].erase("look")
+	else:
+		all[i].look = look
+	var old: Node3D = _nodes[i].get_child(1)
+	_nodes[i].remove_child(old)
+	old.queue_free()
+	_build(all[i].kind, _nodes[i], look)
+
+
+## The next colour of the piece the crosshair is on.
+func next_look(i: int) -> void:
+	var look := (look_of(i) + 1) % looks_of(all[i].kind).size()
+	if not game.network.is_host():
+		paint(i, look)  # at once, or a second press would ask for the same
+	game.layout.ask(["decor_look", i, all[i].kind, look])
+
+
+## The one that has colours under the crosshair, or -1.
+func colored_at(target: Node) -> int:
+	var i := at(target)
+	return i if i >= 0 and looks_of(all[i].kind).size() > 1 else -1
 
 
 ## The middle of its body: what stands on the floor starts there, the rest is centered on the wall.

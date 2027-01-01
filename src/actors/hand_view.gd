@@ -43,6 +43,10 @@ const CLOSE_TIME := 0.7  # for the tops of the burgers to come down
 const BROOM_FOOT := Vector3(-0.52, 0.03, -0.72)  # from the feet of the cook
 const BROOM_TOP := Vector3(0.22, 0.875, -0.17)
 const BROOM_GRIPS := [0.17, 0.39]  # along its stick
+const BROOM_END := 0.5  # of the stick, below its middle…
+const BRUSH := 0.222  # …and how high its brush is under that
+## One for each cook, in the order they are bought.
+const BROOMS := [Palette.RED, Color(0.97, 0.76, 0.33), Color(0.36, 0.58, 0.8), Color(0.45, 0.68, 0.55)]
 const HELD_FROM := Vector3(0, 0.62, -0.47)  # where a body carries things
 ## What one hand holds: where, along it, and which way the thumb points.
 const ONE_HAND := {"wrench": [Vector3(0, -0.12, 0), Vector3.UP]}
@@ -60,6 +64,8 @@ const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
 const ON_RIM := Vector2(0.55, 0.118)  # of a plate: where the hands are around it, and how far from its middle
 const FINGERS_IN := 0.25  # how much the fingers point to each other under it
 const UNDER := 0.022  # how far below an edge the middle of the hand is: the thumb goes over it
+const BOWL_HANDLES := 0.155
+const SHEET_HANDLES := 0.226
 const NOT_NEAR := 0.165  # `deep` of what stays as far as it is
 const POT_SIZE := 0.72  # smaller than on the stove, or it would hide everything
 const POT_AT := Vector3(0, -0.16, 0)
@@ -249,9 +255,39 @@ func nozzle(otherwise: Vector3) -> Vector3:
 	return _horn.global_position if _horn != null else otherwise
 
 
-## How both hands hold it, in the view of the local cook: "under" a plate, by the "sides" of a crate, or "" as anything else.
+## How both hands hold it, in the view of the local cook: "under" a plate, by the "sides" of a crate, on the "edge" of a dish whose widest part is in their palms,
+## the basket of the fryer by its "handle", or "" as anything else.
 func hold() -> String:
-	return "under" if what() == "plate" else "sides" if _in_wood or what() == "crate" else ""
+	if what() == "plate":
+		return "under"
+	if _in_wood or what() == "crate":
+		return "sides"
+	if not is_near or _shown.is_empty() or _is_two(_shown):
+		return ""
+	if what() == "fries":
+		return "handle"
+	return "edge" if what() in ON_A_TRAY or what() in ROUND_ONES and not what() in ["rubbish", "toilet_paper", "salad"] or _is_bowl() or _is_sheet() or _handles.x > 0.2 and not what() in Items.POTS else ""
+
+
+func _is_bowl() -> bool:
+	return absf(_handles.x - BOWL_HANDLES) < 0.001
+
+
+func _is_sheet() -> bool:
+	return absf(_handles.x - SHEET_HANDLES) < 0.001
+
+
+## Where the right palm is, under the widest part of a dish.
+func _palm() -> Vector3:
+	if _is_bowl():
+		return Vector3(0.166, _handles.y - 0.074, -0.05)
+	if what() in ROUND_ONES:
+		return Vector3(ROUND_ONES[what()] - (0.046 if "quiche" in what() or "tart" in what() else 0.06), 0.014 if "quiche" in what() or "tart" in what() else -0.008, -0.055)
+	if what() in ON_A_TRAY:
+		return Vector3(0.188, -0.04, -0.05)
+	if _is_sheet():
+		return Vector3(0.198, -0.028, -0.05)
+	return Vector3(_handles.x - 0.006, _handles.y - 0.054, -0.05)
 
 
 # --- Repairing ---
@@ -272,6 +308,14 @@ func _find_grips(what: String) -> Array:
 		var rim := Vector3(cos(ON_RIM.x), 0, sin(ON_RIM.x)) * ON_RIM.y + Vector3(0, 0.0115, 0)
 		_thumbs = [Vector3(sin(FINGERS_IN), 0, -cos(FINGERS_IN)), Vector3(-sin(FINGERS_IN), 0, -cos(FINGERS_IN))]
 		return [rim * Vector3(-1, 1, 1), rim]
+	if hold() == "handle":
+		_thumbs = [Vector3(0, 0.1, -1).normalized()]
+		return [Vector3(0, 0.057, 0.268)]
+	if hold() == "edge":
+		var palm := _palm()
+		var inward := 0.0 if _is_bowl() or _handles.x > SHEET_HANDLES + 0.001 and not what in ROUND_ONES else FINGERS_IN  # along what is deep, or they would be in it
+		_thumbs = [Vector3(sin(inward), 0, -cos(inward)), Vector3(-sin(inward), 0, -cos(inward))]
+		return [palm * Vector3(-1, 1, 1), palm]
 	if is_near and hold() == "sides":
 		var all := Shapes.bounds(_items)
 		var side := Vector3(all.size.x / 2.0 + 0.002, all.end.y - 0.036, all.end.z * 0.1)
@@ -493,7 +537,7 @@ func _build(hand: Dictionary) -> void:
 			_build_dishes(hand)
 		"broom":
 			var one := Shapes.pivot(_items)
-			broom(one)
+			broom(one, hand.get("look", 0))
 			if animated:  # its brush ahead, on the floor
 				var up := (BROOM_TOP - BROOM_FOOT).normalized()
 				var across := Vector3(up.z, 0, -up.x).normalized()
@@ -639,15 +683,43 @@ func _build(hand: Dictionary) -> void:
 
 
 ## Standing, held by its middle.
-static func broom(parent: Node3D) -> void:
+static func broom(parent: Node3D, number := 0) -> void:
+	var color: Color = BROOMS[clampi(number, 0, BROOMS.size() - 1)]
 	Shapes.cylinder(parent, 0.016, 1.2, Vector3(0, 0.12, 0), Palette.WOOD, "wood")
-	Shapes.sphere(parent, 0.021, 0.042, Vector3(0, 0.72, 0), Palette.RED)
-	Shapes.cylinder(parent, 0.027, 0.09, Vector3(0, -0.47, 0), Palette.RED, "enamel")
-	Shapes.rbox(parent, Vector3(0.36, 0.06, 0.07), Vector3(0, -0.53, 0), Palette.RED, 0.022, "enamel")
+	Shapes.sphere(parent, 0.021, 0.042, Vector3(0, 0.72, 0), color)
+	Shapes.cylinder(parent, 0.027, 0.09, Vector3(0, -0.47, 0), color, "enamel")
+	var brush := Shapes.pivot(parent, Vector3(0, -BROOM_END, 0))
+	brush.name = "brush"
+	Shapes.rbox(brush, Vector3(0.36, 0.06, 0.07), Vector3(0, -0.03, 0), color, 0.022, "enamel")
 	for i in 13:  # bristles, fanned out
 		var x := (i - 6) * 0.027
-		var tuft := Shapes.rbox(parent, Vector3(0.024, 0.17, 0.058), Vector3(x * 1.06, -0.63, 0), Palette.MUSTARD.lightened(0.1 if i % 2 == 0 else 0.0), 0.007, "jute")
+		var tuft := Shapes.rbox(brush, Vector3(0.024, 0.17, 0.058), Vector3(x * 1.06, -0.13, 0), Palette.MUSTARD.lightened(0.1 if i % 2 == 0 else 0.0), 0.007, "jute")
 		tuft.rotation.z = x * 0.75
+
+
+## Its brush flat on the floor, whatever the cook does with the stick.
+func rest_broom(floor_y: float) -> void:
+	var stick: Node3D = _items.get_child(-1)
+	var up := stick.global_basis.y.normalized()
+	stick.global_position += up * (floor_y + BRUSH - (stick.global_transform * Vector3(0, -BROOM_END, 0)).y) / maxf(up.y, 0.3)
+	var brush: Node3D = stick.get_node("brush")
+	var across := (stick.global_basis.x * Vector3(1, 0, 1)).normalized()
+	brush.global_basis = Basis(across, Vector3.UP, across.cross(Vector3.UP)).scaled(stick.global_basis.get_scale())
+
+
+## Where its stick points to, in the world.
+func stick_points() -> Vector3:
+	return -(_items.get_child(-1) as Node3D).global_basis.y.normalized()
+
+
+## Where its brush is, in the world.
+func brush_at() -> Vector3:
+	return (_items.get_child(-1).get_node("brush") as Node3D).global_position
+
+
+## Its brush straight on the stick again.
+func lift_broom() -> void:
+	(_items.get_child(-1).get_node("brush") as Node3D).basis = Basis.IDENTITY
 
 
 ## A white case with the green cross of French chemists.

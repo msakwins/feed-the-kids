@@ -18,6 +18,10 @@ func has_choice() -> bool:
 
 
 func _sets() -> Array:
+	if _decor() >= 0:
+		return game.decor.looks_of(game.decor.all[_decor()].kind).map(func(color): return [color, color])
+	if _is_plain():
+		return []
 	if _piece() == "":
 		return Themes.ALL.map(func(colors): return [colors[Palette.CUPBOARD], colors[Palette.SAGE]])
 	if game.layout.has_looks(_piece()):
@@ -25,6 +29,16 @@ func _sets() -> Array:
 	if game.layout.has_styles(_piece()):
 		return game.layout.dots_of(_piece())
 	return Themes.PAINTS.map(func(color): return [color, color])
+
+
+## The piece of decor that comes in several colours the crosshair is on, or -1.
+func _decor() -> int:
+	return game.decor.colored_at(game.network.local_player.target()) if not game.layout.is_carrying() else -1
+
+
+## Decor that only has one.
+func _is_plain() -> bool:
+	return not game.layout.is_carrying() and game.decor.at(game.network.local_player.target()) >= 0 and not game.layout.has_styles(_piece())
 
 
 func _piece() -> String:
@@ -35,7 +49,7 @@ func _process(_delta: float) -> void:
 	if not game.layout.editing:
 		return
 	var piece := _piece()
-	var now := [_sets(), Themes.chosen if piece == "" else game.layout.looks_for(piece)[1] if game.layout.has_looks(piece) else game.layout.styles_there(piece).find(game.layout.style_of(piece)) if game.layout.has_styles(piece) else game.layout.paint_of(piece)]
+	var now := [_sets(), game.decor.look_of(_decor()) if _decor() >= 0 else Themes.chosen if piece == "" else game.layout.looks_for(piece)[1] if game.layout.has_looks(piece) else game.layout.styles_there(piece).find(game.layout.style_of(piece)) if game.layout.has_styles(piece) else game.layout.paint_of(piece)]
 	if _shown != now:
 		_shown = now
 		custom_minimum_size = Vector2(STEP * now[0].size(), RADIUS * 3.6)

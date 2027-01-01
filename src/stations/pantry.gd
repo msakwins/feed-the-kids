@@ -160,7 +160,8 @@ func prompt(hand) -> String:
 		return "E : charger " + Menu.words(dessert, _to_load(dessert)) if dessert != "" else ""
 	var coming := _incoming(hand)
 	if not coming.is_empty():
-		return "E : ranger la caisse · " + Menu.GOODS[coming[0]].name
+		var there := _good_at(aimed)
+		return "E : ranger la caisse · " + Menu.GOODS[coming[0]].name if there == "" else "E : échanger les caisses · " + Menu.GOODS[there].name
 	if not can_browse(hand):
 		return ""
 	var good := _good_at(aimed)
@@ -185,10 +186,15 @@ func _use(peer: int, hand) -> void:
 		return
 	var coming := _incoming(hand)
 	if not coming.is_empty():
+		var there: Array = store.boxes[place] if place >= 0 and hand.t == "crate" and _swaps_crates() else []
 		if hand.t == "crate":
 			game.hands.empty(peer)
 		else:
 			game.stations[hand.t].take_off(coming)
+		if not there.is_empty():
+			store.boxes[place] = []
+			game.service.stock[there[0]] -= there[1]
+			game.hands.give(peer, {"t": "crate", "good": there[0], "n": there[1]})
 		store._put_crate(coming[0], coming[1], place)
 	elif hand == null and _tidies():
 		var box: Array = [] if place < 0 else store.boxes[place]
@@ -224,6 +230,11 @@ func can_browse(hand) -> bool:
 ## Is there no kid to cook for?
 func _tidies() -> bool:
 	return game.service.preparing or game.service.closing
+
+
+## With a crate in their hands, they can look at any place: the crate that is there comes in their hands instead.
+func _swaps_crates() -> bool:
+	return _tidies()
 
 
 func _swaps(hand, good: String) -> bool:
@@ -269,13 +280,14 @@ func _good_at(what: String) -> String:
 func look_in(eye: Vector3, way: Vector3, hand) -> String:
 	aimed = ""
 	var brings := not _incoming(hand).is_empty()
+	var anywhere := Items.is_type(hand, "crate") and brings and _swaps_crates()
 	var puts_back: bool = not brings and hand != null and can_browse(hand)
 	if not brings and not can_browse(hand) and not Items.is_type(hand, "cart"):
 		return ""
 	_looked = true
 	var near := INF
 	for i in PLACES:
-		if _box(i).is_empty() != brings and not puts_back:
+		if _box(i).is_empty() != brings and not puts_back and not anywhere:
 			continue
 		var away := (to_global(_at(i) + Vector3(0, Crate.SIZE.y / 2.0, 0)) - eye).cross(way.normalized()).length()
 		if away < near:

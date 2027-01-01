@@ -21,6 +21,7 @@ const ON_TRAY := 0.4  # how close to it a throw lands
 const CARD_ZOOM := 0.6  # closer than over a machine, so smaller
 const READS := 2.4  # how close a cook reads it
 const REACH := 3.2  # how far from them a cook can lay a tool on the floor
+const PUSHES := 1.6  # how close another cook has to be for the broom to push them
 const BROOM := 1.6  # metres it takes on the floor
 const LEAST := Vector3(0.36, 0.12, 0.3)  # what the crosshair finds of small things…
 const TRAY := Vector3(0.75, 0.4, 0.6)  # …and of dirty trays: no need to aim well
@@ -36,6 +37,7 @@ var drop_nodes := {}  # id -> what shows it, in every game
 const JET := 3.0  # metres at most, from the extinguisher to what it blows on
 var _jets := {}  # cook -> what comes out of their extinguisher
 var jobs := {}  # peer id -> what they did last, for their hands: [number, what, station or "", place], see job.gd
+var pushes := {}  # cook -> when they last pushed another, or were (in every game)
 var _next_drop := 1
 var _card: FloatCard
 
@@ -292,6 +294,45 @@ func _put(point: Vector3) -> void:
 		did(peer, _word("put", held[peer]), "", spot)
 		put_down(held[peer], spot)
 		empty(peer)
+
+
+## The cook that this one can push with their broom now, or 0.
+func can_push(peer: int) -> int:
+	if not Items.is_type(of(peer), "broom") or not game.network.players.has(peer) or _rests(peer):
+		return 0
+	var cook: Node3D = game.network.players[peer]
+	for other: int in game.network.players:
+		var them: Node3D = game.network.players[other]
+		var way := (them.global_position - cook.global_position) * Vector3(1, 0, 1)
+		if other != peer and way.length() < PUSHES and -cook.global_basis.z.dot(way.normalized()) > 0.8 and absf(them.global_position.y - cook.global_position.y) < 0.4 \
+				and not _rests(other) and not them.is_down and not pushes_cart(other) and not them.rides() and them.toy() == null:
+			return other
+	return 0
+
+
+func _rests(peer: int) -> bool:
+	return Time.get_ticks_msec() - pushes.get(peer, -INF) < Config.PUSH_REST * 1000.0
+
+
+func request_push() -> void:
+	_push.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _push() -> void:
+	var peer := _sender()
+	var other := can_push(peer)
+	if other != 0:
+		did(peer, "push", "", game.network.players[other].position)
+		_pushed.rpc(peer, other)
+
+
+@rpc("authority", "call_local", "reliable")
+func _pushed(peer: int, other: int) -> void:
+	pushes[peer] = Time.get_ticks_msec()
+	pushes[other] = pushes[peer]
+	if other == game.network.my_id() and game.network.players.has(peer):
+		game.network.local_player.be_pushed(game.network.players[peer].global_position)
 
 
 @rpc("any_peer", "call_local", "reliable")

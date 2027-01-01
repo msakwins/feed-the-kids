@@ -135,8 +135,8 @@ const STATIONS := [
 	# In the electrical room.
 	["breaker", Breaker, Vector3(0.78, 0.86, 0.16), Vector3(-11.31, 1.3, -2.15), Color.TRANSPARENT, FROM_LEFT],
 	["order", OrderDesk, Vector3(1.24, 1.24, 0.6), Vector3(-11.09, 0.644, -3.5), Color.TRANSPARENT, FROM_LEFT],
-	["broom", Hook, Vector3(0.4, 1.7, 0.2), Vector3(-9.0, 0.87, -4.25), Color.TRANSPARENT, PI],
-	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(-8.1, 1.25, -4.23), Color.TRANSPARENT, PI],
+	["broom", Hook, Vector3(1.1, 1.7, 0.2), Vector3(-8.85, 0.87, -4.25), Color.TRANSPARENT, PI],
+	["medikit", Hook, Vector3(0.5, 0.42, 0.24), Vector3(-7.98, 1.25, -4.23), Color.TRANSPARENT, PI],
 	["wrench", Hook, Vector3(0.3, 0.52, 0.24), Vector3(-9.55, 1.27, -4.23), Color.TRANSPARENT, PI],
 	["handbook", Handbook, Vector3(0.46, 0.46, 0.18), Vector3(-10.25, 1.42, -4.26), Color.TRANSPARENT, PI],
 	# In the dining hall. The first one is where Config.buffet says.

@@ -23,6 +23,9 @@ const BRASS := Color(0.88, 0.67, 0.32)
 const WARM := Color(1.0, 0.93, 0.74)
 const ENAMEL := Color(0.96, 0.92, 0.83)
 const RING := Color(0.98, 0.76, 0.2)
+## The colours a piece comes in, the first one from the shop: of its pot, or of its wood.
+const LOOKS := {"ficus": [POT, BLUE, YELLOW, RED], "palm": [TERRA, POT, BLUE, YELLOW, RED], "cactus": [POT, BLUE, YELLOW, RED],
+	"books": [OAK, Color(0.93, 0.89, 0.8), BLUE, Color(0.55, 0.36, 0.25)]}
 
 
 ## The middle of what is built, compared with where it starts: the back of what hangs on a wall stays on it.
@@ -42,7 +45,8 @@ static func add_life(kind: String, parent: Node3D) -> void:
 		parent.add_child(HamsterCage.new())
 
 
-static func build(kind: String, parent: Node3D) -> void:
+static func build(kind: String, parent: Node3D, look := 0) -> void:
+	var tint: Color = LOOKS[kind][look] if LOOKS.has(kind) else OAK
 	var to := Shapes.pivot(parent, -MIDDLE.get(kind, Vector3.ZERO))
 	match kind:
 		"pans", "tools", "wooden_tools", "spices", "herbs":
@@ -51,18 +55,18 @@ static func build(kind: String, parent: Node3D) -> void:
 			things.scale = Vector3.ONE * 1.1
 			Kitchenware.hang(things, kind)
 		"ficus":
-			_pot(to, 0.2, 0.3, POT)
+			_pot(to, 0.2, 0.3, tint)
 			for i in 3:
 				var stem := Shapes.cylinder(to, 0.018, 0.75, Vector3(sin(i * 2.1) * 0.04, 0.62, cos(i * 2.1) * 0.04), Color(0.55, 0.4, 0.3))
 				stem.rotation = Vector3(cos(i * 2.1) * 0.13, 0, -sin(i * 2.1) * 0.13)
 			for it: Array in [[0.24, 0, 1.02, 0], [0.19, 0.19, 0.9, 0.06], [0.19, -0.19, 0.93, 0.02], [0.18, 0.03, 0.9, 0.2], [0.17, -0.02, 0.92, -0.2], [0.18, 0.09, 1.21, 0.04], [0.15, -0.12, 1.19, 0.06]]:
 				Shapes.sphere(to, it[0], it[0] * 1.9, Vector3(it[1], it[2], it[3]), LEAF.lerp(DEEP, 0.25 if it[2] > 1.0 else 0.75))
 		"palm":
-			_pot(to, 0.19, 0.26, TERRA)
+			_pot(to, 0.19, 0.26, tint)
 			for i in 13:
 				_blade(to, Vector3(0, 0.22, 0), i * 2.4, 0.12 + 0.065 * i, Vector2(0.15, 0.82 - 0.028 * i), DEEP if i % 2 else LEAF)
 		"cactus":
-			_pot(to, 0.17, 0.24, POT)
+			_pot(to, 0.17, 0.24, tint)
 			for it: Array in [[0.1, 0.72, Vector3(0, 0.56, 0)], [0.06, 0.3, Vector3(0.2, 0.68, 0)], [0.055, 0.24, Vector3(-0.18, 0.56, 0)]]:
 				_capsule(to, it[0], it[1], it[2], LEAF)
 			for it: Array in [[0.15, 0.56, 0.1], [-0.13, 0.47, -0.1]]:
@@ -95,10 +99,10 @@ static func build(kind: String, parent: Node3D) -> void:
 					Shapes.rbox(to, Vector3(0.08, 0.08, 0.17), Vector3(-0.3 + i * 0.55 + side, 0.365, 0.15), [Color(0.95, 0.93, 0.88), Color(0.45, 0.68, 0.55)][i], 0.035)
 		"books":
 			for y: float in [0.03, 0.42, 0.81]:
-				Shapes.rbox(to, Vector3(0.9, 0.035, 0.28), Vector3(0, y, 0), OAK, 0.01)
+				Shapes.rbox(to, Vector3(0.9, 0.035, 0.28), Vector3(0, y, 0), tint, 0.01)
 			for x: float in [-0.45, 0.45]:
-				Shapes.rbox(to, Vector3(0.035, 0.84, 0.3), Vector3(x, 0.42, 0), OAK.darkened(0.06), 0.012)
-			Shapes.rbox(to, Vector3(0.9, 0.82, 0.015), Vector3(0, 0.42, -0.14), OAK.darkened(0.14), 0.005)
+				Shapes.rbox(to, Vector3(0.035, 0.84, 0.3), Vector3(x, 0.42, 0), tint.darkened(0.06), 0.012)
+			Shapes.rbox(to, Vector3(0.9, 0.82, 0.015), Vector3(0, 0.42, -0.14), tint.darkened(0.14), 0.005)
 			var tints := [RED, PAPER, BLUE, YELLOW, Color(0.45, 0.68, 0.55), Color(0.86, 0.79, 0.68)]
 			for shelf in 2:
 				var x := -0.41
@@ -112,6 +116,10 @@ static func build(kind: String, parent: Node3D) -> void:
 			Shapes.sphere(to, 0.1, 0.2, Vector3(0.27, 0.57, 0.02), Color(0.46, 0.68, 0.86), "smooth")
 			Shapes.cylinder(to, 0.05, 0.025, Vector3(0.27, 0.45, 0.02), Palette.DARK)
 			_small_plant(to, Vector3(-0.22, 0.83, 0))
+		"foosball":
+			_foosball(to)
+		"lockers":
+			_lockers(to)
 		"hedge":
 			_hedge(to)
 		"games":
@@ -297,6 +305,42 @@ static func _woven_lamp(lamp: Node3D) -> void:
 
 static func _turned(to: Node3D, line: Array, color: Color) -> MeshInstance3D:
 	return Shapes.part(to, Shapes.lathe(PackedVector2Array(line), 64), Vector3.ZERO, color, "enamel")
+
+
+static func _foosball(to: Node3D) -> void:
+	Shapes.rbox(to, Vector3(1.3, 0.24, 0.74), Vector3(0, 0.72, 0), OAK, 0.03, "smooth")
+	Shapes.rbox(to, Vector3(1.16, 0.01, 0.6), Vector3(0, 0.838, 0), Color(0.42, 0.66, 0.45), 0.004)
+	for r: Array in [[1.3, 0.07, 0.0, 0.335], [1.3, 0.07, 0.0, -0.335]]:
+		Shapes.rbox(to, Vector3(r[0], 0.09, r[1]), Vector3(r[2], 0.87, r[3]), OAK, 0.02, "smooth")
+	for x: float in [-0.615, 0.615]:
+		Shapes.rbox(to, Vector3(0.07, 0.09, 0.7), Vector3(x, 0.87, 0), OAK, 0.02, "smooth")
+	Shapes.rbox(to, Vector3(0.012, 0.004, 0.6), Vector3(0, 0.845, 0), PAPER, 0.001)
+	for x: float in [-0.54, 0.54]:
+		for z: float in [-0.27, 0.27]:
+			Shapes.rbox(to, Vector3(0.09, 0.62, 0.09), Vector3(x, 0.31, z), OAK.darkened(0.12), 0.02, "smooth")
+	for i in 6:
+		var x := -0.45 + i * 0.18
+		var c: Color = BLUE if i % 2 == 0 else RED
+		var out := 1.0 if i % 2 == 0 else -1.0
+		Shapes.rod(to, Vector3(x, 0.93, -0.46), Vector3(x, 0.93, 0.46), 0.01, Palette.STEEL)
+		Shapes.rod(to, Vector3(x, 0.93, out * 0.44), Vector3(x, 0.93, out * 0.56), 0.022, Palette.DARK)
+		for z: float in ([-0.2, 0.0, 0.2] if i % 3 else [-0.1, 0.1]):
+			Shapes.rbox(to, Vector3(0.032, 0.085, 0.045), Vector3(x, 0.905, z), c, 0.012, "smooth")
+			Shapes.sphere(to, 0.019, 0.038, Vector3(x, 0.965, z), Color(0.93, 0.78, 0.62), "smooth")
+	Shapes.sphere(to, 0.02, 0.04, Vector3(0.09, 0.863, 0.07), PAPER, "smooth")
+
+
+static func _lockers(to: Node3D) -> void:
+	Shapes.rbox(to, Vector3(1.3, 1.26, 0.38), Vector3(0, 0.69, 0), OAK, 0.03, "smooth")
+	for x: float in [-0.55, 0.55]:
+		Shapes.rbox(to, Vector3(0.08, 0.08, 0.3), Vector3(x, 0.04, 0), OAK.darkened(0.15), 0.02, "smooth")
+	for i in 8:
+		var at := Vector3(-0.465 + (i % 4) * 0.31, 0.385 + int(i / 4.0) * 0.6, 0.19)
+		var c: Color = [BLUE, YELLOW, PAPER.darkened(0.06), RED, YELLOW, RED, BLUE, PAPER.darkened(0.06)][i]
+		Shapes.rbox(to, Vector3(0.285, 0.57, 0.03), at, c, 0.012, "smooth")
+		Shapes.sphere(to, 0.017, 0.034, at + Vector3(0.1, 0, 0.022), OAK.darkened(0.2), "smooth")
+		for k in 3:
+			Shapes.rbox(to, Vector3(0.13, 0.012, 0.006), at + Vector3(0, 0.17 + k * 0.03, 0.014), c.darkened(0.25), 0.002)
 
 
 static func _pot(to: Node3D, r: float, h: float, color: Color) -> void:
