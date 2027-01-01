@@ -7,7 +7,7 @@ const ROUND := 0.044
 
 
 func _initialize() -> void:
-	for what in ["hand", "fist", "under"]:
+	for what in ["hand", "fist", "under", "around", "pan"]:
 		for side in ["left", "right"]:
 			var path := "res://assets/%s_%s.res" % [what, side]
 			var from: ArrayMesh = load(path)

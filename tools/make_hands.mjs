@@ -1,5 +1,5 @@
 // The cooks' hands, all of one skin. Writes a JSON that tools/make_hands.gd turns into assets/hand_left.res and hand_right.res, or fist_….
-//   node tools/make_hands.mjs OUT.json open|fist|under
+//   node tools/make_hands.mjs OUT.json open|fist|under|around|pan
 import fs from 'fs';
 const[,,OUT,STYLE='open']=process.argv;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a);
@@ -9,23 +9,29 @@ const chain=(pts,rs)=>{const parts=pts.slice(1).map((q,i)=>cone(pts[i],q,rs[i],r
 // arms hang toward -y, the thumb is in front (-z), the palm looks at -x: a right hand
 const curve=(pts,rs,n=7)=>{const at=(l,u)=>{const x=l.map(p=>p.slice());for(let k=x.length-1;k>0;k--)for(let i=0;i<k;i++)for(let q=0;q<x[i].length;q++)x[i][q]+=(x[i+1][q]-x[i][q])*u;return x[0]};const us=[...Array(n+1)].map((_,i)=>i/n);return[us.map(u=>at(pts,u)),us.map(u=>at(rs.map(r=>[r]),u)[0])]};
 const long=l=>l.slice(1).reduce((s,p,i)=>s+len(sub(p,l[i])),0);
-const FISTED=STYLE!='open',wrist=STYLE=='under'?cone([0,.1,0],[.008,.05,0],.043,.03):cone([0,.1,0],[0,.045,0],.045,.036),thick=chain(STYLE=='under'?[[.011,.06,0],[.016,.03,-.002]]:FISTED?[[.002,.06,-.002],[.004,.03,-.006]]:[[.002,.06,-.002],[.003,.022,-.01],[.003,-.012,-.004]],[.034,.0235,.0195]); // and the thick of the hand
+const FISTED=STYLE!='open',wrist=(STYLE=='under'||STYLE=='around')?cone([0,.1,0],[.008,.05,0],.043,.03):cone([0,.1,0],[0,.045,0],.045,.036),thick=chain((STYLE=='under'||STYLE=='around')?[[.011,.06,0],[.016,.03,-.002]]:FISTED?[[.002,.06,-.002],[.004,.03,-.006]]:[[.002,.06,-.002],[.003,.022,-.01],[.003,-.012,-.004]],[.034,.0235,.0195]); // and the thick of the hand
 // open: every finger starts at the wrist and runs through the palm: [knuckle z, tip z, how far down, thickness]
 const OPEN=()=>({fingers:[[-.0275,-.041,.034,.0138],[-.009,-.0138,.043,.0144],[.01,.0155,.0415,.0141],[.0275,.0415,.031,.0129]].map(([k,e,l,r])=>curve([[0,.066,k*.3],[.005,.03,k*1.15],[.005,.0,k*1.1],[.004,-l*.5,e*.95],[-.008,-l*.88,e*1.04],[-.016,-l,e*.98]],[.026,.0255,.0215,r*1.08,r*1.03,r*.92],10)),
  thumb:curve([[0,.058,-.008],[-.002,.036,-.036],[-.006,.016,-.058],[-.014,-.001,-.06]],[.027,.024,.0178,.0152],8),melt:.007});
-// closed around a bar that lies along z, at x -.027, y .004 and .0165 thick: each finger goes all the way around it, and the thumb comes over them.
+// closed around a bar that lies along z, at x -.02, y -.004: each finger has two parts, a little bent, and one joint; the thumb comes over them.
 // Fingers and thumb are as long as those of the open hand: `most`
 const eased=(pts,rs,most)=>{let l=pts.map((p,i)=>[...p,rs[i]]);for(let k=0;k<2;k++){const o=[l[0]];for(let i=0;i<l.length-1;i++)for(const u of[.27,.73])o.push(l[i].map((x,q)=>x+(l[i+1][q]-x)*u));l=[...o,l.at(-1)]}
  const o=[l[0]];let far=0;for(let i=1;i<l.length;i++){const d=len(sub(l[i],l[i-1]));if(far+d>=most){const u=(most-far)/d;o.push(l[i-1].map((x,q)=>x+(l[i][q]-x)*u));far=most;break}far+=d;o.push(l[i])}
  console.log('closed',far.toFixed(4),'open',most.toFixed(4));return[o.map(p=>p.slice(0,3)),o.map(p=>p[3])]};
-const FIST=()=>{const open=OPEN();return{fingers:[[-.0355,.0125],[-.012,.0131],[.012,.0128],[.0345,.0117]].map(([z,r],i)=>eased([[0,.066,z*.3],[.005,.034,z*.85],[.003,.008,z*.97],[-.004,-.016,z],[-.022,-.028,z*1.02],[-.043,-.025,z*1.03],[-.057,-.009,z*1.03],[-.058,.008,z*1.02],[-.05,.018,z*1.02]],[.026,.0225,r*1.14,r*1.06,r*1.04,r*1.02,r,r*.97,r*.95],long(open.fingers[i][0])*1.38)),
- thumb:eased([[0,.058,-.008],[-.005,.051,-.034],[-.026,.045,-.051],[-.05,.032,-.055],[-.066,.01,-.046],[-.07,-.004,-.036]],[.027,.0222,.018,.0166,.0155,.0145],long(open.thumb[0])*1.2),melt:.004}};
-// under a plate: the fingers flat, side by side, the thumb over its rim, which is at x -.018 and goes down to y .008
-const UNDER=()=>{const open=OPEN();return{fingers:[[-.031,.0127],[-.0105,.0133],[.0105,.013],[.0305,.0119]].map(([z,r],i)=>eased([[.006,.066,z*.3],[.013,.034,z*.9],[.0165,.01,z],[.02,-.018,z*1.02],[.0235,-.045,z*1.02],[.0245,-.09,z]],[.026,.0205,r*1.14,r*1.05,r,r*.94],long(open.fingers[i][0]))),
+const FIST=()=>{const open=OPEN();return{fingers:[[-.0355,.0127],[-.012,.0133],[.012,.013],[.0345,.0119]].map(([z,r],i)=>eased([[0,.066,z*.3],[.004,.034,z*.85],[.006,.01,z*.97],[.004,-.008,z],[-.007,-.024,z*1.03],[-.026,-.031,z*1.04],[-.05,-.03,z*1.03]],[.026,.0225,r*1.16,r*1.06,r*1.04,r,r*.95],long(open.fingers[i][0]))),
+ thumb:eased([[0,.058,-.008],[-.004,.045,-.034],[-.02,.034,-.052],[-.038,.016,-.055],[-.05,-.004,-.05]],[.027,.0222,.018,.0166,.0152],long(open.thumb[0])),melt:.004}};
+// under a plate: the fingers side by side, cupped a little, the thumb over its rim, which is at x -.018 and goes down to y .008
+const UNDER=(cupped=true)=>{const open=OPEN();return{fingers:[[-.031,.0127],[-.0105,.0133],[.0105,.013],[.0305,.0119]].map(([z,r],i)=>eased(cupped?[[.006,.066,z*.3],[.008,.034,z*.9],[.005,.01,z],[.003,-.018,z*1.02],[.002,-.045,z*1.02],[.001,-.09,z]]:[[.006,.066,z*.3],[.013,.034,z*.9],[.0165,.01,z],[.02,-.018,z*1.02],[.0235,-.045,z*1.02],[.0245,-.09,z]],[.026,.0205,r*1.14,r*1.05,r,r*.94],long(open.fingers[i][0]))),
  thumb:eased([[.006,.062,-.012],[-.002,.046,-.03],[-.021,.029,-.038],[-.0425,.013,-.027],[-.0475,-.006,-.002],[-.0455,-.02,.022]],[.025,.019,.0158,.0145,.0138,.013],long(open.thumb[0])*1.02),melt:.006}};
-const s=STYLE=='fist'?FIST():STYLE=='under'?UNDER():OPEN();
+// on the side of a round dish: as under a plate, but the fingers follow its curve
+const AROUND=()=>{const s=UNDER(false),bow=p=>{const y=Math.max(0,.03-p[1]);return[p[0]-y*y/(2*.15)-y*.06-.014*Math.max(0,Math.min(1,(.066-p[1])/.036)),p[1],p[2]]};return{fingers:s.fingers.map(([l,r])=>[l.map(bow),r]),thumb:s.thumb,melt:s.melt}};
+// on a straight handle that goes ahead, through the palm from the heel of the hand to the first finger: the thumb lies along it, the fingers close around it
+const LEAN=1.0,PAN=()=>{const open=OPEN(),u=[0,-Math.sin(LEAN),-Math.cos(LEAN)],up=[0,Math.cos(LEAN),-Math.sin(LEAN)],c=[-.031,.02,0],on=(s,o,x=0)=>[c[0]+x,c[1]+u[1]*s+up[1]*o,c[2]+u[2]*s+up[2]*o];
+ return{fingers:[[-.033,.0127],[-.011,.0133],[.011,.013],[.032,.0119]].map(([z,r],i)=>eased([[0,.066,z*.3],[.005,.034,z*.85],[.005,.008,z*.97],[-.002,-.014,z],[-.019,-.026,z*1.02],[-.04,-.024,z*1.03],[-.055,-.011,z*1.03],[-.057,.005,z*1.02]],[.026,.0225,r*1.14,r*1.06,r*1.04,r,r*.97,r*.94],long(open.fingers[i][0])*1.06)),
+ thumb:eased([[0,.058,-.008],[-.007,.05,-.03],on(.004,.03,.004),on(.03,.0285),on(.055,.0275)],[.027,.0222,.018,.016,.0148],long(open.thumb[0])*1.05),melt:.004}};
+const s=STYLE=='fist'?FIST():STYLE=='under'?UNDER():STYLE=='around'?AROUND():STYLE=='pan'?PAN():OPEN();
 const fingers=s.fingers.map(l=>chain(...l)),thumb=chain(...s.thumb);
-const shape=p=>{let d=melt(wrist(p),thick(p),.025),f=1;for(const g of fingers)f=melt(f,g(p),s.melt);return melt(melt(d,f,.012),thumb(p),STYLE=='open'?.02:STYLE=='under'?.02:.009)};
+const shape=p=>{let d=melt(wrist(p),thick(p),.025),f=1;for(const g of fingers)f=melt(f,g(p),s.melt);return melt(melt(d,f,.012),thumb(p),['open','under','around'].includes(STYLE)?.02:.009)};
 // surface nets
 const H=.0036,lo=[-.11,-.125,-.1],n=[50,65,53].map(x=>x+1),at=(i,j,k)=>i+n[0]*(j+n[1]*k),V=new Float32Array(n[0]*n[1]*n[2]);
 for(let k=0;k<n[2];k++)for(let j=0;j<n[1];j++)for(let i=0;i<n[0];i++)V[at(i,j,k)]=shape([lo[0]+i*H,lo[1]+j*H,lo[2]+k*H]);
@@ -44,4 +50,4 @@ for(let k=1;k<n[2]-1;k++)for(let j=1;j<n[1]-1;j++)for(let i=1;i<n[0]-1;i++){cons
  if(o!=(V[at(i,j,k+1)]>0))quad(at(i-1,j-1,k),at(i,j-1,k),at(i,j,k),at(i-1,j,k),!o)}
 // Godot wants them clockwise seen from outside
 {let s=0;for(let t=0;t<tris.length;t+=3){const[a,b,c]=[0,1,2].map(q=>pts[tris[t+q]]),u=sub(b,a),v=sub(c,a),x=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];s+=dot(x,grad(a))>0?1:-1}if(s>0)for(let t=0;t<tris.length;t+=3)[tris[t],tris[t+1]]=[tris[t+1],tris[t]];console.log(STYLE,'points',pts.length,'triangles',tris.length/3,'same way',Math.abs(s)/(tris.length/3))}
-const r=x=>+x.toFixed(5);fs.writeFileSync(OUT,JSON.stringify({points:pts.flat().map(r),normals:pts.map(p=>grad(p,STYLE=='under'?.011:.006)).flat().map(r),triangles:tris}));
+const r=x=>+x.toFixed(5);fs.writeFileSync(OUT,JSON.stringify({points:pts.flat().map(r),normals:pts.map(p=>grad(p,(STYLE=='under'||STYLE=='around')?.011:.006)).flat().map(r),triangles:tris}));

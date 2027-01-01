@@ -10,9 +10,15 @@ const LEFT_FIST = preload("res://assets/fist_left.res")
 const RIGHT_FIST = preload("res://assets/fist_right.res")
 const LEFT_UNDER = preload("res://assets/under_left.res")
 const RIGHT_UNDER = preload("res://assets/under_right.res")
+const LEFT_AROUND = preload("res://assets/around_left.res")
+const RIGHT_AROUND = preload("res://assets/around_right.res")
+const LEFT_PAN = preload("res://assets/pan_left.res")
+const RIGHT_PAN = preload("res://assets/pan_right.res")
 
 const WRIST := LOWER - 0.05  # elbow to wrist, where the hand turns
-const ROUND := Vector3(0.027, -0.046, 0)  # from the wrist, what a closed hand goes round
+const ROUND := Vector3(0.039, -0.052, 0)  # from the wrist, what a closed hand goes round
+const PAN := Vector3(0.031, -0.03, 0)  # from the wrist, a handle that goes ahead…
+const LEAN := 1.0  # …and how it lies across the palm, as in tools/make_hands.mjs
 const RIM := Vector3(0.018, -0.052, 0)  # from the wrist, the edge of a plate between the thumb and the fingers…
 const FLAT := Vector2(0.95, 0.3)  # …and how the forearm goes to it: along the fingers, and up
 const ACROSS := Vector3(0.2, -0.25, -1.0)  # how that lies in it, toward the thumb: under it, not through it
@@ -87,9 +93,22 @@ static func close(wrist: Node3D, closed: bool) -> void:
 	wrist.get_child(2).visible = false
 
 
-static func pinch(wrist: Node3D) -> void:
+## `round`: its fingers follow the curve of a dish.
+static func pinch(wrist: Node3D, side: float, round: bool) -> void:
+	wrist.get_child(2).mesh = (LEFT_AROUND if side < 0.0 else RIGHT_AROUND) if round else (LEFT_UNDER if side < 0.0 else RIGHT_UNDER)
 	for i in 3:
 		wrist.get_child(i).visible = i == 2
+
+
+## Closed on a handle that goes ahead, the thumb along it; or else around a bar.
+static func on_handle(wrist: Node3D, side: float, ahead: bool) -> void:
+	wrist.get_child(1).mesh = (LEFT_PAN if side < 0.0 else RIGHT_PAN) if ahead else (LEFT_FIST if side < 0.0 else RIGHT_FIST)
+
+
+## How a wrist turns on a handle that goes `ahead`, its thumb on the `top`.
+static func along(forearm: Basis, ahead: Vector3, top: Vector3) -> Quaternion:
+	top = (top - ahead * top.dot(ahead)).normalized()
+	return (forearm.inverse() * Basis(ahead.cross(top), top * cos(LEAN) - ahead * sin(LEAN), -ahead * cos(LEAN) - top * sin(LEAN))).orthonormalized().get_rotation_quaternion()
 
 
 ## How a wrist turns under a plate. `forearm`: how it is turned, `fingers`: where they point, `up`: over the plate.

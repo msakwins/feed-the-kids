@@ -275,7 +275,9 @@ func _ready() -> void:
 	_shut = Shapes.pivot(self, Vector3(0, 0.292, 0.255))
 	for x: float in [-0.05, 0.05]:
 		Shapes.rbox(_open, Vector3(0.024, 0.054, 0.012), Vector3(x, 0, 0), EYE, 0.0055, "smooth")
-		Shapes.rbox(_shut, Vector3(0.046, 0.011, 0.012), Vector3(x, 0, 0), EYE, 0.005, "smooth")
+		for i in 7:  # closed, they are curved
+			var share := (i - 3) / 3.0
+			Shapes.rbox(_shut, Vector3(0.0135, 0.0115, 0.011), Vector3(x * 1.1 + share * 0.026, 0.004 - 0.013 * (1.0 - share * share), 0.001), EYE, 0.005, "smooth").rotation.z = share * 0.75
 	_shut.visible = false
 	for i in 3:
 		var z := Fittings.count_text(0.12)

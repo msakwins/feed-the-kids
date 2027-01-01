@@ -62,13 +62,18 @@ const LONG := ["raw_carrots", "peeled_carrots", "raw_cucumbers", "raw_courgettes
 const ROUND_ONES := {"plate": 0.128, "toilet_paper": 0.062, "salad": 0.13, "rubbish": 0.213, "raw_pizza": 0.224, "raw_galette": 0.224, "baked_galette": 0.224, "raw_quiche": 0.224, "quiche": 0.224, "raw_tart": 0.224, "tart": 0.224, "slices": 0.205, "galette_slices": 0.205}  # how far out they are held
 const ON_A_TRAY := ["dirty", "clean"]  # held by the tray, however high what is on it
 const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
-const ON_RIM := Vector2(0.3, 0.115)  # of a plate: where the hands are around it, and how far from its middle
-const FINGERS_IN := 0.38  # how much the fingers point to each other under it
+const ON_RIM := Vector2(0.295, 0.114)  # of a plate: where the hands are around it, and how far from its middle
+const FINGERS_IN := 0.525  # how much the fingers point to each other under it
+const FINGERS_UP := 0.152  # …and up, to touch it
+const ON_ROUND := -0.105  # the palms are where a round dish is the widest, the fingers go on around it…
+const ROUND_IN := 0.323  # …pointing that much to each other…
+const ROUND_FINGERS_UP := 0.138  # …and up
+const ROUND_AT := Vector2(-0.004, 0.01)  # of the hand, from the edge: out, and up
 const UNDER := 0.022  # how far below an edge the middle of the hand is: the thumb goes over it
 const BOWL_HANDLES := 0.155
 var slides := 0.0  # how much higher on the stick of a broom their hands are
 const BASKET_HANDLE := Vector3(0, 0.055, 0.11)  # of the fryer: where it starts…
-const BASKET_DIPS := 1.1  # …and how much it goes down, for a fist with the thumb on top
+const BASKET_GRIP := 0.16  # …and how far along it the hand is
 const SHEET_HANDLES := 0.226
 const NOT_NEAR := 0.165  # `deep` of what stays as far as it is
 const POT_SIZE := 0.72  # smaller than on the stove, or it would hide everything
@@ -283,6 +288,10 @@ func hold() -> String:
 	return "edge" if what() in ON_A_TRAY or what() in ROUND_ONES and not what() in ["rubbish", "toilet_paper", "salad"] or _is_bowl() or _is_sheet() or _handles.x > 0.2 and not what() in Items.POTS else ""
 
 
+func is_round() -> bool:
+	return hold() == "edge" and what() in ROUND_ONES
+
+
 func _is_bowl() -> bool:
 	return absf(_handles.x - BOWL_HANDLES) < 0.001
 
@@ -296,7 +305,7 @@ func _palm() -> Vector3:
 	if _is_bowl():
 		return Vector3(0.166, _handles.y - 0.03, 0.0)
 	if what() in ROUND_ONES:
-		return Vector3(ROUND_ONES[what()], 0.02 if "quiche" in what() or "tart" in what() else 0.0, 0.0)
+		return Vector3(cos(ON_ROUND), 0, sin(ON_ROUND)) * (ROUND_ONES[what()] + ROUND_AT.x) + Vector3(0, ROUND_AT.y if "quiche" in what() or "tart" in what() else ROUND_AT.y - 0.02, 0)
 	if what() in ON_A_TRAY:
 		return Vector3(0.216, -0.012, 0.08)
 	if _is_sheet():
@@ -319,17 +328,17 @@ func wrench_on(point: Vector3, out: Vector3, turn: float, share: float) -> void:
 func _find_grips(what: String) -> Array:
 	_thumbs = [Vector3.FORWARD]
 	if is_near and hold() == "under":
-		var rim := Vector3(cos(ON_RIM.x), 0, sin(ON_RIM.x)) * ON_RIM.y
-		_thumbs = [Vector3(sin(FINGERS_IN), 0, -cos(FINGERS_IN)), Vector3(-sin(FINGERS_IN), 0, -cos(FINGERS_IN))]
+		var rim := Vector3(cos(ON_RIM.x), 0, sin(ON_RIM.x)) * ON_RIM.y + Vector3(0, -0.009, 0)
+		_thumbs = [Vector3(sin(FINGERS_IN), FINGERS_UP, -cos(FINGERS_IN)), Vector3(-sin(FINGERS_IN), FINGERS_UP, -cos(FINGERS_IN))]
 		return [rim * Vector3(-1, 1, 1), rim]
 	if hold() == "handle":
-		var dips := Basis(Vector3.RIGHT, BASKET_DIPS)
-		_thumbs = [dips * Vector3.FORWARD]
-		return [BASKET_HANDLE + dips * Vector3(0, 0.002, 0.145)]
+		_thumbs = [Vector3.FORWARD]
+		return [BASKET_HANDLE + Vector3(0, 0.002, BASKET_GRIP)]
 	if hold() == "edge":
 		var palm := _palm()
-		var inward := 0.0 if _is_bowl() or _handles.x > SHEET_HANDLES + 0.001 and not what in ROUND_ONES else 0.2  # along what is deep, or they would be in it
-		_thumbs = [Vector3(sin(inward), 0, -cos(inward)), Vector3(-sin(inward), 0, -cos(inward))]
+		var inward := ROUND_IN if is_round() else 0.0 if _is_bowl() or _handles.x > SHEET_HANDLES + 0.001 and not what in ROUND_ONES else 0.2  # along what is deep, or they would be in it
+		var upward := ROUND_FINGERS_UP if is_round() else 0.0
+		_thumbs = [Vector3(sin(inward), upward, -cos(inward)), Vector3(-sin(inward), upward, -cos(inward))]
 		return [palm * Vector3(-1, 1, 1), palm]
 	if is_near and hold() == "sides":
 		var all := Shapes.bounds(_items)
@@ -530,9 +539,8 @@ func _build(hand: Dictionary) -> void:
 			Shapes.part(_items, Shapes.wire_basket(BASKET, 0.03), Vector3.ZERO, Palette.STEEL_DARK)
 			Shapes.frame(_items, Vector2(BASKET.x + 0.014, BASKET.z + 0.014), BASKET.y / 2.0 - 0.006, 0.014, 0.014, Palette.STEEL)
 			var handle := Shapes.pivot(_items, BASKET_HANDLE)
-			handle.rotation.x = BASKET_DIPS if is_near else 0.0
 			Shapes.rbox(handle, Vector3(0.02, 0.016, 0.1), Vector3(0, 0, 0.04), Palette.STEEL, 0.006)
-			Shapes.rbox(handle, Vector3(0.036, 0.036, 0.13), Vector3(0, 0.002, 0.14), Palette.TERRACOTTA, 0.016)
+			Shapes.rbox(handle, Vector3(0.029, 0.029, 0.13), Vector3(0, 0.002, 0.14), Palette.TERRACOTTA, 0.0135)
 			_dish_parts = _items.get_child_count()
 			Food.heap(_items, Vector3(0, -0.052, 0), "fries", FRIES_LIT, 60, Vector2(0.26, 0.2))
 		"raw_potatoes":

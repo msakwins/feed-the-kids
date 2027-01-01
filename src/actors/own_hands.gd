@@ -20,10 +20,11 @@ const REST := Vector3(0.3, 0.85, -0.12)  # where a hand comes from and goes back
 const TIME := 0.14
 const EYES := 1.48
 const SLIM := Vector3(0.78, 1.0, 0.78)  # their sleeves, which are close to the eyes and to what is held
-const BODY := Vector3(0.25, -0.5, 0.05)  # the shoulders they come from when they hold something, as wide apart as a body: closer hands come inward
+const BODY := Vector3(0.25, -0.56, 0.05)  # the shoulders they come from when they hold something, as wide apart as a body: closer hands come inward
+const TILTS := 0.6  # how much the palms under a plate look at each other
+const ROUND_UP := 0.765  # how much the palms on a round dish look up…
 const HOLDS_UP := 0.45  # how much the palms on the sides of a dish look up, too
 const GOES_ON := 0.7  # how much an arm goes straight on after its elbow
-const FIST_BENDS := 0.6  # a wrist on a handle that goes ahead
 const LONG := 0.9  # of a sleeve, out of the view
 
 var look := {}  # the cook's, see cook_look.gd
@@ -35,6 +36,7 @@ var _thumbs := []  # which way the thumbs point there, the same
 var open := [false, false]  # hands that lie flat instead
 var under := Vector3.ZERO  # what is over the plate they hold; zero = no plate. Their thumbs are then where the fingers point
 var sides := false  # against the sides of a crate, thumbs over its edge: their thumbs say where the fingers point then, too
+var is_round := false  # …of a round one, that their fingers follow
 var holds_dish := false  # …of a wide dish, which is a little on their fingers
 var along := false  # on a handle that goes on from their forearm
 var from_eyes := false  # they go with the view, and not with the feet
@@ -91,12 +93,15 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		var thumb: Vector3 = inward if _thumbs.is_empty() else _thumbs[i].normalized()
 		var turned := Quaternion(Vector3.UP, side * CookArm.TURNED)
 		var forearm := Basis()
-		var plate: bool = (under != Vector3.ZERO or sides) and not open[i]
+		var plate: bool = (under != Vector3.ZERO or sides) and not along and not open[i]
 		var over := (there * under).normalized()
 		if sides:  # what they hold is between them
-			over = inward + (over * HOLDS_UP if holds_dish else Vector3.ZERO)
+			over = inward + (over * (ROUND_UP if is_round else HOLDS_UP) if holds_dish else Vector3.ZERO)
 			over = (over - thumb * over.dot(thumb)).normalized()
-		var place := CookArm.RIM if plate else CookArm.ROUND
+		elif plate:
+			over += inward * TILTS
+			over = (over - thumb * over.dot(thumb)).normalized()
+		var place := CookArm.RIM if plate else CookArm.PAN if along else CookArm.ROUND
 		if from_eyes and (plate or along):
 			elbow = elbow.lerp(hand - (hand - BODY * mirror).normalized() * CookArm.LOWER, share)
 		for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
@@ -104,11 +109,12 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 			forearm = Basis.looking_at(hand - elbow) * Basis(Vector3.RIGHT, PI / 2.0)
 			forearm = Basis(Quaternion((forearm * held).normalized(), (hand - elbow).normalized())) * forearm
 			if again < 7:
-				turned = turned.slerp(CookArm.palm_up(forearm, thumb, over, side) if plate else CookArm.grasp(forearm, thumb, inward, side, Vector3.RIGHT * side, FIST_BENDS) if along else CookArm.grasp(forearm, thumb, inward, side), 0.8)
+				turned = turned.slerp(CookArm.palm_up(forearm, thumb, over, side) if plate else CookArm.along(forearm, thumb, there * under) if along else CookArm.grasp(forearm, thumb, inward, side), 0.8)
 		_wrists[i].quaternion = Quaternion(Vector3.UP, side * CookArm.TURNED).slerp(turned, share)
 		CookArm.close(_wrists[i], share > 0.6 and not open[i])
+		CookArm.on_handle(_wrists[i], side, along)
 		if plate and share > 0.6:
-			CookArm.pinch(_wrists[i])
+			CookArm.pinch(_wrists[i], side, is_round)
 		_arms[i].basis = forearm * Basis(Vector3.RIGHT, -PI / 2.0)
 		_arms[i].position = hand - forearm * CookArm.inside(_wrists[i].quaternion, side, place)
 		var bend := _arms[i].position
