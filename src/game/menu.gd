@@ -9,9 +9,9 @@ const Config = preload("res://src/game/config.gd")
 const FOODS := {
 	"steak": {"name": "le steak", "menu": "Steak haché", "ready": "steaks", "needs": ["raw_steak"]},
 	"fish": {"name": "le poisson", "menu": "Poisson pané", "ready": "cooked_fish", "needs": ["fillets", "eggs", "breadcrumbs"]},
-	"pizza": {"name": "la part de pizza", "menu": "Pizza jambon fromage", "ready": "slices", "needs": ["flour", "sauce", "ham", "cheese"]},
+	"pizza": {"name": "la part de pizza", "menu": "Pizza jambon fromage", "ready": "slices", "needs": ["flour", "tomatoes", "onions", "ham", "cheese"]},
 	"chicken": {"name": "le poulet", "menu": "Poulet rôti", "ready": "roast_chicken", "needs": ["raw_chicken", "butter", "herbs"]},
-	"pasta": {"name": "les spaghettis bolognaise", "menu": "Spaghettis bolognaise", "ready": "bolognese", "needs": ["raw_spaghetti", "raw_steak", "onions", "sauce"]},
+	"pasta": {"name": "les spaghettis bolognaise", "menu": "Spaghettis bolognaise", "ready": "bolognese", "needs": ["raw_spaghetti", "raw_steak", "tomatoes", "onions"]},
 	"tomato_pasta": {"name": "les pâtes à la tomate", "menu": "Pâtes à la tomate", "ready": "napolitana", "needs": ["raw_pasta", "tomatoes", "onions"]},
 	"carbonara": {"name": "les pâtes carbonara", "menu": "Pâtes carbonara", "ready": "carbonara", "needs": ["raw_pasta", "eggs", "cream", "bacon"]},
 	"lasagna": {"name": "les lasagnes", "menu": "Lasagnes", "ready": "lasagna", "needs": ["flour", "milk", "butter", "sheets", "ragu", "cheese"]},
@@ -69,7 +69,6 @@ const GOODS := {
 	"ragu": {"name": "Sauce bolognaise", "unit": "pot", "of": "de sauce bolognaise", "per": 4},
 	"sheets": {"name": "Feuilles de lasagne", "unit": "paquet", "of": "de feuilles de lasagne", "per": 4},
 	"flour": {"name": "Farine", "unit": "sac", "of": "de farine", "per": 4},
-	"sauce": {"name": "Sauce tomate", "unit": "boîte", "of": "de sauce tomate", "per": 4},
 	"cheese": {"name": "Fromage", "unit": "bloc", "of": "de fromage", "per": 4},
 	"raw_potatoes": {"name": "Pommes de terre", "words": "pommes de terre"},
 	"raw_carrots": {"name": "Carottes", "words": "carottes"},
@@ -140,7 +139,7 @@ const WITH_DOUGH := ["pizza", "burger", "croque", "quiche"]  # no bread with tho
 
 
 ## Made for one dish only, on the days there is one.
-const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille", "tomato_pasta", "burger"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche", "pizza"], "boiled_potatoes": ["mash", "hachis"],
+const ONLY_FOR := {"boiled_eggs": ["egg_mayo"], "cut_tomatoes": ["tomato_salad", "ratatouille", "tomato_pasta", "pasta", "pizza", "burger"], "cut_apples": ["tart"], "peeled_apples": ["compote"], "diced_ham": ["quiche", "pizza"], "boiled_potatoes": ["mash", "hachis"],
 	"plain_carrots": ["carrots"], "shredded_carrots": ["grated_carrots"], "raw_fries": ["fries"], "raw_cordon": ["cordon"]}
 
 

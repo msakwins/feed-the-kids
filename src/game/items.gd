@@ -56,7 +56,7 @@ const CARDS := {
 	"onions": ["onions", "Oignons", "entiers"], "cut_onions": ["cut_onions", "Oignons", "coupés"], "peppers": ["peppers", "Poivrons", "entiers"], "cut_peppers": ["cut_peppers", "Poivrons", "coupés"],
 	"garlic": ["garlic", "Ail", ""], "herbs": ["herbs", "Herbes", ""], "bacon": ["bacon", "Lardons", "crus"], "grilled_bacon": ["grilled_bacon", "Lardons", "grillés"],
 	"raw_chicken": ["raw_chicken", "Poulet", "cru"], "herb_chicken": ["herb_chicken", "Poulet", "aux herbes"], "roast_chicken": ["roast_chicken", "Poulet", "rôti"],
-	"flour": ["flour", "Farine", ""], "sauce": ["sauce", "Sauce tomate", ""], "cheese": ["cheese", "Fromage", "entier"], "grated_cheese": ["grated_cheese", "Fromage", "coupé"],
+	"flour": ["flour", "Farine", ""], "sauce": ["tomato_onions", "Sauce tomate", ""], "cheese": ["cheese", "Fromage", "entier"], "grated_cheese": ["grated_cheese", "Fromage", "coupé"],
 	"raw_pizza": ["raw_pizza", "Pizza", "crue"], "slices": ["slices", "Pizza", "en parts"],
 	"raw_pasta": ["raw_pasta", "Pâtes", "crues"], "boiled_pasta": ["boiled_pasta", "Pâtes", "à égoutter"], "drained_pasta": ["boiled_pasta", "Pâtes", "égouttées"],
 	"raw_spaghetti": ["raw_spaghetti", "Spaghettis", "crus"], "boiled_spaghetti": ["boiled_spaghetti", "Spaghettis", "à égoutter"], "drained_spaghetti": ["boiled_spaghetti", "Spaghettis", "égouttés"], "ragu": ["ragu", "Sauce bolognaise", ""], "carbo": ["carbo", "Sauce carbonara", ""],

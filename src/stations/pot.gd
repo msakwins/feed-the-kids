@@ -317,9 +317,9 @@ func _possible() -> Array:
 	return DISHES.keys().filter(func(dish): return dish in ready and DISHES[dish][0] == what and _added.all(func(thing): return thing in DISHES[dish]))
 
 
-## Sauces are made here: those that are bought go in lasagna and on pizzas.
+## The bolognese sauce is made here: the one that is bought goes in lasagna.
 func _goes_in(hand) -> bool:
-	return state == "ready" and hand != null and _got.get(hand.t, 0) < count and not (hand.t in ["ragu", "sauce"] and Items.is_good(hand)) and _possible().any(func(dish): return hand.t in DISHES[dish].slice(1))
+	return state == "ready" and hand != null and _got.get(hand.t, 0) < count and not (hand.t == "ragu" and Items.is_good(hand)) and _possible().any(func(dish): return hand.t in DISHES[dish].slice(1))
 
 
 ## What is made of all that is in ("" = not finished).

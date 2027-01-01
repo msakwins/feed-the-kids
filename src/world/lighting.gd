@@ -19,8 +19,10 @@ const TWIN := 1.3  # how much stronger: light without shadows is drawn a little 
 const KITCHEN := 1  # layers, for the lamps: everything is in the kitchen's…
 const EVEN := 16  # what cooks carry and put down: the same light everywhere, no shadow of theirs or on them
 const HANDS := 8  # of the cook who plays: the same as EVEN, without the light from the eyes
+const HELD := 128  # what that cook carries: the same as EVEN, with a light from the eyes that tilts with them
 const BUBBLE := 32  # the food over the heads of kids: as clear in a power cut as before it
 const IN_BUBBLE := [0.36, 0.95]  # how strong its light is, with power and without: there is less around then
+const LEVEL := 0.35  # how far down they look when what they carry is flat
 const HALL := 2  # …until `belongs_to_hall`
 const BETWEEN := 64  # the wall between both: each side is lit by the lamp of its own room
 const HALL_LINE := -2.4  # z: what is beyond is in the hall…
@@ -37,6 +39,7 @@ var _environment: Environment
 var _follow := []  # [a light of the kitchen or of the hall, its room, its place and its strength with the lamps of the start, which side: -1, 0, 1]
 var _sun: DirectionalLight3D
 var _from_eyes: DirectionalLight3D  # only on EVEN
+var _on_held: DirectionalLight3D  # only on HELD
 var _on_bubbles: DirectionalLight3D  # only on BUBBLE, from the eyes too
 var _power := 1.0  # 0 = dark
 var _flicker := 0.0  # seconds left
@@ -50,6 +53,9 @@ func _ready() -> void:
 	_from_eyes.light_color = Color(1.0, 0.97, 0.92)
 	_from_eyes.light_energy = TOWARD
 	add_child(_from_eyes)
+	_on_held = _from_eyes.duplicate()
+	_on_held.light_cull_mask = HELD
+	add_child(_on_held)
 	_on_bubbles = _from_eyes.duplicate()
 	_on_bubbles.light_cull_mask = BUBBLE
 	_on_bubbles.light_energy = IN_BUBBLE[0]
@@ -66,7 +72,7 @@ func _ready() -> void:
 		var twin := lamp(self, center.position, center.light_energy * TWIN, center.omni_range, WARM)
 		twin.omni_attenuation = center.omni_attenuation
 		twin.light_size = center.light_size
-		twin.light_cull_mask = HALL + KITCHEN + EVEN + HANDS - own
+		twin.light_cull_mask = HALL + KITCHEN + EVEN + HANDS + HELD - own
 		_follow += [[center, own == HALL, center.position, center.light_energy, 0], [twin, own == HALL, twin.position, twin.light_energy, 0]]
 		for x: float in [-4.6, 4.6]:
 			var side := lamp(self, Vector3(x, 2.5, z), 0.2, 6.0, WARM)
@@ -80,6 +86,9 @@ func _process(delta: float) -> void:
 	if eyes != null:
 		_from_eyes.global_rotation = Vector3(-0.5, eyes.global_rotation.y, 0)
 		_on_bubbles.global_rotation = _from_eyes.global_rotation
+		var tilt := eyes.global_rotation.x + LEVEL
+		_on_held.global_rotation = Vector3(-0.5 + tilt, eyes.global_rotation.y, 0)
+		_on_held.light_energy = TOWARD * _power * (1.0 + 0.4 * tilt * tilt)  # the lamps above give less to what is not flat
 	var goal := 1.0 if game.service.powered else 0.0
 	if _power == goal and _flicker <= 0.0:
 		return
@@ -127,15 +136,15 @@ static func put_in(node: Node, room: int) -> void:
 
 
 ## For what is carried: a tray keeps its colour in hands, on a counter and in every room.
-static func light_evenly(node: Node) -> void:
+static func light_evenly(node: Node, layer := EVEN) -> void:
 	if node is GeometryInstance3D:
 		if node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:  # a twin made for the lamps: none here
 			node.layers = 0
 		else:
-			node.layers = EVEN
+			node.layers = layer
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():
-		light_evenly(child)
+		light_evenly(child, layer)
 
 
 ## A mesh that glows as long as there is power.

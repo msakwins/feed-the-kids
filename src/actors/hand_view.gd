@@ -148,13 +148,13 @@ func show_hand(hand) -> void:
 			deep = Shapes.bounds(_items).end.z if with_both() and now.t != "broom" else NOT_NEAR
 		if is_near and animated:
 			Materials.hold_near(_items)
-		Lighting.light_evenly(_items)
+		Lighting.light_evenly(_items, _lit())
 	if _straining > 0.0:
 		_time_left = 0.0
 		_cover = Shapes.pivot(_items, POT_AT)
 		_cover.scale = Vector3.ONE * POT_SIZE
 		Stockpot.cover(_cover)
-		Lighting.light_evenly(_cover)
+		Lighting.light_evenly(_cover, _lit())
 	if _stream != null:
 		_stream.visible = false
 
@@ -188,7 +188,7 @@ func _leave_big(n: int) -> void:
 			_left[is_last] = Served.gratin(_items, _full.position, _full_of, GRATIN, 1 if is_last else Config.TRAY / 2)
 		else:
 			_left[is_last] = Served.in_tray(_items, _full.position, _full_of, PAN - Vector2.ONE * 0.026, 0.046, Config.BATCH / 2, is_last)
-		Lighting.light_evenly(_left[is_last])
+		Lighting.light_evenly(_left[is_last], _lit())
 	for last: bool in _left:
 		_left[last].visible = not is_full and last == is_last
 
@@ -215,6 +215,11 @@ func what() -> String:
 ## The room it takes.
 func bounds() -> AABB:
 	return Shapes.bounds(_items)
+
+
+## The lamps that are for it.
+func _lit() -> int:
+	return Lighting.HELD if is_near and animated else Lighting.EVEN
 
 
 ## What of it touches the counter or the floor: [box, is it round] for each part.
@@ -697,11 +702,11 @@ func _build(hand: Dictionary) -> void:
 			Classics.mixing_bowl(_items, Vector3.ZERO, 1).scale *= 0.85
 			_handles = Vector3(0.155, 0.04, 0.06)
 			_dish_parts = 0
-		"beaten_eggs", "batter", "dough", "white_sauce", "frangipane", "pizza_dough", "log_batter", "carbo":
+		"beaten_eggs", "batter", "dough", "white_sauce", "frangipane", "pizza_dough", "log_batter", "carbo", "sauce":
 			Classics.mixed_bowl(_items, Vector3.ZERO, hand.t).scale *= 0.85
 			_handles = Vector3(0.155, 0.04, 0.06)
 			_dish_parts = 0
-		"ragu", "sauce":
+		"ragu":
 			if hand.get("fresh", false):
 				Classics.mixed_bowl(_items, Vector3.ZERO, hand.t).scale *= 0.85
 				_handles = Vector3(0.155, 0.04, 0.06)

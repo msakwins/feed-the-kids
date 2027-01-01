@@ -95,7 +95,7 @@ func _lay_ground() -> void:
 func _add_lamps() -> void:
 	for x: float in [-3.2, 10.2]:
 		_lamps.append(_lamp(Vector3(x, 6.5, MIDDLE.z), 25.0, 0.36, OUTSIDE))
-	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, Lighting.KITCHEN + Lighting.EVEN + Lighting.HANDS))  # for the cooks, what they hold and the kids
+	_lamps.append(_lamp(MIDDLE + Vector3(0, 6.5, 0), 18.0, 0.4, Lighting.KITCHEN + Lighting.EVEN + Lighting.HANDS + Lighting.HELD))  # for the cooks, what they hold and the kids
 
 
 func _add_door() -> void:

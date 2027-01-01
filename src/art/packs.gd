@@ -16,7 +16,7 @@ const KINDS := {
 	"flour": ["paper", Palette.BLUE],
 	"raw_pasta": ["film", Food.PASTA_RAW], "raw_spaghetti": ["film", Palette.ORANGE], "raw_lentils": ["film", Food.LEAF], "semolina": ["film", Palette.MUSTARD],
 	"red_beans": ["film", Palette.RED], "raw_rice": ["film", Palette.BLUE],
-	"sauce": ["tin", Food.TOMATO, Palette.STEEL], "ragu": ["jar", Palette.YELLOW, Food.RAGU], "curry_sauce": ["jar", Palette.RED, Dishes.CURRY],
+	"ragu": ["jar", Palette.YELLOW, Food.RAGU], "curry_sauce": ["jar", Palette.RED, Dishes.CURRY],
 	"milk": ["carton", COW, Palette.BLUE], "cream": ["carton", Color(0.56, 0.74, 0.9), Palette.BLUE], "butter": ["block", Palette.BLUE, BUTTER],
 	"mayo": ["jar", Palette.BLUE, Color(1.0, 0.92, 0.62)], "sugar": ["paper", Color(0.95, 0.6, 0.6)],
 	"almonds": ["film", Palette.MUSTARD], "breadcrumbs": ["paper", Palette.ORANGE],

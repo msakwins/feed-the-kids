@@ -474,7 +474,7 @@ func _keys_to_show() -> Array:
 			return [["Échap", "Pause"]]
 		"choice":
 			return [[ENTER, "Choisir un jour"], ["Échap", "Pause"]]
-	return [[Controls.walking_keys(), "Bouger"], [Controls.name_of("sprint"), "Courir"], [Controls.name_of("jump"), "Sauter"],
+	return [[Controls.walking_keys(), "Bouger"], [Controls.name_of("sprint"), "Courir"], [Controls.name_of("jump"), "Sauter"], [Controls.name_of("crouch"), "S'accroupir"],
 		[act, "Agir"], [Controls.name_of("throw") + " ou clic droit", "Lancer"], ["Échap", "Pause"]]
 
 

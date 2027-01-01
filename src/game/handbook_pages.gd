@@ -44,7 +44,7 @@ const FOR := {
 	"raw_tartiflette": ["tartiflette"], "raw_croque": ["croque"], "croques": ["croque"], "raw_quiche": ["quiche"], "burgers": ["burger"], "raw_tart": ["tart"], "frangipane": ["galette"], "raw_galette": ["galette"],
 	"log_batter": ["log"], "sponge": ["log"], "log_slices": ["log"], "dough": ["donuts"], "raw_donuts": ["donuts"], "plain_donuts": ["donuts"], "mash": ["mash", "hachis"], "raw_fries": ["fresh_fries"],
 	"fries": ["fresh_fries"], "raw_cordon": ["cordon"], "cooked_fish": ["fish"], "cordons": ["cordon"], "bowl_cucumbers": ["cucumbers"], "roast_chicken": ["chicken", "curry", "paella"],
-	"cut_onions": ["pasta", "tomato_pasta", "lentils", "chili", "curry"], "cut_tomatoes": ["tomato_pasta", "burger", "ratatouille", "tomato_salad"], "cut_courgettes": ["couscous", "ratatouille"],
+	"sauce": ["tomato_pasta", "pasta", "pizza"], "cut_onions": ["pasta", "tomato_pasta", "pizza", "lentils", "chili", "curry"], "cut_tomatoes": ["tomato_pasta", "pasta", "pizza", "burger", "ratatouille", "tomato_salad"], "cut_courgettes": ["couscous", "ratatouille"],
 	"cut_aubergines": ["ratatouille"], "cut_peppers": ["paella"], "grated_cheese": ["pizza", "hachis", "burger", "croque"], "diced_ham": ["pizza", "quiche"], "cut_apples": ["tart"],
 	"peeled": ["mash", "hachis", "fresh_fries", "dauphinois", "tartiflette", "soup"], "peeled_carrots": ["carrots", "grated_carrots", "beef_carrots", "soup"], "peeled_apples": ["compote"],
 }

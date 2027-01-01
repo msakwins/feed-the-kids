@@ -115,7 +115,7 @@ func _keys_page(page: Node) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("v_separation", 2)
 	page.add_child(grid)
 	for action: String in Controls.CHANGEABLE:
 		var waits := action == _waiting

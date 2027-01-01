@@ -99,7 +99,7 @@ const STATIONS := [
 	["sink", SinkStation, Vector3(0.6, 0.34, 0.46), Vector3(-6.45, 0.79, 0.16), Color.TRANSPARENT, FROM_LEFT],
 	["drainer", Drainer, Vector3(0.6, 0.3, 0.62), Vector3(-6.48, 0.875, -0.52), Color.TRANSPARENT, FROM_LEFT],
 	# On the right wall.
-	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(5.17, 1.3, 3.2), Color.TRANSPARENT, FROM_RIGHT],
+	["extinguisher", Hook, Vector3(0.36, 0.68, 0.26), Vector3(5.47, 1.3, 3.2), Color.TRANSPARENT, FROM_RIGHT],
 	# On the counters: worktop.gd says where.
 	["prep_board", PrepBoard, Vector3(0.6, 0.04, 0.66), Vector3.UP, Color.TRANSPARENT],
 	["mixer", Mixer, Vector3(0.44, 0.6, 0.62), Vector3.UP, Color.TRANSPARENT],
@@ -420,7 +420,7 @@ func counters() -> Array:
 func _add_station(s: Array) -> void:
 	var station: StaticBody3D = s[1].new()
 	station.setup(s[0], game, s[2])
-	if station.is_in_group("toys") or station is ServingDish:  # with their own shadows
+	if station.is_in_group("toys") or station is ServingDish or station is TablewareRack:  # with their own shadows
 		station.position = s[3]
 		Blocks.shape(station, s[2])
 	else:

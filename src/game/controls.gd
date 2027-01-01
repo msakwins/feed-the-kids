@@ -9,6 +9,7 @@ const KEYS := {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"sprint": [KEY_SHIFT],
 	"jump": [KEY_SPACE],
+	"crouch": [KEY_CTRL],
 	"interact": [KEY_E],
 	"throw": [KEY_F],
 	"restart": [KEY_R],
@@ -22,7 +23,7 @@ const KEYS := {
 ## What the options let the player change, and how it is called there.
 const CHANGEABLE := {
 	"move_forward": "Avancer", "move_back": "Reculer", "move_left": "Aller à gauche", "move_right": "Aller à droite",
-	"sprint": "Courir", "jump": "Sauter", "interact": "Agir", "throw": "Lancer", "restart": "Tourner un meuble", "colors": "Changer les couleurs",
+	"sprint": "Courir", "jump": "Sauter", "crouch": "S'accroupir", "interact": "Agir", "throw": "Lancer", "restart": "Tourner un meuble", "colors": "Changer les couleurs",
 	"shop": "Boutique", "arrange": "Aménager la cuisine",
 }
 const RESERVED := [KEY_ESCAPE, KEY_TAB, KEY_I, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_META]

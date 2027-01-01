@@ -35,6 +35,10 @@ const SHRUG := Vector3(0, 0.03, -0.04)
 const LEANS := 0.18  # over what they carry with both hands
 const SITTING := 0.13  # height of the hips
 const FAST_RIDE := 1.8  # m/s: then who sits throws their arms up
+const CROUCH := 0.15  # how much lower the hips are then, with the knees still under the apron…
+const CROUCH_BACK := 0.07  # …and their feet a little behind…
+const CROUCH_BENDS := 0.2  # …how far the chest leans…
+const CROUCH_FOLDS := 0.07  # …and how much shorter it is
 const HIP := 0.46  # heights at rest
 const REACH := 0.19  # how far a foot lands in front of the hips
 const TRAVEL := REACH * 2.0 * BUILD.z
@@ -83,6 +87,7 @@ var is_carried := false  # by a swing, a scooter…: off the ground, but not jum
 var _seat := -1  # on the flat trolley: 0 sitting in front, 1 standing behind them, -1 not on it
 var _riding := 0.0
 var _cheer := 0.0  # arms up
+var low := 0.0  # 1 = crouching
 var fall := 0.0  # 0 standing, 1 on their back
 var is_falling := false  # or getting up again
 var _landing := 0.0  # 1 when the feet touch the ground again, then back to 0
@@ -301,8 +306,8 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 	var beat := walk.phase()
 	var down := walk.ground
 	var rise := 0.5 - 0.5 * cos(2.0 * (beat - PI * down))
-	var crouch := 0.09 * sin(_landing * PI)
-	_hips.position = Vector3(-0.022 * sin(beat) * on, HIP + lerpf(0.0, lerpf(-0.05, -0.07, walk.run) + rise * lerpf(0.085, 0.15, walk.run), on) - crouch, 0)
+	var crouch := 0.09 * sin(_landing * PI) * (1.0 - low) + CROUCH * low
+	_hips.position = Vector3(-0.022 * sin(beat) * on, HIP + lerpf(0.0, lerpf(-0.05, -0.07, walk.run) + rise * lerpf(0.085, 0.15, walk.run), on * (1.0 - low)) - crouch, 0)
 	_hips.rotation.y = -0.22 * cos(beat) * on * _way.y
 	for i in 2:
 		_step(i, walk, on, down)
@@ -310,10 +315,10 @@ func animate(delta: float, walk: WalkCycle, reach: float, height: float) -> void
 	# The chest turns against the hips, leans where the cook goes, and rocks over each foot.
 	var lean := lerpf(0.09, 0.24, walk.run) * on
 	_leaning = move_toward(_leaning, 1.0 - stretch if _grips.size() == 2 and _grips[0] != null else 0.0, delta * 4.0)
-	_upper.rotation = Vector3(-0.12 * reach - bend - LEANS * _leaning - lean * _way.y, 0.2 * cos(beat) * on * _way.y * (1.0 - 0.7 * _holding),
+	_upper.rotation = Vector3(-0.12 * reach - bend - CROUCH_BENDS * low - LEANS * _leaning - lean * _way.y, 0.2 * cos(beat) * on * _way.y * (1.0 - 0.7 * _holding),
 		0.055 * sin(beat) * on * (1.0 - 0.5 * _holding) - lean * 0.7 * _way.x)
 	_upper.position = _hips.position - Basis.from_euler(_upper.rotation) * Vector3(0, HIP, 0)  # it bends at the hips
-	var squash := 0.05 * (rise - 0.5) * on - 0.06 * sin(_landing * PI) + 0.045 * _air + 0.008 * sin(_time * 2.2) * (1.0 - on)
+	var squash := 0.05 * (rise - 0.5) * on - 0.06 * sin(_landing * PI) + 0.045 * _air + 0.008 * sin(_time * 2.2) * (1.0 - on) - CROUCH_FOLDS * low
 	_upper.scale = Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5)
 	# The head stays level and looks ahead; the hat follows a little late.
 	_head.rotation = Vector3(-_upper.rotation.x * 0.8 - 0.2 * reach, -_upper.rotation.y, -_upper.rotation.z * 0.7)
@@ -575,6 +580,11 @@ func lift() -> float:
 	return _upper.position.y * BUILD.y
 
 
+## …and how much of it is from crouching.
+func lowers() -> float:
+	return CROUCH * low * BUILD.y
+
+
 ## Bends a leg so that its foot follows its path, whichever way the cook goes.
 func _step(i: int, walk: WalkCycle, on: float, down_share: float) -> void:
 	var path := walk.foot(-1.0 if i == 0 else 1.0, down_share)
@@ -586,6 +596,7 @@ func _step(i: int, walk: WalkCycle, on: float, down_share: float) -> void:
 	forward = lerpf(forward, 0.07 if i == 0 else -0.07, _air)
 	lifted = lerpf(lifted, 0.1 if i == 0 else 0.05, _air)
 	toes = lerpf(toes, -0.3, _air)
+	forward -= CROUCH_BACK * low
 	var down := maxf(0.1, _hips.position.y - ANKLE - lifted)
 	var far := clampf(Vector2(forward, down).length(), 0.12, THIGH + SHIN - 0.0005)
 	var at_hip := acos(clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2.0 * THIGH * far), -1.0, 1.0))

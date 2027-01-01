@@ -22,6 +22,7 @@ const Job = preload("res://src/actors/job.gd")
 
 const SPEED := 3.8
 const SPRINT := 5.5
+const CROUCHED := 1.9
 const JUMP := 6.1  # just under a metre: enough for tables and countertops, not for an oven
 const FELL := -1.0  # lower than this, they went through the floor
 const SAFE := Vector3(-1.5, 0.1, 1.0)  # in the kitchen, with nothing around
@@ -79,6 +80,8 @@ const CLEAR_OF_CART := 0.95
 const CLEAR_OF_WALL := 0.52
 const COOK := 16  # collision layer of the other cooks, for the crosshair only
 const EYES := 1.48
+const EYES_LOWER := 0.52  # crouching: level with the fish
+const CROUCHES := 5.5  # how fast
 const HELD_AT := Vector3(0, 0.62, -0.47)  # by friends' cooks, who are small, at the belly
 const HAND_AT := Vector3(0.29, 0.59, -0.27)  # the hand that holds something alone
 # How quick the steps are: calm seen from inside, little and lively on short legs.
@@ -122,6 +125,8 @@ var _safe := Vector3.ZERO  # the last place where they stood well
 var _firm := 0.0  # seconds they have stood
 var _wedged := 0.0  # seconds they have hung in a gap
 var is_down := false  # slipped, and not up again yet
+var is_low := false  # crouching
+var _low := 0.0  # 0 standing, 1 crouching
 
 var _camera: Camera3D
 var _ray: RayCast3D
@@ -254,6 +259,7 @@ func _physics_process(delta: float) -> void:
 	var pushed: Node3D = game.hands.pushed_by(peer_id)
 	var pushing := pushed != null
 	var riding := rides()
+	is_low = _wants_low() and not pushing and not riding
 	_ride_left -= delta
 	_hop_left -= delta
 	if game.is_loaded:
@@ -304,7 +310,7 @@ func _physics_process(delta: float) -> void:
 	var wet: int = game.messes.spill_at(position) if game.is_loaded and _is_down_there() else 0
 	var spill := _is_down_there() and _on_spill() or wet > 0
 	_watch_step(spill, wet, delta)
-	var goal := transform.basis * Vector3(input.x, 0, input.y).normalized() * (SPRINT if Input.is_action_pressed("sprint") else SPEED) * (IN_SPILL if wet > 0 else 1.0)
+	var goal := transform.basis * Vector3(input.x, 0, input.y).normalized() * (CROUCHED if is_low else SPRINT if Input.is_action_pressed("sprint") else SPEED) * (IN_SPILL if wet > 0 else 1.0)
 	var grip := _stops if is_down else ON_SPILL if spill else ACCELERATION if goal != Vector3.ZERO else STOPPING
 	if _toy != null and _hop_left <= 0.0:
 		velocity = Scooter.speed(velocity, -basis.z, input, delta)
@@ -319,6 +325,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_get_unstuck(before, delta)
 	_send(delta)
+
+
+## They crouch as long as the key is held, and stand up to jump.
+func _wants_low() -> bool:
+	return Input.is_action_pressed("crouch") and _can_play() and not is_down and _toy == null and not hand_view.strains() \
+		and not Items.is_type(game.hands.of(peer_id), "broom") and (is_on_floor() or is_low and velocity.y <= 0.0)
 
 
 ## Where the keys send them.
@@ -364,15 +376,16 @@ func _send(delta: float) -> void:
 	_send_in -= delta
 	if game.network.online and _send_in <= 0.0:
 		_send_in = SEND_EVERY
-		game.network.sync_player.rpc(position, rotation.y, is_down, get_real_velocity() if not rides() and (_toy == null or _toy.rolls) else Vector3.ZERO)
+		game.network.sync_player.rpc(position, rotation.y, is_down, get_real_velocity() if not rides() and (_toy == null or _toy.rolls) else Vector3.ZERO, is_low)
 
 
 ## News of a friend.
-func hear(at: Vector3, yaw: float, down: bool, speed: Vector3) -> void:
+func hear(at: Vector3, yaw: float, down: bool, speed: Vector3, low := false) -> void:
 	net_pos = at
 	_net_turn = clampf(angle_difference(net_yaw, yaw) / maxf(_heard, SEND_EVERY), -4.0, 4.0)
 	net_yaw = yaw
 	is_down = down
+	is_low = low
 	net_speed = Vector3(speed.x, 0, speed.z)
 	_heard = 0.0
 
@@ -692,7 +705,8 @@ func _process(delta: float) -> void:
 		var side := sin(beat) * on
 		var drop := pow(0.5 + 0.5 * cos(2.0 * beat), 1.6) * on  # quick when the foot lands, then slowly up again
 		_camera.position = Vector3(-lerpf(STEP_ASIDE.x, STEP_ASIDE.y, _walk.run) * side, EYES - drop * lerpf(STEP_DOWN.x, STEP_DOWN.y, _walk.run) - 0.07 * sin(_dip * PI), 0)
-		_camera.position.y += _on_cart * Dolly.RIDE_HEIGHT - SITS_LOWER * smoothstep(0.0, 1.0, _sitting)
+		_low = move_toward(_low, 1.0 if is_low else 0.0, delta * CROUCHES)
+		_camera.position.y += _on_cart * Dolly.RIDE_HEIGHT - SITS_LOWER * smoothstep(0.0, 1.0, _sitting) - EYES_LOWER * smoothstep(0.0, 1.0, _low)
 		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (FALLS if is_down else RISES))
 		var fallen := smoothstep(0.0, 1.0, _lying)
 		_camera.position.y = lerpf(_camera.position.y, LYING, fallen)
@@ -759,6 +773,8 @@ func _process(delta: float) -> void:
 		_body.stretch = _job.lean if _job != null and not _job.moves_tool() else 0.0
 		# Where a machine keeps them from coming closer, they bend over it.
 		_body.bend = lerpf(_body.bend, clampf((_job.steps_in() + _back) / 0.5, 0.0, _job.bends_most()) + _bends_more if _body.stretch > 0.0 else 0.0, 1.0 - exp(-FOLLOW * delta))
+		_low = move_toward(_low, 1.0 if is_low and _job == null else 0.0, delta * CROUCHES)  # to work on a counter, they stand
+		_body.low = smoothstep(0.0, 1.0, _low)
 		_body.animate(delta, _walk, hand_view.reach, height())
 		var high := _on_cart * Dolly.RIDE_HEIGHT
 		hand_view.position = _held_at() + Vector3(0, _body.lift() + high, 0)
@@ -779,7 +795,7 @@ func _process(delta: float) -> void:
 		_body.position.x = _aside
 		if _job == null:
 			hand_view.position.x += _aside
-		_hands = _work(delta, global_transform * Vector3(_aside, SHOULDERS + high, _back), 0.8 if _job != null and _job.has_hands() else NEAR_BODY)  # at work, their arms say how far
+		_hands = _work(delta, global_transform * Vector3(_aside, SHOULDERS + high - _body.lowers(), _back), 0.8 if _job != null and _job.has_hands() else NEAR_BODY)  # at work, their arms say how far
 		_lying = move_toward(_lying, 1.0 if is_down else 0.0, delta * (FALLS if is_down else RISES))
 		_body.fall = _lying
 		_body.is_falling = is_down
@@ -922,7 +938,7 @@ func step_out() -> void:
 func _room_ahead(wanted: float) -> float:
 	if wanted <= 0.0:
 		return wanted
-	var from := global_position + Vector3(0, EYES, 0)
+	var from := global_position + Vector3(0, EYES - EYES_LOWER * _low, 0)
 	for low: float in [0.0, 0.12]:
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from - Vector3(0, low, 0), from - Vector3(0, low, 0) - global_basis.z * (wanted + NOSE), 1, [get_rid()]))
 		if hit:

@@ -840,7 +840,7 @@ static func sample(parent: Node, pos: Vector3, good: String) -> Node3D:
 	match good:
 		"raw_steak":
 			patty(n, Vector3.ZERO, STEAK_RAW, 0.069).rotation.y = pos.x * 9.0 + pos.y * 5.0
-		"flour", "sauce", "raw_pasta", "raw_spaghetti", "ragu", "prawns":
+		"flour", "raw_pasta", "raw_spaghetti", "ragu", "prawns":
 			load("res://src/art/packs.gd").stored(n, good)
 		"cheese":
 			Shapes.part(n, Shapes.wedge(0.19, 0.9, 0.07), Vector3(0, -0.03, -0.1), CHEESE_DONE)

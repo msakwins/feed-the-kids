@@ -410,10 +410,10 @@ func _wear(look: Dictionary) -> void:
 
 ## A cook's position, sent by that cook's own game.
 @rpc("any_peer", "unreliable_ordered")
-func sync_player(pos: Vector3, yaw: float, down: bool, speed: Vector3) -> void:
+func sync_player(pos: Vector3, yaw: float, down: bool, speed: Vector3, low: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	_spawn_player(id)
-	players[id].hear(pos, yaw, down, speed)
+	players[id].hear(pos, yaw, down, speed, low)
 
 
 # --- Messages ---
