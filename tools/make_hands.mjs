@@ -25,18 +25,23 @@ const UNDER=(cupped=true)=>{const open=OPEN();return{fingers:[[-.031,.0127],[-.0
  thumb:eased([[.006,.062,-.012],[-.002,.046,-.03],[-.021,.029,-.038],[-.0425,.013,-.027],[-.0475,-.006,-.002],[-.0455,-.02,.022]],[.025,.019,.0158,.0145,.0138,.013],long(open.thumb[0])*1.02),melt:.006}};
 // on the side of a round dish: as under a plate, but the fingers follow its curve
 const AROUND=()=>{const s=UNDER(false),bow=p=>{const y=Math.max(0,.03-p[1]);return[p[0]-y*y/(2*.15)-y*.06-.014*Math.max(0,Math.min(1,(.066-p[1])/.036)),p[1],p[2]]};return{fingers:s.fingers.map(([l,r])=>[l.map(bow),r]),thumb:s.thumb,melt:s.melt}};
-// on a straight handle that goes ahead, through the palm from the heel of the hand to the first finger: the thumb lies along it, the fingers close around it
-const LEAN=1.0,PAN=()=>{const open=OPEN(),u=[0,-Math.sin(LEAN),-Math.cos(LEAN)],up=[0,Math.cos(LEAN),-Math.sin(LEAN)],c=[-.031,.02,0],on=(s,o,x=0)=>[c[0]+x,c[1]+u[1]*s+up[1]*o,c[2]+u[2]*s+up[2]*o];
- return{fingers:[[-.033,.0127],[-.011,.0133],[.011,.013],[.032,.0119]].map(([z,r],i)=>eased([[0,.066,z*.3],[.005,.034,z*.85],[.005,.008,z*.97],[-.002,-.014,z],[-.019,-.026,z*1.02],[-.04,-.024,z*1.03],[-.055,-.011,z*1.03],[-.057,.005,z*1.02]],[.026,.0225,r*1.14,r*1.06,r*1.04,r,r*.97,r*.94],long(open.fingers[i][0])*1.06)),
- thumb:eased([[0,.058,-.008],[-.007,.05,-.03],on(.004,.03,.004),on(.03,.0285),on(.055,.0275)],[.027,.0222,.018,.016,.0148],long(open.thumb[0])*1.05),melt:.004}};
+// on a straight round handle that goes ahead, across the palm: the fingers bend around it side by side, as far as they reach, the thumb lies on top.
+// at: s along it, a around it: 0 = the palm, 90 = under, 180 = the other side, -90 = on top. Nothing of the hand is ever in the handle: `bar`
+const LEAN=.85,BAR=.0125,AXIS=[-.034,.018,0],AHEAD=[0,-Math.sin(LEAN),-Math.cos(LEAN)],TOP=[0,Math.cos(LEAN),-Math.sin(LEAN)];
+const bar=cone(AXIS.map((x,q)=>x-AHEAD[q]*.032),AXIS.map((x,q)=>x+AHEAD[q]*.2),BAR,BAR);
+const PAN=()=>{const open=OPEN(),at=(s,a,R)=>{const c=Math.cos(a*Math.PI/180)*R,d=-Math.sin(a*Math.PI/180)*R;return[AXIS[0]+c,AXIS[1]+AHEAD[1]*s+TOP[1]*d,AXIS[2]+AHEAD[2]*s+TOP[2]*d]};
+ return{fingers:[[.034,.0125],[.0115,.013],[-.011,.0127],[-.032,.0117]].map(([s,r],i)=>{const k=at(s,0,BAR+r+.011);return eased([[0,.066,k[2]*.3],[.003,Math.max(k[1]+.014,.036),k[2]*.9],at(s,18,BAR+r+.009),at(s,55,BAR+r+.004),at(s,95,BAR+r+.001),at(s,135,BAR+r),at(s,172,BAR+r),at(s,i==3?195:205,BAR+r)],[.026,.0215,r*1.14,r*1.08,r*1.04,r,r*.98,r*.93],long(open.fingers[i][0]))}),
+ thumb:eased([[0,.058,-.008],[-.006,.05,-.028],at(.012,-80,BAR+.017),at(.036,-97,BAR+.0155),at(.06,-103,BAR+.0148)],[.027,.0215,.0175,.0158,.0146],long(open.thumb[0])),melt:.004}};
 const s=STYLE=='fist'?FIST():STYLE=='under'?UNDER():STYLE=='around'?AROUND():STYLE=='pan'?PAN():OPEN();
 const fingers=s.fingers.map(l=>chain(...l)),thumb=chain(...s.thumb);
 const shape=p=>{let d=melt(wrist(p),thick(p),.025),f=1;for(const g of fingers)f=melt(f,g(p),s.melt);return melt(melt(d,f,.012),thumb(p),['open','under','around'].includes(STYLE)?.02:.009)};
+const clear=(d,p)=>STYLE=='pan'?Math.max(d,.0006-bar(p)):d;
 // surface nets
 const H=.0036,lo=[-.11,-.125,-.1],n=[50,65,53].map(x=>x+1),at=(i,j,k)=>i+n[0]*(j+n[1]*k),V=new Float32Array(n[0]*n[1]*n[2]);
 for(let k=0;k<n[2];k++)for(let j=0;j<n[1];j++)for(let i=0;i<n[0];i++)V[at(i,j,k)]=shape([lo[0]+i*H,lo[1]+j*H,lo[2]+k*H]);
 // the whole of it rubbed smooth, so that no join shows
-{const sg=.003/H,m=Math.ceil(sg*3),w=[...Array(2*m+1)].map((_,i)=>Math.exp(-((i-m)**2)/(2*sg*sg))),W=w.reduce((x,y)=>x+y);for(const[ax,st]of[[0,1],[1,n[0]],[2,n[0]*n[1]]]){const F=V.slice();for(let k=0;k<n[2];k++)for(let j=0;j<n[1];j++)for(let i=0;i<n[0];i++){const c=[i,j,k][ax],o=at(i,j,k);let e=0;for(let q=-m;q<=m;q++)e+=w[q+m]*F[o+(Math.max(0,Math.min(n[ax]-1,c+q))-c)*st];V[o]=e/W}}}
+{const sg=.003/H,m=Math.ceil(sg*3),w=[...Array(2*m+1)].map((_,i)=>Math.exp(-((i-m)**2)/(2*sg*sg))),W=w.reduce((x,y)=>x+y);for(const[ax,st]of[[0,1],[1,n[0]],[2,n[0]*n[1]]]){const F=V.slice();for(let k=0;k<n[2];k++)for(let j=0;j<n[1];j++)for(let i=0;i<n[0];i++){const c=[i,j,k][ax],o=at(i,j,k);let e=0;for(let q=-m;q<=m;q++)e+=w[q+m]*F[o+(Math.max(0,Math.min(n[ax]-1,c+q))-c)*st];V[o]=e/W}}
+ for(let k=0;k<n[2];k++)for(let j=0;j<n[1];j++)for(let i=0;i<n[0];i++)V[at(i,j,k)]=clear(V[at(i,j,k)],[lo[0]+i*H,lo[1]+j*H,lo[2]+k*H])}
 const field=p=>{const g=p.map((x,q)=>Math.max(0,Math.min(n[q]-1.001,(x-lo[q])/H))),c=g.map(Math.floor),u=g.map((x,q)=>x-c[q]);let e=0;for(const k of[0,1])for(const j of[0,1])for(const i of[0,1])e+=V[at(c[0]+i,c[1]+j,c[2]+k)]*(i?u[0]:1-u[0])*(j?u[1]:1-u[1])*(k?u[2]:1-u[2]);return e};
 const id=new Map(),pts=[],tris=[];const C=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],ED=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
 for(let k=0;k<n[2]-1;k++)for(let j=0;j<n[1]-1;j++)for(let i=0;i<n[0]-1;i++){const v=C.map(c=>V[at(i+c[0],j+c[1],k+c[2])]);if(v.every(x=>x>0)||v.every(x=>x<=0))continue;let m=[0,0,0],c=0;for(const[a,b]of ED)if((v[a]>0)!=(v[b]>0)){const t=v[a]/(v[a]-v[b]);for(let q=0;q<3;q++)m[q]+=C[a][q]+(C[b][q]-C[a][q])*t;c++}let p=[i,j,k].map((x,q)=>lo[q]+(x+m[q]/c)*H);

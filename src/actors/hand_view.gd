@@ -65,8 +65,8 @@ const THUMB_UP := Vector3(0.1, 1.0, 0.1)  # of the right hand
 const ON_RIM := Vector2(0.295, 0.114)  # of a plate: where the hands are around it, and how far from its middle
 const FINGERS_IN := 0.525  # how much the fingers point to each other under it
 const FINGERS_UP := 0.152  # …and up, to touch it
-const ON_ROUND := -0.105  # the palms are where a round dish is the widest, the fingers go on around it…
-const ROUND_IN := 0.323  # …pointing that much to each other…
+const ON_ROUND := 0.06  # the palms are where a round dish is the widest, the fingers go on around it…
+const ROUND_IN := 0.158  # …pointing that much to each other…
 const ROUND_FINGERS_UP := 0.138  # …and up
 const ROUND_AT := Vector2(-0.004, 0.01)  # of the hand, from the edge: out, and up
 const UNDER := 0.022  # how far below an edge the middle of the hand is: the thumb goes over it
@@ -540,7 +540,7 @@ func _build(hand: Dictionary) -> void:
 			Shapes.frame(_items, Vector2(BASKET.x + 0.014, BASKET.z + 0.014), BASKET.y / 2.0 - 0.006, 0.014, 0.014, Palette.STEEL)
 			var handle := Shapes.pivot(_items, BASKET_HANDLE)
 			Shapes.rbox(handle, Vector3(0.02, 0.016, 0.1), Vector3(0, 0, 0.04), Palette.STEEL, 0.006)
-			Shapes.rbox(handle, Vector3(0.029, 0.029, 0.13), Vector3(0, 0.002, 0.14), Palette.TERRACOTTA, 0.0135)
+			Shapes.rbox(handle, Vector3(0.027, 0.027, 0.13), Vector3(0, 0.002, 0.14), Palette.TERRACOTTA, 0.013)
 			_dish_parts = _items.get_child_count()
 			Food.heap(_items, Vector3(0, -0.052, 0), "fries", FRIES_LIT, 60, Vector2(0.26, 0.2))
 		"raw_potatoes":

@@ -17,8 +17,8 @@ const RIGHT_PAN = preload("res://assets/pan_right.res")
 
 const WRIST := LOWER - 0.05  # elbow to wrist, where the hand turns
 const ROUND := Vector3(0.039, -0.052, 0)  # from the wrist, what a closed hand goes round
-const PAN := Vector3(0.031, -0.03, 0)  # from the wrist, a handle that goes ahead…
-const LEAN := 1.0  # …and how it lies across the palm, as in tools/make_hands.mjs
+const PAN := Vector3(0.034, -0.032, 0)  # from the wrist, a handle that goes ahead…
+const LEAN := 0.85  # …and how it lies across the palm, as in tools/make_hands.mjs
 const RIM := Vector3(0.018, -0.052, 0)  # from the wrist, the edge of a plate between the thumb and the fingers…
 const FLAT := Vector2(0.95, 0.3)  # …and how the forearm goes to it: along the fingers, and up
 const ACROSS := Vector3(0.2, -0.25, -1.0)  # how that lies in it, toward the thumb: under it, not through it
