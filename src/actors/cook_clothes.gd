@@ -252,13 +252,13 @@ static func _finish_more(body: Node3D, on: Node3D, kind: String) -> void:
 			_vest_front(body, on, down)
 		"polo":
 			var green := Color(0.2, 0.43, 0.32)
-			_shirt_collar(on, green, "knit", 1.0)
+			_polo_collar(body, on, green)
 			body._hem(PIQUE, "knit", 0.014)
 			body._patch(0.83, 1.0, 0.13, 0.008, PIQUE.darkened(0.03))
 			for y: float in [0.875, 0.935]:
 				body._round_button(0.0, y, green, 0.0125, "smooth", 0.01)
-			var sewn := Shapes.pivot(on, body._on_jacket(-0.6, 0.89, 0.009))
-			sewn.rotation = Vector3(0.3, PI + 0.62, 0)
+			var sewn := Shapes.pivot(on, body._on_jacket(-0.44, 0.88, 0.012))
+			sewn.rotation = Vector3(-atan2(body._girth(0.83) - body._girth(0.93), 0.1), PI + 0.44, 0)  # along the chest
 			badge(sewn, 0.115)
 		"painter":
 			body._hem(Color(0.5, 0.6, 0.72), "fabric", 0.015)
@@ -366,6 +366,45 @@ static func _shirt_collar(on: Node3D, color := CREAM, surface := "fabric", open 
 			outline.reverse()
 		var flap := Shapes.part(on, Shapes.slab("shirt_collar%s" % [[side, open]], outline, 0.016, 0.006), Vector3(side * 0.066, 1.04, -0.158 if open == 0.0 else -0.15), color, surface)
 		flap.rotation = Vector3(0.62 if open == 0.0 else 0.42, -side * 0.42, 0)
+
+
+## One soft piece folded down all around the neck, its two points apart in front.
+static func _polo_collar(body: Node3D, on: Node3D, color: Color) -> void:
+	_round(on, [Vector2(0.1, 1.11), Vector2(0.118, 1.113), Vector2(0.128, 1.095), Vector2(0.135, 1.05), Vector2(0.12, 1.03)], color.darkened(0.12))
+	const ALONG := 72
+	const DOWN := 8
+	if not Shapes._has("polo_collar"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_smooth_group(0)
+		var rows := []
+		for k in DOWN * 2 + 2:  # down outside, then up inside
+			var is_out := k <= DOWN
+			var t := k / float(DOWN) if is_out else (DOWN * 2 + 1 - k) / float(DOWN)
+			var row := []
+			for i in ALONG + 1:
+				var start := lerpf(0.06, 0.4, t)
+				var turn := lerpf(start, TAU - start, i / float(ALONG))
+				var front := 1.0 - smoothstep(0.35, 1.3, minf(turn, TAU - turn))
+				var y := 1.112 - t * lerpf(0.098, 0.168, front)
+				var r := lerpf(0.126, maxf(body._girth(y), 0.13) + 0.007 + 0.012 * front, smoothstep(0.0, 0.6, t)) + 0.006 * sin(PI * t)
+				r -= 0.0 if is_out else 0.012
+				row.append(Vector3(sin(turn) * r, y + (0.004 if is_out and k == 0 else 0.0), -cos(turn) * r * 0.9))
+			rows.append(row)
+		for k in rows.size():
+			var next: Array = rows[(k + 1) % rows.size()]
+			for i in ALONG:
+				for p: Vector3 in [rows[k][i], next[i + 1], rows[k][i + 1], rows[k][i], next[i], next[i + 1]]:
+					st.set_uv(Vector2(i / 12.0, k / 8.0))
+					st.add_vertex(p)
+		for i: int in [0, ALONG]:  # its two front edges
+			for k in DOWN:
+				var quad := [rows[k][i], rows[k + 1][i], rows[DOWN * 2 - k][i], rows[DOWN * 2 + 1 - k][i]]
+				for q: int in ([0, 2, 1, 0, 3, 2] if i == 0 else [0, 1, 2, 0, 2, 3]):
+					st.add_vertex(quad[q])
+		st.generate_normals()
+		Shapes._meshes["polo_collar"] = st.commit()
+	Shapes.part(on, Shapes._meshes["polo_collar"], Vector3.ZERO, color, "fabric")
 
 
 ## Lies on the back, open at the front.
