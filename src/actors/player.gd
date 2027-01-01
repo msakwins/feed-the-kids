@@ -721,6 +721,7 @@ func _process(delta: float) -> void:
 		if not _hands[0].is_empty():
 			_own_hands.under = hand_view.global_basis.y if hand_view.hold() in ["under", "edge", "handle"] and _job == null else Vector3.ZERO
 			_own_hands.is_round = hand_view.is_round()
+			_own_hands.is_flat = hand_view.is_flat()
 			_own_hands.holds_dish = hand_view.hold() == "edge"
 			_own_hands.along = hand_view.hold() == "handle" and _job == null
 			_own_hands.sides = hand_view.hold() in ["sides", "edge"] and _job == null

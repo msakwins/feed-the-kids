@@ -73,6 +73,10 @@ const UNDER := 0.022  # how far below an edge the middle of the hand is: the thu
 const BOWL_HANDLES := 0.155
 var slides := 0.0  # how much higher on the stick of a broom their hands are
 const BASKET_HANDLE := Vector3(0, 0.055, 0.11)  # of the fryer: where it starts…
+const FLAT_ONES := {"raw_pizza": 0.21, "raw_galette": 0.21, "baked_galette": 0.21, "slices": 0.21, "galette_slices": 0.21}  # round dishes on a thin board, which goes deep in the hands: how wide it is…
+const FLAT_AT := Vector2(-0.0157, -0.0295)  # …of the hand, from its edge: out, and up…
+const FLAT_IN := 0.499  # …how much the fingers point to each other…
+const FLAT_FINGERS_UP := 0.124  # …and up
 const BASKET_GRIP := 0.16  # …and how far along it the hand is
 const SHEET_HANDLES := 0.226
 const NOT_NEAR := 0.165  # `deep` of what stays as far as it is
@@ -288,6 +292,10 @@ func hold() -> String:
 	return "edge" if what() in ON_A_TRAY or what() in ROUND_ONES and not what() in ["rubbish", "toilet_paper", "salad"] or _is_bowl() or _is_sheet() or _handles.x > 0.2 and not what() in Items.POTS else ""
 
 
+func is_flat() -> bool:
+	return hold() == "edge" and what() in FLAT_ONES
+
+
 func is_round() -> bool:
 	return hold() == "edge" and what() in ROUND_ONES
 
@@ -305,7 +313,8 @@ func _palm() -> Vector3:
 	if _is_bowl():
 		return Vector3(0.166, _handles.y - 0.03, 0.0)
 	if what() in ROUND_ONES:
-		return Vector3(cos(ON_ROUND), 0, sin(ON_ROUND)) * (ROUND_ONES[what()] + ROUND_AT.x) + Vector3(0, ROUND_AT.y if "quiche" in what() or "tart" in what() else ROUND_AT.y - 0.02, 0)
+		var at := FLAT_AT + Vector2(FLAT_ONES[what()], 0) if what() in FLAT_ONES else ROUND_AT + Vector2(ROUND_ONES[what()], 0)
+		return Vector3(cos(ON_ROUND) * at.x, at.y, sin(ON_ROUND) * at.x)
 	if what() in ON_A_TRAY:
 		return Vector3(0.216, -0.012, 0.08)
 	if _is_sheet():
@@ -336,8 +345,8 @@ func _find_grips(what: String) -> Array:
 		return [BASKET_HANDLE + Vector3(0, 0.002, BASKET_GRIP)]
 	if hold() == "edge":
 		var palm := _palm()
-		var inward := ROUND_IN if is_round() else 0.0 if _is_bowl() or _handles.x > SHEET_HANDLES + 0.001 and not what in ROUND_ONES else 0.2  # along what is deep, or they would be in it
-		var upward := ROUND_FINGERS_UP if is_round() else 0.0
+		var inward := FLAT_IN if is_flat() else ROUND_IN if is_round() else 0.0 if _is_bowl() or _handles.x > SHEET_HANDLES + 0.001 and not what in ROUND_ONES else 0.2  # along what is deep, or they would be in it
+		var upward := FLAT_FINGERS_UP if is_flat() else ROUND_FINGERS_UP if is_round() else 0.0
 		_thumbs = [Vector3(sin(inward), upward, -cos(inward)), Vector3(-sin(inward), upward, -cos(inward))]
 		return [palm * Vector3(-1, 1, 1), palm]
 	if is_near and hold() == "sides":

@@ -23,6 +23,7 @@ const SLIM := Vector3(0.78, 1.0, 0.78)  # their sleeves, which are close to the 
 const BODY := Vector3(0.25, -0.56, 0.05)  # the shoulders they come from when they hold something, as wide apart as a body: closer hands come inward
 const TILTS := 0.6  # how much the palms under a plate look at each other
 const ROUND_UP := 0.765  # how much the palms on a round dish look up…
+const FLAT_UP := 1.897  # …more of it under a thin board…
 const HOLDS_UP := 0.45  # how much the palms on the sides of a dish look up, too
 const GOES_ON := 0.7  # how much an arm goes straight on after its elbow
 const LONG := 0.9  # of a sleeve, out of the view
@@ -37,6 +38,7 @@ var open := [false, false]  # hands that lie flat instead
 var under := Vector3.ZERO  # what is over the plate they hold; zero = no plate. Their thumbs are then where the fingers point
 var sides := false  # against the sides of a crate, thumbs over its edge: their thumbs say where the fingers point then, too
 var is_round := false  # …of a round one, that their fingers follow
+var is_flat := false  # …on a thin board
 var holds_dish := false  # …of a wide dish, which is a little on their fingers
 var along := false  # on a handle that goes on from their forearm
 var from_eyes := false  # they go with the view, and not with the feet
@@ -96,7 +98,7 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 		var plate: bool = (under != Vector3.ZERO or sides) and not along and not open[i]
 		var over := (there * under).normalized()
 		if sides:  # what they hold is between them
-			over = inward + (over * (ROUND_UP if is_round else HOLDS_UP) if holds_dish else Vector3.ZERO)
+			over = inward + (over * (FLAT_UP if is_flat else ROUND_UP if is_round else HOLDS_UP) if holds_dish else Vector3.ZERO)
 			over = (over - thumb * over.dot(thumb)).normalized()
 		elif plate:
 			over += inward * TILTS
