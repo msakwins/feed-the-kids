@@ -65,7 +65,7 @@ static func dishes(part: String) -> Array:
 			return STARTERS
 		"desserts":
 			return Menu.EASY_DESSERTS + Menu.DESSERTS
-	return Menu.FOODS.keys().filter(func(dish): return not dish in SIDES + STARTERS + Menu.EASY_DESSERTS + Menu.DESSERTS + Menu.FRUITS.values())
+	return Menu.FOODS.keys().filter(func(dish): return not dish in ["fries"] + SIDES + STARTERS + Menu.EASY_DESSERTS + Menu.DESSERTS + Menu.FRUITS.values())
 
 
 ## Can this kitchen make it, or does it have this machine?
