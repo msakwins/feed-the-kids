@@ -36,6 +36,7 @@ const LOOKS_EVERY := 0.5  # seconds
 const TREE_BY_WALL := Vector2(0.8, -11.02)  # from the right wall of the hall to the middle of the Christmas tree, and its z
 const LAMPS := ["neon", "neon_cream", "neon_round", "neon_tubes", "neon_wood"]  # the light of a room comes from those
 const FIRST_LAMP := "neon"
+const FRIDGE_BY_WALL := 1.3  # from its middle to the wall, at most, for a fridge to hide what hangs there
 const KITCHEN_MENU_AT := [0.6, 0.0, -1.3, -3.2, -5.0]  # along the back wall, the best first
 
 var game: Node
@@ -196,12 +197,33 @@ func fixture(kind: String) -> Node3D:
 	return _fixtures[kind].node
 
 
-## The first of these places along the back wall of the kitchen where nothing hangs that was put there before.
+## The first of these places along the back wall of the kitchen, or else any other, where nothing hangs that was put there before and no fridge hides it.
+## On a full wall, where it covers the least.
 func _free_x(places: Array, wide: float, turn: int) -> float:
-	for x: float in places:
-		if x + wide / 2.0 < game.layout.kitchen_right() and not all.any(func(piece): return is_for_walls(piece.kind) and not piece.place.is_empty() and piece.place[3] == turn and piece.place[2] > 0.0 and absf(piece.place[0] - x) < (wide + about(piece.kind).size.x) / 2.0):
-			return x
-	return places[0]
+	var right: float = game.layout.kitchen_right()
+	var left: float = _wall_places().left
+	var others := range(int((right - left - wide) / 0.1)).map(func(i): return right - wide / 2.0 - 0.05 - i * 0.1)
+	var hung := all.filter(func(piece): return is_for_walls(piece.kind) and not piece.place.is_empty() and piece.place[3] == turn and piece.place[2] > 0.0)
+	var best: float = places[0]
+	var least := INF
+	for x: float in places + others:
+		if x + wide / 2.0 >= right or x - wide / 2.0 <= left or _hides(x, wide):
+			continue
+		var covers := 0.0
+		for piece: Dictionary in hung:
+			covers += maxf(0.0, (wide + about(piece.kind).size.x) / 2.0 - absf(piece.place[0] - x))
+		if covers < least:
+			best = x
+			least = covers
+	return best
+
+
+## Does the fridge stand before that part of the back wall?
+func _hides(x: float, wide: float) -> bool:
+	var fridge: Node3D = game.stations.get("fridge")
+	if fridge == null or game.layout.kitchen_back() - fridge.position.z > FRIDGE_BY_WALL:
+		return false
+	return absf(fridge.position.x - x) < (wide + maxf(fridge.size.x, fridge.size.z)) / 2.0
 
 
 func _entry(kind: String) -> int:

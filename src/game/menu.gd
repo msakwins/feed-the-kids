@@ -226,6 +226,11 @@ static func lot(good: String, foods: Array) -> int:
 	return Config.LOT * foods.map(func(food): return times.get(food, 1)).reduce(func(most, n): return maxi(most, n), 1)
 
 
+## Does it go in many dishes? Then a day can need a lot of it.
+static func is_shared(good: String) -> bool:
+	return FOODS.values().filter(func(food): return good in food.needs).size() >= Config.SHARED_BY
+
+
 ## How many helpings fit in one crate.
 static func in_a_crate(good: String) -> int:
 	return GOODS[good].per * Config.BAGS_IN_A_CRATE if GOODS[good].has("per") else Config.CRATE

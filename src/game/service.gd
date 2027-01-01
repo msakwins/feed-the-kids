@@ -739,7 +739,7 @@ func room_in_truck(good: String) -> int:
 		if d[0] == good:
 			n += d[2]
 	var lot := float(Menu.lot(good, all_foods()))
-	return maxi(0, mini(Config.TRAYS_MAX - ceili(n / lot), Config.STOCK_MAX - ceili((stock[good] + on_the_way(good)) / lot)))
+	return maxi(0, mini((Config.STOCK_MAX if Menu.is_shared(good) else Config.TRAYS_MAX) - ceili(n / lot), Config.STOCK_MAX - ceili((stock[good] + on_the_way(good)) / lot)))
 
 
 ## What the cooks own right now, with what kids paid today.
