@@ -6,6 +6,7 @@ uniform int kind = 0; // 0 = a plain band, 1 = scallops, 2 = hills, 3 = arches, 
 uniform vec3 base : source_color;
 uniform vec3 band : source_color;
 uniform vec3 more : source_color;
+uniform bool everywhere = false; // in another room
 
 const vec2 MIDDLE = vec2(-4.0, -7.5); // of the hall: the other side of its walls stays plain
 const float SKIRT = 0.1;
@@ -77,7 +78,7 @@ void fragment() {
 	vec3 c = base;
 	if (way.y > 0.5) { // the edge of the skirting
 		c = band * 0.85;
-	} else if (dot(way.xz, MIDDLE - at.xz) > 0.0) {
+	} else if (everywhere || dot(way.xz, MIDDLE - at.xz) > 0.0) {
 		if (kind == 0) {
 			c = mix(base, band, inside(p.y - 1.0, px));
 		} else if (kind == 1) {

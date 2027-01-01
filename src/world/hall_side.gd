@@ -57,7 +57,6 @@ func build(to: float) -> void:
 		var until := minf(part[1], -3.2)
 		walls.face(self, Vector3(0.03, SKIRT, until - from), Vector3(right - 0.01, SKIRT / 2.0, (from + until) / 2.0))
 		Shapes.shadow(self, Vector2(0.1, until - from), Vector3(right - 0.05, Blocks.HALL_FLOOR, (from + until) / 2.0), 0.5, 0.3)
-	Shapes.shadow(self, Vector2(0.1, 9.0), Vector3(right - 0.01, 2.98, -7.5), 0.45, 0.22).rotation.z = PI / 2.0
 	var far := right + 0.3 - PlaygroundDoor.END  # the toilets begin after it
 	walls.wall(self, Vector3(far, 3, 0.3), Vector3(PlaygroundDoor.END + far / 2.0, 1.5, BACK - 0.15))
 	if right >= FIRST:
@@ -75,6 +74,5 @@ func build(to: float) -> void:
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	walls.wall(self, Vector3(more + 0.3, 3, 0.3), Vector3(x + 0.15, 1.5, FRONT + 0.15))
 	Shapes.shadow(self, Vector2(more, 0.1), Vector3(x, Blocks.HALL_FLOOR, BACK + 0.05), 0.5, 0.3)
-	Shapes.wall_shadow(self, Vector2(more, 0.1), Vector3(x, 2.98, BACK + 0.01), 0.45, 0.22)
 	for i in roundi(more / COLUMN):
 		Lighting.lamp(self, Vector3(FIRST + (i + 0.7) * COLUMN, 2.5, -7.4), 0.3, 6.5, Lighting.WARM)

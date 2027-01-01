@@ -6,6 +6,7 @@ const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
+const StockWalls = preload("res://src/world/stock_walls.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
 const LEFT := 7.0  # x of the kitchen's wall
@@ -15,7 +16,10 @@ const DOORWAY := Vector2(-1.65, 2.0)  # middle and width, along z
 const DOOR_HEIGHT := 2.5
 
 
-var floor_look: FloorLook  # its floor
+var floor_look: FloorLook  # its floor…
+var wall_look: StockWalls  # …and its walls
+
+
 func _ready() -> void:
 	_walls()
 	_doorway()
@@ -31,13 +35,20 @@ func _walls() -> void:
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for side: float in [-1.0, 1.0]:
 		var z := side * DEEP / 2.0
-		Blocks.solid(self, Vector3(wide, 3, 0.3), Vector3(middle + 0.3, 1.5, z + side * 0.15), Palette.HALL_WALL)
+		_wall(Vector3(wide, 3, 0.3), Vector3(middle + 0.3, 1.5, z + side * 0.15))
 		Shapes.shadow(self, Vector2(wide - 0.3, 0.1), Vector3(middle + 0.15, Blocks.KITCHEN_FLOOR, z - side * 0.05), 0.4, 0.3)
-	Blocks.solid(self, Vector3(0.3, 3, DEEP + 0.6), Vector3(RIGHT + 0.15, 1.5, 0), Palette.HALL_WALL)
+	_wall(Vector3(0.3, 3, DEEP + 0.6), Vector3(RIGHT + 0.15, 1.5, 0))
 	Shapes.shadow(self, Vector2(0.1, DEEP - 0.1), Vector3(RIGHT - 0.05, Blocks.KITCHEN_FLOOR, 0), 0.4, 0.3)
 	var door := [DOORWAY.x - DOORWAY.y / 2.0, DOORWAY.x + DOORWAY.y / 2.0]
 	for part: Array in [[-DEEP / 2.0, door[0], 0.0], [door[1], DEEP / 2.0, 0.0], [door[0], door[1], DOOR_HEIGHT]]:  # this side of the kitchen's wall, around the way in
-		Blocks.look(self, Vector3(0.02, 3.0 - part[2], part[1] - part[0]), Vector3(LEFT + 0.31, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL)
+		_wall(Vector3(0.02, 3.0 - part[2], part[1] - part[0]), Vector3(LEFT + 0.31, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0))
+
+
+func _wall(size: Vector3, pos: Vector3) -> void:
+	var body := Blocks.solid(self, size, pos, Color.TRANSPARENT)
+	var flat := BoxMesh.new()  # no round edges, which would shade the piece over the door another way
+	flat.size = size
+	wall_look.add(Shapes.part(body, flat, Vector3.ZERO, Palette.HALL_WALL), body)
 
 
 ## A wooden frame, always open.

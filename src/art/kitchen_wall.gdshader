@@ -9,8 +9,6 @@ uniform vec3 two : source_color;
 uniform vec3 joint : source_color;
 
 const float HIGH = 1.575;
-const vec2 MIDDLE = vec2(-4.0, 1.0); // of the kitchen: the other side of its walls is in other rooms, and stays plain
-const vec3 PLAIN = vec3(0.234, 0.462, 0.638);
 
 varying vec3 at;
 varying vec3 way;
@@ -45,7 +43,6 @@ void fragment() {
 	float over = p.y - HIGH;
 	c = mix(c, joint, smoothstep(-0.002, 0.002, over));
 	c = mix(c, paint, smoothstep(0.028, 0.032, over));
-	c = dot(way.xz, MIDDLE - at.xz) < 0.0 ? PLAIN : c;
 	ALBEDO = abs(way.y) > 0.7 ? paint : c;
 	ROUGHNESS = 1.0;
 }

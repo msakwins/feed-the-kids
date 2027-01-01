@@ -22,7 +22,10 @@ const HANDS := 8  # of the cook who plays: the same as EVEN, without the light f
 const BUBBLE := 32  # the food over the heads of kids: as clear in a power cut as before it
 const IN_BUBBLE := [0.36, 0.95]  # how strong its light is, with power and without: there is less around then
 const HALL := 2  # …until `belongs_to_hall`
-const HALL_LINE := -2.4  # z: what is beyond is in the hall
+const BETWEEN := 64  # the wall between both: each side is lit by the lamp of its own room
+const HALL_LINE := -2.4  # z: what is beyond is in the hall…
+const WALL_LINE := -3.05  # …if its middle is past the wall
+const IS_BETWEEN := "between"  # a note on the pieces of that wall
 const LEAST := 0.72  # how strong the light is in a room without any ceiling lamp…
 const MOST := 1.15  # …and with twice as many as at the start
 const FOLLOWS := 0.7  # how much it moves with them
@@ -59,7 +62,7 @@ func _ready() -> void:
 		center.shadow_opacity = 0.6
 		center.light_size = 0.12
 		var own := HALL if z < HALL_LINE else KITCHEN
-		center.light_cull_mask = own
+		center.light_cull_mask = own + BETWEEN
 		var twin := lamp(self, center.position, center.light_energy * TWIN, center.omni_range, WARM)
 		twin.omni_attenuation = center.omni_attenuation
 		twin.light_size = center.light_size
@@ -105,8 +108,12 @@ static func belongs_to_hall(node: Node) -> void:
 
 ## What stands beyond the counter belongs to the hall; the rest is left as it is.
 static func sort_rooms(node: Node) -> void:
-	if node is GeometryInstance3D and (node.global_transform * node.get_aabb()).end.z < HALL_LINE:
-		node.layers = HALL
+	if node.has_meta(IS_BETWEEN):
+		node.layers = BETWEEN
+	elif node is GeometryInstance3D:
+		var box: AABB = node.global_transform * node.get_aabb()
+		if box.end.z < HALL_LINE and box.get_center().z < WALL_LINE:  # not what hangs on the wall of the kitchen
+			node.layers = HALL
 	for child in node.get_children():
 		sort_rooms(child)
 

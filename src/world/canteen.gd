@@ -16,6 +16,7 @@ const TrayStack = preload("res://src/world/tray_stack.gd")
 const DiningHall = preload("res://src/world/dining_hall.gd")
 const KitchenSide = preload("res://src/world/kitchen_side.gd")
 const StockRoom = preload("res://src/world/stock_room.gd")
+const StockWalls = preload("res://src/world/stock_walls.gd")
 const ElectricalRoom = preload("res://src/world/electrical_room.gd")
 const DeliveryBay = preload("res://src/world/delivery_bay.gd")
 const SecretRoom = preload("res://src/world/secret_room.gd")
@@ -187,6 +188,7 @@ var hall_walls := WallLook.new("walls_hall", WallLook.DRAWN, WallLook.HALL)
 var floor_look := FloorLook.new(FloorLook.HALL)  # the floor of the dining hall…
 var _kitchen_floor := FloorLook.new(FloorLook.KITCHEN)  # …of the kitchen, and of the rooms on its left…
 var _stock_floor := FloorLook.new(FloorLook.STOCK)  # …of the stock room…
+var _stock_walls := StockWalls.new()
 var _power_floor := FloorLook.new(FloorLook.POWER)  # …and of the electrical room
 var _kitchen: Kitchen
 var _side: KitchenSide
@@ -267,6 +269,7 @@ func _add_bay() -> void:
 func _add_stock_room() -> void:
 	_stock_room = StockRoom.new()
 	_stock_room.floor_look = _stock_floor
+	_stock_room.wall_look = _stock_walls
 	add_child(_stock_room)
 
 
@@ -440,7 +443,7 @@ func _add_station(s: Array) -> void:
 func _build_floors_and_ceiling() -> void:
 	var ceiling := Blocks.solid(self, Vector3(14.6, 0.2, 18.6), Vector3(0, 3.1, -3), Palette.CEILING)
 	(ceiling.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for each: Array in [["floor_hall", floor_look], ["floor_kitchen", _kitchen_floor], ["floor_stock", _stock_floor], ["floor_power", _power_floor], ["walls_kitchen", _kitchen_walls], ["walls_hall", hall_walls]]:
+	for each: Array in [["floor_hall", floor_look], ["floor_kitchen", _kitchen_floor], ["floor_stock", _stock_floor], ["floor_power", _power_floor], ["walls_kitchen", _kitchen_walls], ["walls_hall", hall_walls], [StockWalls.PIECE, _stock_walls]]:
 		add_child(each[1])
 		game.layout.add_styled(each[0], each[1])
 	var under := Blocks.solid(self, Vector3(14, 0.2, 18), Vector3(0, -0.1, -3), Palette.HALL_FLOOR)
@@ -467,11 +470,8 @@ func _build_walls() -> void:
 	Blocks.look(self, Vector3(2.4, 0.1, 0.36), Vector3(-5.8, 2.3, -3), Palette.WOOD)
 
 
-## Soft shade where the walls meet the floor and the ceiling.
+## Soft shade where the walls meet the floor.
 func _shade_corners() -> void:
 	Shapes.shadow(self, Vector2(14, 0.1), Vector3(0, Blocks.HALL_FLOOR, -11.95), 0.5, 0.3)
-	Shapes.wall_shadow(self, Vector2(14, 0.1), Vector3(0, 2.98, -11.99), 0.45, 0.22)
 	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(-6.95, Blocks.KITCHEN_FLOOR, 1.5), 0.5, 0.3)
-	Shapes.shadow(self, Vector2(0.1, 9.0), Vector3(-6.99, 2.98, 1.5), 0.45, 0.22).rotation.z = PI / 2.0
 	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(-6.95, Blocks.HALL_FLOOR, -7.5), 0.5, 0.3)
-	Shapes.shadow(self, Vector2(0.1, 9.0), Vector3(-6.99, 2.98, -7.5), 0.45, 0.22).rotation.z = PI / 2.0

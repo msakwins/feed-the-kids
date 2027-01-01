@@ -3,6 +3,7 @@ extends RefCounted
 ## soft shadow where it stands.
 
 const Shapes = preload("res://src/art/shapes.gd")
+const Palette = preload("res://src/art/palette.gd")
 
 const KITCHEN_FLOOR := 0.024  # the tiles lie a little above the hall's floor
 const HALL_FLOOR := 0.004
@@ -35,9 +36,9 @@ static func slab(parent: Node, size: Vector3, pos: Vector3, color: Color) -> Mes
 	return Shapes.part(parent, flat, pos, color)
 
 
-## Only the look of a box. Furniture gets rounded edges; floors and walls stay flat.
+## Only the look of a box. Furniture gets rounded edges; floors and walls stay flat, even the piece over a door.
 static func look(parent: Node, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
-	if _is_furniture(size):
+	if _is_furniture(size) and color != Palette.HALL_WALL:
 		return Shapes.rbox(parent, size, pos, color)
 	var flat := BoxMesh.new()
 	flat.size = size

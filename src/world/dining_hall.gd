@@ -19,6 +19,7 @@ const SeasonWindow = preload("res://src/world/season_window.gd")
 const Calendar = preload("res://src/game/calendar.gd")
 const Flags = preload("res://src/art/flags.gd")
 const Toilets = preload("res://src/world/toilets.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 
 const PAPERS := [Color(1, 0.98, 0.9), Color(0.95, 0.97, 1), Color(1, 0.95, 0.95)]
 const INKS := [Color(0.95, 0.45, 0.35), Color(0.35, 0.6, 0.9), Color(0.45, 0.75, 0.4), Color(0.95, 0.75, 0.2)]
@@ -114,6 +115,7 @@ func grow(right: float) -> void:
 	place_rooms()
 	_drawings_on(_side, right - 0.03, 1.0, [-10.7])
 	Settle.still(_side)
+	Lighting.sort_rooms(_side)
 	_hang_garlands()
 
 
@@ -190,6 +192,8 @@ func _garland(z: float, flags: Variant) -> void:
 			flag.rotation = Vector3(0.12 * sin(i * 2.3), 0.14 * sin(i * 1.7), atan2(at.y - before.y, at.x - before.x))
 		before = at
 	Shapes.merge(row)
+	for piece in row.find_children("*", "GeometryInstance3D", true, false):
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # close to the lights: the string would draw a line along the walls
 
 
 ## Three corners, seen from both sides.

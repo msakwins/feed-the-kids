@@ -5,6 +5,7 @@ extends Node3D
 const Shapes = preload("res://src/art/shapes.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const TILED := preload("res://src/art/kitchen_wall.gdshader")
 const DRAWN := preload("res://src/art/hall_wall.gdshader")
 
@@ -68,4 +69,7 @@ func solid(room: Node3D, pos: Vector3) -> StaticBody3D:
 func face(room: Node3D, size: Vector3, pos: Vector3) -> void:
 	var flat := BoxMesh.new()
 	flat.size = size
-	Shapes.part(room, flat, pos, Color.WHITE).material_override = material
+	var it := Shapes.part(room, flat, pos, Color.WHITE)
+	it.material_override = material
+	if size.x > size.z and absf(pos.z - Lighting.WALL_LINE) < 0.2:
+		it.set_meta(Lighting.IS_BETWEEN, true)

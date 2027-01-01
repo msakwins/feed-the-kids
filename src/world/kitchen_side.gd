@@ -55,9 +55,7 @@ func _behind() -> void:
 	wall_look.face(self, Vector3(wide, 1.6, 0.05), Vector3(x, 0.8, z - 0.02))
 	Shapes.rbox(self, Vector3(wide, 0.1, 0.03), Vector3(x, 0.05, z - 0.04), Palette.STEEL_DARK, 0.01)  # baseboard
 	Shapes.shadow(self, Vector2(wide, 0.1), Vector3(x, Blocks.KITCHEN_FLOOR, z - 0.05), 0.5, 0.3)
-	Shapes.wall_shadow(self, Vector2(wide, 0.1), Vector3(x, 2.98, z - 0.01), 0.45, 0.22)
 
 
 func _shade_side(x: float, from: float, to: float) -> void:
 	Shapes.shadow(self, Vector2(0.1, to - from), Vector3(x - 0.05, Blocks.KITCHEN_FLOOR, (from + to) / 2.0), 0.5, 0.3)
-	Shapes.shadow(self, Vector2(0.1, to - from), Vector3(x - 0.01, 2.98, (from + to) / 2.0), 0.45, 0.22).rotation.z = PI / 2.0
