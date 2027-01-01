@@ -82,7 +82,7 @@ func lamp_homes() -> Dictionary:
 			for i in 8:  # the part that only the big school has
 				columns.append(HALL_MORE.x + i * HALL_MORE.y)
 		var right: float = game.layout.hall_right() if in_hall else game.layout.kitchen_right()
-		var rows := [-6.0, -10.0] if in_hall else [0.0, 3.5 if game.layout.kitchen_back() > 4.0 else 2.4]
+		var rows := [-6.0, -10.0] if in_hall else [0.0, 3.5 if game.layout.kitchen_back() > 4.3 else 2.4]
 		for i in columns.size():
 			for k in rows.size():
 				if columns[i] + about(FIRST_LAMP).size.x / 2.0 < right:
@@ -691,10 +691,18 @@ func _follow_floor(eye: Transform3D) -> void:
 	var half := _area_at(all[_held].kind, Vector2.ZERO, turns).size / 2.0
 	var room: Rect2 = game.layout.waiting_room(spot.y < HALL_FRONT)
 	spot = spot.clamp(room.position + half, room.end - half)
+	spot += game.layout.lined_up(Rect2(spot - half, half * 2.0), room, _like(_held, spot.y < HALL_FRONT))
 	_put(_held, [spot.x, CEILING if _hangs(all[_held].kind) else Blocks.HALL_FLOOR if spot.y < HALL_FRONT else Blocks.KITCHEN_FLOOR, spot.y, turns])
 	(_mark.mesh as BoxMesh).size = Vector3(half.x * 2.0 + 0.08, 0.02, half.y * 2.0 + 0.08)
 	_mark.position = Vector3(spot.x, 0.035, spot.y)
 	_mark.rotation.y = 0.0
+
+
+## What this piece can be in line with: lamps with lamps, rugs with rugs, and what stands with all that stands.
+func _like(held: int, in_hall: bool) -> Array:
+	var kind: String = all[held].kind
+	var out := range(all.size()).filter(func(i): return i != held and not all[i].place.is_empty() and not is_for_walls(all[i].kind) and _stands(all[i].kind) == _stands(kind) and _hangs(all[i].kind) == _hangs(kind) and (all[i].place[2] < HALL_FRONT) == in_hall).map(_area)
+	return out + game.layout.stands_in(in_hall) if _stands(kind) else out
 
 
 ## A lamp hangs where the cook looks: up at it, or down at the floor it lights.

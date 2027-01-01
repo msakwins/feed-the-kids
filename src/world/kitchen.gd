@@ -11,6 +11,7 @@ const Sink = preload("res://src/world/sink.gd")
 const WallWare = preload("res://src/world/wall_ware.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 
+const KitchenSide := preload("res://src/world/kitchen_side.gd")
 const SINK := Vector3(1.42, 0.75, 0.92)
 const SINK_PLACE := Vector3(-6.54, 0, -0.1)
 const DEEP := 5.95  # z of the back wall everything here was made for
@@ -25,7 +26,7 @@ var _back: Node3D  # what goes with the back wall
 
 
 func _ready() -> void:
-	_back = Shapes.pivot(self)
+	_back = Shapes.pivot(self, Vector3(0, 0, KitchenSide.DEEP - DEEP))
 	_lamp = Shapes.pivot(_back)
 	Lighting.lamp(_lamp, Vector3(0, 1.75, 5.4), 0.22, 3.0, Color(1.0, 0.9, 0.75))
 	_sink()
@@ -36,7 +37,7 @@ func _ready() -> void:
 
 ## After the walls moved: `back` is z of the one behind.
 func fit(right: float, back: float) -> void:
-	var is_deep := back >= DEEP
+	var is_deep := back >= KitchenSide.DEEP
 	_back.position.z = back - DEEP
 	clock.visible = is_deep
 	_lamp.position.x = LAMP[is_deep]

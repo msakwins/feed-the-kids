@@ -13,8 +13,10 @@ extends Node3D
 
 const GRID := 0.05
 const TO_WALL := 0.3  # what is put down closer than that to a wall stands against it
+const NEXT_TO := 1.5  # what is put down can be in line with what is closer than this…
+const BESIDE := 0.005  # …or stand that close to it
 const REACH := Vector2(1.3, 3.6)  # how close and how far a held piece can be
-const ROOM := Rect2(-7.0, -2.83, 14.0, 8.78)  # x and z, once the kitchen has its full size
+const ROOM := Rect2(-7.0, -2.83, 14.0, 8.78)  # x and z, what the places in canteen.gd were made for: the walls are in Config.KITCHENS
 ## The same for the tables of the dining hall. There, kids need their line, the fountain, the door and the trolleys.
 const HALL := Rect2(-7.0, -12.0, 14.0, 7.3)  # with its right wall at HALL_RIGHT
 const HALL_RIGHT := 7.0
@@ -27,7 +29,7 @@ const BY_TOILETS := Rect2(-1.4, -10.1, 1.4, 1.5)
 const BY_PAINTING := Rect2(-1.0, -0.7, 1.0, 1.4)
 const RIGHT_BEFORE := [1.0, 2.8, 5.3]  # the right walls of the kitchens, up to version .62…
 const HALL_BEFORE := [3.3, 4.9, 12.6]  # …and of the halls
-const SMALL_BACK_BEFORE := 2.8  # where the back wall of the small kitchen was, up to version .56
+const BACK_BEFORE := [2.8, 4.55, 5.95]  # where the back wall of each kitchen was, up to version .56
 const NEW_ONES := ["fryer", "cutter", "peeler", "oven", "dishwasher"] + Config.MORE_MACHINES  # machines that come later: cooks choose where they go
 const HALL_THINGS := ["water", "cold_1"]  # besides its tables
 const TALL := 1.2  # taller than this, a machine would hide what cooks use on a wall
@@ -230,7 +232,7 @@ func restore() -> void:
 		_equip(_with_washer(file.get_value("kitchen", "upgrades", {})), file.get_value("kitchen", "wares", {} if game.progress.is_empty() else Config.WARES_BEFORE))
 		game.decor.show_all(file.get_value("kitchen", "decor", []) + ([] if file.has_section_key("kitchen", "lamps") else game.decor.first_lamps()))
 		game.decor.fit(kitchen_right(), false)
-		var back_was: float = file.get_value("kitchen", "back", SMALL_BACK_BEFORE if kitchen == 0 else kitchen_back())
+		var back_was: float = file.get_value("kitchen", "back", BACK_BEFORE[kitchen])
 		var rights_were := [file.get_value("kitchen", "right", RIGHT_BEFORE[kitchen]), file.get_value("kitchen", "hall_right", HALL_BEFORE[school])]
 		game.decor.move_back(back_was, kitchen_back())
 		game.decor.move_wall(rights_were[0] - 0.01, kitchen_right() - 0.01, false)
@@ -482,7 +484,7 @@ func follow(eye: Transform3D) -> void:
 	var half := _footprint(_held).size / 2.0
 	var inside := _room_of(_held)
 	spot = spot.clamp(inside.position + half, inside.end - half)
-	_place(_held, _to_walls(_held, [spot.x, spot.y, turns]) if _in_hall(_held) else _snapped(_held, [spot.x, spot.y, turns]))
+	_place(_held, _snapped(_held, [spot.x, spot.y, turns]))
 	_show_mark(_footprint(_held), _fits(_held))
 
 
@@ -494,9 +496,9 @@ func _show_mark(area: Rect2, is_free_there: bool) -> void:
 	_mark.visible = true
 
 
-## In the kitchen, counters fill the squares of the floor (floor_grid.gd), and the rest stands flat against the walls.
+## Counters fill the squares of the floor (floor_grid.gd), and the rest stands straight on them (lined_up).
 func _snapped(piece: String, place: Array) -> Array:
-	if not _in_kitchen(piece):
+	if _in_yard(piece):
 		return place
 	var inside := room(false)
 	var area := _floor_at(piece, place)
@@ -512,12 +514,14 @@ func _snapped(piece: String, place: Array) -> Array:
 				if absf(other - at[i]) < absf(to[i] - at[i]):
 					to[i] = other
 		by = to - at
+	elif piece == "bin" and place[2] == _pieces[piece].first[2] and Vector2(place[0] - _pieces[piece].first[0], place[1] - _pieces[piece].first[1]).length() < TO_WALL:  # between the way and the sink, which are not on the squares
+		by = Vector2(inside.position.x - area.position.x, _pieces[piece].first[1] - place[1])
 	else:
-		return _to_walls(piece, place)
+		by = lined_up(area, _room_of(piece), stands_in(_in_hall(piece)) + game.decor.floor_taken() if piece == _held and not _in_stock(piece) else [], _in_kitchen(piece))
 	return [place[0] + by.x, place[1] + by.y, place[2]]
 
 
-## The squares seldom end right at the wall on the right (0) and at the front (1): a counter can stand against it all the same, and others in a row with it.
+## A counter can stand right against the wall on the right (0) and at the front (1), and others in a row with it.
 func _along_wall(piece: String, at: Vector2, axis: int, inside: Rect2) -> Array:
 	const CELL := FloorGrid.CELL
 	var near := 1.0 if axis == 0 else -1.0
@@ -528,20 +532,43 @@ func _along_wall(piece: String, at: Vector2, axis: int, inside: Rect2) -> Array:
 	return out
 
 
-## Flat against a wall close to it.
-func _to_walls(piece: String, place: Array) -> Array:
-	var inside := _room_of(piece)
-	var area := _floor_at(piece, place)
-	var by := Vector2.ZERO
-	var before := area.position - inside.position
-	var after := inside.end - area.end
+## How far `area` has to move to the closest place where it is straight: flat against a wall, a side on the line of a square or its middle in the middle of some,
+## in line with one of the `others` or right beside it. `is_machine`: a wall that is close always comes first. For the rest too, but where its middle is right in the middle of squares.
+func lined_up(area: Rect2, inside: Rect2, others: Array, is_machine := false) -> Vector2:
+	var middle := FloorGrid.onto(inside, area)
+	var by := middle
 	for i in 2:
-		by[i] = after[i] if absf(after[i]) < TO_WALL else -before[i] if absf(before[i]) < TO_WALL else 0.0
-	return [place[0] + by.x, place[1] + by.y, place[2]]
+		var walls := [inside.position[i] - area.position[i], inside.end[i] - area.end[i]]
+		var ways := FloorGrid.lines(inside, area, i)
+		for other: Rect2 in others:
+			var apart := maxf(other.position[1 - i] - area.end[1 - i], area.position[1 - i] - other.end[1 - i])
+			if apart < 0.0:
+				ways.append_array([other.end[i] + BESIDE - area.position[i], other.position[i] - BESIDE - area.end[i]])
+			elif apart < NEXT_TO:
+				ways.append_array([other.get_center()[i] - area.get_center()[i], other.position[i] - area.position[i], other.end[i] - area.end[i]])
+		ways = ways.filter(func(way): return way > walls[0] - 0.001 and way < walls[1] + 0.001)  # not into a wall
+		for way: float in ways:
+			if absf(way) < absf(by[i]):
+				by[i] = way
+		for wall: float in walls:
+			if absf(wall) < TO_WALL if is_machine else absf(wall) < TO_WALL and absf(wall) * 0.25 < absf(middle[i]):
+				by[i] = wall
+	return by
 
 
-## Counters that were put down between the squares, before there were any, move to them: all those of a row together, if there is room.
+## What stands in a room, besides what is held.
+func stands_in(in_hall: bool) -> Array:
+	return _pieces.keys().filter(func(piece): return piece != _held and _in_hall(piece) == in_hall and (in_hall or _in_kitchen(piece)) and _pieces[piece].nodes[0][0].visible).map(_footprint)
+
+
+## What was put down between the squares, before there were any, moves to them, if there is room: machines one by one, counters with all those of their row.
 func _onto_squares() -> void:
+	for piece: String in _pieces:
+		if _in_kitchen(piece) and not _is_counter(piece) and _pieces[piece].nodes[0][0].visible:
+			var was: Array = _pieces[piece].place
+			_place(piece, _snapped(piece, was))
+			if not _has_place(piece):
+				_place(piece, was)
 	var rows := {}
 	for piece: String in _counters_there():
 		var place: Array = _pieces[piece].place
@@ -1590,10 +1617,11 @@ func what_stands() -> Array:
 	return out + game.decor.floor_taken()
 
 
-## Each room, and where nothing more can stand in it, besides what this cook holds. Cooks are not looked at.
+## Each room, what must stay free in it, where something stands besides what this cook holds, and how far what must stay free can go into a square. Cooks are not looked at.
 func floors() -> Array:
 	var there: Array = _pieces.keys().filter(func(piece): return piece != _held and _pieces[piece].nodes[0][0].visible).map(_footprint) + game.decor.floor_taken()
-	return [[room(false), _keep_free(false) + there], [room(true).merge(_line()), _keep_free(true) + there + ([] if _held in HALL_THINGS else _for_kids())], [_yard(), game.canteen.hall.playground.keep_free() + there], [_stock_room(), _stock_free() + there]]
+	return [[room(false), _keep_free(false), there, FloorGrid.OVER], [room(true).merge(_line()), _keep_free(true) + ([] if _held in HALL_THINGS else _for_kids()), there, FloorGrid.OVER_TABLES],
+		[_yard(), game.canteen.hall.playground.keep_free(), there, FloorGrid.OVER_TABLES], [_stock_room(), _stock_free(), there, FloorGrid.OVER]]
 
 
 ## For decor of this height.
@@ -1623,7 +1651,7 @@ func _things_on_floor() -> Array:
 
 
 func _in_the_way(piece: String) -> bool:
-	return (game.canteen.hall.playground.keep_free() if _in_yard(piece) else _stock_free() if _in_stock(piece) else _keep_free(_in_hall(piece), piece) + (_for_kids() if _in_hall(piece) and not piece in HALL_THINGS else [])).any(func(free): return _footprint(piece).grow(-0.02).intersects(free))
+	return (game.canteen.hall.playground.keep_free() if _in_yard(piece) else _stock_free() if _in_stock(piece) else _keep_free(_in_hall(piece), piece) + (_for_kids() if _in_hall(piece) and not piece in HALL_THINGS else [])).any(func(free): return _footprint(piece).grow(-FloorGrid.OVER - 0.03 if _is_counter(piece) else -0.02).intersects(free))  # a counter goes wherever its square is not red
 
 
 func _furniture_floor() -> Array:

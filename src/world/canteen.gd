@@ -441,15 +441,15 @@ func _add_station(s: Array) -> void:
 
 
 func _build_floors_and_ceiling() -> void:
-	var ceiling := Blocks.solid(self, Vector3(14.6, 0.2, 18.6), Vector3(0, 3.1, -3), Palette.CEILING)
+	var ceiling := Blocks.solid(self, Vector3(14.6, 0.2, 19.0), Vector3(0, 3.1, -2.8), Palette.CEILING)
 	(ceiling.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for each: Array in [["floor_hall", floor_look], ["floor_kitchen", _kitchen_floor], ["floor_stock", _stock_floor], ["floor_power", _power_floor], ["walls_kitchen", _kitchen_walls], ["walls_hall", hall_walls], [StockWalls.PIECE, _stock_walls]]:
 		add_child(each[1])
 		game.layout.add_styled(each[0], each[1])
-	var under := Blocks.solid(self, Vector3(14, 0.2, 18), Vector3(0, -0.1, -3), Palette.HALL_FLOOR)
+	var under := Blocks.solid(self, Vector3(14, 0.2, 18.4), Vector3(0, -0.1, -2.8), Palette.HALL_FLOOR)
 	under.set_meta(FloorLook.PIECE, "floor_hall")
 	(under.get_child(0) as MeshInstance3D).material_override = floor_look.material
-	_kitchen_floor.lay(self, Vector3(14, 0.02, 9), Vector3(0, 0.01, 1.5), "floor_kitchen")
+	_kitchen_floor.lay(self, Vector3(14, 0.02, 9.4), Vector3(0, 0.01, 1.7), "floor_kitchen")
 
 
 func _build_walls() -> void:
@@ -458,7 +458,7 @@ func _build_walls() -> void:
 	# The doorways to the electrical room and to the delivery bay.
 	var power := Vector2(-ElectricalRoom.DOORWAY.x - ElectricalRoom.DOORWAY.y / 2.0, -ElectricalRoom.DOORWAY.x + ElectricalRoom.DOORWAY.y / 2.0)
 	var bay := Vector2(DeliveryBay.DOORWAY.x - DeliveryBay.DOORWAY.y / 2.0, DeliveryBay.DOORWAY.x + DeliveryBay.DOORWAY.y / 2.0)
-	for part: Array in [[-3.0, power.x, 0.0], [power.y, bay.x, 0.0], [power.x, power.y, ElectricalRoom.DOOR_HEIGHT], [bay.y, 6.3, 0.0], [bay.x, bay.y, DeliveryBay.DOOR_HEIGHT]]:  # along z, and from which height
+	for part: Array in [[-3.0, power.x, 0.0], [power.y, bay.x, 0.0], [power.x, power.y, ElectricalRoom.DOOR_HEIGHT], [bay.y, 6.65, 0.0], [bay.x, bay.y, DeliveryBay.DOOR_HEIGHT]]:  # along z, and from which height
 		_kitchen_walls.wall(self, Vector3(0.3, 3.0 - part[2], part[1] - part[0]), Vector3(-7.15, (3.0 + part[2]) / 2.0, (part[0] + part[1]) / 2.0))
 	# The middle wall, open above the counter, with a wide doorway on the left:
 	# cooks go through it to clear the tables. Its hall side is apricot.
@@ -473,5 +473,5 @@ func _build_walls() -> void:
 ## Soft shade where the walls meet the floor.
 func _shade_corners() -> void:
 	Shapes.shadow(self, Vector2(14, 0.1), Vector3(0, Blocks.HALL_FLOOR, -11.95), 0.5, 0.3)
-	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(-6.95, Blocks.KITCHEN_FLOOR, 1.5), 0.5, 0.3)
+	Shapes.shadow(self, Vector2(0.1, 9.3), Vector3(-6.95, Blocks.KITCHEN_FLOOR, 1.7), 0.5, 0.3)
 	Shapes.shadow(self, Vector2(0.1, 8.9), Vector3(-6.95, Blocks.HALL_FLOOR, -7.5), 0.5, 0.3)

@@ -55,7 +55,9 @@ func _use(peer: int, hand) -> void:
 		return
 	if _can_open():
 		if hand == null or Items.is_type(hand, "dolly"):
+			var machine: String = game.service.new_machine()
 			game.service.open_box()
+			game.hands.show_unpacked(peer, machine)
 	elif hand == null:
 		game.stations.dolly.use(peer)
 

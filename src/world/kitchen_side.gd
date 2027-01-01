@@ -10,7 +10,7 @@ const StockRoom = preload("res://src/world/stock_room.gd")
 const ServingLine = preload("res://src/world/serving_line.gd")
 
 const FULL := 7.0  # x of the right wall once the kitchen has its full size
-const DEEP := 5.95  # z of the back wall then
+const DEEP := 6.27  # z of the back wall then
 const LEFT := -7.0
 const FRONT := -2.85
 const FRONT_WALL := 4.0  # x: from here on, the front wall is in canteen.gd
@@ -50,7 +50,7 @@ func _side(from: float, to: float, above := 0.0) -> void:
 func _behind() -> void:
 	var wide := right - LEFT
 	var x := (LEFT + right) / 2.0
-	var z := maxf(back, 6.0) if is_deep() else back
+	var z := back + 0.05 if is_deep() else back
 	wall_look.wall(self, Vector3(wide + 0.3, HIGH, 0.3), Vector3(x + 0.15, HIGH / 2.0, z + 0.15))
 	wall_look.face(self, Vector3(wide, 1.6, 0.05), Vector3(x, 0.8, z - 0.02))
 	Shapes.rbox(self, Vector3(wide, 0.1, 0.03), Vector3(x, 0.05, z - 0.04), Palette.STEEL_DARK, 0.01)  # baseboard

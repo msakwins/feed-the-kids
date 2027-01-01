@@ -97,6 +97,18 @@ func open(yes: bool) -> void:
 	_show()
 
 
+## Opened on one thing, the one that E takes.
+func open_on(what: String) -> void:
+	visible = true
+	_kind = 0
+	_chosen = what
+	open(true)
+	var i := _things().find_custom(func(thing): return thing[0] == what)
+	await get_tree().process_frame
+	if i >= 0 and i < _cards.get_child_count():
+		_scroll.ensure_control_visible(_cards.get_child(i))
+
+
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event.is_pressed():
 		return

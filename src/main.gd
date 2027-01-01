@@ -58,6 +58,7 @@ const PauseMenu = preload("res://src/ui/pause_menu.gd")
 signal loaded
 
 const STATION_REFRESH := 0.1
+const BOX_GOES := 1.5  # seconds an unpacked box stays there (art/big_box.gd)
 
 var is_loaded := false
 var in_game := false
@@ -234,7 +235,7 @@ func _keys() -> void:
 	if layout.editing:
 		if on_a_screen():
 			return
-		if layout.keys(network.local_player.target()) or _from_shop and not layout.is_carrying():  # what was bought is in its place
+		if layout.keys(network.local_player.target()) or _from_shop and not layout.is_carrying() and not hud.inventory.is_open:  # what was bought is in its place
 			layout.end()
 		return
 	if service.started:
@@ -358,6 +359,14 @@ func arrange_with(take: Callable) -> void:
 	_arrange_kitchen()
 	_from_shop = true
 	take.call()
+
+
+## The inventory opens on a machine that was just unpacked, once its box is gone: the cook can put it down at once.
+func show_in_inventory(machine: String) -> void:
+	await get_tree().create_timer(BOX_GOES).timeout
+	if not service.started or layout.editing or on_a_screen() or network.local_player == null or not machine in layout.new_ones():
+		return
+	arrange_with(func(): hud.inventory.open_on(machine))
 
 
 ## The canteen of that save: its days, its money, its kitchen.

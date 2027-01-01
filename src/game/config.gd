@@ -38,13 +38,13 @@ const STARS_FROM := [2, 4, 6, 8, 10]  # the first one can come on that day, the 
 ## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `machines`: from that many of the MACHINES on, a smaller kitchen has no room;
 ## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
-## Every room is a whole number of squares (floor_grid.gd): kitchens of 12 x 9, 14 x 10 and 18 x 12, halls of 15, 17 and 28 x 12.
+## Every room is a whole number of squares (floor_grid.gd): kitchens of 12 x 10, 14 x 11 and 18 x 13, halls of 15, 17 and 28 x 12.
 const KITCHENS := [
-	{"machines": 0, "right": 1.4, "back": 3.85, "hall": 3.5, "tables": 2,
-		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.1], "dishwasher": [-3.95, 3.4, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
-	{"machines": 3, "right": 2.8, "back": 4.55, "hall": 4.9, "tables": 4,
-		"homes": {"fridge": [-4.95], "grill": [-3.4], "pot": [-1.95], "oven": [-0.9], "fryer": [0.45], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
-	{"machines": 9, "right": 5.6, "back": 5.95, "hall": 4.9, "tables": 4, "homes": {}},
+	{"machines": 0, "right": 1.4, "back": 4.17, "hall": 3.5, "tables": 2,
+		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.125], "dishwasher": [-4.025, 3.72, 0], "grill": [-2.8], "pot": [-1.575], "fryer": [-0.35]}},
+	{"machines": 3, "right": 2.8, "back": 4.87, "hall": 4.9, "tables": 4,
+		"homes": {"fridge": [-5.075], "grill": [-3.5], "pot": [-1.925], "oven": [-0.7], "fryer": [0.7], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
+	{"machines": 9, "right": 5.6, "back": 6.27, "hall": 4.9, "tables": 4, "homes": {"fridge": [-4.725], "grill": [-2.8], "pot": [-1.225], "oven": [0.0], "fryer": [1.4]}},
 ]
 
 ## The menus of a week for the MACHINES a kitchen has, when there are not all of them yet. The last one to come is used every day.

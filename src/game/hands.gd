@@ -337,6 +337,17 @@ func _push() -> void:
 		_pushed.rpc(peer, other)
 
 
+## Host: this cook took a new machine out of its box, and sees where it went.
+func show_unpacked(peer: int, machine: String) -> void:
+	_unpacked.rpc(peer, machine)
+
+
+@rpc("authority", "call_local", "reliable")
+func _unpacked(peer: int, machine: String) -> void:
+	if peer == game.network.my_id():
+		game.show_in_inventory(machine)
+
+
 @rpc("authority", "call_local", "reliable")
 func _pushed(peer: int, other: int) -> void:
 	pushes[peer] = Time.get_ticks_msec()

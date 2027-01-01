@@ -9,6 +9,8 @@ const EVEN := Color(0.2, 0.5, 0.8, 0.2)  # one square out of two
 const TAKEN := Color(0.95, 0.35, 0.3, 0.42)
 const HIGH := 0.034
 const EDGE := 0.02  # something that only touches the side of a square does not take it
+const OVER := 0.15  # what must stay free takes whole squares, all those it goes into farther than this…
+const OVER_TABLES := 0.35  # …where things do not stand on the squares
 
 var layout: Node
 var _drawn := []  # what it was drawn for
@@ -43,23 +45,26 @@ func _draw_rooms() -> void:
 	_colors.clear()
 	for floor_there: Array in layout.floors():
 		var room: Rect2 = floor_there[0]
-		var taken: Array = floor_there[1].filter(room.intersects).map(room.intersection)
+		var xs := _edges(room.position.x, room.end.x)
+		var ys := _edges(room.position.y, room.end.y)
+		var taken: Array = floor_there[2].filter(room.intersects).map(room.intersection)
+		var free := []
+		for i in xs.size() - 1:
+			for j in ys.size() - 1:
+				var cell := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+				var over: Vector2 = (Vector2.ONE * floor_there[3]).min(cell.size * 0.45)
+				if floor_there[1].any(cell.grow_individual(-over.x, -over.y, -over.x, -over.y).intersects):
+					taken.append(cell)
+				elif (i + j) % 2 == 0:
+					free.append(cell)
 		_fill(taken)
-		var many := squares(room)
-		var from := corner(room)
-		for i in many.x:
-			for j in many.y:
-				var cell := Rect2(from + Vector2(i, j) * CELL, Vector2.ONE * CELL)
-				if i == many.x - 1:  # the last ones go on to the wall
-					cell.end.x = room.end.x
-				if j == 0:
-					cell = cell.expand(Vector2(cell.position.x, room.position.y))
-				if (i + j) % 2 == 0 and not taken.any(cell.grow(-EDGE).intersects):
-					_square(cell, HIGH, EVEN)
-		for i in many.x + 1:
-			_square(Rect2((from.x + i * CELL if i < many.x else room.end.x) - 0.01, room.position.y, 0.02, room.size.y), HIGH + 0.002, LINE)
-		for j in many.y + 1:
-			_square(Rect2(room.position.x, (from.y + j * CELL if j > 0 else room.position.y) - 0.01, room.size.x, 0.02), HIGH + 0.002, LINE)
+		for cell: Rect2 in free:
+			if not taken.any(cell.grow(-EDGE).intersects):
+				_square(cell, HIGH, EVEN)
+		for x: float in xs:
+			_square(Rect2(x - 0.01, room.position.y, 0.02, room.size.y), HIGH + 0.002, LINE)
+		for y: float in ys:
+			_square(Rect2(room.position.x, y - 0.01, room.size.x, 0.02), HIGH + 0.002, LINE)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _corners
@@ -67,6 +72,12 @@ func _draw_rooms() -> void:
 	var all := ArrayMesh.new()
 	all.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh = all
+
+
+## Whole squares from wall to wall. Those of the kitchen are all of CELL, its walls stand where they end; in the other rooms they are a little smaller or larger.
+func _edges(from: float, to: float) -> Array:
+	var many := roundi((to - from) / CELL)
+	return range(many + 1).map(func(i): return lerpf(from, to, i / float(many)))
 
 
 ## How many squares fit in a room…
@@ -77,6 +88,24 @@ static func squares(room: Rect2) -> Vector2i:
 ## …and where the first one is.
 static func corner(room: Rect2) -> Vector2:
 	return Vector2(room.position.x, room.end.y - squares(room).y * CELL)
+
+
+## How far `area` has to move to be in the middle of as many half squares as it needs.
+static func onto(room: Rect2, area: Rect2) -> Vector2:
+	var by := Vector2.ZERO
+	for i in 2:
+		var all := 2 * roundi(room.size[i] / CELL)
+		var half := room.size[i] / all
+		var many := clampi(ceili(area.size[i] / half - 0.03), 1, all)
+		var first := clampi(roundi((area.get_center()[i] - room.position[i]) / half - many / 2.0), 0, all - many)
+		by[i] = room.position[i] + (first + many / 2.0) * half - area.get_center()[i]
+	return by
+
+
+## The same along x (0) or z (1) for one of its sides to be on the closest line of the squares.
+static func lines(room: Rect2, area: Rect2, axis: int) -> Array:
+	var cell := room.size[axis] / roundi(room.size[axis] / CELL)
+	return [area.position[axis], area.end[axis]].map(func(side): return room.position[axis] + roundf((side - room.position[axis]) / cell) * cell - side)
 
 
 ## All of these places, each bit of floor once.
