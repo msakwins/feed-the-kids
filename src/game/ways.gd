@@ -97,6 +97,10 @@ func _is_open(cell: Vector2i, way: Vector2i) -> bool:
 	return range(1, GO_BY + 1).all(func(i): return _is_free(cell + way * i))
 
 
+func is_free(at: Vector3) -> bool:
+	return _is_free(_cell(Vector2(at.x, at.z)))
+
+
 ## Is there a way to exactly there?
 func leads(from: Vector3, to: Vector3) -> bool:
 	var goal := _cell(Vector2(to.x, to.z))

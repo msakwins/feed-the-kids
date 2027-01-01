@@ -21,9 +21,9 @@ const ROOM := Rect2(-7.0, -2.83, 14.0, 8.78)  # x and z, what the places in cant
 const HALL := Rect2(-7.0, -12.0, 14.0, 7.3)  # with its right wall at HALL_RIGHT
 const HALL_RIGHT := 7.0
 const LINE_ENDS := 2.3  # x, in the big school: kids wait and walk along the serving counter, not along the wall after it
-const HALL_LINE := Rect2(-7.0, -4.7, 14.0, 1.52)  # the rest of it, along the serving counter: only for kids
+const HALL_LINE := Rect2(-7.0, -4.54, 14.0, 1.36)  # two squares along the serving counter: only for kids
 const HALL_REACH := 12.0  # tables can be placed from the kitchen
-const HALL_FREE := [Rect2(-7.0, -5.9, 7.0, 3.0), Rect2(-7.0, -12.0, 2.2, 2.3), Rect2(-5.1, -11.6, 2.6, 1.85)]
+const HALL_FREE := [Rect2(-7.0, -4.54, 7.0, 1.64), Rect2(-7.0, -12.0, 2.2, 2.3), Rect2(-5.1, -11.6, 2.6, 1.85)]
 # In front of the toilets and of the painting (its middle is at z = 0 here): x is from the right wall.
 const BY_TOILETS := Rect2(-1.4, -10.1, 1.4, 1.5)
 const BY_PAINTING := Rect2(-1.0, -0.7, 1.0, 1.4)
@@ -1216,7 +1216,7 @@ func _reach_all(taken: Array) -> bool:
 	ways.furnish(taken)
 	var seats := Seats.new()
 	seats.furnish(_hall_tables.filter(func(table): return table.visible).map(func(table): return table.global_transform))
-	var stops: Array = seats.all().map(Seats.floor_spot) + [in_place("water", Config.TAP), in_place("water", Config.CARAFE_RACK), in_place("cold_1", Vector2(0, Config.BUFFET_STOP))]
+	var stops: Array = seats.all().map(Seats.floor_spot) + [in_place("water", Config.TAP), in_place("water", Config.CARAFE_RACK), in_place("cold_1", Vector2(0, Config.BUFFET_STOP)), game.kids.place_in_line(0), game.kids.place_in_line(game.kids.ROW - 1)]
 	return stops.all(func(stop): return ways.can_reach(Config.ENTRANCE, stop))
 
 

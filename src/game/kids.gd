@@ -24,6 +24,7 @@ signal changed(kid: Node3D, what: String)  # "hurt", "healed", "undecided", "fig
 const BY_TRAYS := 3
 const BY_CUTLERY := 2  # and the glasses
 const BY_STARTERS := 1
+const ROWS := 5
 const ROW := 7  # kids in each row of the line
 const APART := 0.75  # metres between them, behind those who help themselves (Config.LINE_X)
 const ORDERS := 3  # how many at the front of the line show what they want; the others still think
@@ -44,6 +45,7 @@ var fallen: Array = []  # on the floor, their meal too
 var seats := Seats.new()
 var mirrors := {}  # kid id -> mirror kid (friends' games)
 var ways := Ways.new()
+var _places := []  # of the line, for the furniture that is there
 var carafes := []  # glasses of water left on each table, or AWAY, or NONE
 var _used := {}  # table -> the empty carafe left there
 var _tables: Array = []  # those of the hall that are there
@@ -56,6 +58,7 @@ func furnish(tables: Array, taken: Array) -> void:
 	_tables = tables
 	seats.furnish(tables.map(func(table): return table.global_transform))
 	ways.furnish(taken)
+	_places.clear()
 	_empty_carafes()
 
 
@@ -283,15 +286,25 @@ func _line_up() -> void:
 			continue
 		last = maxi(maxi(i, last + 1), _stop_of(queue[i]))
 		queue[i].slot = last
-		var row := int(last / float(ROW))
-		var col := last % ROW if row % 2 == 0 else ROW - 1 - last % ROW
-		var place := Vector3(Config.LINE_X[col] if col < BY_TRAYS else Config.LINE_X[BY_TRAYS] - (col - BY_TRAYS) * APART, 0, AT_COUNTER - row * 1.3)
+		var place := place_in_line(last)
 		if queue[i].state == "strike" and queue[i].position.distance_to(place) < 0.35:
 			continue
 		if queue[i].position.distance_to(place) < FAR:
 			queue[i].go("queue", [place])
 		else:
 			_walk(queue[i], "queue", [place])
+
+
+## Along the serving counter, then back and forth behind, where no furniture stands.
+func place_in_line(slot: int) -> Vector3:
+	if _places.is_empty():
+		for i in ROW * ROWS:
+			var row := int(i / float(ROW))
+			var col := i % ROW if row % 2 == 0 else ROW - 1 - i % ROW
+			var place := Vector3(Config.LINE_X[col] if col < BY_TRAYS else Config.LINE_X[BY_TRAYS] - (col - BY_TRAYS) * APART, 0, AT_COUNTER - row * 1.3)
+			if row == 0 or ways.is_free(place):
+				_places.append(place)
+	return _places[mini(slot, _places.size() - 1)]
 
 
 ## Sends a kid from place to place, around the tables. `last`: a seat, where furniture stands.
