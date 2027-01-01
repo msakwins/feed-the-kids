@@ -24,6 +24,8 @@ const BASKET_DOWN := 0.035  # the fries float half out of the oil
 const DRIP_TIME := 1.8
 const ARM := Vector3(0, 0.02, 0.36)  # from the middle of the top
 const HANDLE := Vector3(0, 0.16, 0.21)  # where it holds a basket
+const WAITS := 3.0  # seconds for the rest of what goes in, before the arm puts half full baskets in the oil
+const PLUNGES := 0.8  # when they are full
 const LIFT_TIME := 0.9  # for each basket
 
 var _baskets: Array[Node3D] = []
@@ -36,6 +38,8 @@ var _heights := [BASKET_UP, BASKET_UP]
 var _speeds := [0.0, 0.0]
 var _arm: FryArm  # once it is bought
 var _clock := 0.0
+var _since := 0.0  # seconds since something was put in the baskets
+var _had := 0
 
 
 func _init() -> void:
@@ -86,6 +90,21 @@ func _move_arm() -> void:
 	_arm.visible = game.robots.has("fry_arm")
 	var i := mini(_baskets.size() - 1, int(timer / LIFT_TIME))
 	_arm.goal = _baskets[i].position + _baskets[i].get_parent().position + HANDLE - _arm.position if state == "ready" else FryArm.REST
+
+
+## Host: the improved arm starts it, once nobody puts more in.
+func _plunge(delta: float) -> void:
+	if state != "loaded" or count != _had:
+		_since = 0.0
+		_had = count if state == "loaded" else 0
+		return
+	if not game.network.is_host() or not game.robots.has("fry_arm") or not game.robots.is_better("fry_arm") or not works():
+		return
+	_since += delta
+	if _since >= (PLUNGES if count >= holds() else WAITS):
+		state = "cooking"
+		timer = 0.0
+		refresh()
 
 
 func _is_down(i: int) -> bool:
@@ -142,6 +161,7 @@ func _process(delta: float) -> void:
 	var hot: bool = (is_running() or is_burnt()) and works()
 	_clock += delta
 	_move_arm()
+	_plunge(delta)
 	# Baskets slide down into the oil and back up, without a bounce.
 	var step := minf(delta, 0.03)
 	for i in _baskets.size():

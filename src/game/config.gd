@@ -289,7 +289,7 @@ const STARTERS_FROM := 10  # the third one
 const SHOP_DAYS := {
 	"counters": 2, "plates": 2, "glasses": 2, "trays": 2, "grill_2": 3, "prep_board_2": 3, "mixer_2": 4, "cutter_2": 5, "pantry_2": 3, "table": 3, "trolley_2": 5, "pot_2": 10,  # equipment
 	"school_2": 5, "school_3": 20, "grill": 10, "pot": 10, "fryer": 15, "oven": 15,  # a bigger school, and better machines
-	"sweeper": 5, "hauler": 6, "washer": 7, "water": 9, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18,  # robots
+	"sweeper": 5, "hauler": 6, "washer": 7, "carrier": 11, "refiller": 13, "saver": 15, "fry_arm": 18,  # robots
 }
 const TROUBLES := ["inspector", "allergies", "breaks", "strike", "cuts", "power", "fights"]  # sure to happen on their first day…
 const QUIETER := 0.4  # …when the others happen that much less
@@ -311,17 +311,23 @@ const TIP := 2  # from a kid who got a plaster
 const ROBOTS := {
 	"sweeper": {"name": "Robot ménage", "price": 200, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
 	"washer": {"name": "Robot vaisselle", "price": 250},
-	"water": {"name": "Robot eau", "price": 250, "home": Vector3(7.5, 0.004, -3.85), "small": Vector3(-1.97, 0.004, -11.35)},
 	"carrier": {"name": "Robot livraison", "price": 250},
 	"refiller": {"name": "Robot toilettes", "price": 250},
 	"saver": {"name": "Robot cuistot", "price": 250},
-	"firefighter": {"name": "Robot pompier", "price": 250},
 	"fry_arm": {"name": "Robot friteuse", "price": 250},
 	"hauler": {"name": "Robot plateaux", "price": 250, "home": Vector3(6.6, 0.004, -3.85), "small": Vector3(-0.3, 0.004, -11.35)},
 }
-## What the shop does to a robot that is there. `was` and `now`: how many portions of a dish it makes at once.
+## Not in the game until there is something better for them to do (src/robots/water.gd, firefighter.gd). Who bought one gets this back.
+const ROBOTS_SET_ASIDE := {"water": 250, "firefighter": 250}
+## What the shop does to the robots that are there. `does`: [picture, words, before, after], as src/robots do it.
 const ROBOT_UPGRADES := {
-	"saver": {"levels": [{"price": 200, "was": 4, "now": 8}]},
+	"sweeper": {"levels": [{"price": 150, "text": "Nettoie plus vite"}], "does": ["clock", "Par tache", "3 s", "1,5 s"]},
+	"washer": {"levels": [{"price": 200, "text": "Lave plus vite"}], "does": ["clock", "Par assiette", "3,2 s", "1,6 s"]},
+	"carrier": {"levels": [{"price": 200, "text": "Porte plus de caisses"}], "does": ["deliveries", "Caisses", "3", "5"]},
+	"refiller": {"levels": [{"price": 150, "text": "Recharge plus tôt"}], "does": ["toilet_paper", "Recharge à", "1/4", "1/2"]},
+	"saver": {"levels": [{"price": 200, "text": "Cuisine plus de portions"}], "does": ["at_dish", "Portions", "4", "8"]},
+	"fry_arm": {"levels": [{"price": 200, "text": "Plonge aussi les paniers"}], "does": ["at_fryer", "Plonge", "Non", "Oui"]},
+	"hauler": {"levels": [{"price": 150, "text": "Vide plus vite"}], "does": ["clock", "Par plateau", "0,6 s", "0,3 s"]},
 }
 const SWEEPERS := ["sweeper", "sweeper_2", "sweeper_3"]  # one for each room: the dining hall, the kitchen and the toilets
 const ROBOT_REACH := 0.95  # how far a robot can be from what it cleans or takes

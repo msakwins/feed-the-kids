@@ -33,6 +33,8 @@ func show_day(level: int, owned: Array, recipes: Variant, strike := "", alone :=
 		_lines.queue_free()
 	_lines = Shapes.pivot(self, Vector3(0, 0, -0.03))
 	var dishes := Steps.dishes(level, owned, recipes, alone).filter(func(dish): return Steps.IN_SHORT.has(dish))
+	if strike == "fries":  # made from potatoes: the name of its line
+		strike = "fresh_fries"
 	if strike != "":
 		dishes = [strike] + dishes.filter(func(dish): return dish != strike and not dish in Config.VEGETABLES)
 	var longest := 0

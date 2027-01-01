@@ -4,6 +4,7 @@ extends "res://src/robots/robot.gd"
 
 
 const LOW := {"soap": 2, "paper_1": 1, "paper_2": 1}  # how many kids can still use it
+const SOONER := {"soap": 4, "paper_1": 2, "paper_2": 2}  # the same once it is improved: half
 const DOOR := 0.5  # seconds for the door of a cabin to open
 const PUTS := 0.8
 const NEAR_DOOR := 1.2  # a cook in the cabin, or in its door
@@ -25,7 +26,7 @@ func _think(delta: float) -> void:
 		return
 	for kind: String in LOW:
 		var it: Node3D = game.stations[kind]
-		if not game.service.happens("toilets") or it.count > LOW[kind]:
+		if not game.service.happens("toilets") or it.count > (SOONER if is_better("refiller") else LOW)[kind]:
 			continue
 		if kind == "soap":
 			var place := before(it, 0.62)

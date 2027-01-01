@@ -24,6 +24,8 @@ const TRUCK_BACK := -12.95  # x of its tail lift: no farther
 const WIDE := 0.33  # half of the widest robot, with its corners
 const TOWED := 0.43  # half of a trolley it pulls
 const IN_TOILETS := 0.24  # the same there, where only small ones go
+const IN_CORNER := 0.2  # the same for the toilet robot, which lives in a corner behind the shelves…
+const FINE := 0.1  # …and looks for its way more closely
 const PROBE := 0.4  # how high something must be in the way
 const PARKED := 0.12  # how far a trolley moves before its place is looked at again
 const SETTLE := 3  # frames before what moved can be found
@@ -106,6 +108,11 @@ func has(kind: String) -> bool:
 	return kind in owned
 
 
+## Did the shop improve it? The cleaning robots are improved together.
+func is_better(kind: String) -> bool:
+	return game.layout.upgrades.get(kind, 0) > 0
+
+
 func reset() -> void:
 	look_again()
 	for robot: Robot in _moving.values():
@@ -184,8 +191,8 @@ func _look() -> void:
 	for kind: String in _trolleys() + ["truck", "cabin_1", "cabin_2"]:
 		query.exclude += [game.stations[kind].get_rid()]
 	var space := get_world_3d().direct_space_state
-	var is_taken := func(at: Vector3, wide := WIDE) -> bool:
-		query.shape.radius = IN_TOILETS if game.canteen.hall.toilets.holds(at) else wide
+	var is_taken := func(at: Vector3, wide := WIDE, in_toilets := IN_TOILETS) -> bool:
+		query.shape.radius = in_toilets if game.canteen.hall.toilets.holds(at) else wide
 		query.transform.origin = at + Vector3(0, maxf(PROBE, wide + 0.03), 0)  # not in the floor
 		return not space.intersect_shape(query, 1).is_empty()
 	var right: float = game.layout.kitchen_right()
@@ -195,8 +202,8 @@ func _look() -> void:
 	if has("hauler"):
 		_wide_ways.block(func(at: Vector3) -> bool: return not _is_inside(at, right, back, hall_right) or is_taken.call(at, TOWED))
 	var toilets: Node3D = game.canteen.hall.toilets
-	_washroom = Ways.new(toilets.floor_area())
-	_washroom.block(func(at: Vector3) -> bool: return not toilets.is_before_cabins(at) or is_taken.call(at))
+	_washroom = Ways.new(toilets.floor_area(), FINE)
+	_washroom.block(func(at: Vector3) -> bool: return not toilets.is_before_cabins(at) or is_taken.call(at, WIDE, IN_CORNER))
 
 
 ## In a room, or on the way to the truck.

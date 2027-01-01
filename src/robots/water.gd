@@ -11,7 +11,11 @@ const WATER := Color(0.5, 0.75, 0.9)
 
 func reset() -> void:
 	super()
-	_left = FILLS
+	_left = _fills()
+
+
+func _fills() -> float:
+	return FILLS / (2.0 if is_better("water") else 1.0)
 
 
 func _think(delta: float) -> void:
@@ -23,14 +27,14 @@ func _think(delta: float) -> void:
 		if not place.is_finite():
 			continue
 		if not is_by(place):
-			_left = FILLS
+			_left = _fills()
 			go(place)
 			return
 		is_working = true
 		look_at_place(at)
 		_left -= delta
 		if _left <= 0.0:
-			_left = FILLS
+			_left = _fills()
 			game.kids.fill_carafe(i)
 		return
 	is_working = false

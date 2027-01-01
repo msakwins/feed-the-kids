@@ -36,6 +36,8 @@ var _machine := ""  # the one whose details are shown
 var _tabs := {}
 var _things: HFlowContainer
 var _scroll: ScrollContainer
+var _list: ScrollContainer  # the machines and robots that can be improved…
+var _list_at := 0  # …and how far it is scrolled
 var _savings: Label
 var _built := false
 var _is_old := false  # what it shows changed
@@ -146,10 +148,6 @@ func _show_page(page: String) -> void:
 			for kind: String in Config.ROBOTS.keys():
 				var robot: Dictionary = Config.ROBOTS[kind]
 				var there: int = game.robots.sweepers().size() if kind == "sweeper" else 0
-				var better: Dictionary = game.layout.next_of(Config.ROBOT_UPGRADES, game.layout.upgrades, kind) if Config.ROBOT_UPGRADES.has(kind) and game.robots.has(kind) else {}
-				if not better.is_empty():
-					_thing(kind, robot.name, "%d › %d" % [better.was, better.now], "price", better.price, true, func(): game.layout.buy_upgrade(kind), true)
-					continue
 				_thing(kind, robot.name, "%d / %d" % [there, Config.SWEEPERS.size()] if there > 0 else "", "price" if game.robots.next_of(kind) != "" else "" if there > 0 else "Acheté", robot.price, true,
 					func(): game.layout.buy_robot(kind), true)
 		"decor":  # what stands on the floor first
@@ -163,17 +161,47 @@ func _show_page(page: String) -> void:
 
 ## Those that are there and can be improved. The others take stars, never coins (unlock_screen.gd).
 func _machines() -> void:
-	var there := Config.UPGRADES.keys().filter(func(kind): return kind in Config.FIRST_MACHINES + game.service.owned)
+	var there := Config.UPGRADES.keys().filter(func(kind): return kind in Config.FIRST_MACHINES + game.service.owned) + Config.ROBOT_UPGRADES.keys().filter(game.robots.has)
 	if not _machine in there:
 		_machine = there[0]
 	var both := Kit.row(_things, 22)
-	var list := Kit.column(both, 12)
+	_list = ScrollContainer.new()
+	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list.custom_minimum_size = Vector2(MACHINE.x + 16, DETAILS.y)
+	both.add_child(_list)
+	var list := Kit.column(_list, 12)
 	list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	for kind: String in there:
 		_machine_card(list, kind)
 	for kind: String in STARS.keys().filter(func(one): return not one in game.service.owned and game.layout.upgrades.get(one, 0) == 0):
 		_star_card(list, kind)
 	_details(both, _machine)
+	_list.get_v_scroll_bar().value_changed.connect(func(value: float): _list_at = int(value))
+	_scroll_back.call_deferred(_list, _list_at)
+
+
+## Where the list was, once it is as long as before.
+func _scroll_back(list: ScrollContainer, to: int) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(list):
+		list.scroll_vertical = to
+
+
+func _name_of(kind: String) -> String:
+	return Config.ROBOTS[kind].name if Config.ROBOTS.has(kind) else Config.UPGRADES[kind].name
+
+
+func _upgrades_of(kind: String) -> Dictionary:
+	return Config.ROBOT_UPGRADES if Config.ROBOT_UPGRADES.has(kind) else Config.UPGRADES
+
+
+func _picture(parent: Node, kind: String, size: int) -> void:
+	if Config.ROBOTS.has(kind):
+		Kit.photo(parent, kind, Vector2.ONE * size)
+		return
+	var icon := Icon.new("at_" + kind, size)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(icon)
 
 
 ## One to win with stars: never sold.
@@ -197,7 +225,7 @@ func _machine_card(parent: Node, kind: String) -> void:
 	card.custom_minimum_size = MACHINE
 	var row := Kit.row(card, 14)
 	row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	row.add_child(Icon.new("at_" + kind, 60))
+	_picture(row, kind, 60)
 	var words := Kit.column(row, 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_levels(row, words, kind)
@@ -211,9 +239,9 @@ func _machine_card(parent: Node, kind: String) -> void:
 
 ## What was already improved.
 func _levels(row: Node, words: Node, kind: String) -> void:
-	var machine: Dictionary = Config.UPGRADES[kind]
-	var next: Dictionary = game.layout.next_of(Config.UPGRADES, game.layout.upgrades, kind)
-	Kit.title(words, machine.name, 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var machine: Dictionary = _upgrades_of(kind)[kind]
+	var next: Dictionary = game.layout.next_of(_upgrades_of(kind), game.layout.upgrades, kind)
+	Kit.title(words, _name_of(kind), 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var text := Kit.label(words, next.get("text", machine.levels[-1].text), 15, Kit.SOFT_INK, true)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var pips := Kit.row(row, 5)
@@ -232,18 +260,16 @@ func _details(parent: Node, kind: String) -> void:
 	card.custom_minimum_size = DETAILS
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var column := Kit.column(card, 10)
-	var icon := Icon.new("at_" + kind, 104)
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(icon)
-	Kit.title(column, Config.UPGRADES[kind].name, 28)
-	var next: Dictionary = game.layout.next_of(Config.UPGRADES, game.layout.upgrades, kind)
+	_picture(column, kind, 104)
+	Kit.title(column, _name_of(kind), 28)
+	var next: Dictionary = game.layout.next_of(_upgrades_of(kind), game.layout.upgrades, kind)
 	var now := _does(kind, game.layout.upgrades.get(kind, 0))
 	var after := now if next.is_empty() else _does(kind, game.layout.upgrades.get(kind, 0) + 1)
 	for i in now.size():
 		_line(column, now[i], after[i][2])
 	if next.is_empty():
 		return
-	if not game.layout.is_for_sale(kind):
+	if not Config.ROBOTS.has(kind) and not game.layout.is_for_sale(kind):
 		var lock := Kit.row(column, 10)
 		lock.add_child(Icon.new("lock", 30))
 		Kit.title(lock, "Jour %d" % Config.SHOP_DAYS[kind], 24, Kit.SOFT_INK)
@@ -253,6 +279,9 @@ func _details(parent: Node, kind: String) -> void:
 
 ## [picture, words, how much] for each thing it can do better, improved that many times. How long food can wait depends on the difficulty.
 func _does(kind: String, times: int) -> Array:
+	if Config.ROBOT_UPGRADES.has(kind):
+		var does: Array = Config.ROBOT_UPGRADES[kind].does
+		return [[does[0], does[1], does[2 + times]]]
 	var levels: Array = Config.UPGRADES[kind].levels
 	var it: Dictionary = levels[times - 1] if times > 0 else {}
 	var out := []
@@ -327,8 +356,6 @@ func _thing(picture: String, title: String, detail: String, state: String, price
 		Kit.label(column, detail, 18, Kit.SOFT_INK)
 	var foot := Kit.row(column, 8)
 	foot.custom_minimum_size.y = SMALL_BUTTON.y if is_small else 60.0
-	if Config.ROBOT_UPGRADES.has(picture) and detail != "":
-		foot.add_child(Icon.new("at_dish", 26))
 	if is_small and detail != "":
 		Kit.title(foot, detail, 15, Kit.SOFT_INK)
 	if state == "stars":

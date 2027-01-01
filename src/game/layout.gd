@@ -220,6 +220,10 @@ func restore() -> void:
 		stored = file.get_value("kitchen", "stored", []).filter(func(piece): return piece in NEW_ONES or _is_counter(piece) or _is_table(piece) and int(piece) < tables)
 		game.robots.places = file.get_value("kitchen", "robot_places", {})
 		game.robots.owned = file.get_value("kitchen", "robots", [])
+		for kind: String in file.get_value("kitchen", "robots", []):
+			if Config.ROBOTS_SET_ASIDE.has(kind):
+				game.progress.refund(Config.ROBOTS_SET_ASIDE[kind])
+				save.call_deferred()
 		Materials.repaint(file.get_value("kitchen", "colors", 0))
 		_paint_all(file.get_value("kitchen", "paints", {}))
 		_style_all(file.get_value("kitchen", "styles", {}))

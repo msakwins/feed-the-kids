@@ -150,7 +150,7 @@ func _start() -> void:
 
 ## With its improvement, always 8 helpings: two of each pack for the dishes one pack makes 4 of.
 func _batches(food: String) -> int:
-	return 2 if game.layout.upgrades.get("saver", 0) > 0 and _makes(food) < Config.TRAY else 1
+	return 2 if is_better("saver") and _makes(food) < Config.TRAY else 1
 
 
 ## With one pack of each thing.

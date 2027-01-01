@@ -31,7 +31,7 @@ func _think(delta: float) -> void:
 	if not is_working:
 		_rest = 0.0
 		return
-	it.put_out(SPRAYS * delta)
+	it.put_out(SPRAYS * delta * (2.0 if is_better("firefighter") else 1.0))
 
 
 func _burning() -> Node3D:

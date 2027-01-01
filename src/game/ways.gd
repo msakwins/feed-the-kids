@@ -12,14 +12,16 @@ const SEARCH := 12  # cells around a taken place, to find a free one
 
 var _grid := AStarGrid2D.new()
 var _area: Rect2
+var _cell_size := CELL
 var _parked: Array[Vector2i] = []
 
 
-func _init(area := HALL) -> void:
+func _init(area := HALL, cell := CELL) -> void:
+	_cell_size = cell
 	_area = area
-	_grid.region = Rect2i(Vector2i.ZERO, Vector2i((_area.size / CELL).round()))
-	_grid.cell_size = Vector2.ONE * CELL
-	_grid.offset = _area.position + Vector2.ONE * CELL / 2.0
+	_grid.region = Rect2i(Vector2i.ZERO, Vector2i((_area.size / _cell_size).round()))
+	_grid.cell_size = Vector2.ONE * _cell_size
+	_grid.offset = _area.position + Vector2.ONE * _cell_size / 2.0
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.update()
 
@@ -54,7 +56,7 @@ func park(things: Array) -> void:
 		var half: Vector2 = Vector2(it[1].x, it[1].z) / 2.0 + Vector2.ONE * it[2]
 		var back: Transform3D = it[0].affine_inverse()
 		var middle := _cell(Vector2(it[0].origin.x, it[0].origin.z))
-		var far: int = ceili(half.length() / CELL)
+		var far: int = ceili(half.length() / _cell_size)
 		for x in range(-far, far + 1):
 			for y in range(-far, far + 1):
 				var cell := middle + Vector2i(x, y)
@@ -165,7 +167,7 @@ func _is_free(cell: Vector2i) -> bool:
 
 
 func _cell(at: Vector2) -> Vector2i:
-	return Vector2i(((at - _area.position) / CELL).floor())
+	return Vector2i(((at - _area.position) / _cell_size).floor())
 
 
 func _at(cell: Vector2i) -> Vector3:

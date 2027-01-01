@@ -8,6 +8,7 @@ const StockStation = preload("res://src/stations/stock_station.gd")
 
 const FAST := 1.6
 const AT_TRUCK := Vector3(-12.5, 0, 2.65)  # behind it, in the yard
+const MORE := 5  # crates at once, once it is improved
 const TAKES := 0.6  # seconds for each crate
 
 var crates := []  # each one [good, how many]
@@ -28,7 +29,7 @@ func _think(delta: float) -> void:
 		is_working = false
 		go_home()
 		return
-	if from != null and crates.size() < Config.ROBOT_CARRIES and (crates.is_empty() or is_working and not _is_unloading):
+	if from != null and crates.size() < (MORE if is_better("carrier") else Config.ROBOT_CARRIES) and (crates.is_empty() or is_working and not _is_unloading):
 		_fetch(from, delta)
 	else:
 		_put_away(delta)

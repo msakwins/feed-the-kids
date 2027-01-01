@@ -27,6 +27,10 @@ func _ways() -> Ways:
 	return game.robots.wide_ways()
 
 
+func _pace() -> float:
+	return 0.5 if is_better("hauler") else 1.0
+
+
 func _think(delta: float) -> void:
 	if cart == null:
 		_fetch()
@@ -40,7 +44,7 @@ func _think(delta: float) -> void:
 
 func _fetch() -> void:
 	is_working = false
-	_left = EACH
+	_left = EACH * _pace()
 	var it := _ready_one()
 	if it == null:
 		go_home()
@@ -106,11 +110,11 @@ func _is_there(it: Node3D) -> bool:
 func _empty(delta: float) -> void:
 	var bin: Node3D = game.stations.bin
 	if bin.is_full() or not _is_there(bin):
-		_left = EACH
+		_left = EACH * _pace()
 		return
 	_left -= delta
 	if _left <= 0.0:
-		_left = EACH if cart.to_scrape() > 1 else LOADS
+		_left = (EACH if cart.to_scrape() > 1 else LOADS) * _pace()
 		bin.count = mini(bin.count + 1, Config.BIN_HOLDS)
 		bin.refresh()
 		cart.scrape()
@@ -119,12 +123,12 @@ func _empty(delta: float) -> void:
 func _wash(delta: float) -> void:
 	var machine: Node3D = game.stations[game.layout.washer()]
 	if machine.room() == 0 or not _is_there(machine):
-		_left = LOADS
+		_left = LOADS * _pace()
 		return
 	_left -= delta
 	if _left > 0.0:
 		return
-	_left = LOADS
+	_left = LOADS * _pace()
 	var n: int = cart.take(machine.room()).n
 	if machine.kind == "sink":
 		machine.plates += n

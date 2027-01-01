@@ -58,6 +58,11 @@ func stand_home() -> void:
 	rotation.y = home_yaw
 
 
+## Did the shop improve this one?
+func is_better(kind: String) -> bool:
+	return game.robots != null and game.layout != null and game.robots.is_better(kind)
+
+
 ## Did it not start anything yet?
 func is_resting() -> bool:
 	return game.network.is_host() and _path.is_empty() and not is_working and not _went

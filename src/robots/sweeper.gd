@@ -10,7 +10,12 @@ var _brushes: Array[Node3D] = []
 func reset() -> void:
 	super()
 	job = -1
-	_left = Config.ROBOT_CLEANS
+	_left = _cleans()
+
+
+## Seconds for each mess.
+func _cleans() -> float:
+	return Config.ROBOT_CLEANS / (2.0 if is_better("sweeper") else 1.0)
 
 
 func _think(delta: float) -> void:
@@ -20,13 +25,13 @@ func _think(delta: float) -> void:
 		is_working = false
 		go_home()
 	elif not is_at(next.at):
-		_left = Config.ROBOT_CLEANS
+		_left = _cleans()
 		go(next.at)
 	else:
 		is_working = true
 		_left -= delta
 		if _left <= 0.0:
-			_left = Config.ROBOT_CLEANS
+			_left = _cleans()
 			if next.id == 0:
 				game.stations.fountain.mop()
 			else:

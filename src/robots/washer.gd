@@ -6,6 +6,7 @@ extends "res://src/robots/robot.gd"
 const Tableware = preload("res://src/art/tableware.gd")
 
 const PAUSE := 2.0  # seconds between two plates: about half as fast as a cook
+const SHORT_PAUSE := 0.4  # once it is improved
 const LETS_BY := 1.6  # how close a cook with something for the sink is
 const FOR_SINK := ["boiled_pasta", "boiled_spaghetti", "used_carafe"]
 
@@ -15,7 +16,7 @@ func _think(delta: float) -> void:
 	var busy: bool = sink.state == "scrubbing"
 	if not busy and (sink.state != "idle" or sink.plates == 0 or not game.stations.drainer.has_room() or _is_wanted(sink)):
 		is_working = false
-		_left = PAUSE
+		_left = _pause()
 		go_home()
 		return
 	var place := before(sink)
@@ -27,12 +28,16 @@ func _think(delta: float) -> void:
 	is_working = true
 	look_at_place(sink.position)
 	if busy:
-		_left = PAUSE
+		_left = _pause()
 		return
 	_left -= delta
 	if _left <= 0.0:
-		_left = PAUSE
+		_left = _pause()
 		sink.wash_one()
+
+
+func _pause() -> float:
+	return SHORT_PAUSE if is_better("washer") else PAUSE
 
 
 ## Does a cook come with something to pour or wash there?
