@@ -43,7 +43,7 @@ func _burning() -> Node3D:
 ## The foam, in every game.
 func _process(delta: float) -> void:
 	super(delta)
-	if is_working and visible:
+	if is_working and visible and charge > 0.0:
 		if _jet == null:
 			_jet = Jet.new()
 			add_child(_jet)

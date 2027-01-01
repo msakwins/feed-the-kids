@@ -153,6 +153,14 @@ static func _no_fries(menu: Dictionary, level: int, owned: Array) -> void:
 		menu.title = Menu.FOODS[menu.mains[0]].menu
 
 
+## What is special today, for the board of the hall, or "".
+static func feast(day: Dictionary) -> String:
+	for main: String in day.mains:
+		if main in Menu.ABROAD:
+			return "Journée internationale : " + Menu.FROM[main]
+	return day.title if day.has("flags") or day.get("picnic", false) else ""
+
+
 ## A menu with only the `recipes` that were won, dish -> day. The one of the day before is on it.
 static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Array) -> Dictionary:
 	var is_abroad := level % Config.DAYS.size() == WEDNESDAY  # the day of the dishes from elsewhere

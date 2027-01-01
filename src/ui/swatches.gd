@@ -3,6 +3,7 @@ extends Control
 ## piece the crosshair is on, the styles of furniture and utensils, or the sets for the whole kitchen. The chosen one is bigger.
 
 const Themes = preload("res://src/art/themes.gd")
+const Items = preload("res://src/game/items.gd")
 const Palette = preload("res://src/art/palette.gd")
 
 const RADIUS := 13.0
@@ -19,7 +20,7 @@ func has_choice() -> bool:
 
 func _sets() -> Array:
 	if _decor() >= 0:
-		return game.decor.looks_of(game.decor.all[_decor()].kind).map(func(color): return [color, color])
+		return game.decor.looks_of(game.decor.all[_decor()].kind).map(func(color): return color if color is Array or color is String else [color, color])
 	if _is_plain():
 		return []
 	if _piece() == "":
@@ -60,6 +61,10 @@ func _draw() -> void:
 	for i: int in _shown[0].size() if not _shown.is_empty() else 0:
 		var middle := Vector2((i + 0.5) * STEP, size.y / 2.0)
 		var r := RADIUS * (1.5 if i == _shown[1] else 1.0)
+		if _shown[0][i] is String:  # a picture of a good
+			r *= 1.15
+			draw_texture_rect(load("res://assets/icons/%s.svg" % Items.icon_of(_shown[0][i])), Rect2(middle - Vector2.ONE * r, Vector2.ONE * r * 2.0), false)
+			continue
 		draw_circle(middle, r, _shown[0][i][0], true, -1.0, true)
 		var half := PackedVector2Array()
 		for k in 25:

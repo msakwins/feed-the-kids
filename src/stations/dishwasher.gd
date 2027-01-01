@@ -33,7 +33,7 @@ func _init() -> void:
 
 ## It comes from the shop.
 func used_today() -> bool:
-	return game.layout.washer() == kind
+	return kind in game.layout.washers()
 
 
 ## A full rack.

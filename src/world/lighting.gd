@@ -19,6 +19,8 @@ const TWIN := 1.3  # how much stronger: light without shadows is drawn a little 
 const KITCHEN := 1  # layers, for the lamps: everything is in the kitchen's…
 const EVEN := 16  # what cooks carry and put down: the same light everywhere, no shadow of theirs or on them
 const HANDS := 8  # of the cook who plays: the same as EVEN, without the light from the eyes
+const BUBBLE := 32  # the food over the heads of kids: as clear in a power cut as before it
+const IN_BUBBLE := [0.36, 0.95]  # how strong its light is, with power and without: there is less around then
 const HALL := 2  # …until `belongs_to_hall`
 const HALL_LINE := -2.4  # z: what is beyond is in the hall
 const LEAST := 0.72  # how strong the light is in a room without any ceiling lamp…
@@ -32,6 +34,7 @@ var _environment: Environment
 var _follow := []  # [a light of the kitchen or of the hall, its room, its place and its strength with the lamps of the start, which side: -1, 0, 1]
 var _sun: DirectionalLight3D
 var _from_eyes: DirectionalLight3D  # only on EVEN
+var _on_bubbles: DirectionalLight3D  # only on BUBBLE, from the eyes too
 var _power := 1.0  # 0 = dark
 var _flicker := 0.0  # seconds left
 
@@ -44,6 +47,10 @@ func _ready() -> void:
 	_from_eyes.light_color = Color(1.0, 0.97, 0.92)
 	_from_eyes.light_energy = TOWARD
 	add_child(_from_eyes)
+	_on_bubbles = _from_eyes.duplicate()
+	_on_bubbles.light_cull_mask = BUBBLE
+	_on_bubbles.light_energy = IN_BUBBLE[0]
+	add_child(_on_bubbles)
 	for z: float in ROOMS:
 		var center := lamp(self, Vector3(0, 2.75, z), 0.31, 9.5, WARM)
 		center.omni_attenuation = 0.4
@@ -69,6 +76,7 @@ func _process(delta: float) -> void:
 	var eyes := get_viewport().get_camera_3d()
 	if eyes != null:
 		_from_eyes.global_rotation = Vector3(-0.5, eyes.global_rotation.y, 0)
+		_on_bubbles.global_rotation = _from_eyes.global_rotation
 	var goal := 1.0 if game.service.powered else 0.0
 	if _power == goal and _flicker <= 0.0:
 		return
@@ -84,6 +92,7 @@ func _process(delta: float) -> void:
 	_environment.ambient_light_energy = lerpf(DARK[1], DAY[1], _power)
 	_sun.light_energy = lerpf(SUN[1], SUN[0], _power)
 	_from_eyes.light_energy = TOWARD * _power
+	_on_bubbles.light_energy = lerpf(IN_BUBBLE[1], IN_BUBBLE[0], _power)
 
 
 ## The hall's lamp casts the shadows there.

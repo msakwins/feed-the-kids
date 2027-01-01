@@ -99,6 +99,13 @@ func joined(id: int, hand) -> Dictionary:
 	return tray if not tray.is_empty() else Together.join(drops[id].h, hand, game.service.all_foods())
 
 
+## How many of what is held go onto the same finished food there, 0 = none: two small trays make a full one.
+func adds_to(id: int, hand) -> int:
+	if hand == null or not drops.has(id) or drops[id].h.t != hand.t or not hand.has("n") or not Menu.FOODS.values().any(func(food): return food.ready == hand.t):
+		return 0
+	return clampi(Config.TRAY - drops[id].h.n, 0, hand.n)
+
+
 ## The food that a plate takes one helping of there, or "": like on the kids' counter.
 func served_from(id: int, hand) -> String:
 	if not drops.has(id) or not Items.is_meal(hand):
@@ -133,6 +140,9 @@ func land_on_tray(hand: Dictionary, at: Vector3) -> bool:
 	for id: int in drops:
 		if hand.t != "crate" and drops[id].p.distance_to(at) < ON_TRAY and not joined(id, hand).is_empty():
 			drops[id].h = joined(id, hand)
+			return true
+		if drops[id].p.distance_to(at) < ON_TRAY and adds_to(id, hand) > 0 and adds_to(id, hand) == hand.n:
+			drops[id].h = drops[id].h.merged({"n": drops[id].h.n + hand.n}, true)
 			return true
 	return false
 
@@ -450,6 +460,15 @@ func _pick(id: int) -> void:
 		drops[id].h.n -= 1
 		if drops[id].h.n <= 0:
 			drops.erase(id)
+		return
+	var more := adds_to(id, hand)
+	if more > 0:
+		did(peer, "put", "", drops[id].p)
+		drops[id].h = drops[id].h.merged({"n": drops[id].h.n + more}, true)
+		if hand.n > more:
+			give(peer, hand.merged({"n": hand.n - more}, true))
+		else:
+			empty(peer)
 		return
 	var tray := joined(id, hand)
 	if not tray.is_empty():

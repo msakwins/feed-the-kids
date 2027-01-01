@@ -51,7 +51,9 @@ static func lower(parent: Node3D, side: float, sleeve: Color, cuff: Color, skin:
 			Vector2(0.086, -0.133), Vector2(0.066, -0.145), Vector2(0, -0.146)]), 60, 11, 0.03), Vector3.ZERO, cuff, "fleece")
 	else:
 		Shapes.part(parent, Shapes.lathe(PackedVector2Array([Vector2(0, -0.09), Vector2(0.066, -0.092), Vector2(0.074, -0.1), Vector2(0.075, -0.122),
-			Vector2(0.071, -0.133), Vector2(0.058, -0.134), Vector2(0, -0.126)]), 32), Vector3.ZERO, cuff, wears.get("weave", "fabric"))
+			Vector2(0.072, -0.132), Vector2(0.066, -0.137), Vector2(0.059, -0.135), Vector2(0.056, -0.128), Vector2(0.055, -0.112), Vector2(0, -0.11)]), 32), Vector3.ZERO, cuff, wears.get("weave", "fabric"))
+	# The wrist itself does not turn: the hand does, around a ball at its end (tools/round_wrists.gd).
+	Shapes.cylinder(parent, 0.0435, WRIST - 0.1, Vector3(0, -(WRIST + 0.1) / 2.0, 0), skin).set_meta("hand", true)
 	return hand(parent, side, skin)
 
 
@@ -98,8 +100,8 @@ static func palm_up(forearm: Basis, fingers: Vector3, up: Vector3, side: float) 
 
 ## How a wrist turns to hold something that lies along `thumb`, the side where the thumb is.
 ## `forearm`: how it is turned, `inward`: toward the other hand; all seen from the same place.
-static func grasp(forearm: Basis, thumb: Vector3, inward: Vector3, side: float) -> Quaternion:
-	var out := -forearm.y + Vector3.DOWN * 0.4 + inward * 0.35  # where the back of the hand goes
+static func grasp(forearm: Basis, thumb: Vector3, inward: Vector3, side: float, back := Vector3.ZERO, bends := BENDS) -> Quaternion:
+	var out := back if back != Vector3.ZERO else -forearm.y + Vector3.DOWN * 0.4 + inward * 0.35  # where the back of the hand goes
 	out = (out - thumb * out.dot(thumb)).normalized()
 	var hanging := Quaternion(Vector3.UP, side * TURNED)
 	if out == Vector3.ZERO:
@@ -109,7 +111,7 @@ static func grasp(forearm: Basis, thumb: Vector3, inward: Vector3, side: float) 
 	var rolled := Quaternion(0, there.y, 0, there.w)  # along the forearm, as much as needed; aside, only a little
 	rolled = rolled.normalized() if rolled.length() > 0.01 else hanging
 	var bent := there * rolled.inverse()
-	return Quaternion.IDENTITY.slerp(bent, minf(1.0, BENDS / maxf(0.01, bent.get_angle() if bent.w >= 0.0 else TAU - bent.get_angle()))) * rolled
+	return Quaternion.IDENTITY.slerp(bent, minf(1.0, bends / maxf(0.01, bent.get_angle() if bent.w >= 0.0 else TAU - bent.get_angle()))) * rolled
 
 
 ## What the closed hand goes round, from the elbow.

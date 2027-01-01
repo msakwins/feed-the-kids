@@ -118,7 +118,7 @@ func _walls() -> void:
 	Shapes.shadow(self, Vector2(wide - 0.1, 0.1), Vector3(middle.x, Blocks.KITCHEN_FLOOR, BACK + 0.05), 0.4, 0.3)
 
 
-## A wooden frame, always open, and a cook's hat over it. The wall is the delivery bay's.
+## A wooden frame, always open, and a cook's hat over it. Over the way from the kitchen to the delivery bay: a truck. The wall is the delivery bay's.
 func _doorway() -> void:
 	var door := DeliveryBay.CHANGING
 	var z := DeliveryBay.FRONT - 0.15
@@ -128,14 +128,14 @@ func _doorway() -> void:
 		Blocks.look(self, Vector3(0.09, DeliveryBay.DOOR_HEIGHT, 0.36), Vector3(door.x + side * (door.y / 2.0 - 0.04), DeliveryBay.DOOR_HEIGHT / 2.0, z), Palette.WOOD)
 	Blocks.look(self, Vector3(door.y, 0.09, 0.36), Vector3(door.x, DeliveryBay.DOOR_HEIGHT, z), Palette.WOOD)
 	_sign(Vector3(door.x, 2.74, DeliveryBay.FRONT + 0.015), PI)
-	_sign(Vector3(-6.985, 2.74, DeliveryBay.DOORWAY.x), -PI / 2.0)
+	_sign(Vector3(-6.985, 2.74, DeliveryBay.DOORWAY.x), -PI / 2.0, "deliveries")
 
 
-func _sign(at: Vector3, turned: float) -> void:
+func _sign(at: Vector3, turned: float, icon := "cook") -> void:
 	var plate := Shapes.pivot(self, at)
 	plate.rotation.y = turned
 	Shapes.rbox(plate, Vector3(0.34, 0.34, 0.02), Vector3.ZERO, Palette.COUNTER_BLUE, 0.05, "enamel")
-	Fittings.picture(plate, "cook", Vector3(0, 0, -0.014), 0.27)
+	Fittings.picture(plate, icon, Vector3(0, 0, -0.014), 0.27)
 
 
 func _process(delta: float) -> void:

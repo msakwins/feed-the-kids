@@ -9,7 +9,7 @@ const Pointer = preload("res://src/game/pointer.gd")
 const ABOVE := 0.2
 const ABOVE_DROP := 0.34
 const BOUNCE := 0.02
-const STORAGE := ["fridge", "pantry", "pantry_2", "pantry_3", "drop_off", "truck", "dolly", "cart"]
+const STORAGE := ["fridge", "pantry", "pantry_2", "pantry_3", "pantry_4", "drop_off", "truck", "dolly", "cart"]
 const ICONS := {"bin": "at_bin", "sink": "at_wash", "dishwasher": "at_dishwasher", "plates": "at_plates", "carafes": "carafe", "yard_bins": "rubbish"}
 
 var game: Node

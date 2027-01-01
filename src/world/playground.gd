@@ -20,7 +20,7 @@ const WALL := -12.3  # z of the canteen, seen from outside
 const OUT := 0.71  # how far the kids' toilets come out of it
 const AREA := Rect2(-7.6, -30.4, 22.4, 18.1)  # where cooks can go in the biggest one: x and z
 const MIDDLE := Vector3(3.6, 0, -21.35)
-const DOOR := [Config.ENTRANCE.x - 0.75, Config.ENTRANCE.x + 0.75, 2.25]  # of the canteen: from, to, height
+const DOOR := [Config.ENTRANCE.x - Config.ENTRANCE_SIZE.x / 2.0, Config.ENTRANCE.x + Config.ENTRANCE_SIZE.x / 2.0, Config.ENTRANCE_SIZE.y]  # of the canteen: from, to, height
 const SCHOOL_DOOR := Vector2(-16.35, -14.65)  # z: kids come out of there
 const LOG := Color(0.72, 0.52, 0.34)
 const SAND := Color(0.74, 0.62, 0.45)
@@ -369,7 +369,7 @@ func _buildings(season: int) -> void:
 	_slab(_near, Vector3(out.y - out.x + 0.5, 0.16, OUT + 0.4), Vector3(middle_out, 3.465, WALL - OUT / 2.0 - 0.05), Seasons.SNOW if snowy else Palette.BRICK)
 	for side: float in [DOOR[0], DOOR[1]]:
 		Shapes.rbox(_near, Vector3(0.12, DOOR[2], 0.1), Vector3(side, DOOR[2] / 2.0, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
-	Shapes.rbox(_near, Vector3(1.74, 0.12, 0.1), Vector3(Config.ENTRANCE.x, DOOR[2] + 0.04, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
+	Shapes.rbox(_near, Vector3(Config.ENTRANCE_SIZE.x + 0.24, 0.12, 0.1), Vector3(Config.ENTRANCE.x, DOOR[2] + 0.04, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
 	for x: float in [-1.8, 1.6, 5.0, 8.4, 11.4].filter(func(x): return x < out.x - 0.9):
 		_window(Vector3(x, 1.85, WALL - 0.07), 0.0, snowy)
 	for x: float in [out.x + 1.35, out.x + 4.35]:
@@ -382,11 +382,13 @@ func _buildings(season: int) -> void:
 	_slab(_near, Vector3(0.6, 0.16, AREA.size.y + 0.6), Vector3(left - 0.1, 4.26, AREA.get_center().y - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
 	var door := SCHOOL_DOOR.y - SCHOOL_DOOR.x
 	var middle := (SCHOOL_DOOR.x + SCHOOL_DOOR.y) / 2.0
-	_slab(_near, Vector3(0.05, 2.4, door + 1.0), Vector3(left - 1.7, 1.2, middle), Palette.HALL_BAND.darkened(0.45))  # a dark corridor
-	_slab(_near, Vector3(1.8, 0.05, door + 0.1), Vector3(left - 0.95, 2.41, middle), Palette.HALL_BAND.darkened(0.45))
-	_slab(_near, Vector3(1.75, 0.02, door), Vector3(left - 0.88, 0.0, middle), Palette.HALL_BAND.darkened(0.3))
+	_slab(_near, Vector3(0.05, 2.4, door + 1.0), Vector3(left - 1.7, 1.2, middle), Palette.HALL_WALL)  # a corridor
+	_slab(_near, Vector3(0.02, 0.9, door + 0.1), Vector3(left - 1.665, 0.45, middle), Palette.HALL_BAND)
+	_slab(_near, Vector3(1.8, 0.05, door + 0.1), Vector3(left - 0.95, 2.41, middle), Palette.CEILING)
+	_slab(_near, Vector3(1.75, 0.02, door), Vector3(left - 0.88, 0.0, middle), Palette.HALL_FLOOR)
 	for z: float in [SCHOOL_DOOR.x, SCHOOL_DOOR.y]:
-		_slab(_near, Vector3(1.6, 2.4, 0.05), Vector3(left - 0.9, 1.2, z), Palette.HALL_BAND.darkened(0.35))
+		_slab(_near, Vector3(1.6, 2.4, 0.05), Vector3(left - 0.9, 1.2, z), Palette.HALL_WALL)
+		_slab(_near, Vector3(1.6, 0.9, 0.07), Vector3(left - 0.9, 0.45, z), Palette.HALL_BAND)
 		Shapes.rbox(_near, Vector3(0.14, 2.35, 0.12), Vector3(left + 0.02, 1.175, z), Palette.WOOD, 0.02, "wood")
 	Shapes.rbox(_near, Vector3(0.14, 0.12, door + 0.1), Vector3(left + 0.02, 2.38, middle), Palette.WOOD, 0.02, "wood")
 	for z: float in [-29.0, -26.4, -23.8, -21.0, -18.2]:

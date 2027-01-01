@@ -62,6 +62,8 @@ static func _keep(clothes: Array) -> void:
 
 
 static func can_wear(what: String, n: int) -> bool:
+	if what == "hat" and CookLook.COMES_WITH.has(n):
+		return can_wear("outfit", CookLook.COMES_WITH[n])
 	return not Gifts.to_wear(what, n) or [what, n] in wardrobe
 
 

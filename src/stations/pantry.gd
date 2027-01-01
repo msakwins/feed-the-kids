@@ -4,7 +4,7 @@ extends "res://src/stations/stock_station.gd"
 ## last kid, they take whole crates instead, to tidy up.
 ## Desserts leave in hands like the rest, or many at once on their trolley.
 ##
-## There are two ("pantry" and "pantry_3"), and one more can be bought ("pantry_2"). The first one knows what is on all (`boxes`); how much there is of each food in
+## There are two ("pantry" and "pantry_3"), and two more can be bought (BOUGHT). The first one knows what is on all (`boxes`); how much there is of each food in
 ## all is in service.stock, as for the fridges: `settle` makes the crates agree with it.
 
 const Woodwork = preload("res://src/art/woodwork.gd")
@@ -17,7 +17,8 @@ const DESSERTS := ["yogurt", "apples", "oranges", "pears"]
 const LEVELS := 4  # the last one is the top
 const IN_A_ROW := 4
 const PLACES := LEVELS * IN_A_ROW
-const SHELVES := ["pantry", "pantry_2", "pantry_3"]  # in the order of `boxes`
+const SHELVES := ["pantry", "pantry_2", "pantry_3", "pantry_4"]  # in the order of `boxes`
+const BOUGHT := {"pantry_2": 1, "pantry_4": 2}  # how many were bought once it is there
 const TAG := Vector2(0.115, 0.075)
 
 var boxes := []  # the first shelves only: one for each place of all, [] or [good, how many]
@@ -34,7 +35,7 @@ func _init() -> void:
 
 
 func used_today() -> bool:
-	return game.layout.how_many(kind) > 1 if kind == "pantry_2" else super()
+	return _is_there(SHELVES.find(kind)) if BOUGHT.has(kind) else super()
 
 
 func reset() -> void:
@@ -120,7 +121,7 @@ func _free_place(near: int) -> int:
 
 ## Is there such a shelf? `number`: in SHELVES.
 func _is_there(number: int) -> bool:
-	return game.stations.has(SHELVES[number]) and (SHELVES[number] != "pantry_2" or game.layout.how_many("pantry_2") > 1)
+	return game.stations.has(SHELVES[number]) and game.layout.wares.get("pantry_2", 0) >= BOUGHT.get(SHELVES[number], 0)
 
 
 ## How far apart two places are.

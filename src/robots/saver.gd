@@ -7,18 +7,26 @@ const Menu = preload("res://src/game/menu.gd")
 const Pages = preload("res://src/game/handbook_pages.gd")
 const StockStation = preload("res://src/stations/stock_station.gd")
 const FloatCard = preload("res://src/stations/float_card.gd")
+const Fittings = preload("res://src/art/fittings.gd")
 const RobotTouch = preload("res://src/robots/robot_touch.gd")
 
 const COOKS := 45.0  # seconds for a tray, without the ways
 const PICKS := 0.8  # in front of each shelf, and at the counter
 const TOP := 1.16  # of its bubble
 const STIRS := 5.0
+const DREAMS := 3.6  # seconds for a z to go up
+const POT := Color(0.88, 0.47, 0.32)
+const HELD := Vector3(0.12, 0, -0.1)  # how the whisk is turned
 
 var rack: Node3D  # what it carries lies there: a drop like any other (hands.gd)
 var dish := ""  # what it makes, one of Menu.FOODS
 var missing: Array = []  # what it waits for
 var _pile := 0  # its id
-var _tools: Node3D  # the clock and the spatula, away while it carries something
+var _open: Node3D  # its eyes
+var _shut: Node3D  # the same, closed
+var _zs: Array[Label3D] = []
+var _tools: Node3D  # the whisk, away while it carries something
+var _stirred := 0.0
 var _card: FloatCard
 var _shelves := []  # where it still goes before it cooks: the names of stations
 var _taken := {}  # good -> how much of the stock it has
@@ -46,8 +54,15 @@ func dishes() -> Array:
 	return (game.service.foods() + Menu.cold(game.service.rules())).filter(func(food): return food != "" and food != "fruit" and Pages.goods(food, game) != [food]) if game.service.started else []
 
 
+## Until the day has started: nobody can ask it for anything.
+func is_asleep() -> bool:
+	return not game.service.started or game.service.preparing
+
+
 ## The same one twice: it stops.
 func choose(food: String) -> void:
+	if is_asleep():
+		return
 	dish = food if food in dishes() and food != dish else ""
 	missing = []
 
@@ -64,12 +79,28 @@ func _process(delta: float) -> void:
 	if game.network.is_host() and _carries():
 		game.hands.drops[_pile].p = rack.global_position
 	_tools.visible = not game.hands.drops.values().any(func(drop): return drop.has("robot"))
-	_tools.rotation.y = 0.12 * sin(Time.get_ticks_msec() / 1000.0 * STIRS) if is_working and _share > 0.0 else 0.0
+	_stirred += delta * charge * STIRS
+	_tools.rotation = HELD + (Vector3(sin(_stirred), 0, cos(_stirred)) * 0.16 if is_working and _share > 0.0 else Vector3.ZERO)
 	_show_card()
+	_sleep()
+
+
+## Its eyes are closed, and z after z goes up from its lid.
+func _sleep() -> void:
+	var asleep := is_asleep()
+	_open.visible = not asleep
+	_shut.visible = asleep
+	for i in _zs.size():
+		var z := _zs[i]
+		var share := fposmod(Time.get_ticks_msec() / 1000.0 / DREAMS - i / float(_zs.size()), 1.0)
+		z.visible = asleep
+		z.position = Vector3(0.1 + 0.16 * share + 0.02 * sin(share * TAU), 0.66 + 0.36 * share, 0)
+		z.scale = Vector3.ONE * lerpf(0.45, 1.0, share)
+		z.modulate.a = smoothstep(0.0, 0.15, share) * (1.0 - smoothstep(0.75, 1.0, share))
 
 
 func _show_card() -> void:
-	if dish == "" and _making == "" or not game.service.started:
+	if dish == "" and _making == "" or is_asleep():
 		_card.visible = false
 	elif not missing.is_empty():
 		_card.show_dishes([[_icon(dish), missing.map(func(good): return [good, false])]])
@@ -100,7 +131,7 @@ func _think(delta: float) -> void:
 ## Something new, once there is everything for it.
 func _start() -> void:
 	missing = []
-	if dish == "" or game.hands.drops.has(_last):
+	if dish == "" or is_asleep() or game.hands.drops.has(_last):
 		go_home()
 		return
 	var needs := _needs()
@@ -114,7 +145,17 @@ func _start() -> void:
 	_left = PICKS
 	_shelves = game.stations.keys().filter(func(kind): return game.stations[kind] is StockStation and game.stations[kind].visible and needs.keys().any(func(good): return good in game.stations[kind].holds))
 	if needs.keys().any(func(good): return good in game.stations.pantry.holds):
-		_shelves = _shelves.filter(func(kind): return not kind in ["pantry_2", "pantry_3"])
+		_shelves = _shelves.filter(func(kind): return not kind in ["pantry_2", "pantry_3", "pantry_4"])
+
+
+## With its improvement, always 8 helpings: two of each pack for the dishes one pack makes 4 of.
+func _batches(food: String) -> int:
+	return 2 if game.layout.upgrades.get("saver", 0) > 0 and _makes(food) < Config.TRAY else 1
+
+
+## With one pack of each thing.
+func _makes(food: String) -> int:
+	return Config.TRAY if food == "cordon" else Menu.helpings(Menu.FOODS[food].ready, Config.BATCH, [food])
 
 
 ## {good: how much a tray takes}
@@ -122,7 +163,7 @@ func _needs() -> Dictionary:
 	var goods: Array = Pages.goods(dish, game)
 	var out := {}
 	for good: String in goods:
-		out[good] = Menu.lot(good, [dish]) * int(Config.BATCH / float(Config.LOT))
+		out[good] = Menu.lot(good, [dish]) * _batches(dish)
 	return out
 
 
@@ -170,7 +211,7 @@ func _cook(delta: float) -> void:
 	_share = minf(1.0, _share + delta / COOKS)
 	if _share < 1.0:
 		return
-	_pile = game.hands.put_down({"t": Menu.FOODS[_making].ready, "n": Menu.helpings(Menu.FOODS[_making].ready, Config.BATCH, [_making])}, rack.global_position)
+	_pile = game.hands.put_down({"t": Menu.FOODS[_making].ready, "n": _makes(_making) * _batches(_making)}, rack.global_position)
 	game.hands.drops[_pile].robot = true
 	_taken = {}
 	_making = ""
@@ -221,26 +262,44 @@ func apply_snapshot(data: Array) -> void:
 
 
 func _ready() -> void:
-	_wheels(0.17, 0.08)
-	Shapes.part(self, round_shape([[0, 0.07], [0.12, 0.07], [0.16, 0.1], [0.165, 0.18], [0.12, 0.26], [0.075, 0.32], [0.07, 0.46], [0.075, 0.5]]), Vector3.ZERO, Color(0.8, 0.45, 0.36), "smooth")
-	Shapes.part(self, round_shape([[0.16, 0.13], [0.172, 0.14], [0.172, 0.165], [0.16, 0.175]]), Vector3.ZERO, Palette.YELLOW, "smooth")
-	Shapes.part(self, round_shape([[0, 0.49], [0.13, 0.49], [0.17, 0.52], [0.18, 0.59], [0.165, 0.66], [0.11, 0.71], [0.05, 0.725], [0, 0.727]]), Vector3.ZERO, BODY, "smooth")
-	_face(Vector3(0, 0.6, 0.155), Vector3(0.23, 0.115, 0.08), 0.046, 0.05)
-	Shapes.part(self, round_shape([[0.1, 0.72], [0.105, 0.76], [0.13, 0.79], [0.14, 0.83], [0.11, 0.865], [0.05, 0.875], [0, 0.876]]), Vector3.ZERO, Palette.CHINA, "smooth")
-	_arm(Vector3(0.08, 0.42, 0.02), Vector3(0.22, 0.33, 0.08), Vector3(0.26, 0.37, 0.24))
-	_arm(Vector3(-0.08, 0.42, 0.02), Vector3(-0.25, 0.34, 0.1), Vector3(-0.19, 0.33, 0.25))
+	_wheels(0.2, 0.09)
+	Shapes.part(self, round_shape([[0, 0.07], [0.15, 0.07], [0.215, 0.11], [0.235, 0.2], [0.235, 0.42], [0.25, 0.44], [0.25, 0.46], [0.22, 0.465]]), Vector3.ZERO, POT, "smooth")
+	Shapes.part(self, round_shape([[0.0, 0.46], [0.235, 0.46], [0.24, 0.485], [0.2, 0.55], [0.1, 0.59], [0, 0.595]]), Vector3.ZERO, BODY, "smooth")
+	Shapes.part(self, round_shape([[0.22, 0.442], [0.252, 0.448], [0.252, 0.476], [0.22, 0.482]]), Vector3.ZERO, Palette.YELLOW, "smooth")
+	Shapes.sphere(self, 0.036, 0.066, Vector3(0, 0.62, 0), Palette.YELLOW, "smooth")
+	Shapes.rbox(self, Vector3(0.25, 0.125, 0.08), Vector3(0, 0.3, 0.215), GLASS, 0.036, "smooth")
+	_arm(Vector3(0.235, 0.36, 0.02), Vector3(0.35, 0.29, 0.1), Vector3(0.27, 0.235, 0.35))
+	_arm(Vector3(-0.235, 0.36, 0.02), Vector3(-0.35, 0.29, 0.1), Vector3(-0.27, 0.235, 0.35))
 	_settle()
-	_tools = Shapes.pivot(self)
-	Shapes.rod(_tools, Vector3(0.255, 0.33, 0.22), Vector3(0.34, 0.5, 0.38), 0.011, Palette.WOOD, "wood")
-	var blade := Shapes.rbox(_tools, Vector3(0.11, 0.012, 0.13), Vector3(0.36, 0.52, 0.42), Palette.STEEL, 0.005, "smooth")
-	blade.rotation.x = -0.25
-	Shapes.part(_tools, round_shape([[0, 0.0], [0.05, 0.0], [0.062, 0.012], [0.06, 0.03], [0.04, 0.036], [0, 0.036]]), Vector3(0.36, 0.527, 0.42), Color(0.52, 0.33, 0.24), "smooth")
-	Shapes.cylinder(_tools, 0.075, 0.03, Vector3(-0.16, 0.36, 0.33), Palette.YELLOW, "smooth").rotation.x = PI / 2.0 - 0.2
-	Shapes.cylinder(_tools, 0.06, 0.034, Vector3(-0.16, 0.36, 0.332), Palette.CHINA, "smooth").rotation.x = PI / 2.0 - 0.2
-	Shapes.rod(_tools, Vector3(-0.16, 0.36, 0.353), Vector3(-0.16, 0.4, 0.345), 0.005, Palette.DARK)
-	Shapes.rod(_tools, Vector3(-0.16, 0.36, 0.353), Vector3(-0.135, 0.35, 0.355), 0.005, Palette.DARK)
-	Shapes.merge(_tools, "robot_cook_tools")
-	rack = Shapes.pivot(self, Vector3(0.03, 0.4, 0.42))
+	_open = Shapes.pivot(self, Vector3(0, 0.302, 0.255))
+	_shut = Shapes.pivot(self, Vector3(0, 0.292, 0.255))
+	for x: float in [-0.05, 0.05]:
+		Shapes.rbox(_open, Vector3(0.024, 0.054, 0.012), Vector3(x, 0, 0), EYE, 0.0055, "smooth")
+		Shapes.rbox(_shut, Vector3(0.046, 0.011, 0.012), Vector3(x, 0, 0), EYE, 0.005, "smooth")
+	_shut.visible = false
+	for i in 3:
+		var z := Fittings.count_text(0.12)
+		z.text = "z"
+		z.visible = false
+		z.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		z.modulate = Palette.CREAM.lightened(0.4)
+		z.outline_size = 22
+		z.outline_modulate = Palette.DARK
+		_zs.append(z)
+		add_child(z)
+	_tools = Shapes.pivot(self, Vector3(0.27, 0.235, 0.35))
+	_tools.rotation = HELD
+	Shapes.rod(_tools, Vector3(0, -0.08, 0), Vector3(0, 0.07, 0), 0.016, Palette.WOOD, "wood")
+	Shapes.cylinder(_tools, 0.018, 0.02, Vector3(0, 0.08, 0), Palette.STEEL, "smooth")
+	for wire in 4:
+		var last := Vector3(0, 0.08, 0)
+		for i in range(1, 17):
+			var a := TAU * i / 16.0
+			var next := Basis(Vector3.UP, wire * PI / 4.0) * Vector3(0.062 * sin(a) * (0.75 - 0.25 * cos(a)), 0.18 - 0.1 * cos(a), 0)
+			Shapes.rod(_tools, last, next, 0.0035, Palette.STEEL, "smooth")
+			last = next
+	Shapes.merge(_tools, "robot_cook_whisk")
+	rack = Shapes.pivot(self, Vector3(0, 0.215, 0.4))
 	_card = FloatCard.new()
 	_card.position.y = TOP
 	_card.points = true

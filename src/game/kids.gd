@@ -147,7 +147,7 @@ func _go_on_taking(kid: Node3D, delta: float) -> void:
 
 ## Clean ones, by the line: all but those that kids have, and those somewhere to be washed or put away.
 func trays_left() -> int:
-	var used: int = game.stations.dishwasher.count + game.stations.sink.plates + game.stations.drainer.count + Items.TRAY_CARTS.reduce(func(sum, kind): return sum + game.stations[kind].count, 0)
+	var used: int = game.stations.dishwasher.count + game.stations.dishwasher_2.count + game.stations.sink.plates + game.stations.drainer.count + Items.TRAY_CARTS.reduce(func(sum, kind): return sum + game.stations[kind].count, 0)
 	for hand in game.hands.held.values() + game.hands.drops.values().map(func(drop): return drop.h):
 		if Items.is_type(hand, "dirty") or Items.is_type(hand, "clean"):
 			used += hand.n

@@ -44,7 +44,7 @@ func add(at: Vector3) -> int:
 	if all.size() >= Config.MESSES_MAX:
 		return 0
 	var is_tiled: bool = at.z > KITCHEN or game.canteen.hall.toilets.holds(at)
-	all[_next] = Vector3(at.x, Blocks.KITCHEN_FLOOR + 0.009 if is_tiled else FLOOR, at.z)
+	all[_next] = Vector3(at.x, Blocks.KITCHEN_FLOOR + 0.009 if is_tiled else FLOOR, at.z) + game.decor.rug_under(at)
 	_next += 1
 	return _next - 1
 
@@ -56,7 +56,7 @@ func spill(at: Vector3, kind: String) -> void:
 			_grow(id)
 			return
 	if spills.size() < Config.SPILLS_MAX:
-		spills[_next] = [Vector3(at.x, Blocks.KITCHEN_FLOOR + 0.01, at.z), 1, kind]
+		spills[_next] = [Vector3(at.x, Blocks.KITCHEN_FLOOR + 0.01, at.z) + game.decor.rug_under(at), 1, kind]
 		_grows_in[_next] = _between(Config.SPILL_GROWS)
 		_next += 1
 
@@ -64,7 +64,7 @@ func spill(at: Vector3, kind: String) -> void:
 ## Host only. What was just used at `at`, in front of it, may have left some on the floor.
 func drip(at: Vector3, machine: String) -> void:
 	if game.service.happens("spills") and randf() < Config.DRIP_CHANCE * game.service.often("spills"):
-		spill_near(at, Config.DRIP_FAR, Config.DRIPS[machine])
+		spill_near(at, Config.DRIP_FAR, Config.DRIPS[Config.model(machine)])
 
 
 ## Host only. Somewhere free, no farther than `far`; nothing when the floor is crowded there.

@@ -172,13 +172,13 @@ static func tray(parent: Node, size: Vector3, pos: Vector3) -> MeshInstance3D:
 	return Shapes.part(parent, sheet, pos, Palette.TRAY, "smooth")
 
 
-## An oven tray: thin dark metal, low sides that open a little, a rolled rim. What lies on it stands at `on_tray` above `pos`.
-const OVEN_TRAY := Color(0.4, 0.33, 0.33)
+## An oven tray: thin light metal, low sides that open a little, a rolled rim. What lies on it stands at `on_tray` above `pos`.
+const OVEN_TRAY := Color(0.55, 0.56, 0.58)
 const ON_TRAY := 0.007
 
 
 static func oven_tray(parent: Node, size: Vector2, pos := Vector3.ZERO) -> void:
-	_open_dish(parent, size, pos, 0.024, 0.0, ON_TRAY, 0.03, OVEN_TRAY, OVEN_TRAY.lightened(0.22))
+	_open_dish(parent, size, pos, 0.024, 0.0, ON_TRAY, 0.03, OVEN_TRAY, OVEN_TRAY.lightened(0.18))
 
 
 ## The deep dish food is served from: cream, with a blue rim. `size`: of its rim; `inside`: how high its floor is.

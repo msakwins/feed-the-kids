@@ -49,6 +49,9 @@ const STATIONS := {
 	"rolls": [Vector3(NEAR - 0.195, 0.896, SHELF + 0.22), PI / 2.0], "soaps": [Vector3(NEAR - 0.195, 0.847, SHELF - 0.23), PI / 2.0],
 }
 
+## What stands on its floor, x and z: the sinks, the bench, the shelves, the plant, the way in, and where kids wash their hands.
+const TAKEN := [Rect2(SINKS - 0.93, BACK - 0.54, 1.86, 0.54), Rect2(BENCH - 0.88, 0, 1.76, 0.46), Rect2(NEAR - 0.36, SHELF - 0.5, 0.36, 1.0), Rect2(-3.75, 3.67, 0.5, 0.5), Rect2(-0.87, 0.3, 0.87, 1.5), Rect2(SINKS - 0.9, BACK - 1.1, 1.8, 0.6)]
+
 var game: Node
 var _doors: Array[Node3D] = []
 var _was_in: Array[int] = [0, 0]  # the last kid who was in each: the other door stays shut when they pass by
@@ -116,12 +119,25 @@ func is_way_in(at: Vector3) -> bool:
 	return it.x >= NEAR / 2.0 and it.x <= 0.05 and absf(it.z - DOOR.x) < DOOR.y / 2.0
 
 
-## Where the robot waits: along the wall, beside the way in, and turned toward the cabins.
+## Can something stand on this floor, x and z, away from the furniture, the cabins and the way in?
+func has_room_for(area: Rect2) -> bool:
+	var from := transform.affine_inverse() * Vector3(area.position.x, 0, area.position.y)
+	var to := transform.affine_inverse() * Vector3(area.end.x, 0, area.end.y)
+	var it := Rect2(from.x, from.z, to.x - from.x, to.z - from.z).abs()
+	return Rect2(CABINS + DOOR_WIDE + 0.15, FRONT, NEAR - CABINS - DOOR_WIDE - 0.15, BACK - FRONT).grow(0.03).encloses(it) and not TAKEN.any(it.intersects)
+
+
+## Where the robot waits: in the corner, beside the sinks, and turned toward the cabins.
 func robot_place() -> Transform3D:
-	return transform * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-1.25, 0, 0.38))
+	return transform * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-0.67, 0, 3.9))
 
 
 # --- Where kids stand ---
+
+## Where the cleaning robot waits: between the bench and the way in.
+func sweeper_place() -> Transform3D:
+	return transform * Transform3D(Basis.IDENTITY, Vector3(-1.18, 0, 0.36))
+
 
 func outside() -> Vector3:
 	return transform * Vector3(0.45, 0, DOOR.x)

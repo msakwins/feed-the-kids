@@ -62,7 +62,7 @@ func _far(at: Vector3) -> float:
 func _process(delta: float) -> void:
 	super(delta)
 	for i in _brushes.size():
-		_brushes[i].rotation.y += delta * (9.0 if is_working else 2.0 if not _path.is_empty() else 0.0) * (1 if i else -1)
+		_brushes[i].rotation.y += delta * charge * (9.0 if is_working else 2.0 if not _path.is_empty() else 0.0) * (1 if i else -1)
 
 
 func _ready() -> void:

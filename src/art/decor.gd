@@ -2,12 +2,15 @@ extends RefCounted
 ## What makes the school nicer, for the floor and for the walls: plants, furniture, pictures.
 ## The front looks at +z. Bought in the shop and placed in game/decor.gd.
 
+const Fittings = preload("res://src/art/fittings.gd")
+const Items = preload("res://src/game/items.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
 const Materials = preload("res://src/art/materials.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 const Aquarium = preload("res://src/art/aquarium.gd")
 const HamsterCage = preload("res://src/art/hamster_cage.gd")
+const Rugs = preload("res://src/art/rugs.gd")
 const Kitchenware = preload("res://src/art/kitchenware.gd")
 
 const LEAF := Color(0.38, 0.62, 0.36)
@@ -24,7 +27,11 @@ const WARM := Color(1.0, 0.93, 0.74)
 const ENAMEL := Color(0.96, 0.92, 0.83)
 const RING := Color(0.98, 0.76, 0.2)
 ## The colours a piece comes in, the first one from the shop: of its pot, or of its wood.
-const LOOKS := {"ficus": [POT, BLUE, YELLOW, RED], "palm": [TERRA, POT, BLUE, YELLOW, RED], "cactus": [POT, BLUE, YELLOW, RED],
+const LOOKS := {"food_picture": ["raw_carrots", "raw_potatoes", "tomatoes", "onions", "garlic", "salad", "raw_beans", "raw_peas", "raw_broccoli", "raw_cucumbers", "raw_courgettes", "raw_aubergines", "peppers", "herbs",
+		"apples", "pears", "oranges", "lemons"],  # a good each
+	"ficus": [POT, BLUE, YELLOW, RED], "palm": [TERRA, POT, BLUE, YELLOW, RED], "cactus": [POT, BLUE, YELLOW, RED],
+	"rug": [[BLUE, YELLOW], [RED, PAPER], [YELLOW, PAPER], [PAPER, BLUE], [PAPER, YELLOW], [RED, BLUE], [BLUE, PAPER], [Color(0.45, 0.68, 0.55), PAPER], [Color(0.95, 0.6, 0.3), PAPER],
+		[Rugs.TOMATO, Rugs.LEAF], [Rugs.CARROT, Rugs.LEAF], [Rugs.PLUM, Rugs.LEAF], [Rugs.LEAF, Rugs.PEA], [Rugs.CAP, PAPER], [Rugs.RADISH, PAPER]],  # see rugs.gd
 	"books": [OAK, Color(0.93, 0.89, 0.8), BLUE, Color(0.55, 0.36, 0.25)]}
 
 
@@ -46,7 +53,7 @@ static func add_life(kind: String, parent: Node3D) -> void:
 
 
 static func build(kind: String, parent: Node3D, look := 0) -> void:
-	var tint: Color = LOOKS[kind][look] if LOOKS.has(kind) else OAK
+	var tint: Color = LOOKS[kind][look] if LOOKS.has(kind) and LOOKS[kind][look] is Color else OAK
 	var to := Shapes.pivot(parent, -MIDDLE.get(kind, Vector3.ZERO))
 	match kind:
 		"pans", "tools", "wooden_tools", "spices", "herbs":
@@ -74,6 +81,9 @@ static func build(kind: String, parent: Node3D, look := 0) -> void:
 				arm.rotation.z = PI / 2.0
 			for i in 5:
 				_leaf(to, Vector3(cos(i * TAU / 5.0) * 0.03, 0.935, sin(i * TAU / 5.0) * 0.03), i * TAU / 5.0, 0.5, Vector2(0.035, 0.05), Color(0.95, 0.55, 0.5))
+		"rug" when look > 0:
+			to.scale = Vector3(0.92, 1, 0.92)
+			Rugs.build(look - 1, to)
 		"rug":
 			for ring: Array in [[0.95, 0.004, PAPER.darkened(0.06)], [0.82, 0.005, BLUE], [0.6, 0.006, PAPER], [0.36, 0.007, YELLOW]]:  # flat: what falls on it must show
 				Shapes.cylinder(to, ring[0], ring[1], Vector3(0, ring[1] / 2.0, 0), ring[2], "fabric")
@@ -144,6 +154,8 @@ static func build(kind: String, parent: Node3D, look := 0) -> void:
 				Shapes.rbox(to, Vector3(0.025, 0.07, 0.025), Vector3(x, 0.485, 0.012), OAK, 0.006)
 		"frame":
 			_framed(to, Vector2(0.8, 0.62), "house")
+		"food_picture":
+			_food_picture(to, LOOKS[kind][look], look)
 		"map":
 			_framed(to, Vector2(0.9, 0.9), "france")
 		"poster":
@@ -384,6 +396,16 @@ static func taped(to: Node3D, number: int) -> void:
 	var sheet := _picture(to, Vector2(0.36, 0.45), Vector3(0, 0, 0.006), "draw%d" % (number % 4))
 	sheet.rotation.z = 0.04 if number % 2 == 0 else -0.03
 	Shapes.rbox(sheet, Vector3(0.1, 0.03, 0.004), Vector3(0, 0.222, 0.002), PAPER, 0.001).rotation.z = 0.06
+
+
+## What is kept on the shelf under it.
+static func _food_picture(to: Node3D, good: String, n: int) -> void:
+	Shapes.rbox(to, Vector3(0.4, 0.4, 0.03), Vector3.ZERO, OAK, 0.014)
+	Shapes.rbox(to, Vector3(0.33, 0.33, 0.006), Vector3(0, 0, 0.0145), PAPER, 0.004, "smooth")
+	Shapes.rbox(to, Vector3(0.28, 0.28, 0.004), Vector3(0, 0, 0.0175), [Color(0.99, 0.87, 0.6), Color(0.72, 0.85, 0.93), Color(0.97, 0.79, 0.71)][n % 3], 0.02, "smooth")
+	var print_side := Shapes.pivot(to, Vector3(0, 0, 0.0205))
+	print_side.rotation.y = PI
+	Fittings.picture(print_side, Items.icon_of(good), Vector3.ZERO, 0.22)
 
 
 static func _framed(to: Node3D, size: Vector2, picture: String) -> void:

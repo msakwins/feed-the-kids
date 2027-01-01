@@ -2,6 +2,7 @@ extends RefCounted
 ## The outfits of cooks, other than the jacket and apron. Each one is a cloth drawn flat (assets/clothes, the
 ## front in the middle), wrapped around the body, with what stands out of it: collars, buttons, fur, a belt.
 
+const Fittings = preload("res://src/art/fittings.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const Textures = preload("res://src/art/textures.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
@@ -14,6 +15,7 @@ const NAVY := Color(0.22, 0.31, 0.5)
 const WOOD := Color(0.72, 0.5, 0.32)
 const YELLOW := Color(0.94, 0.77, 0.28)
 const SUIT := Color(0.94, 0.91, 0.84)
+const PIQUE := Color(0.87, 0.85, 0.79)
 const DARK := Color(0.2, 0.18, 0.21)
 
 ## `legs`: trousers and their cloth. `cuff`: the end of the sleeves. `scarf`: whether they keep it.
@@ -34,6 +36,7 @@ const KINDS := {
 	"pyjamas": {"sleeve": Color(0.56, 0.7, 0.87), "cuff": CREAM, "legs": Color(0.56, 0.7, 0.87), "cloth": "fabric", "shoes": "bunnies", "flare": 0.02},
 	"bee": {"sleeve": Color(0.29, 0.21, 0.22), "cuff": Color(0.95, 0.75, 0.24), "legs": Color(0.29, 0.21, 0.22), "cloth": "fleece", "weave": "fleece", "shoes": "bee_shoes", "flare": -0.02},
 	"lumberjack": {"sleeve": Color(0.86, 0.36, 0.32), "cuff": Color(0.55, 0.19, 0.19), "legs": NAVY, "cloth": "denim", "weave": "gingham", "shoes": "hiking", "turned_up": Color(0.36, 0.46, 0.66), "flare": 0.0},
+	"polo": {"sleeve": PIQUE, "cuff": Color(0.2, 0.43, 0.32), "legs": Color(0.83, 0.72, 0.53), "cloth": "fabric", "shoes": "sneakers", "turned_up": Color(0.9, 0.81, 0.64), "flare": 0.008},
 	"painter": {"sleeve": Color(0.56, 0.66, 0.77), "cuff": Color(0.47, 0.57, 0.69), "legs": Color(0.45, 0.36, 0.33), "cloth": "fabric", "scarf": true, "shoes": "rope", "turned_up": Color(0.57, 0.47, 0.42), "flare": 0.06},
 }
 
@@ -241,12 +244,22 @@ static func _finish_more(body: Node3D, on: Node3D, kind: String) -> void:
 					wing.rotation = Vector3(0.12, side * 0.35, side * (0.95 if low else -0.75))
 		"lumberjack":
 			var down := Color(0.43, 0.51, 0.38)
-			_shirt_collar(on, Color(0.77, 0.28, 0.25), "gingham")
-			_roll(on, down.darkened(0.04), body._girth(0.43) - 0.004, 0.43, 0.026, "fabric", 0.87)
-			for i in 6:  # padded, in rolls
-				var y := 0.5 + i * 0.076
+			_shirt_collar(on, Color(0.77, 0.28, 0.25), "gingham", 1.0)
+			for i in 7:  # padded, in rolls
+				var y := 0.43 + i * 0.076
 				for side: float in [-1.0, 1.0]:
-					_quilt(body, on, side, y, down.lightened(0.03 * (i % 2)))
+					_quilt(body, on, side, y, down.darkened(0.04) if i == 0 else down.lightened(0.03 * (i % 2)))
+			_vest_front(body, on, down)
+		"polo":
+			var green := Color(0.2, 0.43, 0.32)
+			_shirt_collar(on, green, "knit", 1.0)
+			body._hem(PIQUE, "knit", 0.014)
+			body._patch(0.83, 1.0, 0.13, 0.008, PIQUE.darkened(0.03))
+			for y: float in [0.875, 0.935]:
+				body._round_button(0.0, y, green, 0.0125, "smooth", 0.01)
+			var sewn := Shapes.pivot(on, body._on_jacket(-0.6, 0.89, 0.009))
+			sewn.rotation = Vector3(0.3, PI + 0.62, 0)
+			badge(sewn, 0.115)
 		"painter":
 			body._hem(Color(0.5, 0.6, 0.72), "fabric", 0.015)
 			var smock := Color(0.63, 0.73, 0.83)
@@ -260,16 +273,54 @@ static func _finish_more(body: Node3D, on: Node3D, kind: String) -> void:
 				Shapes.sphere(brush, 0.014, 0.05, Vector3(0, 0.098, 0), [Color(0.89, 0.38, 0.31), Color(0.31, 0.47, 0.72), YELLOW][i], "fabric")
 
 
+## The badge of the polo and of its cap: a little gecko, embroidered. It faces +z.
+static func badge(to: Node3D, big: float) -> void:
+	var it := Shapes.pivot(to)
+	it.rotation.y = PI
+	Fittings.picture(it, "badge_gecko", Vector3.ZERO, big)
+
+
+## How far from the middle a sleeveless jacket opens: straight, then apart at the neck.
+static func _opening(y: float) -> float:
+	return 0.33 + 0.03 * clampf((y - 0.43) / 0.4, 0.0, 1.0) + 0.5 * pow(clampf((y - 0.83) / 0.2, 0.0, 1.0), 1.5)
+
+
+## Its two straight edges, with flat snaps.
+static func _vest_front(body: Node3D, on: Node3D, color: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		var rings := []
+		for i in 19:
+			var y := lerpf(0.392, 0.995, i / 18.0)
+			var turn := side * (_opening(y) + 0.035)
+			var out := Vector3(sin(turn), 0, -cos(turn))
+			var end := sqrt(clampf(minf(i, 18 - i) / 1.5, 0.0, 1.0)) * 0.9 + 0.1
+			var wide := Vector3(cos(turn), 0, sin(turn)) * 0.027 * end
+			rings.append([body._on_jacket(turn, y, 0.013), wide, out * 0.013 * end])
+		Shapes.part(on, Shapes.loft("vest_edge%s" % side, rings, 2, 14), Vector3.ZERO, color.darkened(0.13), "fabric")
+		var lining := []  # no shirt between the rolls
+		for i in 19:
+			var y := lerpf(0.4, 0.985, i / 18.0)
+			var turn := side * (_opening(y) + 0.15)
+			lining.append([body._on_jacket(turn, y, 0.001), Vector3(cos(turn), 0, sin(turn)) * 0.036, Vector3(sin(turn), 0, -cos(turn)) * 0.006])
+		Shapes.part(on, Shapes.loft("vest_lining%s" % side, lining, 2, 14), Vector3.ZERO, color.darkened(0.1), "fabric")
+		for y: float in [0.47, 0.585, 0.7, 0.815]:
+			var turn := side * (_opening(y) + 0.035)
+			var snap := Shapes.pivot(on, body._on_jacket(turn, y, 0.0255))
+			snap.rotation = Vector3(0, -turn, 0)
+			Shapes.sphere(snap, 0.5, 1.0, Vector3.ZERO, color.darkened(0.32), "smooth").scale = Vector3(0.017, 0.017, 0.005)
+
+
 ## One padded roll of a sleeveless jacket, open in front.
 static func _quilt(body: Node3D, on: Node3D, side: float, y: float, color: Color) -> void:
-	var from := 0.46 if y < 0.8 else lerpf(0.46, 1.0, clampf((y - 0.8) / 0.22, 0.0, 1.0))
+	var from := _opening(y) - 0.01
 	var rings := []
 	for i in 17:
 		var t := i / 16.0
 		var turn := side * lerpf(from, PI + 0.02, t)
 		var out := Vector3(sin(turn), 0, -cos(turn))
 		var full := sqrt(sin(PI * clampf(t * 0.94 + 0.06, 0.0, 1.0) * 0.5)) if t < 0.5 else 1.0
-		rings.append([body._on_jacket(turn, y, 0.004), Vector3(0, 0.05, 0), out * 0.02 * full])
+		var high: Vector3 = (body._on_jacket(turn, y + 0.042, 0.004) - body._on_jacket(turn, y - 0.042, 0.004)) / 2.0  # it follows the shoulders
+		rings.append([body._on_jacket(turn, y, 0.004), high * (0.55 + 0.45 * full), high.cross(out).cross(high).normalized() * 0.017 * full])
 	Shapes.part(on, Shapes.loft("quilt%s" % [[side, y]], rings, 2, 14), Vector3.ZERO, color, "fabric")
 
 
@@ -303,16 +354,18 @@ static func _stand_collar(on: Node3D, color: Color, edge: Color) -> void:
 	_roll(on, edge, 0.139, 1.12, 0.0085, "smooth")
 
 
-static func _shirt_collar(on: Node3D, color := CREAM, surface := "fabric") -> void:
+## `open`: its two points are apart.
+static func _shirt_collar(on: Node3D, color := CREAM, surface := "fabric", open := 0.0) -> void:
 	_round(on, [Vector2(0.1, 1.11), Vector2(0.122, 1.115), Vector2(0.138, 1.095), Vector2(0.15, 1.05), Vector2(0.12, 1.03)], color, surface)
 	for side: float in [-1.0, 1.0]:
-		var outline := PackedVector2Array([Vector2(0.065, 0.045), Vector2(-0.045, 0.05), Vector2(-0.055, 0.01), Vector2(0.0, -0.062), Vector2(0.06, -0.01)])
+		var outline := PackedVector2Array([Vector2(0.065, 0.045), Vector2(-0.045, 0.05), Vector2(-0.055, 0.01), Vector2(0.0, -0.062), Vector2(0.06, -0.01)] if open == 0.0 else
+			[Vector2(0.06, 0.05), Vector2(-0.05, 0.055), Vector2(-0.072, 0.0), Vector2(-0.022, -0.078)])
 		if side > 0.0:
 			for i in outline.size():
 				outline[i].x *= -1.0
 			outline.reverse()
-		var flap := Shapes.part(on, Shapes.slab("shirt_collar%d" % int(side), outline, 0.016, 0.006), Vector3(side * 0.066, 1.04, -0.158), color, surface)
-		flap.rotation = Vector3(0.62, -side * 0.42, 0)
+		var flap := Shapes.part(on, Shapes.slab("shirt_collar%s" % [[side, open]], outline, 0.016, 0.006), Vector3(side * 0.066, 1.04, -0.158 if open == 0.0 else -0.15), color, surface)
+		flap.rotation = Vector3(0.62 if open == 0.0 else 0.42, -side * 0.42, 0)
 
 
 ## Lies on the back, open at the front.

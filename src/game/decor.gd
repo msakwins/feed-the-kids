@@ -5,6 +5,7 @@ extends Node3D
 
 const Config = preload("res://src/game/config.gd")
 const Look = preload("res://src/art/decor.gd")
+const Rugs = preload("res://src/art/rugs.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Lighting = preload("res://src/world/lighting.gd")
@@ -688,7 +689,7 @@ func _follow_floor(eye: Transform3D) -> void:
 	var turns: int = 0 if all[_held].place.is_empty() else all[_held].place[3]
 	var spot: Vector2 = _ceiling_spot(eye) if _hangs(all[_held].kind) else game.layout.floor_spot(eye, game.layout.HALL_REACH)
 	var half := _area_at(all[_held].kind, Vector2.ZERO, turns).size / 2.0
-	var room: Rect2 = game.layout.room(spot.y < HALL_FRONT)
+	var room: Rect2 = game.layout.waiting_room(spot.y < HALL_FRONT)
 	spot = spot.clamp(room.position + half, room.end - half)
 	_put(_held, [spot.x, CEILING if _hangs(all[_held].kind) else Blocks.HALL_FLOOR if spot.y < HALL_FRONT else Blocks.KITCHEN_FLOOR, spot.y, turns])
 	(_mark.mesh as BoxMesh).size = Vector3(half.x * 2.0 + 0.08, 0.02, half.y * 2.0 + 0.08)
@@ -829,6 +830,14 @@ func _area_at(kind: String, spot: Vector2, turns: int) -> Rect2:
 	if turns % 2 == 1:
 		size = Vector2(size.y, size.x)
 	return Rect2(spot - size / 2.0, size)
+
+
+## How much higher something lies there, on a thick rug.
+func rug_under(at: Vector3) -> Vector3:
+	for i in all.size():
+		if all[i].kind == "rug" and all[i].get("look", 0) > 8 and not all[i].place.is_empty() and _area(i).has_point(Vector2(at.x, at.z)):
+			return Vector3(0, Rugs.THICK, 0)
+	return Vector3.ZERO
 
 
 ## The floor under the pieces that stand on it.

@@ -14,6 +14,7 @@ const SPEED := 1.0
 const RESTS := 0.2  # seconds between two looks around, when there is nothing to do
 const BODY := Color(0.8, 0.75, 0.67)
 const TEAL := Color(0.27, 0.5, 0.55)
+const RUNS_DOWN := 2.5  # seconds without power before it stops
 const GLASS := Color(0.17, 0.2, 0.27)
 const EYE := Color(0.62, 0.93, 0.88)
 const ROOM := 0.65  # how close to a cook it stops…
@@ -27,6 +28,7 @@ var is_held := false  # by a cook who arranges the kitchen
 var home := Vector3.ZERO
 var home_yaw := 0.0
 var speed := SPEED
+var charge := 1.0  # how fast it goes: in a power cut it slows down, then stops
 var is_working := false  # at what it came for
 var _path: Array[Vector3] = []
 var _waited := 0.0
@@ -39,6 +41,7 @@ var _net_yaw := 0.0
 
 
 func reset() -> void:
+	charge = 1.0
 	is_working = false
 	_path.clear()
 	_left = 0.0
@@ -131,10 +134,12 @@ func go_home() -> void:
 func _process(delta: float) -> void:
 	if not visible or not game.is_loaded or is_held:
 		return
+	charge = move_toward(charge, 1.0 if game.service.powered else 0.0, delta / RUNS_DOWN)
 	if not game.network.is_host():
 		position = position.lerp(_net_pos, minf(1.0, 10.0 * delta))
 		rotation.y = lerp_angle(rotation.y, _net_yaw, minf(1.0, 10.0 * delta))
-	elif game.service.started:
+	elif game.service.started and charge > 0.0:
+		delta *= charge
 		if _path.is_empty():
 			_rest -= delta
 			if is_working or _rest <= 0.0:

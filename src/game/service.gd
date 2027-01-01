@@ -594,7 +594,7 @@ func _tick_breaks() -> void:
 	if _breaks.is_empty() or elapsed < _breaks[0] or not powered or striking:
 		return
 	var machines := Steps.used_on(level, owned, recipes).filter(func(kind): return kind in Config.BREAKABLE)
-	if game.layout.washer() == "dishwasher":
+	if "dishwasher" in game.layout.washers():
 		machines.append("dishwasher")
 	machines += Config.MORE_MACHINES.filter(func(kind): return Config.model(kind) in machines and game.layout.owns(kind))
 	if machines.any(func(kind): return game.stations[kind].broken > 0):

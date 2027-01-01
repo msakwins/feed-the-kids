@@ -12,18 +12,18 @@ const Lighting = preload("res://src/world/lighting.gd")
 const Z := -3.0
 const FROM := -4.0  # its ends, along x…
 const TO := 2.1  # …once the kitchen has grown
-const DISHES := [-1.25, -0.38, 0.49, 1.36]
-const DISHES_CLOSE := [-1.45, -0.785, -0.12, 0.545]  # the same four up to the wall of a small kitchen
+const DISHES := [-0.7, 0.02, 0.74, 1.46]  # at the far end, to leave cooks room to serve after the starters
+const DISHES_CLOSE := [-0.97, -0.305, 0.36, 1.025]  # the same four up to the wall of a small kitchen
 const BIG := 1.28  # how much bigger dishes are than in hands: they are seen from far
 const BIG_CLOSE := 1.15
-const GLASS_FROM := -1.8
+const GLASS_BEFORE := 0.38  # how far the glass starts before the first dish
 
 var _end := TO
 
 
 ## Where the dishes are, along x.
 static func dishes(right: float) -> Array:
-	return DISHES if right > DISHES[-1] + 0.4 else DISHES_CLOSE
+	return DISHES if right > DISHES[-1] + 0.3 else DISHES_CLOSE
 
 
 static func big(right: float) -> float:
@@ -60,11 +60,12 @@ func _counter() -> void:
 func _sneeze_guard() -> void:
 	const GLASS := Color(0.85, 0.95, 1.0, 0.25)
 	var to := minf(1.86, _end)
-	var wide := to - GLASS_FROM
-	var x := (to + GLASS_FROM) / 2.0
+	var from: float = dishes(_end)[0] - GLASS_BEFORE
+	var wide := to - from
+	var x := (to + from) / 2.0
 	Shapes.rbox(self, Vector3(wide, 0.02, 0.45), Vector3(x, 1.25, -3.15), GLASS, 0.008)
 	Shapes.rbox(self, Vector3(wide, 0.3, 0.015), Vector3(x, 1.13, -3.4), GLASS, 0.006).rotation.x = -0.3
-	for at: float in [GLASS_FROM + 0.04, to - 0.04]:
+	for at: float in [from + 0.04, to - 0.04]:
 		Shapes.cylinder(self, 0.015, 0.48, Vector3(at, 1.01, -2.95), Palette.STEEL)
 	for at: float in dishes(_end):
 		var bar := Shapes.rbox(self, Vector3(0.6 if dishes(_end) == DISHES else 0.48, 0.03, 0.12), Vector3(at, 1.22, Z), Color.WHITE, 0.01)

@@ -4,6 +4,7 @@ extends Node3D
 ## for more shows their empty plate first, and one who wants a bag shows it.
 
 const Food = preload("res://src/art/food.gd")
+const Lighting = preload("res://src/world/lighting.gd")
 const Shapes = preload("res://src/art/shapes.gd")
 const LunchBag = preload("res://src/art/lunch_bag.gd")
 const Settle = preload("res://src/art/settle.gd")
@@ -83,6 +84,7 @@ func ask(foods: Array, never := "", has_plate := false, wants_bag := false) -> v
 		var cross := _sticker("no", over.position / UNIT + Vector3(0, 0.04, 0.3), 1.02)
 		_foods.append(cross)
 	_no_shadows(self)
+	Lighting.put_in(self, Lighting.BUBBLE)
 
 
 ## Tall or flat, the food sits in the middle of its place, and not wider or higher than the others.

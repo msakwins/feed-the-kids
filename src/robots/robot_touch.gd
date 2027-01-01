@@ -19,7 +19,7 @@ func _init(robot: Node3D) -> void:
 
 
 func _process(_delta: float) -> void:
-	collision_layer = 4 if _robot.visible else 0  # like things put down (hands.gd)
+	collision_layer = 4 if _robot.visible and not _robot.is_asleep() else 0  # like things put down (hands.gd)
 
 
 func prompt(_hand) -> String:

@@ -94,6 +94,7 @@ const STATIONS := [
 	# Left wall, by the doorway to the hall: dirty trays come in here.
 	["bin", Bin, Vector3(0.7, 0.8, 0.7), Vector3(-6.6, 0.4, -1.2), Color.TRANSPARENT, FROM_LEFT],
 	["dishwasher", Dishwasher, Vector3(0.9, 1.5, 0.8), Vector3(-6.55, 0.75, 3.0), Color.TRANSPARENT, FROM_LEFT],
+	["dishwasher_2", Dishwasher, Vector3(0.9, 1.5, 0.8), Vector3(-6.55, 0.75, 3.0), Color.TRANSPARENT, FROM_LEFT],
 	["sink", SinkStation, Vector3(0.6, 0.34, 0.46), Vector3(-6.45, 0.79, 0.16), Color.TRANSPARENT, FROM_LEFT],
 	["drainer", Drainer, Vector3(0.6, 0.3, 0.62), Vector3(-6.48, 0.875, -0.52), Color.TRANSPARENT, FROM_LEFT],
 	# On the right wall.
@@ -110,16 +111,17 @@ const STATIONS := [
 	["glasses", TablewareRack, Vector3(0.45, 0.06, 0.35), Vector3(-3.72, 0.79, -2.72), Color.TRANSPARENT],
 	["plates", TablewareRack, Vector3(0.36, 0.4, 0.36), Vector3(-3.3, 0.96, -2.7), Color.TRANSPARENT],
 	["bags", BagPile, Vector3(0.24, 0.07, 0.3), Vector3(-2.95, 0.795, -2.68), Color.TRANSPARENT],
-	["pass", ServingPass, Vector3(0.4, 0.02, 0.6), Vector3(Config.PASS_X, 0.75, -3), Color.TRANSPARENT],
+	["pass", ServingPass, Vector3(0.7, 0.02, 0.6), Vector3(Config.PASS_X, 0.75, -3), Color.TRANSPARENT],
 	["cold_0", StarterFridge, Vector3(0.94, 0.533, 0.54), Vector3(-2.65, 1.0265, -3.1), Color.TRANSPARENT],
-	["dish_0", ServingDish, DISH_SIZE, Vector3(-1.25, 0.81, -3), Color.TRANSPARENT],
-	["dish_1", ServingDish, DISH_SIZE, Vector3(-0.38, 0.81, -3), Color.TRANSPARENT],
-	["dish_2", ServingDish, DISH_SIZE, Vector3(0.49, 0.81, -3), Color.TRANSPARENT],
-	["dish_3", ServingDish, DISH_SIZE, Vector3(1.36, 0.81, -3), Color.TRANSPARENT],
+	["dish_0", ServingDish, DISH_SIZE, Vector3(-0.7, 0.81, -3), Color.TRANSPARENT],
+	["dish_1", ServingDish, DISH_SIZE, Vector3(0.02, 0.81, -3), Color.TRANSPARENT],
+	["dish_2", ServingDish, DISH_SIZE, Vector3(0.74, 0.81, -3), Color.TRANSPARENT],
+	["dish_3", ServingDish, DISH_SIZE, Vector3(1.46, 0.81, -3), Color.TRANSPARENT],
 	# In the stock room.
 	["pantry", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(8.9, 0.83, 2.58), Color.TRANSPARENT],
-	["pantry_2", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(10.8, 0.83, 0.35), Color.TRANSPARENT, FROM_RIGHT],
-	["pantry_3", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(9.97, 0.83, -2.58), Color.TRANSPARENT, PI],
+	["pantry_2", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(10.8, 0.83, -1.21), Color.TRANSPARENT, FROM_RIGHT],
+	["pantry_3", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(9.5, 0.83, -2.58), Color.TRANSPARENT, PI],
+	["pantry_4", Pantry, Vector3(2.2, 1.66, 0.5), Vector3(10.8, 0.83, 1.03), Color.TRANSPARENT, FROM_RIGHT],
 	["cart", Cart, Vector3(0.6, 0.95, 0.85), Vector3(7.85, 0.5, 0.4), Color.TRANSPARENT],
 	# In the delivery bay.
 	["dolly", Dolly, Vector3(Dolly.WIDE, 0.48, Dolly.LONG), Vector3(-9.3, 0.24, 2.65), Color.TRANSPARENT],
@@ -174,7 +176,7 @@ const IN_POWER := ["breaker", "order", "broom", "medikit", "wrench", "handbook"]
 const IN_STOCK := ["cart"]
 const BACK_WALL := ["fridge", "grill", "grill_2", "grill_3", "fryer", "pot", "pot_2", "oven"]
 ## Cooks can move these and the counters (layout.gd).
-const MOVABLE := BACK_WALL + ["bin", "dishwasher"] + Pantry.SHELVES
+const MOVABLE := BACK_WALL + ["bin", "dishwasher", "dishwasher_2"] + Pantry.SHELVES
 const STEP_TIME := 6  # milliseconds of work between two frames, while loading
 
 var game: Node
@@ -283,6 +285,14 @@ func _add_line(right: float) -> void:
 	_line.build(right)
 
 
+func serving_line() -> Node3D:
+	return _line
+
+
+func is_serving(target: Node) -> bool:
+	return target != null and _line != null and _line.is_ancestor_of(target)
+
+
 func _build_side(right: float, back: float) -> void:
 	if _side != null:
 		remove_child(_side)
@@ -308,6 +318,7 @@ func resize_kitchen() -> void:
 	for part: Node3D in [_side, _line]:
 		Settle.still(part)
 		Lighting.sort_rooms(part)
+	game.layout.paint_again(game.layout.SERVING)
 	var moved := right - KitchenSide.FULL
 	_stock_room.position = Vector3(moved, 0.003, 0.003) if moved < 0.0 else Vector3.ZERO  # just over the floor, and in front of the wall it stands against
 	for kind: String in IN_STOCK:

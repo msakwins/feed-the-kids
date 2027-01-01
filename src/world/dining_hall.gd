@@ -16,6 +16,7 @@ const Props = preload("res://src/world/props.gd")
 const Playground = preload("res://src/world/playground.gd")
 const PlaygroundDoor = preload("res://src/world/playground_door.gd")
 const SeasonWindow = preload("res://src/world/season_window.gd")
+const Calendar = preload("res://src/game/calendar.gd")
 const Flags = preload("res://src/art/flags.gd")
 const Toilets = preload("res://src/world/toilets.gd")
 
@@ -40,6 +41,7 @@ var _board: Node3D  # it is written on
 var _clock: Node3D
 var _notices: Node3D
 var _garlands: Node3D
+var _feast: Label3D  # over the menu: why there are garlands
 
 
 ## What to do one after the other once it is in the canteen, so that the loading screen keeps moving.
@@ -142,11 +144,22 @@ func _menu_board() -> void:
 	_menu.modulate = Color(0.97, 0.97, 0.9)
 	_menu.position = Vector3(0, 0, 0.05)
 	_board.add_child(_menu)
+	_feast = Label3D.new()
+	_feast.font_size = 120
+	_feast.pixel_size = 0.00108
+	_feast.modulate = Color(0.98, 0.82, 0.42)
+	_feast.position = Vector3(0, 0.515, 0.05)
+	_board.add_child(_feast)
 
 
 ## Writes today's menu on the board.
 func show_menu(day: Dictionary) -> void:
+	var special := Calendar.feast(day)
 	_menu.text = "MENU DU %s\n%s" % [day.day.to_upper(), "\n".join(Menu.lines(day))]
+	_feast.text = special.to_upper()
+	_feast.visible = special != ""
+	_menu.position.y = -0.1 if special != "" else 0.0
+	_menu.scale = Vector3.ONE * (0.9 if special != "" else 1.0)
 	_day = day
 	_hang_garlands()
 

@@ -50,12 +50,16 @@ func _draw_rooms() -> void:
 		for i in many.x:
 			for j in many.y:
 				var cell := Rect2(from + Vector2(i, j) * CELL, Vector2.ONE * CELL)
+				if i == many.x - 1:  # the last ones go on to the wall
+					cell.end.x = room.end.x
+				if j == 0:
+					cell = cell.expand(Vector2(cell.position.x, room.position.y))
 				if (i + j) % 2 == 0 and not taken.any(cell.grow(-EDGE).intersects):
 					_square(cell, HIGH, EVEN)
 		for i in many.x + 1:
-			_square(Rect2(from + Vector2(i * CELL - 0.01, 0), Vector2(0.02, many.y * CELL)), HIGH + 0.002, LINE)
+			_square(Rect2((from.x + i * CELL if i < many.x else room.end.x) - 0.01, room.position.y, 0.02, room.size.y), HIGH + 0.002, LINE)
 		for j in many.y + 1:
-			_square(Rect2(from + Vector2(0, j * CELL - 0.01), Vector2(many.x * CELL, 0.02)), HIGH + 0.002, LINE)
+			_square(Rect2(room.position.x, (from.y + j * CELL if j > 0 else room.position.y) - 0.01, room.size.x, 0.02), HIGH + 0.002, LINE)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _corners

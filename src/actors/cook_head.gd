@@ -9,6 +9,7 @@ const WitchHat = preload("res://src/art/witch_hat.gd")
 const CookLook = preload("res://src/game/cook_look.gd")
 const CookFace = preload("res://src/actors/cook_face.gd")
 const CookHats = preload("res://src/actors/cook_hats.gd")
+const CookClothes = preload("res://src/actors/cook_clothes.gd")
 const PeakedCap = preload("res://src/actors/peaked_cap.gd")
 
 const CLOTH := Palette.COTTON
@@ -23,6 +24,8 @@ static func build(skull: Node3D, look: Dictionary) -> Node3D:
 	var color := CookLook.color(look)
 	var style: String = CookLook.HAIRS[look.hair]
 	var hat_kind: String = "witch" if look.get("witch", false) else CookLook.HATS[look.hat]
+	if hat_kind in CookHats.CLOSED:
+		style = "short"
 	Shapes.sphere(skull, 0.33, 0.66, Vector3.ZERO, skin, "face")
 	for x: float in [-1.0, 1.0]:
 		Shapes.sphere(skull, 0.031, 0.06, Vector3(x * 0.11, 0, 0.305), Palette.INK)
@@ -61,6 +64,13 @@ static func build(skull: Node3D, look: Dictionary) -> Node3D:
 			PeakedCap.build(worn, color)
 		"witch":
 			WitchHat.build(worn)
+		"black_toque":
+			toque(worn, CookClothes.GOLD, Color(0.26, 0.27, 0.32))
+		"badge_cap":
+			PeakedCap.build(worn, CookClothes.PIQUE)
+			var sewn := Shapes.pivot(worn, Vector3(0, 0.262, 0.366))
+			sewn.rotation.x = -0.42
+			CookClothes.badge(sewn, 0.13)
 		"holly":
 			toque(worn, CookHats.RED)
 	if hat_kind in CookHats.KINDS:
@@ -69,10 +79,10 @@ static func build(skull: Node3D, look: Dictionary) -> Node3D:
 
 
 ## The tall one, puffed out in pleats.
-static func toque(hat: Node3D, color: Color) -> void:
+static func toque(hat: Node3D, color: Color, cloth := CLOTH) -> void:
 	_folded(hat, [Vector3(0, 0.71, 0), Vector3(0.12, 0.705, 0.3), Vector3(0.26, 0.68, 0.8), Vector3(0.37, 0.62, 1), Vector3(0.425, 0.54, 1), Vector3(0.42, 0.46, 1),
-		Vector3(0.375, 0.38, 0.9), Vector3(0.352, 0.33, 0.3), Vector3(0.35, 0.31, 0)], 13, 0.075, CLOTH)
-	_round(hat, [Vector2(0.33, 0.33), Vector2(0.352, 0.325), Vector2(0.366, 0.29), Vector2(0.374, 0.2), Vector2(0.38, 0.125), Vector2(0.368, 0.112), Vector2(0.34, 0.12)], CLOTH)
+		Vector3(0.375, 0.38, 0.9), Vector3(0.352, 0.33, 0.3), Vector3(0.35, 0.31, 0)], 13, 0.075, cloth)
+	_round(hat, [Vector2(0.33, 0.33), Vector2(0.352, 0.325), Vector2(0.366, 0.29), Vector2(0.374, 0.2), Vector2(0.38, 0.125), Vector2(0.368, 0.112), Vector2(0.34, 0.12)], cloth)
 	_hem(hat, color)
 
 

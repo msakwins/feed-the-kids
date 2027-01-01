@@ -24,7 +24,7 @@ const DETAILS := Vector2(384, 430)
 const LOADING := Vector2(104, 12)
 const PIP := Vector2(34, 12)
 const BOUGHT := Color(0.26, 0.54, 0.31)
-const PAGES := {"school": ["École", "school"], "machines": ["Améliorations", "at_fryer"], "gear": ["Cuisine", "plate"], "robots": ["Robots", "robot"], "floor": ["Meubles", "shelf"], "walls": ["Déco", "frame"]}
+const PAGES := {"school": ["École", "school"], "machines": ["Améliorations", "at_fryer"], "gear": ["Cuisine", "plate"], "robots": ["Robots", "robot"], "decor": ["Déco", "shelf"]}
 
 ## Those that take stars: never sold.
 const STARS := {"fryer": "Friteuse", "cutter": "Découpeuse", "peeler": "Éplucheuse", "oven": "Four", "dishwasher": "Lave-vaisselle"}
@@ -146,15 +146,19 @@ func _show_page(page: String) -> void:
 			for kind: String in Config.ROBOTS.keys():
 				var robot: Dictionary = Config.ROBOTS[kind]
 				var there: int = game.robots.sweepers().size() if kind == "sweeper" else 0
+				var better: Dictionary = game.layout.next_of(Config.ROBOT_UPGRADES, game.layout.upgrades, kind) if Config.ROBOT_UPGRADES.has(kind) and game.robots.has(kind) else {}
+				if not better.is_empty():
+					_thing(kind, robot.name, "%d › %d" % [better.was, better.now], "price", better.price, true, func(): game.layout.buy_upgrade(kind), true)
+					continue
 				_thing(kind, robot.name, "%d / %d" % [there, Config.SWEEPERS.size()] if there > 0 else "", "price" if game.robots.next_of(kind) != "" else "" if there > 0 else "Acheté", robot.price, true,
 					func(): game.layout.buy_robot(kind), true)
-		"floor", "walls":
-			if page == "floor":
-				var price: int = game.layout.table_price()
-				_thing("table", "Tables", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table), true)
-			for kind: String in Config.DECOR:
-				if _page_of(kind) == page:
-					_decor(kind)
+		"decor":  # what stands on the floor first
+			var price: int = game.layout.table_price()
+			_thing("table", "Tables", "%d / %d" % [game.layout.tables, game.layout.tables_max()], "price" if price > 0 else "", price, true, _carry.bind(game.layout.bring_table), true)
+			for on_walls: bool in [false, true]:
+				for kind: String in Config.DECOR:
+					if _goes_up(kind) == on_walls:
+						_decor(kind)
 
 
 ## Those that are there and can be improved. The others take stars, never coins (unlock_screen.gd).
@@ -222,26 +226,23 @@ func _levels(row: Node, words: Node, kind: String) -> void:
 		pips.add_child(pip)
 
 
-## What the next improvement changes, and its price.
+## What it does today, what the next improvement makes of it, and its price.
 func _details(parent: Node, kind: String) -> void:
-	var card := Kit.inset(parent, Kit.PALE, 22, Vector2(20, 18))
+	var card := Kit.inset(parent, Kit.PALE, 22, Vector2(20, 16))
 	card.custom_minimum_size = DETAILS
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var column := Kit.column(card, 14)
-	var icon := Icon.new("at_" + kind, 170)
+	var column := Kit.column(card, 10)
+	var icon := Icon.new("at_" + kind, 104)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(icon)
-	var next: Dictionary = game.layout.next_of(Config.UPGRADES, game.layout.upgrades, kind)
 	Kit.title(column, Config.UPGRADES[kind].name, 28)
+	var next: Dictionary = game.layout.next_of(Config.UPGRADES, game.layout.upgrades, kind)
+	var now := _does(kind, game.layout.upgrades.get(kind, 0))
+	var after := now if next.is_empty() else _does(kind, game.layout.upgrades.get(kind, 0) + 1)
+	for i in now.size():
+		_line(column, now[i], after[i][2])
 	if next.is_empty():
-		Kit.title(column, _change(kind, Config.UPGRADES[kind].levels[-1])[1], 22)
 		return
-	Kit.label(column, next.text, 18, Kit.SOFT_INK)
-	var change := Kit.row(column, 14)
-	var words := _change(kind, next)
-	Kit.title(change, words[0], 22, Kit.SOFT_INK.lightened(0.25))
-	Kit.title(change, "›", 26)
-	Kit.title(change, words[1], 22)
 	if not game.layout.is_for_sale(kind):
 		var lock := Kit.row(column, 10)
 		lock.add_child(Icon.new("lock", 30))
@@ -250,11 +251,31 @@ func _details(parent: Node, kind: String) -> void:
 	_buy_button(Kit.row(column), next.price, func(): game.layout.buy_upgrade(kind))
 
 
-## [before, after]. How long food can wait depends on the difficulty.
-func _change(kind: String, level: Dictionary) -> Array:
-	if level.was != "":
-		return [level.was, level.now]
-	return [game.stations[kind].burn_time, level.burn].map(func(time): return "%d s" % roundi(time * game.service.pace().burn))
+## [picture, words, how much] for each thing it can do better, improved that many times. How long food can wait depends on the difficulty.
+func _does(kind: String, times: int) -> Array:
+	var levels: Array = Config.UPGRADES[kind].levels
+	var it: Dictionary = levels[times - 1] if times > 0 else {}
+	var out := []
+	if levels[0].has("holds"):
+		out.append(["at_dish", "Plats", str(int(it.get("holds", Config.BATCH) / float(Config.BATCH)))])
+	out.append(["clock", "Cuisson", "%d s" % roundi(it.get("time", game.stations[kind].usual_time()))])
+	out.append(["fire", "Brûle après", "%d s" % roundi(it.get("burn", game.stations[kind].burn_time) * game.service.pace().burn)])
+	return out
+
+
+func _line(parent: Node, now: Array, after: String) -> void:
+	var box := Kit.inset(parent, Kit.CREAM.lightened(0.5), 14, Vector2(12, 5))
+	box.size_flags_horizontal = Control.SIZE_FILL
+	box.custom_minimum_size.x = DETAILS.x - 40
+	var row := Kit.row(box, 12)
+	row.add_child(Icon.new(now[0], 38))
+	var words := Kit.label(row, now[1], 18, Kit.SOFT_INK)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if after != now[2]:
+		Kit.title(row, now[2], 21, Kit.SOFT_INK.lightened(0.25))
+		Kit.title(row, "›", 24)
+	Kit.title(row, after, 21)
 
 
 ## More of what cooks serve with. Some of it takes stars first.
@@ -268,8 +289,8 @@ func _ware(ware: String) -> void:
 		_carry.bind(game.layout.bring_counter) if ware == "counters" else func(): game.layout.buy_ware(ware), true)
 
 
-func _page_of(kind: String) -> String:
-	return "walls" if game.decor.is_for_walls(kind) or Config.DECOR[kind].has("ceiling") else "floor"
+func _goes_up(kind: String) -> bool:
+	return game.decor.is_for_walls(kind) or Config.DECOR[kind].has("ceiling")
 
 
 func _decor(kind: String) -> void:
@@ -306,6 +327,8 @@ func _thing(picture: String, title: String, detail: String, state: String, price
 		Kit.label(column, detail, 18, Kit.SOFT_INK)
 	var foot := Kit.row(column, 8)
 	foot.custom_minimum_size.y = SMALL_BUTTON.y if is_small else 60.0
+	if Config.ROBOT_UPGRADES.has(picture) and detail != "":
+		foot.add_child(Icon.new("at_dish", 26))
 	if is_small and detail != "":
 		Kit.title(foot, detail, 15, Kit.SOFT_INK)
 	if state == "stars":

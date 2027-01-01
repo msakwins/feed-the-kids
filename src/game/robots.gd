@@ -15,13 +15,14 @@ const ON_WHEELS := {
 	"sweeper": Sweeper, "washer": preload("res://src/robots/washer.gd"),
 	"water": preload("res://src/robots/water.gd"), "carrier": Carrier, "refiller": preload("res://src/robots/refiller.gd"),
 	"saver": Saver, "firefighter": preload("res://src/robots/firefighter.gd"),
-	"sweeper_2": Sweeper, "sweeper_3": Sweeper,
+	"sweeper_2": Sweeper, "sweeper_3": Sweeper, "hauler": preload("res://src/robots/hauler.gd"),
 }
 
 const AREA := Rect2(-13.6, -11.9, 33.2, 17.9)  # from the yard to the end of the kids' toilets beside the biggest hall, x and z
 const KITCHEN_FRONT := -3.0  # z of its front wall
 const TRUCK_BACK := -12.95  # x of its tail lift: no farther
 const WIDE := 0.33  # half of the widest robot, with its corners
+const TOWED := 0.43  # half of a trolley it pulls
 const IN_TOILETS := 0.24  # the same there, where only small ones go
 const PROBE := 0.4  # how high something must be in the way
 const PARKED := 0.12  # how far a trolley moves before its place is looked at again
@@ -30,7 +31,6 @@ const SETTLE := 3  # frames before what moved can be found
 const WAITS_BY := {"sweeper_2": "fryer", "washer": "sink", "saver": "grill", "firefighter": "oven", "carrier": "drop_off"}
 const BETWEEN := 0.75  # two robots that wait
 const BESIDE_CRATES := 0.35  # where the driver leaves them
-const IN_TOILETS_ONLY := ["refiller", "sweeper_3"]  # nothing else is placed there: they stay
 const FLOOR_TAKEN := 0.6  # what one covers when a cook places it
 const TO_WALL := 0.3  # closer than that to a wall, it stands against it
 const TOUCH := Vector3(0.5, 0.95, 0.5)  # what the crosshair finds of one while the kitchen is arranged
@@ -50,6 +50,7 @@ var _place := []  # …and where it would go
 var _touches := {}  # kind -> what the crosshair finds
 var _moving := {}  # kind -> the robot, those on wheels
 var _ways := Ways.new(AREA)
+var _wide_ways := Ways.new(AREA)  # for who pulls a trolley
 var _washroom: Ways  # in the kids' toilets
 var _is_known := false  # are `_ways` and `_washroom` right?
 var _parked := {}  # trolley -> where it stood when the ways were last looked at
@@ -66,8 +67,7 @@ func _ready() -> void:
 		robot.visible = false
 		add_child(robot)
 		_moving[kind] = robot
-		if not kind in IN_TOILETS_ONLY:
-			_touches[kind] = _touch(robot)
+		_touches[kind] = _touch(robot)
 	reset()
 
 
@@ -159,6 +159,12 @@ func ways() -> Ways:
 	return _ways
 
 
+func wide_ways() -> Ways:
+	_look()
+	_look_at_trolleys()
+	return _wide_ways
+
+
 func washroom_ways() -> Ways:
 	_look()
 	return _washroom
@@ -178,14 +184,16 @@ func _look() -> void:
 	for kind: String in _trolleys() + ["truck", "cabin_1", "cabin_2"]:
 		query.exclude += [game.stations[kind].get_rid()]
 	var space := get_world_3d().direct_space_state
-	var is_taken := func(at: Vector3) -> bool:
-		query.shape.radius = IN_TOILETS if game.canteen.hall.toilets.holds(at) else WIDE
-		query.transform.origin = at + Vector3(0, PROBE, 0)
+	var is_taken := func(at: Vector3, wide := WIDE) -> bool:
+		query.shape.radius = IN_TOILETS if game.canteen.hall.toilets.holds(at) else wide
+		query.transform.origin = at + Vector3(0, maxf(PROBE, wide + 0.03), 0)  # not in the floor
 		return not space.intersect_shape(query, 1).is_empty()
 	var right: float = game.layout.kitchen_right()
 	var back: float = game.layout.kitchen_back()
 	var hall_right: float = game.layout.hall_right()
 	_ways.block(func(at: Vector3) -> bool: return not _is_inside(at, right, back, hall_right) or is_taken.call(at))
+	if has("hauler"):
+		_wide_ways.block(func(at: Vector3) -> bool: return not _is_inside(at, right, back, hall_right) or is_taken.call(at, TOWED))
 	var toilets: Node3D = game.canteen.hall.toilets
 	_washroom = Ways.new(toilets.floor_area())
 	_washroom.block(func(at: Vector3) -> bool: return not toilets.is_before_cabins(at) or is_taken.call(at))
@@ -212,12 +220,13 @@ func _look_at_trolleys() -> void:
 	var there := {}
 	for kind: String in _trolleys():
 		var it: Node3D = game.stations[kind]
-		if it.visible and it.pusher() == null:
+		if it.visible and it.pusher() == null and not ("towed" in it and it.towed):
 			there[kind] = it.global_transform
 	if there.size() == _parked.size() and there.keys().all(func(kind): return _parked.has(kind) and _parked[kind].origin.distance_to(there[kind].origin) < PARKED):
 		return
 	_parked = there
 	_ways.park(there.keys().map(func(kind): return [there[kind], game.stations[kind].size, WIDE]))
+	_wide_ways.park(there.keys().map(func(kind): return [there[kind], game.stations[kind].size, TOWED]))
 
 
 # --- Where they wait ---
@@ -238,12 +247,9 @@ func _find_homes() -> void:
 			robot.home = there.origin
 			robot.home_yaw = there.basis.get_euler().y
 		elif kind == "sweeper_3":
-			var toilets: Node3D = game.canteen.hall.toilets
-			var there: Array = ways().corner(toilets.inside(), func(at): return toilets.holds(at) and not _is_near(at, taken + [toilets.robot_place().origin, toilets.inside()]))
-			if there.is_empty():
-				continue
-			robot.home = there[0]
-			robot.home_yaw = there[1]
+			var there: Transform3D = game.canteen.hall.toilets.sweeper_place()
+			robot.home = there.origin
+			robot.home_yaw = there.basis.get_euler().y
 		elif WAITS_BY.has(kind):
 			var by: Vector3 = game.stations[WAITS_BY[kind]].global_position
 			var place: Array = ways().corner(by, _is_free_home.bind(taken))
@@ -334,9 +340,11 @@ func turn() -> void:
 	_place = [_place[0], _place[1], (_place[2] + 1) % 4]
 
 
-## In front of the cook, in the kitchen or in the dining hall, and flat against a wall close to it.
+## In front of the cook, in the room they are in, and flat against a wall close to it.
 func hold_at(spot: Vector2) -> void:
-	var inside: Rect2 = game.layout.waiting_room(spot.y < HALL_FLOOR_FROM).grow(-FLOOR_TAKEN / 2.0)
+	var toilets: Node3D = game.canteen.hall.toilets
+	var room: Rect2 = toilets.floor_area() if toilets.holds(game.network.local_player.position) else game.layout.waiting_room(spot.y < HALL_FLOOR_FROM)
+	var inside := room.grow(-FLOOR_TAKEN / 2.0)
 	spot = spot.clamp(inside.position, inside.end)
 	for i in 2:
 		if spot[i] - inside.position[i] < TO_WALL:
@@ -407,8 +415,10 @@ func _others(kind: String) -> Array:
 	return _moving.keys().filter(func(other): return other != kind and _moving[other].visible).map(func(other): return _moving[other].home)
 
 
-## Is there room for it: on the floor of the kitchen or of the dining hall, out of the ways, and not in furniture?
-func can_wait(_kind: String, there: Array) -> bool:
+## Is there room for it: on the floor of the kitchen, of the dining hall or of the toilets, which two never leave, out of the ways, and not in furniture?
+func can_wait(kind: String, there: Array) -> bool:
+	if kind in ["refiller", "sweeper_3"] or game.canteen.hall.toilets.holds(_point(there)):
+		return game.canteen.hall.toilets.has_room_for(_floor_at(there).grow(-0.02))
 	return game.layout.has_room_to_wait(_floor_at(there).grow(-0.02), there[1] < HALL_FLOOR_FROM)
 
 

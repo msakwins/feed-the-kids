@@ -1,5 +1,5 @@
 extends "res://src/stations/cooker.gd"
-## A deep tank of hot oil, and a second one under a lid until the shop opens it. The baskets slide in, the oil simmers, and
+## Two deep tanks of hot oil. The baskets slide in, the oil simmers, and
 ## once the fries, the fish or the doughnuts are golden the baskets come back up and drip.
 
 const Bits = preload("res://src/stations/bits.gd")
@@ -36,7 +36,6 @@ var _heights := [BASKET_UP, BASKET_UP]
 var _speeds := [0.0, 0.0]
 var _arm: FryArm  # once it is bought
 var _clock := 0.0
-var _lid: Node3D  # over the second tank
 
 
 func _init() -> void:
@@ -59,11 +58,6 @@ func _build() -> void:
 	_build_hooks()
 	for x: float in TANKS:
 		_build_tank(x)
-	_lid = Shapes.pivot(self, Vector3(TANKS[1], top + 0.03, 0))
-	Shapes.rbox(_lid, Vector3(TANK.x + 0.05, 0.03, TANK.z + 0.05), Vector3.ZERO, Palette.STEEL.lightened(0.25), 0.012, "steel")
-	Shapes.cylinder(_lid, 0.016, 0.2, Vector3(0, 0.05, 0), Palette.TERRACOTTA).rotation.z = PI / 2.0
-	for side: float in [-1.0, 1.0]:
-		Shapes.rbox(_lid, Vector3(0.02, 0.05, 0.03), Vector3(side * 0.085, 0.03, 0), Palette.STEEL, 0.006)
 	_control_band([-0.5, -0.33, 0.33, 0.5])
 	_rail(top - 0.27, size.x - 0.1)
 	_feet()
@@ -78,14 +72,19 @@ func can_burn() -> bool:
 	return super() and not game.robots.has("fry_arm")
 
 
-func _baskets_used() -> int:
-	return 2 if holds() > Config.BATCH else 1
+func holds(_put := what) -> int:
+	return Config.BATCH * _baskets.size()
+
+
+## Both baskets go on one tray, unless each of them fills one: fries.
+func taken_at_once() -> int:
+	return Config.BATCH if what == "raw_fries" else holds()
 
 
 ## The arm goes to each basket, lifts it, and holds the last one until a cook takes everything.
 func _move_arm() -> void:
 	_arm.visible = game.robots.has("fry_arm")
-	var i := mini(_baskets_used() - 1, int(timer / LIFT_TIME))
+	var i := mini(_baskets.size() - 1, int(timer / LIFT_TIME))
 	_arm.goal = _baskets[i].position + _baskets[i].get_parent().position + HANDLE - _arm.position if state == "ready" else FryArm.REST
 
 
@@ -149,23 +148,21 @@ func _process(delta: float) -> void:
 		var was: float = _heights[i]
 		_speeds[i] = (_speeds[i] + ((BASKET_DOWN if _is_down(i) else BASKET_UP) - was) * 45.0 * step) * exp(-13.0 * step)
 		_heights[i] = was + _speeds[i] * step
-		if cooking and i < _baskets_used() and was > 0.08 and _heights[i] <= 0.08:
+		if cooking and was > 0.08 and _heights[i] <= 0.08:
 			_splashes[i].restart()
 	for i in _oils.size():
-		_oils[i].boiling = hot and i < _baskets_used()
+		_oils[i].boiling = hot
 	for i in _baskets.size():
 		var shake := 1.0 if hot and cooking else maxf(0.0, 1.0 - timer / DRIP_TIME) if state == "ready" and _arm.visible else 0.0
 		_baskets[i].position.y = _heights[i] + sin(_clock * 5.0 + i * 2.0) * 0.002 * shake
-	for i in _bubbles.size():  # two for each tank
-		_bubbles[i].emitting = hot and i / 2.0 < _baskets_used()
-	for i in _drips.size():
-		_drips[i].emitting = i < _baskets_used() and state == "ready" and _arm.visible and timer < DRIP_TIME
+	for bits in _bubbles:
+		bits.emitting = hot
+	for bits in _drips:
+		bits.emitting = state == "ready" and _arm.visible and timer < DRIP_TIME
 
 
 func _update_look() -> void:
 	super()
-	_lid.visible = _baskets_used() == 1
-	_baskets[1].visible = not _lid.visible
 	var full := ceili(count / float(Config.BATCH))
 	show_units(0 if _pieces.has(what) else full)
 	for each: String in _pieces:

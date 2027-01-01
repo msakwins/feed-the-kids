@@ -19,13 +19,11 @@ const APART := 0.2  # …how far from their middle…
 const FORWARD := 0.1
 const ARM := 0.51  # …and how far from there to their hand
 const NEEDS := {"fix": "wrench", "heal": "medikit", "sweep": "broom", "push": "broom"}  # it stops when they no longer hold that
-const PUSH_HITS := 0.42  # of its time: the brush is on the other cook
-const PUSH_FAR := 0.2
-const BELLY := 0.28  # from the middle of a cook to the brush that pushes them
-const PAST_FACE := 0.2  # the stick comes upright again in front of them
-const PUSH_STOPS := 1.3  # from the other cook
-const PUSH_STEP := 3.2  # how fast they step to them
-const TOOLS := {"fix": 0.9, "sweep": 0.6, "heal": 0.7, "push": 0.55}  # what is held moves, for so long
+const PUSH_HITS := 0.38  # of its time: the brush is on the other cook
+const SWEPT := 0.45  # how far on each side of them the brush goes
+const PUSH_STOPS := 1.2  # from the other cook
+const PUSH_STEP := 2.2  # how fast they step to them
+const TOOLS := {"fix": 0.9, "sweep": 0.6, "heal": 0.7, "push": 0.8}  # what is held moves, for so long
 
 var what := ""
 var t := 0.0
@@ -191,19 +189,14 @@ func move_item(item: Node3D, eye: Vector3, far: float) -> void:
 		"heal":
 			item.global_position += _cook.global_basis * Vector3(0, -0.02, -0.2) * _stays(beat)
 			item.rotation.x -= 0.25 * _stays(beat)
-		"push":  # a step back, then straight ahead with the brush up
-			var ahead := smoothstep(0.2, PUSH_HITS, beat) * (1.0 - smoothstep(0.6, 1.0, beat))
-			var back := smoothstep(0.0, 0.2, beat) * (1.0 - smoothstep(0.2, PUSH_HITS, beat))
-			var holds: Array = item.grips()
-			var around: Vector3 = holds[0].lerp(holds[1], 0.5)
-			var up := smoothstep(0.0, 0.3, beat) * (1.0 - smoothstep(0.65, 1.0, beat))
-			var points: Vector3 = item.stick_points()
-			var goal := (_cook.global_basis * Vector3(0.0, -0.12 if view == null else -0.4, -1.0)).normalized()
-			item.global_basis = Basis(Quaternion.IDENTITY.slerp(Quaternion(points, goal), up)) * item.global_basis
-			holds = item.grips()
-			item.global_position += around - holds[0].lerp(holds[1], 0.5) + _cook.global_basis * Vector3(-0.04 * ahead, 0.03 * ahead, 0.1 * back - PUSH_FAR * ahead - PAST_FACE * smoothstep(0.6, 0.8, beat) * (1.0 - smoothstep(0.9, 1.0, beat)))
+		"push":  # one swing of the brush at their ankles, around the hands: the broom stays straight
+			var on := smoothstep(0.0, 0.3, beat) * (1.0 - smoothstep(0.72, 1.0, beat))
+			var aside := lerpf(-SWEPT, SWEPT, smoothstep(0.16, 0.7, beat))  # from left to right
 			var way := ((_at - _cook.global_position) * Vector3(1, 0, 1)).normalized()
-			item.global_position -= way * maxf(0.0, BELLY - (_at - item.brush_at()).dot(way))  # on them, not in them
+			var goal := _at - way * 0.12 + Vector3(0, 0.1, 0) + way.cross(Vector3.UP) * aside
+			item.stop_aiming()
+			var holds: Array = item.grips()
+			item.aim_broom((goal - holds[0].lerp(holds[1], 0.5)).normalized(), on, _cook.global_position.y - _cook.height(), view == null)
 		"sweep":  # there and back again, around their hands
 			var held: Array = item.grips()
 			var middle: Vector3 = held[0].lerp(held[1], 0.5)

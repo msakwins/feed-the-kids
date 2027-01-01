@@ -38,12 +38,13 @@ const STARS_FROM := [2, 4, 6, 8, 10]  # the first one can come on that day, the 
 ## The kitchen of each of the SCHOOLS: its walls move back when the school grows. `machines`: from that many of the MACHINES on, a smaller kitchen has no room;
 ## `right`, `back`: x and z of these walls; `homes`: what has another place, x, z and quarter turns,
 ## or x alone. `hall`, `tables`: the right wall and the tables of the dining hall while the school is small.
+## Every room is a whole number of squares (floor_grid.gd): kitchens of 12 x 9, 14 x 10 and 18 x 12, halls of 15, 17 and 28 x 12.
 const KITCHENS := [
-	{"machines": 0, "right": 1.0, "back": 3.95, "hall": 3.3, "tables": 2,
-		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.1], "dishwasher": [-3.95, 3.5, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
-	{"machines": 3, "right": 2.8, "back": 4.4, "hall": 4.9, "tables": 4,
+	{"machines": 0, "right": 1.4, "back": 3.85, "hall": 3.5, "tables": 2,
+		"homes": {"counter_1": [-2.8, 0.4, 0], "counter_2": [-2.1, 0.4, 0], "counter_3": [-1.4, 0.4, 0], "counter_4": [-0.7, 0.4, 0], "fridge": [-6.1], "dishwasher": [-3.95, 3.4, 0], "grill": [-2.6], "pot": [-1.5], "fryer": [-0.5]}},
+	{"machines": 3, "right": 2.8, "back": 4.55, "hall": 4.9, "tables": 4,
 		"homes": {"fridge": [-4.95], "grill": [-3.4], "pot": [-1.95], "oven": [-0.9], "fryer": [0.45], "counter_1": [-1.05, 1.95, 0], "counter_2": [-0.35, 1.95, 0], "counter_3": [0.35, 1.95, 0], "counter_4": [1.05, 1.95, 0]}},
-	{"machines": 9, "right": 5.3, "back": 5.95, "hall": 4.9, "tables": 4, "homes": {}},
+	{"machines": 9, "right": 5.6, "back": 5.95, "hall": 4.9, "tables": 4, "homes": {}},
 ]
 
 ## The menus of a week for the MACHINES a kitchen has, when there are not all of them yet. The last one to come is used every day.
@@ -226,7 +227,8 @@ const WARES := {
 	"prep_board_2": {"name": "Planche", "count": 1, "more": 1, "levels": [{"price": 40, "stars": 0}]},
 	"mixer_2": {"name": "Batteur", "count": 1, "more": 1, "levels": [{"price": 90, "stars": 0}]},
 	"cutter_2": {"name": "Découpeuse", "count": 1, "more": 1, "levels": [{"price": 110, "stars": 0}]},
-	"pantry_2": {"name": "Étagères de réserve", "count": 1, "more": 1, "levels": [{"price": 50, "stars": 0}]},
+	"dishwasher_2": {"name": "Lave-vaisselle", "count": 1, "more": 1, "levels": [{"price": 250, "stars": 0}]},
+	"pantry_2": {"name": "Étagères de réserve", "count": 2, "more": 1, "levels": [{"price": 50, "stars": 0}, {"price": 80, "stars": 0}]},
 	"trolley_2": {"name": "Chariot à plateaux", "count": 1, "more": 1, "levels": [{"price": 60, "stars": 4}]},
 	"brooms": {"name": "Balais", "count": 1, "more": 1, "levels": [{"price": 20, "stars": 0}, {"price": 20, "stars": 0}, {"price": 20, "stars": 0}]},
 	"plates": {"name": "Assiettes", "count": 8, "more": 2, "levels": [{"price": 20, "stars": 0}, {"price": 30, "stars": 9}, {"price": 40, "stars": 22}, {"price": 50, "stars": 30}]},
@@ -235,23 +237,23 @@ const WARES := {
 }
 const WARES_BEFORE := {"trolley_2": 1, "plates": 1, "glasses": 1, "trays": 1}  # for the canteens that opened when all this was there from the start
 ## The machines that can be bought besides the first one of their kind, one after the other: what is bought -> which they are…
-const MORE := {"grill_2": ["grill_2", "grill_3"], "pot_2": ["pot_2"], "prep_board_2": ["prep_board_2"], "mixer_2": ["mixer_2"], "cutter_2": ["cutter_2"]}
-const MORE_MACHINES := ["grill_2", "grill_3", "pot_2", "prep_board_2", "mixer_2", "cutter_2"]  # …all of them…
-const MODELS := {"grill_2": "grill", "grill_3": "grill", "pot_2": "pot", "prep_board_2": "prep_board", "mixer_2": "mixer", "cutter_2": "cutter"}  # …and what each is one more of
-## What the shop does to a machine, twice: to all of that kind. `holds`: how much it takes at once, `time`: seconds it needs, `burn`: seconds before it burns, `was` and `now`: the change, in words.
+const MORE := {"grill_2": ["grill_2", "grill_3"], "pot_2": ["pot_2"], "prep_board_2": ["prep_board_2"], "mixer_2": ["mixer_2"], "cutter_2": ["cutter_2"], "dishwasher_2": ["dishwasher_2"]}
+const MORE_MACHINES := ["grill_2", "grill_3", "pot_2", "prep_board_2", "mixer_2", "cutter_2", "dishwasher_2"]  # …all of them…
+const MODELS := {"grill_2": "grill", "grill_3": "grill", "pot_2": "pot", "prep_board_2": "prep_board", "mixer_2": "mixer", "cutter_2": "cutter", "dishwasher_2": "dishwasher"}  # …and what each is one more of
+## What the shop does to a machine, twice: to all of that kind. `holds`: how much it takes at once, `time`: seconds it needs, `burn`: seconds before it burns.
 const UPGRADES := {
 	"grill": {"name": "Plaque", "levels": [
-		{"price": 100, "time": 5.0, "text": "Cuisson plus rapide", "was": "10 s", "now": "5 s"},
-		{"price": 300, "time": 5.0, "burn": 30.0, "text": "Brûle deux fois moins vite", "was": "", "now": ""}]},
+		{"price": 100, "time": 7.0, "burn": 22.0, "text": "Cuit plus vite, brûle moins vite"},
+		{"price": 300, "time": 5.0, "burn": 30.0, "text": "Cuit plus vite, brûle moins vite"}]},
 	"pot": {"name": "Marmite", "levels": [
-		{"price": 100, "time": 5.0, "text": "Cuisson plus rapide", "was": "9 s", "now": "5 s"},
-		{"price": 300, "time": 5.0, "burn": 36.0, "text": "Brûle deux fois moins vite", "was": "", "now": ""}]},
+		{"price": 100, "time": 7.0, "burn": 27.0, "text": "Cuit plus vite, brûle moins vite"},
+		{"price": 300, "time": 5.0, "burn": 36.0, "text": "Cuit plus vite, brûle moins vite"}]},
 	"fryer": {"name": "Friteuse", "levels": [
-		{"price": 150, "holds": 8, "text": "Deux paniers en même temps", "was": "1 panier", "now": "2 paniers"},
-		{"price": 300, "holds": 8, "time": 4.0, "burn": 30.0, "text": "Cuit plus vite, brûle moins vite", "was": "8 s", "now": "4 s"}]},
+		{"price": 150, "time": 6.0, "burn": 22.0, "text": "Cuit plus vite, brûle moins vite"},
+		{"price": 300, "time": 4.0, "burn": 30.0, "text": "Cuit plus vite, brûle moins vite"}]},
 	"oven": {"name": "Four", "levels": [
-		{"price": 150, "holds": 8, "text": "Deux plats en même temps", "was": "1 plat", "now": "2 plats"},
-		{"price": 300, "holds": 8, "time": 8.0, "text": "Cuisson plus rapide", "was": "14 s", "now": "8 s"}]},
+		{"price": 150, "holds": 8, "time": 11.0, "burn": 22.0, "text": "Deux plats en même temps"},
+		{"price": 300, "holds": 8, "time": 8.0, "burn": 30.0, "text": "Cuit plus vite, brûle moins vite"}]},
 }
 const SINK_MAX := 8  # plates in the sink, and as many that dry beside it
 const PLATE_WASH := 1.2  # seconds to wash one
@@ -287,7 +289,7 @@ const STARTERS_FROM := 10  # the third one
 const SHOP_DAYS := {
 	"counters": 2, "plates": 2, "glasses": 2, "trays": 2, "grill_2": 3, "prep_board_2": 3, "mixer_2": 4, "cutter_2": 5, "pantry_2": 3, "table": 3, "trolley_2": 5, "pot_2": 10,  # equipment
 	"school_2": 5, "school_3": 20, "grill": 10, "pot": 10, "fryer": 15, "oven": 15,  # a bigger school, and better machines
-	"sweeper": 5, "washer": 7, "water": 9, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18,  # robots
+	"sweeper": 5, "hauler": 6, "washer": 7, "water": 9, "carrier": 11, "refiller": 13, "saver": 15, "firefighter": 17, "fry_arm": 18,  # robots
 }
 const TROUBLES := ["inspector", "allergies", "breaks", "strike", "cuts", "power", "fights"]  # sure to happen on their first day…
 const QUIETER := 0.4  # …when the others happen that much less
@@ -315,6 +317,11 @@ const ROBOTS := {
 	"saver": {"name": "Robot cuistot", "price": 250},
 	"firefighter": {"name": "Robot pompier", "price": 250},
 	"fry_arm": {"name": "Robot friteuse", "price": 250},
+	"hauler": {"name": "Robot plateaux", "price": 250, "home": Vector3(6.6, 0.004, -3.85), "small": Vector3(-0.3, 0.004, -11.35)},
+}
+## What the shop does to a robot that is there. `was` and `now`: how many portions of a dish it makes at once.
+const ROBOT_UPGRADES := {
+	"saver": {"levels": [{"price": 200, "was": 4, "now": 8}]},
 }
 const SWEEPERS := ["sweeper", "sweeper_2", "sweeper_3"]  # one for each room: the dining hall, the kitchen and the toilets
 const ROBOT_REACH := 0.95  # how far a robot can be from what it cleans or takes
@@ -345,6 +352,7 @@ const DECOR := {
 	"hamsters": {"name": "Cage à hamsters", "price": 50, "size": Vector3(1.18, 1.25, 0.52)},
 	"drawings": {"name": "Dessins", "price": 10, "size": Vector3(1.6, 0.5, 0.03), "wall": true},
 	"frame": {"name": "Tableau", "price": 15, "size": Vector3(0.8, 0.62, 0.03), "wall": true},
+	"food_picture": {"name": "Petit tableau", "price": 5, "size": Vector3(0.4, 0.4, 0.03), "wall": true},
 	"map": {"name": "Carte de France", "price": 20, "size": Vector3(0.9, 0.9, 0.03), "wall": true},
 	"poster": {"name": "Affiche", "price": 10, "size": Vector3(0.62, 0.86, 0.03), "wall": true},
 	"pans": {"name": "Casseroles", "price": 25, "size": Vector3(1.4, 0.58, 0.12), "wall": true},
@@ -406,8 +414,9 @@ const REPAIR_TURNS := 3  # of the wrench
 const LEVERS := 3  # to push back up in the electrical room
 
 # Places the kids walk to.
-const ENTRANCE := Vector3(-6.0, 0.0, -11.5)
-const DOORSTEP := Vector3(-6.0, 0.0, -13.7)  # straight out of the doors
+const ENTRANCE_SIZE := Vector2(2.0, 2.5)  # the glass doors there: how wide, how high
+const ENTRANCE := Vector3(-5.8, 0.0, -11.5)
+const DOORSTEP := Vector3(-5.8, 0.0, -13.7)  # straight out of the doors
 const PLAYGROUND := Vector3(-8.7, 0.0, -15.5)  # out of the school, across the playground: they come from there
 const GET_TIME := 0.25  # seconds for a kid to pull their plate on their tray
 const TAKE_TIME := 0.75  # for a kid to take a tray, cutlery or a glass by the line
@@ -417,7 +426,7 @@ const WATER_SIZE := Vector3(1.3, 1.1, 0.5)
 const TAP := Vector2(0.425, 0.6)
 const CARAFE_RACK := Vector2(-0.295, 0.6)
 const BUFFET_STOP := 0.85  # how far in front of the desserts
-const PASS_X := -1.95  # where the front kid stands and gets their plate
+const PASS_X := -1.72  # where the front kid stands and gets their plate
 const LINE_X := [PASS_X, -2.65, -3.35, -4.0]  # the first places of the line: the pass, the starters, the cutlery with the glasses, the trays
 ## Where the desserts stand (cold_1), beside the serving counter: x is from the right wall in the smaller schools. `robots`: their own places.
 const BUFFET := [
@@ -425,7 +434,7 @@ const BUFFET := [
 	{"at": Vector2(4.75, -3.86), "robots": Rect2(7.05, -4.35, 1.8, 0.95)},
 ]
 const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
-const TROLLEYS := [Vector3(-4.3, 0.0, -10.9), Vector3(-3.1, 0.0, -10.9)]
+const TROLLEYS := [Vector3(-4.1, 0.0, -10.9), Vector3(-3.0, 0.0, -10.9)]
 const TROLLEY_AREA := Vector2(0.8, 0.6)
 ## Where tables stand at first. The first ones are there with the small school (KITCHENS), two more with the next; those after TABLES_OWNED have to be bought.
 const TABLES := [Vector3(-1.0, 0.0, -6.9), Vector3(-1.0, 0.0, -9.6), Vector3(1.75, 0.0, -6.8), Vector3(1.75, 0.0, -9.6),

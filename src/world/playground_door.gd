@@ -11,8 +11,8 @@ const WallLook = preload("res://src/world/wall_look.gd")
 const WALL := -12.0  # z of its inner face
 const THICK := 0.3
 const MIDDLE: float = Config.ENTRANCE.x
-const WIDE := 1.5
-const HIGH := 2.25
+const WIDE: float = Config.ENTRANCE_SIZE.x
+const HIGH: float = Config.ENTRANCE_SIZE.y
 const LEAF := WIDE / 2.0 - 0.07
 const OPENS_AT := 1.25  # how close a kid comes before the doors open…
 const OPENS_FOR_COOKS := 1.9  # …and a cook, who is quicker
@@ -51,11 +51,11 @@ func _build_frame() -> void:
 
 
 func _build_door(side: float) -> void:
-	var hinge := Shapes.pivot(self, Vector3(MIDDLE + side * LEAF, 0, WALL - 0.1))
+	var hinge := Shapes.pivot(self, Vector3(MIDDLE + side * LEAF, 0, WALL - THICK - 0.08))
 	var still := Shapes.pivot(hinge)
 	var x := -side * LEAF / 2.0
 	var color := FRAME.darkened(0.14)
-	var tall := HIGH - 0.07
+	var tall := HIGH - 0.035
 	for edge: float in [-1.0, 1.0]:
 		Shapes.rbox(still, Vector3(0.085, tall, 0.05), Vector3(x + edge * (LEAF / 2.0 - 0.045), tall / 2.0 + 0.012, 0), color, 0.014, "enamel")
 	for part: Array in [[tall - 0.04, 0.09], [0.32, 0.6]]:
@@ -79,7 +79,7 @@ func _process(delta: float) -> void:
 
 
 func _comes(who: Node3D, close: float) -> bool:
-	return absf(who.position.x - MIDDLE) < 1.0 and absf(who.position.z - WALL) < close
+	return absf(who.position.x - MIDDLE) < WIDE / 2.0 + 0.25 and absf(who.position.z - WALL) < close
 
 
 func _flat(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:

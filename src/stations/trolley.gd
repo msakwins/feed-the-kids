@@ -13,6 +13,7 @@ const CRATES := 3
 
 var scraped := 0  # how many trays have no leftovers any more
 var crates := []  # each one [good, how many]
+var towed := false  # by the little train (robots/hauler.gd)
 var _food: Array[Node3D] = []  # the leftovers on each tray
 var _boxes: Node3D
 
@@ -26,6 +27,7 @@ func _init() -> void:
 func reset() -> void:
 	scraped = 0
 	crates = []
+	towed = false
 	super()
 
 
@@ -61,11 +63,16 @@ func used_today() -> bool:
 
 
 func is_here() -> bool:
-	return visible and crates.is_empty() and pusher() == null and position.z < Messes.KITCHEN and not Playground.holds(position)
+	return visible and not towed and crates.is_empty() and pusher() == null and position.z < Messes.KITCHEN and not Playground.holds(position)
 
 
 func has_room() -> bool:
 	return is_here() and count < Config.TROLLEY_MAX
+
+
+## Nobody can take it then.
+func _is_ridden() -> bool:
+	return towed
 
 
 func add_tray() -> void:
@@ -151,13 +158,14 @@ func _use(peer: int, hand) -> void:
 
 
 func snapshot() -> Array:
-	return super() + [scraped, crates]
+	return super() + [scraped, crates, towed]
 
 
 func apply_snapshot(data: Array) -> void:
 	super(data)
 	scraped = data[6]
 	crates = data[7]
+	towed = data[8]
 
 
 func _look() -> Array:

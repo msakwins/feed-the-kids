@@ -19,6 +19,8 @@ const DROPS := Vector3(0.45, -1.0, 0.35)  # which way it goes
 const REST := Vector3(0.3, 0.85, -0.12)  # where a hand comes from and goes back to
 const TIME := 0.14
 const EYES := 1.48
+const SLIM := Vector3(0.78, 1.0, 0.78)  # their sleeves, which are close to the eyes and to what is held
+const FIST_BENDS := 0.6  # a wrist on a handle that goes ahead
 const LONG := 0.9  # of a sleeve, out of the view
 
 var look := {}  # the cook's, see cook_look.gd
@@ -47,6 +49,9 @@ func _ready() -> void:
 		CookArm.upper(upper, sleeve, wears, LONG)
 		_uppers.append(upper)
 		_wrists.append(CookArm.lower(forearm, -1.0 if i == 0 else 1.0, sleeve, wears.get("cuff", CookLook.color(look)), CookLook.skin(look), wears))
+		for part in forearm.get_children() + upper.get_children():
+			if part != _wrists[-1] and not part.has_meta("hand"):
+				part.scale = SLIM
 		_arms.append(arm)
 	if from_eyes:
 		Materials.hold_near(self)
@@ -92,13 +97,13 @@ func follow(delta: float, bar: Array, thumbs := []) -> void:
 			var way := (thumb * 0.85 + over * 0.12 + Vector3.UP * 0.5) if sides else (thumb * 0.62 + over * 0.78 + inward * 0.22) if from_below else (thumb * CookArm.FLAT.x + over * CookArm.FLAT.y)
 			elbow = elbow.lerp(hand - way.normalized() * CookArm.LOWER, share)
 		elif along:
-			elbow = elbow.lerp(hand - (thumb * 0.8 + Vector3.UP * 0.5 - inward * 0.1 + Vector3(-0.22 * side, 0, 0)).normalized() * CookArm.LOWER, share)
+			elbow = elbow.lerp(hand - Vector3(-0.05 * side, 0.15, -1.0).normalized() * CookArm.LOWER, share)
 		for again in 8:  # how the wrist turns depends on the arm, and the arm on where that brings the hand
 			var held := CookArm.inside(turned, side, place)
 			forearm = Basis.looking_at(hand - elbow) * Basis(Vector3.RIGHT, PI / 2.0)
 			forearm = Basis(Quaternion((forearm * held).normalized(), (hand - elbow).normalized())) * forearm
 			if again < 7:
-				turned = turned.slerp(CookArm.palm_up(forearm, thumb, over, side) if plate else CookArm.grasp(forearm, thumb, inward, side), 0.8)
+				turned = turned.slerp(CookArm.palm_up(forearm, thumb, over, side) if plate else CookArm.grasp(forearm, thumb, inward, side, Vector3.RIGHT * side, FIST_BENDS) if along else CookArm.grasp(forearm, thumb, inward, side), 0.8)
 		_wrists[i].quaternion = Quaternion(Vector3.UP, side * CookArm.TURNED).slerp(turned, share)
 		CookArm.close(_wrists[i], share > 0.6 and not open[i])
 		if plate and share > 0.6:

@@ -46,7 +46,7 @@ const SLIDES := 0.38  # seconds until they stop, on what they slipped on
 const FALLS := 3.2  # how fast they are on their back…
 const RISES := 2.6  # …and up again
 const LIES_LONG := 1.15  # from their feet to the top of their head, on their back
-const PUSHED_FAR := 0.45
+const PUSHED_FAR := 0.15
 const STEADY_TIME := 1.6  # then no slipping again for a moment
 const LYING := 0.42  # height of the eyes on the floor
 const GRAVITY := 19.0  # stronger than real: a short, lively jump
@@ -785,9 +785,7 @@ func _process(delta: float) -> void:
 		_reach_more(delta)
 		if _job != null and _job.keeps_hold() or _job == null and not grips.size() and hand_view.with_both() and not hand_view.strains():
 			_keep_in_hands()
-		if sweeps and _job != null and _job.what == "push":
-			hand_view.lift_broom()
-		elif sweeps and not is_down and _tilted < 0.2:
+		if sweeps and not is_down and (_job == null or _job.what != "push") and _tilted < 0.2:
 			hand_view.rest_broom(global_position.y - height())
 			_body.regrip(hand_view.grips(), hand_view.thumbs())
 		_body.position.y = high + (_toy.lifts if _toy != null else 0.0)
@@ -957,6 +955,8 @@ func _work(delta: float, eye: Vector3, far: float) -> Array:
 		_job = null
 	var out := []
 	if _job == null:
+		if hand_view.slides != 0.0:
+			hand_view.stop_aiming()
 		out = [hand_view.grips(), hand_view.thumbs(), [false, false]]
 	else:
 		hand_view.be_still()
@@ -1039,7 +1039,7 @@ func _faces_washer(hit: Node) -> Node:
 		return null
 	var best: Node3D = null
 	var most := NEAR_TRAYS.y
-	for washer: Node3D in [game.stations[game.layout.washer()], game.stations.sink]:
+	for washer: Node3D in game.layout.washers().map(func(kind): return game.stations[kind]) + [game.stations.sink]:
 		var way := (washer.global_position - global_position) * Vector3(1, 0, 1)
 		var faces := -global_basis.z.dot(way.normalized())
 		if way.length() < NEAR_TRAYS.x and faces > most and washer.prompt(game.hands.of(peer_id)).begins_with("E : "):
@@ -1204,6 +1204,8 @@ func prompt() -> String:
 		var both: Dictionary = game.hands.joined(l.drop, hand)
 		if not both.is_empty():
 			return BurgerTray.words(Together.unpacked(hand), thing) if both.t == "burger_tray" else Together.words(hand)
+		if game.hands.adds_to(l.drop, hand) > 0:
+			return "E : ajouter au plat"
 		var food: String = game.hands.served_from(l.drop, hand)
 		if food != "":
 			return "E : servir " + Menu.FOODS[food].name

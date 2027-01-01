@@ -55,7 +55,7 @@ func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
 	from_crates = Config.BATCH
 
 
-## How much of `put` it takes at once: more once the shop improved it.
+## How much of `put` it takes at once: more once the shop improved it, for most.
 func holds(_put := what) -> int:
 	return _improved().get("holds", Config.BATCH)
 
@@ -78,6 +78,11 @@ func equip() -> void:
 	cook_time = _improved().get("time", _usual_time)
 	_dress()
 	super()
+
+
+## Before the shop did anything to it.
+func usual_time() -> float:
+	return _usual_time
 
 
 ## How many times the shop improved it.
@@ -223,7 +228,7 @@ func burns_in() -> float:
 ## Host: the robot takes out as much as a cook would.
 func rescue() -> Dictionary:
 	var all := count
-	count = mini(all, Config.BATCH)
+	count = mini(all, taken_at_once())
 	var out := _output()
 	count = all - count
 	if count == 0:
@@ -410,7 +415,7 @@ func _how_full() -> String:
 
 ## Oil or water may end up on the floor, somewhere around.
 func _drip() -> void:
-	if Config.DRIPS.has(kind):
+	if Config.DRIPS.has(Config.model(kind)):
 		game.messes.drip(to_global(Vector3(0, 0, front - 0.6)), kind)
 
 

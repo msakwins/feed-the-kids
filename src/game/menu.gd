@@ -119,13 +119,14 @@ const GOODS := {
 
 ## The big dishes: one cooking, with one pack of each thing, makes twice as many helpings of them. For the others, one pack makes `Config.LOT`.
 const BIG := ["bolognese", "napolitana", "carbonara", "couscous", "chili", "curry", "paella", "lentil_dish", "beef_stew", "ratatouille", "soup", "mash", "cooked_carrots", "cooked_peas", "cooked_beans", "cooked_broccoli", "bread", "fries",
-	"grated_carrots", "cucumbers", "mousse", "log_slices", "compote", "slices", "quiche", "tart", "galette_slices", "lasagna", "hachis", "dauphinois", "tartiflette"]
+	"grated_carrots", "cucumbers", "mousse", "log_slices", "compote", "slices", "quiche", "tart", "galette_slices", "lasagna", "hachis", "dauphinois", "tartiflette", "raw_cordon"]
 
 ## Dishes of pasta, potatoes, rice, grain or dough: one of them is enough on a plate.
 const STARCHY := ["fries", "mash", "pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "croque", "quiche", "tartiflette"]
 const WITH_SIDE := ["croque", "quiche"]  # …but those want a vegetable
 const ALONE := ["pasta", "tomato_pasta", "carbonara", "lasagna", "hachis", "dauphinois", "pizza", "lentils", "couscous", "chili", "curry", "paella", "tartiflette", "beef_carrots"]  # a full plate already: nothing beside them. All the others have a side
 const FRIED := ["fish", "cordon", "fries", "donuts"]  # one of these a day, at most: the first ones stay
+const FROM := {"pasta": "Italie", "carbonara": "Italie", "pizza": "Italie", "lasagna": "Italie", "burger": "États-Unis", "couscous": "Maroc", "chili": "Mexique", "curry": "Inde", "paella": "Espagne"}
 const ABROAD := ["pasta", "burger", "couscous", "carbonara", "chili", "pizza", "lasagna", "curry", "paella"]  # dishes from elsewhere, in the order they come: on Wednesdays only
 const MEATLESS := ["omelette", "tomato_pasta", "dauphinois"]
 const CLASSICS := ["cordon", "croque", "quiche", "beef_carrots", "tartiflette"]  # main dishes that take turns with those of the menus, once known…
