@@ -7,6 +7,7 @@ const Crate = preload("res://src/art/crate.gd")
 const StockStation = preload("res://src/stations/stock_station.gd")
 
 const FAST := 1.6
+const FASTER := 2.4  # improved twice
 const AT_TRUCK := Vector3(-12.5, 0, 2.65)  # behind it, in the yard
 const MORE := 5  # crates at once, once it is improved
 const TAKES := 0.6  # seconds for each crate
@@ -95,6 +96,7 @@ func _store_of(good: String) -> Node3D:
 
 
 func _process(delta: float) -> void:
+	speed = FASTER if level("carrier") > 1 else FAST
 	super(delta)
 	if crates != _shown:
 		_shown = crates.duplicate(true)
@@ -124,4 +126,8 @@ func _ready() -> void:
 	Shapes.cylinder(self, 0.05, 0.1, Vector3(0, 0.27, 0.01), Palette.DARK, "smooth")
 	Shapes.cylinder(self, 0.09, 0.03, Vector3(0, 0.255, 0.01), Palette.YELLOW, "smooth")
 	_settle()
+	_dress("carrier", func(to):
+		Shapes.rbox(to, Vector3(0.346, 0.05, 0.055), Vector3(0, 0.75, -0.24), ORANGE, 0.02, "smooth")
+	, func(to):
+		Shapes.rbox(to, Vector3(0.442, 0.04, 0.582), Vector3(0, 0.23, 0), ORANGE, 0.018, "smooth"))
 	_rack = Shapes.pivot(self, Vector3(0, 0.326, 0.0))

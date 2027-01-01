@@ -15,7 +15,7 @@ func reset() -> void:
 
 ## Seconds for each mess.
 func _cleans() -> float:
-	return Config.ROBOT_CLEANS / (2.0 if is_better("sweeper") else 1.0)
+	return Config.ROBOT_CLEANS / [1.0, 2.0, 3.0][level("sweeper")]
 
 
 func _think(delta: float) -> void:
@@ -84,3 +84,7 @@ func _ready() -> void:
 			Shapes.rbox(tuft, Vector3(0.02, 0.022, 0.07), Vector3(0, 0, 0.062), Palette.BREAD, 0.006)
 		_brushes.append(brush)
 	Shapes.shadow(self, Vector2(0.4, 0.4), Vector3(0, 0.003, 0), 0.12, 0.4)
+	_dress("sweeper", func(to):
+		band(to, 0.148, 0.232, 0.026)
+	, func(to):
+		band(to, 0.285, 0.135, 0.04))

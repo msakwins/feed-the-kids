@@ -1,12 +1,13 @@
 extends CanvasLayer
 ## The "Manuel de cuisine" of the electrical room: a binder with a page for each dish that can be made and for each machine.
-## Tabs on the right, names on the left. The service goes on behind it.
+## Tabs on the right, dishes on the left, those still to be won as shadows. The service goes on behind it.
 
 const Controls = preload("res://src/game/controls.gd")
 const Icon = preload("res://src/ui/icon.gd")
 const Kit = preload("res://src/ui/kit.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Mixer = preload("res://src/stations/mixer.gd")
+const OrderScreen = preload("res://src/ui/order_screen.gd")
 const Pages = preload("res://src/game/handbook_pages.gd")
 const StepCard = preload("res://src/ui/step_card.gd")
 const Steps = preload("res://src/game/steps.gd")
@@ -24,6 +25,8 @@ const TAB := Vector2(198, 72)
 const TAB_GAP := 12.0
 const TAB_LEFT := 52.0  # what the cover hides
 const LINE := Vector2(320, 48)
+const DISH := Vector2(101, 112)
+const DISHES := 3  # in a row
 const RINGS := 5
 const RING := Rect2(380, 54, 58, 504)
 const CARD := Vector2(176, 194)
@@ -44,7 +47,7 @@ var game: Node
 var _part := "mains"
 var _chosen := {}  # tab -> its open page
 var _tabs := {}
-var _lines := {}  # page -> its line
+var _lines := {}  # page -> its line, or its card
 var _list: VBoxContainer
 var _list_scroll: ScrollContainer
 var _page: Control
@@ -134,12 +137,19 @@ func _open_part(part: String) -> void:
 	_empty(_list)
 	_lines.clear()
 	var pages := Pages.pages(part, game)
-	for page: String in pages:
-		_lines[page] = _line(page)
+	if part == "machines":
+		for page: String in pages:
+			_lines[page] = _line(page)
+	else:
+		var cards := _grid(_list, DISHES, 8)
+		for page: String in pages:
+			_lines[page] = _dish(cards, page)
+		for page: String in Pages.locked(part, game):
+			_shadow(cards, page)
 	_list_scroll.scroll_vertical = 0
 	Kit.Soft.appear(_list)
 	_open_page(_chosen[part] if _chosen.get(part, "") in pages else pages[0])
-	_show_line.call_deferred(_lines[_chosen[part]])
+	_show_line(_lines[_chosen[part]])
 
 
 func _show_line(line: Control) -> void:
@@ -232,6 +242,35 @@ func _kept(parent: Node, good: String) -> void:
 	var card := _cell(parent, KEPT)
 	_picture(card, good, Rect2(KEPT.x / 2.0 - 32, 7, 64, 64))
 	_words(card, Menu.GOODS[good].name, 16, Rect2(4, 73, KEPT.x - 8, 24))
+
+
+func _dish(cards: Node, page: String) -> PanelContainer:
+	var called := Pages.name_of(page)
+	var card := Kit.inset(cards, Color.TRANSPARENT, 18, Vector2(6, 8))
+	card.custom_minimum_size = DISH
+	var column := Kit.column(card, 4)
+	column.add_child(_centred(Icon.new(called[1], 58)))
+	var words := Kit.label(column, called[0], 14)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_theme_constant_override("line_spacing", -4)
+	_clickable(card, _open_page.bind(page))
+	return card
+
+
+## One still to be won: no name.
+func _shadow(cards: Node, page: String) -> void:
+	var card := Kit.inset(cards, CARD_COLOR, 18, Vector2(6, 8))
+	card.custom_minimum_size = DISH
+	var shape := Icon.new(Pages.name_of(page)[1], 66)
+	shape.material = ShaderMaterial.new()
+	shape.material.shader = OrderScreen.shadow_shader()
+	Kit.column(card, 0).add_child(_centred(shape))
+
+
+func _centred(it: Control) -> Control:
+	it.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return it
 
 
 func _line(page: String) -> PanelContainer:

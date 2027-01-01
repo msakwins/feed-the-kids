@@ -280,8 +280,7 @@ func _details(parent: Node, kind: String) -> void:
 ## [picture, words, how much] for each thing it can do better, improved that many times. How long food can wait depends on the difficulty.
 func _does(kind: String, times: int) -> Array:
 	if Config.ROBOT_UPGRADES.has(kind):
-		var does: Array = Config.ROBOT_UPGRADES[kind].does
-		return [[does[0], does[1], does[2 + times]]]
+		return Config.ROBOT_UPGRADES[kind].does.map(func(it): return [it[0], it[1], it[2 + times]])
 	var levels: Array = Config.UPGRADES[kind].levels
 	var it: Dictionary = levels[times - 1] if times > 0 else {}
 	var out := []

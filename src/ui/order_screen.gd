@@ -171,12 +171,12 @@ func _build_shadow(good: String) -> void:
 	var row := Kit.row(panel, 16)
 	var shape := Icon.new(good, 60)
 	shape.material = ShaderMaterial.new()
-	shape.material.shader = _shadow_shader()
+	shape.material.shader = shadow_shader()
 	row.add_child(shape)
 	row.add_child(Icon.new("lock", 30))
 
 
-static func _shadow_shader() -> Shader:
+static func shadow_shader() -> Shader:
 	var it := Shader.new()
 	it.code = "shader_type canvas_item; void fragment() { COLOR = vec4(%f, %f, %f, texture(TEXTURE, UV).a * %f); }" % [SHADOW.r, SHADOW.g, SHADOW.b, SHADOW.a]
 	return it

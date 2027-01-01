@@ -10,7 +10,7 @@ const FloatCard = preload("res://src/stations/float_card.gd")
 const Fittings = preload("res://src/art/fittings.gd")
 const RobotTouch = preload("res://src/robots/robot_touch.gd")
 
-const COOKS := 45.0  # seconds for a tray, without the ways
+const COOKS := [45.0, 45.0, 30.0]  # seconds for a tray, without the ways: at first, improved once and twice
 const PICKS := 0.8  # in front of each shelf, and at the counter
 const TOP := 1.16  # of its bubble
 const STIRS := 5.0
@@ -208,7 +208,7 @@ func _cook(delta: float) -> void:
 			return
 	is_working = true
 	_yaw = home_yaw
-	_share = minf(1.0, _share + delta / COOKS)
+	_share = minf(1.0, _share + delta / COOKS[level("saver")])
 	if _share < 1.0:
 		return
 	_pile = game.hands.put_down({"t": Menu.FOODS[_making].ready, "n": _makes(_making) * _batches(_making)}, rack.global_position)
@@ -261,6 +261,11 @@ func apply_snapshot(data: Array) -> void:
 	_share = data[6]
 
 
+## Lies on its lid.
+static func _lid_ring(to: Node3D, r: float, y: float, tall: float) -> void:
+	Shapes.part(to, round_shape([[r - 0.015 + tall * 0.55, y - tall * 0.5], [r + 0.004 + tall * 0.4, y - tall * 0.42], [r + 0.004 - tall * 0.4, y + tall * 0.42], [r - 0.03, y + tall * 0.4]]), Vector3.ZERO, ORANGE, "smooth")
+
+
 func _ready() -> void:
 	_wheels(0.2, 0.09)
 	Shapes.part(self, round_shape([[0, 0.07], [0.15, 0.07], [0.215, 0.11], [0.235, 0.2], [0.235, 0.42], [0.25, 0.44], [0.25, 0.46], [0.22, 0.465]]), Vector3.ZERO, POT, "smooth")
@@ -271,6 +276,11 @@ func _ready() -> void:
 	_arm(Vector3(0.235, 0.36, 0.02), Vector3(0.35, 0.29, 0.1), Vector3(0.27, 0.235, 0.35))
 	_arm(Vector3(-0.235, 0.36, 0.02), Vector3(-0.35, 0.29, 0.1), Vector3(-0.27, 0.235, 0.35))
 	_settle()
+	_dress("saver", func(to):
+		_lid_ring(to, 0.222, 0.521, 0.024)
+	, func(to):
+		_lid_ring(to, 0.16, 0.573, 0.02)
+		Shapes.sphere(to, 0.04, 0.074, Vector3(0, 0.62, 0), ORANGE, "smooth"))
 	_open = Shapes.pivot(self, Vector3(0, 0.302, 0.255))
 	_shut = Shapes.pivot(self, Vector3(0, 0.292, 0.255))
 	for x: float in [-0.05, 0.05]:

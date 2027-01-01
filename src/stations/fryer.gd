@@ -26,7 +26,7 @@ const ARM := Vector3(0, 0.02, 0.36)  # from the middle of the top
 const HANDLE := Vector3(0, 0.16, 0.21)  # where it holds a basket
 const WAITS := 3.0  # seconds for the rest of what goes in, before the arm puts half full baskets in the oil
 const PLUNGES := 0.8  # when they are full
-const LIFT_TIME := 0.9  # for each basket
+const LIFT_TIMES := [0.9, 0.9, 0.5]  # for each basket: at first, then with the arm improved once and twice
 
 var _baskets: Array[Node3D] = []
 var _bubbles: Array[Bits] = []  # only while frying
@@ -88,7 +88,9 @@ func taken_at_once() -> int:
 ## The arm goes to each basket, lifts it, and holds the last one until a cook takes everything.
 func _move_arm() -> void:
 	_arm.visible = game.robots.has("fry_arm")
-	var i := mini(_baskets.size() - 1, int(timer / LIFT_TIME))
+	if _arm.level != game.robots.level("fry_arm"):
+		_arm.level = game.robots.level("fry_arm")
+	var i := mini(_baskets.size() - 1, int(timer / _lift_time()))
 	_arm.goal = _baskets[i].position + _baskets[i].get_parent().position + HANDLE - _arm.position if state == "ready" else FryArm.REST
 
 
@@ -107,8 +109,12 @@ func _plunge(delta: float) -> void:
 		refresh()
 
 
+func _lift_time() -> float:
+	return LIFT_TIMES[game.robots.level("fry_arm")]
+
+
 func _is_down(i: int) -> bool:
-	return state in ["cooking", "burnt", "fire"] or state == "ready" and (not _arm.visible or timer < (i + 0.45) * LIFT_TIME)
+	return state in ["cooking", "burnt", "fire"] or state == "ready" and (not _arm.visible or timer < (i + 0.45) * _lift_time())
 
 
 func _build_tank(x: float) -> void:

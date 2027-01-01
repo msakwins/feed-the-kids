@@ -1,6 +1,6 @@
 extends RefCounted
 ## What the "Manuel de cuisine" says (src/ui/handbook.gd): a page for each dish this kitchen can make, and for each
-## machine, those it does not have yet too. Nothing tells of the dishes that are still to be won.
+## machine, those it does not have yet too. Of the dishes that are still to be won, only the shadow shows.
 
 const Config = preload("res://src/game/config.gd")
 const Gifts = preload("res://src/game/gifts.gd")
@@ -54,6 +54,11 @@ const FOR := {
 static func pages(part: String, game: Node) -> Array:
 	var known: Array = (MACHINES.keys() if part == "machines" else dishes(part)).filter(is_known.bind(game))
 	return known if part != "machines" else known + MACHINES.keys().filter(func(machine): return not machine in known)
+
+
+## The dishes of a tab that are still to be won.
+static func locked(part: String, game: Node) -> Array:
+	return [] if part == "machines" else dishes(part).filter(func(dish): return not is_known(dish, game))
 
 
 ## All that can be cooked. Fruits share a page.

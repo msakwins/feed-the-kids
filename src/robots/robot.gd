@@ -15,6 +15,7 @@ const RESTS := 0.2  # seconds between two looks around, when there is nothing to
 const BODY := Color(0.8, 0.75, 0.67)
 const TEAL := Color(0.27, 0.5, 0.55)
 const RUNS_DOWN := 2.5  # seconds without power before it stops
+const ORANGE := Color(0.95, 0.45, 0.2)  # what the improved ones wear
 const GLASS := Color(0.17, 0.2, 0.27)
 const EYE := Color(0.62, 0.93, 0.88)
 const ROOM := 0.65  # how close to a cook it stops…
@@ -38,6 +39,8 @@ var _went := false  # somewhere, today
 var _yaw := 0.0  # which way it turns once it stopped
 var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
+var _model := ""  # in Config.ROBOTS, and…
+var _extras: Array[Node3D] = []  # …what it wears once it is improved, then twice
 
 
 func reset() -> void:
@@ -60,7 +63,12 @@ func stand_home() -> void:
 
 ## Did the shop improve this one?
 func is_better(kind: String) -> bool:
-	return game.robots != null and game.layout != null and game.robots.is_better(kind)
+	return level(kind) > 0
+
+
+## How many times.
+func level(kind: String) -> int:
+	return game.robots.level(kind) if game != null and game.robots != null and game.layout != null else 0
 
 
 ## Did it not start anything yet?
@@ -137,6 +145,7 @@ func go_home() -> void:
 
 
 func _process(delta: float) -> void:
+	_show_extras(level(_model))
 	if not visible or not game.is_loaded or is_held:
 		return
 	charge = move_toward(charge, 1.0 if game.service.powered else 0.0, delta / RUNS_DOWN)
@@ -224,6 +233,26 @@ func _antenna(at: Vector3) -> void:
 
 
 ## All that was built so far becomes one piece, with its shadow.
+## What it wears once it is improved, and what comes with that the second time: each one puts it on a node.
+func _dress(model: String, first: Callable, second: Callable) -> void:
+	_model = model
+	for puts: Callable in [first, second]:
+		var extra := Shapes.pivot(self)
+		puts.call(extra)
+		Shapes.merge(extra)
+		extra.visible = false
+		_extras.append(extra)
+
+
+func _show_extras(times: int) -> void:
+	for i in _extras.size():
+		_extras[i].visible = times > i
+
+
+static func band(to: Node3D, r: float, y: float, tall: float) -> void:
+	Shapes.part(to, round_shape([[r - 0.02, y - tall / 2.0], [r, y - tall / 2.0 + 0.004], [r, y + tall / 2.0 - 0.004], [r - 0.02, y + tall / 2.0]]), Vector3.ZERO, ORANGE, "smooth")
+
+
 func _settle() -> void:
 	var still := Shapes.pivot(self)
 	for piece in get_children():

@@ -5,8 +5,7 @@ extends "res://src/robots/robot.gd"
 
 const Tableware = preload("res://src/art/tableware.gd")
 
-const PAUSE := 2.0  # seconds between two plates: about half as fast as a cook
-const SHORT_PAUSE := 0.4  # once it is improved
+const PAUSES := [2.0, 0.4, 0.0]  # seconds between two plates: at first about half as fast as a cook, then improved once and twice
 const LETS_BY := 1.6  # how close a cook with something for the sink is
 const FOR_SINK := ["boiled_pasta", "boiled_spaghetti", "used_carafe"]
 
@@ -37,7 +36,7 @@ func _think(delta: float) -> void:
 
 
 func _pause() -> float:
-	return SHORT_PAUSE if is_better("washer") else PAUSE
+	return PAUSES[level("washer")]
 
 
 ## Does a cook come with something to pour or wash there?
@@ -64,3 +63,7 @@ func _ready() -> void:
 	for b: Array in [[-0.12, 0.36, 0.36, 0.022], [-0.02, 0.39, 0.33, 0.03], [0.03, 0.35, 0.39, 0.018], [-0.08, 0.42, 0.31, 0.016]]:
 		Shapes.sphere(self, b[3], b[3] * 2.0, Vector3(b[0], b[1], b[2]), Palette.CHINA, "smooth")
 	_settle()
+	_dress("washer", func(to):
+		band(to, 0.222, 0.407, 0.045)
+	, func(to):
+		band(to, 0.244, 0.2, 0.035))

@@ -14,6 +14,12 @@ var goal := REST  # of the hand
 var _hand := REST
 var _turning: Node3D
 var _joints: Array[Node3D] = []
+var level := 0:  # how many times it was improved
+	set(to):
+		level = to
+		for i in _extras.size():
+			_extras[i].visible = level > (0 if i == 0 else 1)
+var _extras: Array[Node3D] = []
 var _claw: Node3D
 
 
@@ -27,6 +33,13 @@ func _ready() -> void:
 		Shapes.cylinder(joint, 0.034 - i * 0.005, LONG[i], Vector3(0, LONG[i] / 2.0, 0), Robot.BODY)
 		Shapes.sphere(joint, 0.046 - i * 0.006, 0.092 - i * 0.012, Vector3(0, LONG[i], 0), Palette.YELLOW if i == 0 else Robot.TEAL, "smooth")
 		_joints.append(joint)
+	_extras = [
+		Shapes.cylinder(_joints[0], 0.038, 0.035, Vector3(0, 0.24, 0), Robot.ORANGE, "smooth"),
+		Shapes.cylinder(_joints[0], 0.038, 0.035, Vector3(0, 0.17, 0), Robot.ORANGE, "smooth"),
+		Shapes.sphere(_joints[0], 0.049, 0.098, Vector3(0, LONG[0], 0), Robot.ORANGE, "smooth"),
+		Shapes.cylinder(_joints[1], 0.033, 0.03, Vector3(0, 0.17, 0), Robot.ORANGE, "smooth"),
+	]
+	level = level
 	_claw = Shapes.pivot(_turning)
 	for x: float in [-1.0, 1.0]:
 		Shapes.rbox(_claw, Vector3(0.018, 0.085, 0.026), Vector3(x * 0.034, -0.055, 0), Palette.DARK, 0.007)

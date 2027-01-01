@@ -4,7 +4,8 @@ extends "res://src/robots/robot.gd"
 
 
 const LOW := {"soap": 2, "paper_1": 1, "paper_2": 1}  # how many kids can still use it
-const SOONER := {"soap": 4, "paper_1": 2, "paper_2": 2}  # the same once it is improved: half
+const SOONER := {"soap": 4, "paper_1": 2, "paper_2": 2}  # the same once it is improved: half…
+const SOONEST := {"soap": 6, "paper_1": 3, "paper_2": 3}  # …then three quarters
 const DOOR := 0.5  # seconds for the door of a cabin to open
 const PUTS := 0.8
 const NEAR_DOOR := 1.2  # a cook in the cabin, or in its door
@@ -26,7 +27,7 @@ func _think(delta: float) -> void:
 		return
 	for kind: String in LOW:
 		var it: Node3D = game.stations[kind]
-		if not game.service.happens("toilets") or it.count > (SOONER if is_better("refiller") else LOW)[kind]:
+		if not game.service.happens("toilets") or it.count > [LOW, SOONER, SOONEST][level("refiller")][kind]:
 			continue
 		if kind == "soap":
 			var place := before(it, 0.62)
@@ -111,3 +112,7 @@ func _ready() -> void:
 	Shapes.cylinder(self, 0.013, 0.05, Vector3(0.21, 0.395, 0.32), Palette.CHINA, "smooth")
 	Shapes.rbox(self, Vector3(0.03, 0.02, 0.075), Vector3(0.21, 0.425, 0.335), Palette.CHINA, 0.009, "smooth")
 	_settle()
+	_dress("refiller", func(to):
+		band(to, 0.205, 0.421, 0.045)
+	, func(to):
+		band(to, 0.2, 0.17, 0.035))

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2027-01-01.63"
+const VERSION := "2027-01-01.64"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -309,27 +309,27 @@ const CLEAN_HALL := 12  # at the end of the day…
 const DIRT_COST := 2  # …minus this for each thing left to clean
 const TIP := 2  # from a kid who got a plaster
 ## Robots, in the order they are sold; `home`: where those of the dining hall wait. The others find a corner (robots.gd).
-## `models`: what follows the name, at first and once it is improved.
+## `models`: what follows the name, at first, then improved once and twice.
 const ROBOTS := {
-	"sweeper": {"name": "Balayeur", "models": ["3000", "4000"], "price": 200, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
-	"washer": {"name": "Plongeur", "models": ["X8", "X9"], "price": 250},
-	"carrier": {"name": "Livreur", "models": ["GT 500", "GT 600"], "price": 250},
-	"refiller": {"name": "Papier Pro", "models": ["10", "20"], "price": 250},
-	"saver": {"name": "Cuistot", "models": ["2000", "2001"], "price": 250},
-	"fry_arm": {"name": "Friteuse Turbo", "models": ["180", "190"], "price": 250},
-	"hauler": {"name": "Express", "models": ["R1", "R2"], "price": 250, "home": Vector3(6.6, 0.004, -3.85), "small": Vector3(-0.3, 0.004, -11.35)},
+	"sweeper": {"name": "Balayeur", "models": ["3000", "4000", "5000"], "price": 200, "home": Vector3(8.4, 0.004, -3.85), "small": Vector3(-1.13, 0.004, -11.35)},
+	"washer": {"name": "Plongeur", "models": ["X8", "X9", "X10"], "price": 250},
+	"carrier": {"name": "Livreur", "models": ["GT 500", "GT 600", "GT 700"], "price": 250},
+	"refiller": {"name": "Papier Pro", "models": ["10", "20", "30"], "price": 250},
+	"saver": {"name": "Cuistot", "models": ["2000", "2001", "2002"], "price": 250},
+	"fry_arm": {"name": "Friteuse Turbo", "models": ["180", "190", "200"], "price": 250},
+	"hauler": {"name": "Express", "models": ["R1", "R2", "R3"], "price": 250, "home": Vector3(6.6, 0.004, -3.85), "small": Vector3(-0.3, 0.004, -11.35)},
 }
 ## Not in the game until there is something better for them to do (src/robots/water.gd, firefighter.gd). Who bought one gets this back.
 const ROBOTS_SET_ASIDE := {"water": 250, "firefighter": 250}
-## What the shop does to the robots that are there. `does`: [picture, words, before, after], as src/robots do it.
+## What the shop does to the robots that are there. `does`: [picture, words, before, after once, after twice], as src/robots do it.
 const ROBOT_UPGRADES := {
-	"sweeper": {"levels": [{"price": 150, "text": "Nettoie plus vite"}], "does": ["clock", "Par tache", "3 s", "1,5 s"]},
-	"washer": {"levels": [{"price": 200, "text": "Lave plus vite"}], "does": ["clock", "Par assiette", "3,2 s", "1,6 s"]},
-	"carrier": {"levels": [{"price": 200, "text": "Porte plus de caisses"}], "does": ["deliveries", "Caisses", "3", "5"]},
-	"refiller": {"levels": [{"price": 150, "text": "Recharge plus tôt"}], "does": ["toilet_paper", "Recharge à", "1/4", "1/2"]},
-	"saver": {"levels": [{"price": 200, "text": "Cuisine plus de portions"}], "does": ["at_dish", "Portions", "4", "8"]},
-	"fry_arm": {"levels": [{"price": 200, "text": "Plonge aussi les paniers"}], "does": ["at_fryer", "Plonge", "Non", "Oui"]},
-	"hauler": {"levels": [{"price": 150, "text": "Vide plus vite"}], "does": ["clock", "Par plateau", "0,6 s", "0,3 s"]},
+	"sweeper": {"levels": [{"price": 150, "text": "Nettoie plus vite"}, {"price": 250, "text": "Nettoie plus vite"}], "does": [["clock", "Par tache", "3 s", "1,5 s", "1 s"]]},
+	"washer": {"levels": [{"price": 200, "text": "Lave plus vite"}, {"price": 300, "text": "Lave plus vite"}], "does": [["clock", "Par assiette", "3,2 s", "1,6 s", "1,2 s"]]},
+	"carrier": {"levels": [{"price": 200, "text": "Porte plus de caisses"}, {"price": 300, "text": "Roule plus vite"}], "does": [["dolly", "Caisses", "3", "5", "5"], ["clock", "Vitesse", "x1", "x1", "x1,5"]]},
+	"refiller": {"levels": [{"price": 150, "text": "Recharge plus tôt"}, {"price": 250, "text": "Recharge plus tôt"}], "does": [["toilet_paper", "Recharge à", "1/4", "1/2", "3/4"]]},
+	"saver": {"levels": [{"price": 200, "text": "Cuisine plus de portions"}, {"price": 300, "text": "Cuisine plus vite"}], "does": [["at_dish", "Portions", "4", "8", "8"], ["clock", "Cuisson", "45 s", "45 s", "30 s"]]},
+	"fry_arm": {"levels": [{"price": 200, "text": "Plonge aussi les paniers"}, {"price": 300, "text": "Sort les paniers plus vite"}], "does": [["at_fryer", "Plonge", "Non", "Oui", "Oui"], ["clock", "Par panier", "0,9 s", "0,9 s", "0,5 s"]]},
+	"hauler": {"levels": [{"price": 150, "text": "Vide plus vite"}, {"price": 250, "text": "Vide plus vite"}], "does": [["clock", "Par plateau", "0,6 s", "0,3 s", "0,2 s"]]},
 }
 const SWEEPERS := ["sweeper", "sweeper_2", "sweeper_3"]  # one for each room: the dining hall, the kitchen and the toilets
 const ROBOT_REACH := 0.95  # how far a robot can be from what it cleans or takes

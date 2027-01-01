@@ -110,7 +110,12 @@ func has(kind: String) -> bool:
 
 ## Did the shop improve it? The cleaning robots are improved together.
 func is_better(kind: String) -> bool:
-	return game.layout.upgrades.get(kind, 0) > 0
+	return level(kind) > 0
+
+
+## How many times.
+func level(kind: String) -> int:
+	return game.layout.upgrades.get(kind, 0)
 
 
 func reset() -> void:
@@ -411,9 +416,8 @@ func name_of(kind: String, and_next := false) -> String:
 	var it: Dictionary = Config.ROBOTS[kind]
 	if not it.has("models"):
 		return it.name
-	if is_better(kind):
-		return "%s %s" % [it.name, it.models[1]]
-	return "%s %s" % [it.name, it.models[0]] + (" › " + it.models[1].trim_prefix("GT ") if and_next else "")
+	var now := mini(level(kind), it.models.size() - 1)
+	return "%s %s" % [it.name, it.models[now]] + (" › " + it.models[now + 1].trim_prefix("GT ") if and_next and now + 1 < it.models.size() else "")
 
 
 ## Host: this one waits there from now on.

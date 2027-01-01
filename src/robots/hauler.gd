@@ -28,7 +28,7 @@ func _ways() -> Ways:
 
 
 func _pace() -> float:
-	return 0.5 if is_better("hauler") else 1.0
+	return 1.0 / (1 + level("hauler"))
 
 
 func _think(delta: float) -> void:
@@ -224,6 +224,11 @@ func _ready() -> void:
 	_face(Vector3(0, 0.29, 0.3), Vector3(0.19, 0.1, 0.06), 0.042, 0.044)
 	_hook()
 	_settle()
+	_dress("hauler", func(to):
+		Shapes.part(to, round_shape([[0.0, 0.086], [0.042, 0.086], [0.061, 0.118], [0.064, 0.152], [0, 0.152]]), Vector3(0, 0.41, 0.17), ORANGE, "smooth")
+	, func(to):
+		for z: float in [0.03, 0.12]:
+			Shapes.part(to, round_shape([[0.11, -0.014], [0.142, -0.011], [0.142, 0.011], [0.11, 0.014]]), Vector3(0, 0.29, z), ORANGE, "smooth").rotation.x = PI / 2.0)
 
 
 ## What the trolley hangs on.
