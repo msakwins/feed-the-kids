@@ -11,6 +11,7 @@ const BurgerTray = preload("res://src/game/burger_tray.gd")
 const Together = preload("res://src/game/together.gd")
 const CookBody = preload("res://src/actors/cook_body.gd")
 const HandView = preload("res://src/actors/hand_view.gd")
+const RoundMirrors = preload("res://src/world/round_mirrors.gd")
 const GlassView = preload("res://src/actors/glass_view.gd")
 const OwnHands = preload("res://src/actors/own_hands.gd")
 const WorkCounter = preload("res://src/world/work_counter.gd")
@@ -207,6 +208,7 @@ func _add_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.position.y = EYES
 	_camera.fov = Settings.field_of_view()
+	_camera.cull_mask &= ~RoundMirrors.TWIN
 	add_child(_camera)
 	_camera.make_current()
 	_ray = RayCast3D.new()

@@ -9,6 +9,7 @@ const Textures = preload("res://src/art/textures.gd")
 const Decor = preload("res://src/art/decor.gd")
 const Blocks = preload("res://src/world/blocks.gd")
 const Lighting = preload("res://src/world/lighting.gd")
+const RoundMirrors = preload("res://src/world/round_mirrors.gd")
 const Washroom = preload("res://src/art/washroom.gd")
 
 const AT_Z := -8.4  # in the canteen: next to the playground
@@ -380,7 +381,20 @@ func _trough() -> void:
 		_bowl(at, Vector3(x, 0.55, -0.265))
 		_tap(at, Vector3(x, 0.55, -0.06))
 		_mirror(at, Vector3(x, 1.08, -0.016))
+	_add_mirrors()
 	Blocks.barrier(at, Vector3(1.8, 0.62, 0.46), Vector3(0, 0.31, -0.23))
+
+
+func _add_mirrors() -> void:
+	if not Shapes.is_drawn():
+		return
+	var mirrors := RoundMirrors.new()
+	mirrors.game = game
+	mirrors.radius = 0.27 * 0.88
+	mirrors.position.z = BACK
+	for side: float in [-1.0, 1.0]:
+		mirrors.places.append(Vector3(SINKS + side * APART, 1.08, -0.0605))
+	add_child(mirrors)
 
 
 ## A bench with baskets under it and towels over it.
@@ -453,6 +467,7 @@ func _tap(parent: Node3D, at: Vector3) -> void:
 	Shapes.sphere(parent, 0.016, 0.032, at + Vector3(0.06, 0.086, 0), Palette.COUNTER_BLUE, "smooth")
 
 
+## Its frame: the glass is in round_mirrors.gd.
 func _mirror(parent: Node3D, at: Vector3) -> void:
 	var it := Shapes.pivot(parent, at)
 	it.rotation.x = -PI / 2.0  # its face to the room
@@ -463,10 +478,6 @@ func _mirror(parent: Node3D, at: Vector3) -> void:
 		rim.append(Vector2(0.278 - 0.018 * cos(a), 0.014 + 0.018 * sin(a)))
 	rim.append(Vector2(0.296, 0.0))
 	Shapes.part(it, Shapes.lathe(rim, 72), Vector3.ZERO, Palette.WOOD, "wood")
-	Shapes.part(it, Shapes.lathe(PackedVector2Array([Vector2(0, 0.012), Vector2(0.27, 0.012), Vector2(0.27, 0.0), Vector2(0, 0.0)]), 72), Vector3.ZERO, Color(0.74, 0.86, 0.92), "smooth")
-	for shine: Array in [[-0.03, 0.36, 0.05], [0.055, 0.3, 0.02]]:
-		var line := Shapes.rbox(it, Vector3(shine[2], 0.002, shine[1]), Vector3(shine[0], 0.0125, 0), Color(0.86, 0.94, 0.97), 0.0009, "smooth")
-		line.rotation.y = -0.6
 
 
 ## A boy and a girl, simple and white.
