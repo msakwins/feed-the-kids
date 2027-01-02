@@ -162,6 +162,13 @@ static func feast(day: Dictionary) -> String:
 	return day.title if day.has("flags") or day.get("picnic", false) else ""
 
 
+## The same whether the game was closed since or not: a save does not keep them in the order they were won.
+static func _in_order(recipes: Dictionary) -> Array:
+	var out := recipes.keys()
+	out.sort()
+	return out
+
+
 ## A menu with only the `recipes` that were won, dish -> day. The one of the day before is on it.
 static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Array) -> Dictionary:
 	var is_abroad := level % Config.DAYS.size() == WEDNESDAY  # the day of the dishes from elsewhere
@@ -182,7 +189,7 @@ static func _with(recipes: Dictionary, menu: Dictionary, level: int, owned: Arra
 	if mains.is_empty():
 		var for_oven: bool = owned.slice(-1) == ["oven"] and owned.size() < Config.MACHINES.size()  # it has just come: they want to use it
 		var some := ["chicken"] if for_oven else ["steak", "chicken"] if "oven" in owned else ["steak"]
-		some.append_array(recipes.keys().filter(func(dish): return is_known.call(dish) and (not for_oven or "oven" in Gifts.RECIPES[dish]) and not dish in Menu.DESSERTS + Menu.MEATLESS + Menu.STARTERS))
+		some.append_array(_in_order(recipes).filter(func(dish): return is_known.call(dish) and (not for_oven or "oven" in Gifts.RECIPES[dish]) and not dish in Menu.DESSERTS + Menu.MEATLESS + Menu.STARTERS))
 		mains = [some[level % some.size()]]
 	var classics := Menu.CLASSICS.filter(func(dish): return dish in recipes and is_known.call(dish))
 	var elsewhere := Menu.ABROAD.filter(func(dish): return is_known.call(dish))

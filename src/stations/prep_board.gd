@@ -121,6 +121,8 @@ func prompt(hand) -> String:
 	if _is_cut(hand):
 		return "E : " + CUT_WORDS[hand.t] if state == "idle" else "Planche occupée"
 	var dish := _dish_for(hand)
+	if state == "cutting":
+		return "Planche occupée" if dish != "" else ""
 	if dish == "burger":
 		return BurgerTray.words(hand, {"n": Config.BATCH} if _in.is_empty() else _tray())
 	if _missing(hand) >= 0:
