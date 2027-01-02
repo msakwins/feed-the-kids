@@ -2,6 +2,9 @@ extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
 const VERSION := "2027-01-01.65"
+const DEMO_DAYS := 5  # the demo is the first week
+const DEMO_VERSION := VERSION + "-demo"
+const SHOP_PAGE := "https://mi-rion.itch.io/feed-the-french-kids"
 const PORT := 24870  # not 7777, which many other games use
 const MAX_PLAYERS := 4
 const SNAPSHOT_EVERY := 1.0 / 15.0
@@ -496,3 +499,13 @@ static func school_for(how_many: int) -> int:
 ## In the order of MACHINES, as in EARLY_MENUS.
 static func in_order(owned: Array) -> Array:
 	return MACHINES.keys().filter(func(kind): return kind in owned)
+
+
+## The demo: the "Demo" preset of the export, or the one_week option for tests.
+static func is_demo() -> bool:
+	return OS.has_feature("one_week") or "--one_week" in OS.get_cmdline_user_args()
+
+
+## Two games only meet when this is the same.
+static func version() -> String:
+	return DEMO_VERSION if is_demo() else VERSION

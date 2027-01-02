@@ -2,7 +2,8 @@ extends CanvasLayer
 ## The cards between services:
 ## - the day picker, Monday to Friday of the week cooks have reached: today's service in the middle with its start button,
 ##   the day before on the left and the next day on the right, smaller. They glide when the day changes;
-## - the end-of-day card: the summary of the service.
+## - the end-of-day card: the summary of the service;
+## - in the demo, the last page, after its last day.
 ## Only the host chooses; meanwhile, friends can build and buy.
 
 signal chosen(index: int)
@@ -25,6 +26,8 @@ const CARD_SMALL := 0.82  # the days around the chosen one
 const GLIDE := 9.0  # how fast the cards reach their place
 const LOCKED_COLOR := Color(0.73, 0.67, 0.65)
 const LOCKED_DEEP := Color(0.42, 0.42, 0.48)
+const END_TITLE := Vector2(1280, 460.0 / 1.5)  # the last page of the demo
+const END_MARGIN := 43.0
 const GIFT_PICTURE := Vector2(110, 84)  # what a day brings
 ## Seconds, once the day is over: the stars light up, then what it brings.
 const FIRST_STAR := 0.5
@@ -85,7 +88,7 @@ func _open(with_stickers := true) -> VBoxContainer:
 func show_levels(progress: RefCounted) -> void:
 	_progress = progress
 	_picking = true
-	_current = progress.next_day()
+	_current = mini(progress.next_day(), Config.DEMO_DAYS - 1) if Config.is_demo() else progress.next_day()
 	_monday = _current - _current % Kit.DAYS.size()
 	_arrows.clear()
 	_shown_day = _current
@@ -266,13 +269,40 @@ func show_summary(service: Node, is_host: bool) -> void:
 	Kit.line(parts[2], "coin", "Économies", "+%d" % service.earned, 19)
 	if not service.gift.is_empty():
 		_show_gift(parts[2], service.gift, service.stars)
+	var is_last: bool = Config.is_demo() and service.level == Config.DEMO_DAYS - 1 and service.stars > 0
+	if not is_host and is_last:
+		Kit.button(column, "Jour suivant", Kit.MAIN, show_demo_end, 260, "calendar").grab_focus.call_deferred()
+		return
 	if not is_host:
 		Kit.label(column, "En attente de l'hôte", 18)
 		return
 	var buttons := Kit.row(column, 16)
 	Kit.button(buttons, "Rejouer", Kit.PLAIN, func(): chosen.emit(service.level), 260, "again")
-	var next := Kit.button(buttons, "Jour suivant" if service.stars > 0 else "Les jours", Kit.MAIN, func(): levels_requested.emit(), 260, "calendar")
+	var next := Kit.button(buttons, "Jour suivant" if service.stars > 0 else "Les jours", Kit.MAIN, show_demo_end if is_last else func(): levels_requested.emit(), 260, "calendar")
 	next.grab_focus.call_deferred()
+
+
+## The demo is over: what the other weeks look like, and the way to the whole game.
+func show_demo_end() -> void:
+	_picking = false
+	for c in get_children():
+		c.queue_free()
+	visible = true
+	Controls.free_mouse()
+	var page := Control.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(page)
+	var scenes := Kit.photo(page, "demo_end", Vector2.ZERO)
+	scenes.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scenes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var words := Kit.photo(page, "demo_end_title", END_TITLE)
+	words.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	var buttons := Kit.row(page, 23)
+	var whole := Kit.button(buttons, "Jeu complet", Kit.MAIN, func(): OS.shell_open(Config.SHOP_PAGE), 260.0)
+	Kit.button(buttons, "Menu", Kit.PLAIN, func(): menu_requested.emit(), 260.0)
+	buttons.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(END_MARGIN))
+	whole.grab_focus.call_deferred()
 
 
 ## What the day brings: a shadow, then its picture once the stars are lit.

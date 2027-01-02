@@ -343,7 +343,7 @@ func _on_peer_connected(id: int) -> void:
 	_spawn_player(id)
 	_wear.rpc_id(id, Settings.cook)
 	if is_host():
-		_compare.rpc_id(id, Config.VERSION)
+		_compare.rpc_id(id, Config.version())
 		_welcome(id)
 		announce("Nouveau cuisinier")
 
@@ -351,7 +351,7 @@ func _on_peer_connected(id: int) -> void:
 ## Two versions of the game don't understand each other.
 @rpc("authority", "reliable")
 func _compare(version: String) -> void:
-	if version != Config.VERSION:
+	if version != Config.version():
 		_turn_back.call_deferred("L'hôte a une autre version du jeu")
 
 

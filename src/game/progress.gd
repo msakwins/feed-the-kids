@@ -207,8 +207,10 @@ func _save() -> void:
 	cfg.save(path("cantine", slot))
 
 
-## A day opens once the one before has a star.
+## A day opens once the one before has a star. The demo stops after its days.
 func is_unlocked(level: int) -> bool:
+	if Config.is_demo() and level >= Config.DEMO_DAYS:
+		return false
 	return level == 0 or best.get(level - 1, 0) > 0
 
 
