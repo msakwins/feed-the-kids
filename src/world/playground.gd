@@ -15,6 +15,8 @@ const Settle = preload("res://src/art/settle.gd")
 const Config = preload("res://src/game/config.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
 const SchoolDoor = preload("res://src/world/school_door.gd")
+const KitchenSide = preload("res://src/world/kitchen_side.gd")
+const ServingLine = preload("res://src/world/serving_line.gd")
 
 const WALL := -12.3  # z of the canteen, seen from outside
 const OUT := 0.71  # how far the kids' toilets come out of it
@@ -534,9 +536,21 @@ func _write(on: Node3D, text: String, at: Vector3, big: int, color: Color) -> vo
 	on.add_child(label)
 
 
+## Over the serving counter, or through the way beside it, and then through the glass doors?
+func _is_seen_from_kitchen(camera: Camera3D) -> bool:
+	var eye := camera.global_position
+	if eye.x < KitchenSide.LEFT or eye.x > KitchenSide.FULL:
+		return false
+	var there := Config.ENTRANCE
+	return [-0.5, 0.0, 0.5].any(func(side):
+		var to := Vector3(there.x + side * Config.ENTRANCE_SIZE.x, 1.4, WALL)
+		var x := lerpf(eye.x, to.x, (eye.z - KitchenSide.FRONT) / (eye.z - to.z))
+		return x < ServingLine.TO and camera.is_position_in_frustum(to))
+
+
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	var seen := camera != null and camera.global_position.z < DRAWN_FROM
+	var seen := camera != null and (camera.global_position.z < DRAWN_FROM or _is_seen_from_kitchen(camera))
 	if _near.visible != seen:
 		_near.visible = seen
 		for what: String in _looks:

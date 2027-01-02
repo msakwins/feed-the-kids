@@ -1670,7 +1670,8 @@ func what_stands() -> Array:
 func floors() -> Array:
 	var there: Array = _pieces.keys().filter(func(piece): return piece != _held and _pieces[piece].nodes[0][0].visible).map(_footprint) + game.decor.floor_taken()
 	return [[room(false), _keep_free(false), there, FloorGrid.OVER], [room(true).merge(_line()), _keep_free(true) + ([] if _held in HALL_THINGS else _for_kids()), there, FloorGrid.OVER_TABLES],
-		[_yard(), game.canteen.hall.playground.keep_free(), there, FloorGrid.OVER_TABLES], [_stock_room(), _stock_free(), there, FloorGrid.OVER]]
+		[_yard(), game.canteen.hall.playground.keep_free(), there, FloorGrid.OVER_TABLES], [_stock_room(), _stock_free(), there, FloorGrid.OVER],
+		[game.canteen.hall.toilets.floor_area(), [], game.canteen.hall.toilets.taken(), FloorGrid.OVER]]
 
 
 ## For decor of this height.

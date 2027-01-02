@@ -31,6 +31,7 @@ const PARKED := 0.12  # how far a trolley moves before its place is looked at ag
 const SETTLE := 3  # frames before what moved can be found
 ## Where those that work in one room wait: beside which station.
 const WAITS_BY := {"sweeper_2": "fryer", "washer": "sink", "saver": "grill", "firefighter": "oven", "carrier": "drop_off"}
+const CARRIER_WAITS := Vector3(-7.7, 0.004, 4.0)  # in the corner of the delivery bay, away from its three doors
 const BETWEEN := 0.75  # two robots that wait
 const BESIDE_CRATES := 0.35  # where the driver leaves them
 const FLOOR_TAKEN := 0.6  # what one covers when a cook places it
@@ -262,6 +263,9 @@ func _find_homes() -> void:
 			var there: Transform3D = game.canteen.hall.toilets.sweeper_place()
 			robot.home = there.origin
 			robot.home_yaw = there.basis.get_euler().y
+		elif kind == "carrier" and ways().is_free(CARRIER_WAITS) and not _is_near(CARRIER_WAITS, taken):
+			robot.home = CARRIER_WAITS
+			robot.home_yaw = PI
 		elif WAITS_BY.has(kind):
 			var by: Vector3 = game.stations[WAITS_BY[kind]].global_position
 			var place: Array = ways().corner(by, _is_free_home.bind(taken))

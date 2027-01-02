@@ -170,7 +170,8 @@ func _plants(season: int) -> void:
 
 ## Houses, hedges and the sky, wherever a cook looks.
 func _village(season: int) -> void:
-	for wall: Array in [[Vector3(110, 50, 0.1), Vector3(-10, 12, 38)], [Vector3(0.1, 50, 90), Vector3(-44, 12, 0)], [Vector3(70, 50, 0.1), Vector3(-30, 12, -34)], [Vector3(110, 0.1, 110), Vector3(-10, 25, 0)]]:
+	for wall: Array in [[Vector3(110, 50, 0.1), Vector3(-10, 12, 38)], [Vector3(0.1, 50, 90), Vector3(-44, 12, 0)], [Vector3(70, 50, 0.1), Vector3(-30, 12, -34)], [Vector3(110, 0.1, 110), Vector3(-10, 25, 0)],
+			[Vector3(0.1, 24, 52), Vector3(4.4, 15.6, 10.85)]]:  # the last one over the canteen
 		Surroundings.sky(_around, wall[0], wall[1], season)
 	_slab(Vector3(90, 0.08, 90), Vector3(-10, -0.12, 0), Seasons.GRASS[season])
 	for i in 7:
