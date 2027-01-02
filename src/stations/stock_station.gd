@@ -20,8 +20,6 @@ var aimed := ""  # what this game's cook looks at
 var _looked := false  # since the last frame
 var _alone := 0.0  # seconds since a cook was in front of its open door
 var _opened := 0.0  # 0 = shut, 1 = open
-var _sign: Node3D  # only where the door hides what is inside
-var _cards := []  # …and for each, its card and its number
 
 
 func setup(station_kind: String, the_game: Node, box: Vector3) -> void:
