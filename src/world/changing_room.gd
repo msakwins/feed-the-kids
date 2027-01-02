@@ -20,8 +20,9 @@ const FRONT := DeliveryBay.FRONT - 0.3  # along z: the wall of the delivery bay
 const BACK := -1.15  # where the mirror is
 const MIRROR := Vector2(1.0, 2.0)
 const MIRROR_AT := Vector3(-9.75, 1.12, BACK + 0.02)
-const LOCKER := Vector3(0.46, 1.85, 0.42)
-const LOCKERS_AT := -8.1  # x of their middle
+const LOCKER := Vector3(0.42, 1.85, 0.42)
+const LOCKERS := 4  # one for each cook
+const LOCKERS_AT := -8.24  # x of their middle
 const BENCH := Vector3(1.3, 0.05, 0.32)
 const BENCH_AT := Vector3(-9.75, 0.45, FRONT - 0.18)  # across from the mirror
 const BEYOND := 1.85  # what the mirror shows through the doorway
@@ -73,18 +74,18 @@ func _flat(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInst
 
 func _lockers(room: Node3D) -> void:
 	var row := Shapes.pivot(room, Vector3(LOCKERS_AT, 0, BACK + LOCKER.z / 2.0 + 0.01))
-	Shapes.shadow(row, Vector2(LOCKER.x * 3.0, LOCKER.z), Vector3(0, Blocks.KITCHEN_FLOOR, 0), 0.25, 0.55)
+	Shapes.shadow(row, Vector2(LOCKER.x * LOCKERS, LOCKER.z), Vector3(0, Blocks.KITCHEN_FLOOR, 0), 0.25, 0.55)
 	var whole := Shapes.pivot(row)
-	for i in 3:
-		var at := Vector3((i - 1) * (LOCKER.x + 0.01), LOCKER.y / 2.0 + 0.09, 0)
+	for i in LOCKERS:
+		var at := Vector3((i - (LOCKERS - 1) / 2.0) * (LOCKER.x + 0.01), LOCKER.y / 2.0 + 0.09, 0)
 		Shapes.rbox(whole, LOCKER, at, Palette.COUNTER_BLUE, 0.025, "enamel")
 		Shapes.rbox(whole, Vector3(LOCKER.x - 0.06, LOCKER.y - 0.08, 0.03), at + Vector3(0, 0, LOCKER.z / 2.0), Palette.COUNTER_BLUE.lightened(0.12), 0.014, "enamel")
 		for k in 3:
 			Shapes.rbox(whole, Vector3(0.2, 0.02, 0.01), at + Vector3(0, LOCKER.y * 0.36 - k * 0.055, LOCKER.z / 2.0 + 0.014), Palette.COUNTER_BLUE.darkened(0.3), 0.004)
-		Shapes.rbox(whole, Vector3(0.028, 0.2, 0.035), at + Vector3(0.15, 0.02, LOCKER.z / 2.0 + 0.025), Palette.CREAM, 0.012, "enamel")
-	Shapes.rbox(whole, Vector3(LOCKER.x * 3.0, 0.1, LOCKER.z - 0.05), Vector3(0, 0.06, 0), Palette.DARK, 0.01)
+		Shapes.rbox(whole, Vector3(0.028, 0.2, 0.035), at + Vector3(0.13, 0.02, LOCKER.z / 2.0 + 0.025), Palette.CREAM, 0.012, "enamel")
+	Shapes.rbox(whole, Vector3(LOCKER.x * LOCKERS, 0.1, LOCKER.z - 0.05), Vector3(0, 0.06, 0), Palette.DARK, 0.01)
 	Shapes.merge(whole, "lockers")
-	for x: float in [-0.46, 0.46]:
+	for x: float in [-0.645, 0.645]:
 		var hat := Shapes.pivot(row, Vector3(x, LOCKER.y + 0.05, 0))
 		hat.scale = Vector3.ONE * 0.45
 		CookHead.toque(hat, Palette.DEEP_BLUE)
@@ -106,7 +107,7 @@ func _walls() -> void:
 	Blocks.barrier(self, Vector3(wide, 0.2, FRONT - BACK), middle + Vector3(0, -0.08, 0))
 	Blocks.barrier(self, Vector3(wide, 3, 0.3), Vector3(middle.x, 1.5, BACK - 0.15))
 	Blocks.barrier(self, Vector3(0.3, 3, FRONT - BACK + 0.3), Vector3(LEFT - 0.15, 1.5, middle.z))
-	Blocks.barrier(self, Vector3(LOCKER.x * 3.0, LOCKER.y + 0.1, LOCKER.z), Vector3(LOCKERS_AT, LOCKER.y / 2.0 + 0.05, BACK + LOCKER.z / 2.0))
+	Blocks.barrier(self, Vector3(LOCKER.x * LOCKERS, LOCKER.y + 0.1, LOCKER.z), Vector3(LOCKERS_AT, LOCKER.y / 2.0 + 0.05, BACK + LOCKER.z / 2.0))
 	Blocks.barrier(self, Vector3(BENCH.x, BENCH_AT.y, BENCH.z), Vector3(BENCH_AT.x, BENCH_AT.y / 2.0, BENCH_AT.z))
 	# The wall around the mirror.
 	var from := MIRROR_AT.x - MIRROR.x / 2.0 + 0.03
