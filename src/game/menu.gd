@@ -250,14 +250,6 @@ static func words(good: String, helpings: int) -> String:
 	return "%d %s" % [n, it.words if n > 1 else " ".join(Array(it.words.split(" ")).map(func(word): return word.trim_suffix("s")))]
 
 
-## What its card in the shop says: "Sac de farine x1", "Steaks x8".
-static func lot_name(good: String, foods: Array) -> String:
-	if not GOODS[good].has("per"):
-		return "%s x%d" % [GOODS[good].name, lot(good, foods)]
-	var some := words(good, lot(good, foods)).split(" ", true, 1)  # "1", "sac de farine"
-	return "%s x%s" % [some[1].left(1).to_upper() + some[1].substr(1), some[0]]
-
-
 ## The same without its pack, where there is little room: "Farine x1".
 static func short_name(good: String, foods: Array) -> String:
 	return "%s x%d" % [GOODS[good].name, units(good, lot(good, foods)) if GOODS[good].has("per") else lot(good, foods)]

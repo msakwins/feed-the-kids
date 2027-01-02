@@ -3,7 +3,6 @@ extends Node3D
 ## They are moved in the same mode as the furniture (layout.gd), which also saves where they are and sends it to friends.
 
 const Config = preload("res://src/game/config.gd")
-const Shapes = preload("res://src/art/shapes.gd")
 const WorkCounter = preload("res://src/world/work_counter.gd")
 
 const NAMES := {"prep_board": "planche", "mixer": "batteur", "cutter": "découpeuse", "peeler": "éplucheuse", "prep_board_2": "planche", "mixer_2": "batteur", "cutter_2": "découpeuse"}

@@ -4,7 +4,6 @@ extends Node3D
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Palette = preload("res://src/art/palette.gd")
-const Blocks = preload("res://src/world/blocks.gd")
 const Config = preload("res://src/game/config.gd")
 const WallLook = preload("res://src/world/wall_look.gd")
 

@@ -4,7 +4,6 @@ extends RefCounted
 
 const Config = preload("res://src/game/config.gd")
 const Gifts = preload("res://src/game/gifts.gd")
-const Items = preload("res://src/game/items.gd")
 const Menu = preload("res://src/game/menu.gd")
 const Steps = preload("res://src/game/steps.gd")
 

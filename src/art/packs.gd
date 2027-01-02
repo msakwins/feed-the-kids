@@ -10,7 +10,6 @@ const Dishes = preload("res://src/art/dishes.gd")
 
 const COW := Color(0.31, 0.19, 0.27)  # the dark of her coat: her face is on the milk
 const BUTTER := Color(1.0, 0.85, 0.42)
-const ALMOND := Color(0.72, 0.45, 0.24)
 ## What is inside -> [its pack, its colour, the colour of the food].
 const KINDS := {
 	"flour": ["paper", Palette.BLUE],

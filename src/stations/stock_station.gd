@@ -4,7 +4,6 @@ extends "res://src/stations/station.gd"
 
 const Menu = preload("res://src/game/menu.gd")
 const BoxShelves = preload("res://src/art/box_shelves.gd")
-const SIGN_TILE := 0.32
 const LINGER := 0.7  # seconds the door stays open once nobody is in front of it
 const NEAR := 1.6  # metres in front of it…
 const FACES := 0.2  # …and turned toward it
@@ -22,7 +21,6 @@ var _looked := false  # since the last frame
 var _alone := 0.0  # seconds since a cook was in front of its open door
 var _opened := 0.0  # 0 = shut, 1 = open
 var _sign: Node3D  # only where the door hides what is inside
-var _signed := []  # what is on it…
 var _cards := []  # …and for each, its card and its number
 
 
@@ -219,40 +217,6 @@ func _prompt_to_store(hand) -> String:
 		return ""
 	var n: int = game.stations[hand.t].all_crates().filter(func(crate): return crate[0] in holds).size()
 	return "E : ranger %d caisse%s" % [n, "s" if n > 1 else ""] if n > 0 else ""
-
-
-## Pictures of what is inside today, on two posts; red when there is none left.
-func _show_sign(at: Vector3) -> void:
-	var goods := today()
-	if _sign != null and goods == _signed:  # only the numbers changed
-		for i in goods.size():
-			_write_left(goods[i], i)
-		return
-	if _sign != null:
-		_sign.queue_free()
-	_signed = goods.duplicate()
-	_sign = Shapes.pivot(self, at)
-	_cards.clear()
-	if goods.is_empty():
-		return
-	var tile := minf(SIGN_TILE, (size.x - 0.04) / goods.size())
-	Shapes.rbox(_sign, Vector3(tile * goods.size() + 0.04, tile + 0.04, 0.03), Vector3.ZERO, Palette.CREAM.lightened(0.3), 0.03, "enamel")
-	for side: float in [-1.0, 1.0]:
-		Shapes.cylinder(_sign, 0.012, 0.2, Vector3(side * tile * goods.size() * 0.35, -tile / 2.0 - 0.06, 0.01), Palette.STEEL, "steel")
-	for i in goods.size():
-		var x := ((goods.size() - 1) / 2.0 - i) * tile
-		var card := Shapes.rbox(_sign, Vector3(tile - 0.03, tile - 0.03, 0.012), Vector3(x, 0, -0.016), Palette.PAPER, 0.02)
-		Fittings.picture(_sign, goods[i], Vector3(x, tile * 0.13, -0.026), tile * 0.6)
-		var number := Fittings.count_text(tile * 0.27)
-		number.position = Vector3(x, -tile * 0.29, -0.026)
-		_sign.add_child(number)
-		_cards.append([card, number])
-		_write_left(goods[i], i)
-
-
-func _write_left(good: String, i: int) -> void:
-	_cards[i][0].material_override = Materials.of(Palette.PAPER if stock(good) > 0 else Palette.RED.lightened(0.35))
-	_cards[i][1].text = "x%d" % Menu.units(good, stock(good))
 
 
 ## A sauce made here does not go back with the jars.

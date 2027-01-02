@@ -9,7 +9,6 @@ const Palette = preload("res://src/art/palette.gd")
 const Calendar = preload("res://src/game/calendar.gd")
 const Christmas = preload("res://src/art/christmas.gd")
 const Seasons = preload("res://src/art/seasons.gd")
-const Blocks = preload("res://src/world/blocks.gd")
 const Settings = preload("res://src/game/settings.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 

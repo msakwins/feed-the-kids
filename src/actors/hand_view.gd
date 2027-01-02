@@ -782,17 +782,6 @@ func aim_broom(ahead: Vector3, share: float, floor_y: float, on_floor: bool) -> 
 	slides = farther  # their hands stay where they are
 
 
-## Where its stick points to, in the world.
-func stick_points() -> Vector3:
-	return -(_items.get_child(-1) as Node3D).global_basis.y.normalized()
-
-
-## Where its brush is, in the world.
-func brush_at() -> Vector3:
-	return (_items.get_child(-1).get_node("brush") as Node3D).global_position
-
-
-
 ## A white case with the green cross of French chemists.
 static func medikit(parent: Node3D) -> void:
 	Shapes.rbox(parent, Vector3(0.32, 0.21, 0.13), Vector3.ZERO, Palette.COTTON, 0.035, "enamel")

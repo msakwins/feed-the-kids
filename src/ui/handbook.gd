@@ -10,7 +10,6 @@ const Mixer = preload("res://src/stations/mixer.gd")
 const OrderScreen = preload("res://src/ui/order_screen.gd")
 const Pages = preload("res://src/game/handbook_pages.gd")
 const StepCard = preload("res://src/ui/step_card.gd")
-const Steps = preload("res://src/game/steps.gd")
 
 const SIZE := Vector2(1234, 652)
 const COVER := Rect2(0, 0, 1064, 638)

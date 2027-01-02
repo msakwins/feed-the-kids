@@ -3,9 +3,7 @@ extends Node3D
 
 const Shapes = preload("res://src/art/shapes.gd")
 const Crate = preload("res://src/art/crate.gd")
-const Palette = preload("res://src/art/palette.gd")
 const Food = preload("res://src/art/food.gd")
-const Blocks = preload("res://src/world/blocks.gd")
 const Props = preload("res://src/world/props.gd")
 const Sink = preload("res://src/world/sink.gd")
 const WallWare = preload("res://src/world/wall_ware.gd")

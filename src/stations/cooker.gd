@@ -220,24 +220,6 @@ func gone() -> float:
 	return timer / _burns_in()
 
 
-## …and in how many seconds: never when nothing would.
-func burns_in() -> float:
-	return _burns_in() - timer if state == "ready" and can_burn() and works() else INF
-
-
-## Host: the robot takes out as much as a cook would.
-func rescue() -> Dictionary:
-	var all := count
-	count = mini(all, taken_at_once())
-	var out := _output()
-	count = all - count
-	if count == 0:
-		state = "idle"
-	_uses += 1
-	refresh()
-	return out
-
-
 ## Host: something against the fire, as many sprays.
 func put_out(sprays: float) -> void:
 	timer -= sprays

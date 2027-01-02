@@ -35,7 +35,6 @@ const CHICKEN_RAW := Color(0.97, 0.76, 0.66)
 const CHICKEN_DONE := Color(0.78, 0.45, 0.18)
 const PASTA_RAW := Color(0.94, 0.77, 0.42)
 const PASTA_DONE := Color(1.0, 0.87, 0.58)
-const PASTA_SAUCED := Color(0.93, 0.55, 0.27)
 const RAGU := Color(0.68, 0.25, 0.15)
 const FRIES_GOLD := Color(0.96, 0.58, 0.13)  # the same, painted on points: they come out paler
 const CUCUMBER := Color(0.8, 0.92, 0.62)
