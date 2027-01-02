@@ -12,6 +12,7 @@ const Snowfall = preload("res://src/art/snowfall.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 const Settle = preload("res://src/art/settle.gd")
+const SchoolRoof = preload("res://src/art/school_roof.gd")
 const Config = preload("res://src/game/config.gd")
 const FloorLook = preload("res://src/world/floor_look.gd")
 const SchoolDoor = preload("res://src/world/school_door.gd")
@@ -360,7 +361,9 @@ func _buildings(season: int) -> void:
 		_slab(_near, Vector3(part[1] - part[0], 3.4 - part[2], 0.06), Vector3((part[0] + part[1]) / 2.0, (3.4 + part[2]) / 2.0, WALL - 0.03), Palette.HALL_WALL, "plaster")
 		if part[2] == 0.0:
 			_slab(_near, Vector3(part[1] - part[0], 0.7, 0.05), Vector3((part[0] + part[1]) / 2.0, 0.35, WALL - 0.075), Palette.BRICK)
-	_slab(_near, Vector3(AREA.end.x + 12.5, 0.16, 0.5), Vector3((AREA.end.x - 6.1) / 2.0, 3.46, WALL - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
+	var end := maxf(out.y + 0.3, AREA.end.x + 3.1)
+	SchoolRoof.side(_near, Vector3(-9.5, 3.5, WALL - 0.45), 0.0, end + 9.5, 4.2, 2.5, season)
+	SchoolRoof.tower(_near, Vector3(-0.6, 5.3, WALL + 2.2), season)
 	var middle_out := (out.x + out.y) / 2.0
 	var front := WALL - OUT
 	_slab(_near, Vector3(out.y - out.x + 0.1, 3.4, 0.06), Vector3(middle_out, 1.7, front + 0.03), Palette.HALL_WALL, "plaster")
@@ -368,7 +371,7 @@ func _buildings(season: int) -> void:
 	for x: float in [out.x - 0.03, out.y + 0.03]:
 		_slab(_near, Vector3(0.06, 3.4, OUT - 0.06), Vector3(x, 1.7, WALL - OUT / 2.0 + 0.03), Palette.HALL_WALL, "plaster")
 		_slab(_near, Vector3(0.12, 0.7, OUT), Vector3(x, 0.35, WALL - OUT / 2.0), Palette.BRICK)
-	_slab(_near, Vector3(out.y - out.x + 0.5, 0.16, OUT + 0.4), Vector3(middle_out, 3.465, WALL - OUT / 2.0 - 0.05), Seasons.SNOW if snowy else Palette.BRICK)
+	SchoolRoof.gable(_near, Vector3(middle_out, 3.38, front - 0.02), out.y - out.x + 0.5, 1.9, OUT + 2.0, season)
 	for side: float in [DOOR[0], DOOR[1]]:
 		Shapes.rbox(_near, Vector3(0.12, DOOR[2], 0.1), Vector3(side, DOOR[2] / 2.0, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
 	Shapes.rbox(_near, Vector3(Config.ENTRANCE_SIZE.x + 0.24, 0.12, 0.1), Vector3(Config.ENTRANCE.x, DOOR[2] + 0.04, WALL - 0.08), Palette.HALL_BAND, 0.02, "enamel")
@@ -381,7 +384,7 @@ func _buildings(season: int) -> void:
 		_slab(_near, Vector3(0.1, 4.2 - part[2], part[1] - part[0]), Vector3(left - 0.05, (4.2 + part[2]) / 2.0, (part[0] + part[1]) / 2.0), Palette.HALL_WALL.lightened(0.18), "plaster")
 		if part[2] == 0.0:
 			_slab(_near, Vector3(0.06, 0.7, part[1] - part[0]), Vector3(left + 0.03, 0.35, (part[0] + part[1]) / 2.0), Palette.BRICK)
-	_slab(_near, Vector3(0.6, 0.16, AREA.size.y + 0.6), Vector3(left - 0.1, 4.26, AREA.get_center().y - 0.1), Seasons.SNOW if snowy else Palette.BRICK)
+	SchoolRoof.side(_near, Vector3(left + 0.25, 4.26, AREA.position.y - 0.5), -PI / 2.0, AREA.size.y + 0.8, 3.6, 2.3, season)
 	var door := SCHOOL_DOOR.y - SCHOOL_DOOR.x
 	var middle := (SCHOOL_DOOR.x + SCHOOL_DOOR.y) / 2.0
 	_slab(_near, Vector3(0.05, 2.4, door + 1.0), Vector3(left - 1.7, 1.2, middle), Palette.HALL_WALL)  # a corridor

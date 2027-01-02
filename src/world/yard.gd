@@ -7,10 +7,12 @@ const Palette = preload("res://src/art/palette.gd")
 const Seasons = preload("res://src/art/seasons.gd")
 const Trees = preload("res://src/art/trees.gd")
 const Blocks = preload("res://src/world/blocks.gd")
+const Materials = preload("res://src/art/materials.gd")
 const Snowfall = preload("res://src/art/snowfall.gd")
 const Surroundings = preload("res://src/art/surroundings.gd")
 const Lighting = preload("res://src/world/lighting.gd")
 const Settle = preload("res://src/art/settle.gd")
+const SchoolRoof = preload("res://src/art/school_roof.gd")
 
 const WALL := -10.9  # x of the building, seen from outside
 const SHED := Rect2(-11.8, -4.75, 0.83, 3.6)  # the electrical room, which goes farther out: x and z
@@ -67,6 +69,7 @@ func show_season(season: int) -> void:
 	_building(season)
 	_walls(season)
 	_shelter(season)
+	_street_lamp()
 	_plants(season)
 	_village(season)
 	Settle.still(self)
@@ -120,9 +123,8 @@ func _building(season: int) -> void:
 	_slab(Vector3(0.1, 3.3, shed.size.y), Vector3(shed.position.x + 0.05, 1.65, middle.y), Palette.HALL_WALL, "plaster")
 	for z: float in [shed.position.y + 0.05, shed.end.y - 0.05]:
 		_slab(Vector3(shed.size.x - 0.1, 3.3, 0.1), Vector3(middle.x + 0.05, 1.65, z), Palette.HALL_WALL, "plaster")
-	var roof: Color = Seasons.SNOW if season == Seasons.WINTER else Palette.BRICK
-	_slab(Vector3(0.34, 0.14, 54.0), Vector3(x, 3.33, -7.0), roof)
-	_slab(Vector3(shed.size.x + 0.12, 0.13, shed.size.y + 0.24), Vector3(middle.x - 0.06, 3.325, middle.y), roof)
+	SchoolRoof.side(_around, Vector3(x - 0.3, 3.36, 20.1), PI / 2.0, 36.0, 4.2, 2.5, season)
+	SchoolRoof.side(_around, Vector3(shed.position.x - 0.3, 3.36, shed.end.y + 0.2), PI / 2.0, shed.size.y + 0.4, 1.9, 0.62, season)
 
 
 func _walls(season: int) -> void:
@@ -142,6 +144,24 @@ func _shelter(season: int) -> void:
 		Shapes.rbox(roof, Vector3(1.65, 0.045, 0.31), Vector3(0, 0.006 * (i % 2), -0.97 + i * 0.323), Palette.WOOD.darkened(0.04 * (i % 2)), 0.014, "wood")
 	if season == Seasons.WINTER:
 		Shapes.rbox(roof, Vector3(1.6, 0.09, 2.2), Vector3(0, 0.07, 0), Seasons.SNOW, 0.045, "smooth")
+
+
+## Beside the way of the truck, turned toward the bench.
+func _street_lamp() -> void:
+	var at := Vector3(0.25, 0, 1.45)
+	var color := Palette.COUNTER_BLUE
+	Shapes.cylinder(_around, 0.12, 0.12, at + Vector3(0, 0.06, 0), color, "enamel")
+	Shapes.rod(_around, at, at + Vector3(0, 2.75, 0), 0.05, color, "enamel")
+	var was := at + Vector3(0, 2.75, 0)
+	for i in range(1, 17):
+		var a := PI * i / 16.0
+		var to := at + Vector3(-0.38 + 0.38 * cos(a), 2.75 + 0.38 * sin(a), 0)
+		Shapes.rod(_around, was, to, 0.045, color, "enamel")
+		Shapes.sphere(_around, 0.045, 0.09, to, color, "enamel")
+		was = to
+	Shapes.part(_around, Shapes.lathe(PackedVector2Array([Vector2(0, 0.2), Vector2(0.07, 0.2), Vector2(0.13, 0.13), Vector2(0.27, 0.0), Vector2(0.25, 0.0), Vector2(0.1, 0.12), Vector2(0, 0.14)])), was + Vector3(0, -0.2, 0), Palette.YELLOW, "enamel")
+	Shapes.sphere(_around, 0.11, 0.22, was + Vector3(0, -0.17, 0), Color.WHITE).material_override = Materials.glowing(Color(1, 0.95, 0.8), Color(1, 0.86, 0.55), 0.5)
+	Blocks.barrier(_around, Vector3(0.24, 2.6, 0.24), at + Vector3(0, 1.3, 0))
 
 
 func _plants(season: int) -> void:
@@ -171,7 +191,7 @@ func _plants(season: int) -> void:
 ## Houses, hedges and the sky, wherever a cook looks.
 func _village(season: int) -> void:
 	for wall: Array in [[Vector3(110, 50, 0.1), Vector3(-10, 12, 38)], [Vector3(0.1, 50, 90), Vector3(-44, 12, 0)], [Vector3(70, 50, 0.1), Vector3(-30, 12, -34)], [Vector3(110, 0.1, 110), Vector3(-10, 25, 0)],
-			[Vector3(0.1, 24, 52), Vector3(4.4, 15.6, 10.85)]]:  # the last one over the canteen
+			[Vector3(0.1, 24, 52), Vector3(8.0, 17.4, 10.85)]]:  # the last one over the canteen
 		Surroundings.sky(_around, wall[0], wall[1], season)
 	_slab(Vector3(90, 0.08, 90), Vector3(-10, -0.12, 0), Seasons.GRASS[season])
 	for i in 7:

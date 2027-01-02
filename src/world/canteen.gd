@@ -358,6 +358,8 @@ func _add_changing_room() -> void:
 	_changing_room.game = game
 	_changing_room.floor_look = _kitchen_floor
 	add_child(_changing_room)
+	for locker in _changing_room.lockers:
+		game.layout.add_styled(locker.kind, locker)
 
 
 ## Tells `hands` where things can be put down, after counters have moved.

@@ -403,7 +403,7 @@ func _arranging() -> String:
 	if game.layout.is_carrying():
 		return "held" + (" store" if game.layout.can_store() else "")
 	var piece: String = game.layout.aimed(game.network.local_player.target())
-	return "floor" if piece.begins_with("floor_") or piece.begins_with("walls_") else "style" if game.layout.has_styles(piece) else "kitchen"
+	return "floor" if piece.begins_with("floor_") or piece.begins_with("walls_") or piece.begins_with("locker_") else "style" if game.layout.has_styles(piece) else "kitchen"
 
 
 func _pushing(cart: Node3D) -> String:
