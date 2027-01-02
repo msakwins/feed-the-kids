@@ -128,7 +128,7 @@ func route(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var here := 0
 	while here < points.size() - 1:  # straight to the farthest point in sight
 		var next := points.size() - 1
-		while next > here + 1 and not _sees(points[here], points[next]):
+		while next > here + 1 and not sees(points[here], points[next]):
 			next -= 1
 		out.append(points[next])
 		here = next
@@ -141,7 +141,7 @@ func can_reach(from: Vector3, to: Vector3) -> bool:
 	return _is_free(start) and _is_free(goal) and not _grid.get_id_path(start, goal).is_empty()
 
 
-func _sees(from: Vector3, to: Vector3) -> bool:
+func sees(from: Vector3, to: Vector3) -> bool:
 	var steps := ceili(from.distance_to(to) / LOOK)
 	for i in range(1, steps):
 		var at := from.lerp(to, i / float(steps))
