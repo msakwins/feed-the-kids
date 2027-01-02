@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every number that sets how the game plays, in one place.
 
-const VERSION := "2027-01-01.65"
+const VERSION := "2027-01-02.66"
 const DEMO_DAYS := 5  # the demo is the first week
 const DEMO_VERSION := VERSION + "-demo"
 const SHOP_PAGE := "https://mi-rion.itch.io/feed-the-french-kids"

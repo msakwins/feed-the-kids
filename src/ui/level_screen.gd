@@ -16,6 +16,7 @@ const Calendar = preload("res://src/game/calendar.gd")
 const Config = preload("res://src/game/config.gd")
 const Controls = preload("res://src/game/controls.gd")
 const Gifts = preload("res://src/game/gifts.gd")
+const Settings = preload("res://src/game/settings.gd")
 const Items = preload("res://src/game/items.gd")
 const Silhouette = preload("res://src/ui/silhouette.gdshader")
 
@@ -190,7 +191,7 @@ func _show_week() -> void:
 		var open: bool = _progress.is_unlocked(i)
 		var chip := Kit.inset(_strip, _color_of(i) if here and open else _color_of(i).lightened(0.68) if open else LOCKED_COLOR, int(CHIP / 2.0), Vector2.ZERO)
 		chip.custom_minimum_size = Vector2.ONE * CHIP
-		Kit.title(chip, Calendar.day(i).day.left(1), 18, Color.WHITE if here or not open else _title_color(i))
+		Kit.title(chip, tr(Calendar.day(i).day).left(1), 18, Color.WHITE if here or not open else _title_color(i))
 		_on_click(chip, _select.bind(i))
 
 
@@ -256,7 +257,10 @@ func show_summary(service: Node, is_host: bool) -> void:
 	_picking = false
 	var rules: Dictionary = service.rules()
 	var column := _open()
-	Kit.handwritten(column, "end", TITLE_HEIGHT)
+	if Settings.language == "en":  # the handwriting is a picture, in French
+		Kit.screen_title(column, "Fin de la journée", 52)
+	else:
+		Kit.handwritten(column, "end", TITLE_HEIGHT)
 	var parts := Kit.headed(column, _color_of(service.level), 440.0)
 	Kit.on_color(Kit.title(parts[1], rules.day, 34))
 	_stars(parts[2], service.stars, 52, true)
@@ -296,7 +300,7 @@ func show_demo_end() -> void:
 	var scenes := Kit.photo(page, "demo_end", Vector2.ZERO)
 	scenes.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	scenes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var words := Kit.photo(page, "demo_end_title", END_TITLE)
+	var words := Kit.photo(page, "demo_end_title_en" if Settings.language == "en" else "demo_end_title", END_TITLE)
 	words.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	var buttons := Kit.row(page, 23)
 	var whole := Kit.button(buttons, "Jeu complet", Kit.MAIN, func(): OS.shell_open(Config.SHOP_PAGE), 260.0)

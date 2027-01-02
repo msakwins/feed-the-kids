@@ -6,6 +6,8 @@ const CookLook = preload("res://src/game/cook_look.gd")
 const Controls = preload("res://src/game/controls.gd")
 const Gifts = preload("res://src/game/gifts.gd")
 
+const English = preload("res://src/game/english.gd")
+
 const SAVE := "user://settings.cfg"
 
 static var look_speed := 0.5  # 0 to 1
@@ -14,6 +16,7 @@ static var wide_view := 0.5  # 0 to 1
 static var fullscreen := false
 static var show_keys := true
 static var christmas := true  # its decor, in winter
+static var language := ""  # "fr" or "en"
 static var cook := {}  # how this player's cook looks, see cook_look.gd
 static var wardrobe := []  # what this player won to wear, like ["hat", 5]: see gifts.gd
 
@@ -27,6 +30,9 @@ static func read() -> void:
 	fullscreen = file.get_value("screen", "fullscreen", fullscreen)
 	show_keys = file.get_value("screen", "show_keys", show_keys)
 	christmas = file.get_value("screen", "christmas", christmas)
+	# Before there was a choice, it was all in French. A new player gets the language of the computer.
+	language = file.get_value("screen", "language", "fr" if FileAccess.file_exists(SAVE) or OS.get_locale_language() == "fr" else "en")
+	show_language()
 	cook = CookLook.checked(file.get_value("cook", "look", CookLook.of_number(randi() % 60)))
 	wardrobe = file.get_value("cook", "wardrobe", [])
 	for what: String in Gifts.TO_WEAR:
@@ -45,6 +51,7 @@ static func save() -> void:
 	file.set_value("screen", "fullscreen", fullscreen)
 	file.set_value("screen", "show_keys", show_keys)
 	file.set_value("screen", "christmas", christmas)
+	file.set_value("screen", "language", language)
 	file.set_value("cook", "look", cook)
 	file.set_value("cook", "wardrobe", wardrobe)
 	file.set_value("keys", "chosen", Controls.chosen)
@@ -72,6 +79,18 @@ static func remember(progress: RefCounted) -> void:
 	for gift: Array in Gifts.CLOTHES:
 		if Gifts.has(progress, gift):
 			_keep(gift)
+
+
+## The texts are in French in the code; for English, they are translated as they are shown.
+static func show_language() -> void:
+	if language == "en" and not TranslationServer.has_meta("english"):
+		var words := English.new()
+		TranslationServer.add_translation(words)
+		TranslationServer.set_meta("english", words)
+	elif language != "en" and TranslationServer.has_meta("english"):
+		TranslationServer.remove_translation(TranslationServer.get_meta("english"))
+		TranslationServer.remove_meta("english")
+	TranslationServer.set_locale(language)
 
 
 static func show_fullscreen() -> void:

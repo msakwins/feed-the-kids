@@ -15,6 +15,8 @@ const GAME := "Partie"
 const KEY_WIDTH := 124.0
 const VOLUME_ICONS := {"Général": "sound", "Musique": "music", "Sons": "bell"}
 
+const LANGUAGES := {"fr": "Français", "en": "English"}
+
 var game: Node
 var _tabs := {"Son": ["volume", _sound_page], "Clavier": ["keyboard", _keys_page], "Souris": ["mouse", _mouse_page], "Écran": ["display", _screen_page], GAME: ["school", _game_page]}
 var _tab := "Son"
@@ -135,6 +137,9 @@ func _mouse_page(page: Node) -> void:
 
 
 func _screen_page(page: Node) -> void:
+	Kit.choice(_line(page, "Langue"), LANGUAGES.values(), LANGUAGES.keys().find(Settings.language), func(n: int):
+		Settings.language = LANGUAGES.keys()[n]
+		Settings.show_language())
 	_switch(page, "Plein écran", Settings.fullscreen, func(on: bool):
 		Settings.fullscreen = on
 		Settings.show_fullscreen())
