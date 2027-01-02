@@ -72,6 +72,7 @@ func build(to: float) -> void:
 	Shapes.part(under, flat, Vector3.ZERO, Color.WHITE).material_override = ground.material
 	var ceiling := Blocks.slab(self, Vector3(more, 0.2, deep + 0.3), Vector3(x + 0.3, 3.1, middle - 0.15), Palette.CEILING)
 	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ceiling.set_meta(Lighting.IS_CEILING, true)
 	walls.wall(self, Vector3(more + 0.3, 3, 0.3), Vector3(x + 0.15, 1.5, FRONT + 0.15))
 	Shapes.shadow(self, Vector2(more, 0.1), Vector3(x, Blocks.HALL_FLOOR, BACK + 0.05), 0.5, 0.3)
 	for i in roundi(more / COLUMN):

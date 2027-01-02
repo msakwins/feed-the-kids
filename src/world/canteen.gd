@@ -442,7 +442,10 @@ func _add_station(s: Array) -> void:
 
 func _build_floors_and_ceiling() -> void:
 	var ceiling := Blocks.solid(self, Vector3(14.6, 0.2, 19.0), Vector3(0, 3.1, -2.8), Palette.CEILING)
-	(ceiling.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for piece in ceiling.get_children():
+		if piece is MeshInstance3D:
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			piece.set_meta(Lighting.IS_CEILING, true)
 	for each: Array in [["floor_hall", floor_look], ["floor_kitchen", _kitchen_floor], ["floor_stock", _stock_floor], ["floor_power", _power_floor], ["walls_kitchen", _kitchen_walls], ["walls_hall", hall_walls], [StockWalls.PIECE, _stock_walls]]:
 		add_child(each[1])
 		game.layout.add_styled(each[0], each[1])

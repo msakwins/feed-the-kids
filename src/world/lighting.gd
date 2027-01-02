@@ -28,6 +28,9 @@ const BETWEEN := 64  # the wall between both: each side is lit by the lamp of it
 const HALL_LINE := -2.4  # z: what is beyond is in the hall…
 const WALL_LINE := -3.05  # …if its middle is past the wall
 const IS_BETWEEN := "between"  # a note on the pieces of that wall
+const CEILING := 256  # lit evenly: those lights are right under it, they would leave a bright spot where no lamp hangs
+const IS_CEILING := "ceiling"  # a note on it
+const UPWARD := 0.3  # what lights it
 const LEAST := 0.72  # how strong the light is in a room without any ceiling lamp…
 const MOST := 1.15  # …and with twice as many as at the start
 const FOLLOWS := 0.7  # how much it moves with them
@@ -41,6 +44,7 @@ var _sun: DirectionalLight3D
 var _from_eyes: DirectionalLight3D  # only on EVEN
 var _on_held: DirectionalLight3D  # only on HELD
 var _on_bubbles: DirectionalLight3D  # only on BUBBLE, from the eyes too
+var _on_ceiling: DirectionalLight3D  # only on CEILING, from below
 var _power := 1.0  # 0 = dark
 var _flicker := 0.0  # seconds left
 
@@ -60,6 +64,13 @@ func _ready() -> void:
 	_on_bubbles.light_cull_mask = BUBBLE
 	_on_bubbles.light_energy = IN_BUBBLE[0]
 	add_child(_on_bubbles)
+	_on_ceiling = _from_eyes.duplicate()
+	_on_ceiling.light_cull_mask = CEILING
+	_on_ceiling.light_color = WARM
+	_on_ceiling.light_energy = UPWARD
+	_on_ceiling.light_specular = 0.0
+	_on_ceiling.rotation.x = PI / 2.0
+	add_child(_on_ceiling)
 	for z: float in ROOMS:
 		var center := lamp(self, Vector3(0, 2.75, z), 0.31, 9.5, WARM)
 		center.omni_attenuation = 0.4
@@ -104,6 +115,7 @@ func _process(delta: float) -> void:
 	_environment.ambient_light_energy = lerpf(DARK[1], DAY[1], _power)
 	_sun.light_energy = lerpf(SUN[1], SUN[0], _power)
 	_from_eyes.light_energy = TOWARD * _power
+	_on_ceiling.light_energy = UPWARD * _power
 	_on_bubbles.light_energy = lerpf(IN_BUBBLE[1], IN_BUBBLE[0], _power)
 
 
@@ -119,6 +131,8 @@ static func belongs_to_hall(node: Node) -> void:
 static func sort_rooms(node: Node) -> void:
 	if node.has_meta(IS_BETWEEN):
 		node.layers = BETWEEN
+	elif node.has_meta(IS_CEILING):
+		node.layers = CEILING
 	elif node is GeometryInstance3D:
 		var box: AABB = node.global_transform * node.get_aabb()
 		if box.end.z < HALL_LINE and box.get_center().z < WALL_LINE:  # not what hangs on the wall of the kitchen
@@ -160,6 +174,7 @@ static func lamp(parent: Node, pos: Vector3, energy: float, reach: float, color:
 	light.light_energy = energy
 	light.omni_range = reach
 	light.light_color = color
+	light.light_cull_mask &= ~CEILING
 	light.set_meta("full", energy)
 	light.add_to_group(LAMPS)
 	parent.add_child(light)
