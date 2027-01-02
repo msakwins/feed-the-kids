@@ -438,7 +438,7 @@ const PASS_X := -1.72  # where the front kid stands and gets their plate
 const LINE_X := [PASS_X, -2.65, -3.35, -4.0]  # the first places of the line: the pass, the starters, the cutlery with the glasses, the trays
 ## Where the desserts stand (cold_1), beside the serving counter: x is from the right wall in the smaller schools. `robots`: their own places.
 const BUFFET := [
-	{"at": Vector2(-0.78, -3.57), "robots": Rect2(-2.4, -11.85, 1.7, 0.95)},
+	{"at": Vector2(-1.13, -3.57), "robots": Rect2(-2.4, -11.85, 1.7, 0.95)},
 	{"at": Vector2(4.75, -3.57), "robots": Rect2(7.05, -4.35, 1.8, 0.95)},
 ]
 const NO_SEAT := Vector3(0.6, 0.0, -9.6)  # where kids wait for a free seat
